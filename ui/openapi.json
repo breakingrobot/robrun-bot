@@ -17,6 +17,55 @@
         ],
         "type": "object"
       },
+      "Board": {
+        "description": "Tableau des équipes d'un cycle.",
+        "properties": {
+          "canManageAll": {
+            "description": "La personne connectée gère toutes les équipes (`equipe.gerer`).",
+            "type": "boolean"
+          },
+          "cycle": {
+            "$ref": "#/components/schemas/CycleSummary"
+          },
+          "me": {
+            "$ref": "#/components/schemas/MyBoard"
+          },
+          "reserve": {
+            "description": "Réserve du clan, le plus ancien d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/TeamMemberView"
+            },
+            "type": "array"
+          },
+          "teams": {
+            "description": "Équipes dans l'ordre de leur création.",
+            "items": {
+              "$ref": "#/components/schemas/TeamView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "cycle",
+          "teams",
+          "reserve",
+          "me",
+          "canManageAll"
+        ],
+        "type": "object"
+      },
+      "CaptainUpdate": {
+        "description": "Nouveau capitaine, membre de l'équipe.",
+        "properties": {
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId"
+        ],
+        "type": "object"
+      },
       "ConfigCheck": {
         "properties": {
           "detail": {
@@ -84,6 +133,258 @@
         },
         "required": [
           "modules"
+        ],
+        "type": "object"
+      },
+      "CycleDetail": {
+        "properties": {
+          "cycle": {
+            "$ref": "#/components/schemas/CycleSummary"
+          },
+          "goals": {
+            "items": {
+              "$ref": "#/components/schemas/Goal"
+            },
+            "type": "array"
+          },
+          "now": {
+            "type": "string"
+          },
+          "playtime": {
+            "description": "Temps de jeu par membre sur le cycle, le plus long d'abord (comptes\nmasqués exclus, sauf le sien et pour le staff).",
+            "items": {
+              "$ref": "#/components/schemas/MemberPlaytime"
+            },
+            "type": "array"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TeamView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "now",
+          "cycle",
+          "goals",
+          "teams",
+          "playtime"
+        ],
+        "type": "object"
+      },
+      "CycleOpen": {
+        "description": "Serveur de jeu à déclarer pour un nouveau cycle. Au moins une heure est\nrequise : l'ouverture (wipe = ouverture + 7 jours) ou le wipe.",
+        "properties": {
+          "openedAt": {
+            "description": "Ouverture du serveur de jeu (ISO 8601). Une ouverture ancienne est\navancée à la semaine en cours.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "serverId": {
+            "description": "Identifiant du serveur de jeu, saisi librement (`eu-01810`, `EU-0 1810`…).",
+            "type": "string"
+          },
+          "serverName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wipeAt": {
+            "description": "Wipe saisi à la main (ISO 8601) ; prime sur le calcul.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "serverId"
+        ],
+        "type": "object"
+      },
+      "CycleSummary": {
+        "description": "Cycle du clan sur un serveur de jeu. Dates en ISO 8601 UTC.",
+        "properties": {
+          "closedAt": {
+            "description": "`null` : cycle en cours.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "day": {
+            "description": "Jour du cycle (1 à 7) ; `null` avant l'ouverture, après le wipe ou une fois clos.",
+            "format": "int32",
+            "maximum": 7,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "openedAt": {
+            "type": "string"
+          },
+          "secondsLeft": {
+            "description": "Secondes avant le wipe (compte à rebours) ; `null` une fois le wipe passé ou le cycle clos.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "serverId": {
+            "description": "Identifiant du serveur de jeu, forme canonique (`EU-0 1810`).",
+            "type": "string"
+          },
+          "serverName": {
+            "description": "Nom du serveur de jeu en deux mots.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wipeAt": {
+            "type": "string"
+          },
+          "wipeSource": {
+            "$ref": "#/components/schemas/WipeSourceKey"
+          }
+        },
+        "required": [
+          "id",
+          "serverId",
+          "serverName",
+          "openedAt",
+          "wipeAt",
+          "wipeSource",
+          "closedAt",
+          "day",
+          "secondsLeft"
+        ],
+        "type": "object"
+      },
+      "CycleSummaryPage": {
+        "description": "Page de l'archive des cycles.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CycleSummary"
+            },
+            "type": "array"
+          },
+          "page": {
+            "description": "1 = première page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "pageSize": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object"
+      },
+      "CyclesResponse": {
+        "properties": {
+          "active": {
+            "description": "Cycles en cours, le prochain wipe d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/CycleSummary"
+            },
+            "type": "array"
+          },
+          "archive": {
+            "$ref": "#/components/schemas/CycleSummaryPage",
+            "description": "Cycles clos, le plus récent d'abord."
+          },
+          "goals": {
+            "description": "Objectifs des jours 1 à 7 (jours sans objectif absents).",
+            "items": {
+              "$ref": "#/components/schemas/Goal"
+            },
+            "type": "array"
+          },
+          "now": {
+            "description": "Heure du serveur (ISO 8601 UTC), pour caler les comptes à rebours.",
+            "type": "string"
+          },
+          "vote": {
+            "$ref": "#/components/schemas/Vote"
+          }
+        },
+        "required": [
+          "now",
+          "active",
+          "archive",
+          "goals",
+          "vote"
+        ],
+        "type": "object"
+      },
+      "DayPlaytime": {
+        "description": "Temps de jeu d'un jour de Paris.",
+        "properties": {
+          "day": {
+            "description": "Jour de Paris (`YYYY-MM-DD`).",
+            "type": "string"
+          },
+          "seconds": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "seconds"
+        ],
+        "type": "object"
+      },
+      "Goal": {
+        "description": "Objectif d'un jour du cycle.",
+        "properties": {
+          "day": {
+            "format": "int32",
+            "maximum": 7,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "text"
+        ],
+        "type": "object"
+      },
+      "GoalUpdate": {
+        "description": "Objectif d'un jour ; vide : le retirer.",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
         ],
         "type": "object"
       },
@@ -317,6 +618,42 @@
           "connected",
           "latencyMs",
           "seenAt"
+        ],
+        "type": "object"
+      },
+      "HomeResponse": {
+        "properties": {
+          "cycles": {
+            "description": "Cycles en cours, le prochain wipe d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/CycleSummary"
+            },
+            "type": "array"
+          },
+          "inGame": {
+            "description": "Membres en jeu, par nom (comptes masqués exclus, sauf le sien et pour le staff).",
+            "items": {
+              "$ref": "#/components/schemas/PlayerInGame"
+            },
+            "type": "array"
+          },
+          "now": {
+            "description": "Heure du serveur (ISO 8601 UTC), pour caler les comptes à rebours.",
+            "type": "string"
+          },
+          "teams": {
+            "description": "Équipes en jeu, trios complets d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/TeamInGame"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "now",
+          "inGame",
+          "cycles",
+          "teams"
         ],
         "type": "object"
       },
@@ -654,6 +991,23 @@
         ],
         "type": "object"
       },
+      "MemberPlaytime": {
+        "description": "Temps de jeu d'un membre sur le cycle.",
+        "properties": {
+          "member": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "seconds": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "member",
+          "seconds"
+        ],
+        "type": "object"
+      },
       "MemberRef": {
         "description": "Membre Discord résolu par le bot (nom affiché sur le serveur).",
         "properties": {
@@ -677,6 +1031,184 @@
         ],
         "type": "object"
       },
+      "MemberRow": {
+        "description": "Ligne de la liste des membres. Les champs Steam sont `null` quand le compte\nn'est pas lié ou qu'il est masqué à la personne connectée.",
+        "properties": {
+          "linked": {
+            "description": "Lié ou non : connu du staff et du membre lui-même (`null` sinon, sauf\ncompte visible).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "member": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "playtimeWeek": {
+            "description": "Temps de jeu des 7 derniers jours, en secondes.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "presence": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SteamPresence"
+              }
+            ]
+          },
+          "steam": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SteamAccount"
+              }
+            ]
+          }
+        },
+        "required": [
+          "member",
+          "linked",
+          "steam",
+          "presence",
+          "playtimeWeek"
+        ],
+        "type": "object"
+      },
+      "MemberSheet": {
+        "description": "Fiche d'un membre.",
+        "properties": {
+          "linked": {
+            "type": "boolean"
+          },
+          "me": {
+            "description": "C'est la fiche de la personne connectée.",
+            "type": "boolean"
+          },
+          "member": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "playtimeByDay": {
+            "description": "Temps de jeu des 30 derniers jours, du plus ancien à aujourd'hui.",
+            "items": {
+              "$ref": "#/components/schemas/DayPlaytime"
+            },
+            "type": "array"
+          },
+          "presence": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SteamPresence"
+              }
+            ]
+          },
+          "slot": {
+            "description": "Créneau horaire habituel (« 21 h - 1 h »).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steam": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SteamAccount"
+              }
+            ]
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/MemberTeam"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "member",
+          "linked",
+          "steam",
+          "presence",
+          "playtimeByDay",
+          "teams",
+          "slot",
+          "me"
+        ],
+        "type": "object"
+      },
+      "MemberTeam": {
+        "description": "Place d'un membre dans une équipe d'un cycle en cours.",
+        "properties": {
+          "captain": {
+            "type": "boolean"
+          },
+          "color": {
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cycleId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/TeamRole"
+          },
+          "serverId": {
+            "description": "Serveur de jeu du cycle (`EU-0 1810`).",
+            "type": "string"
+          },
+          "teamId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "teamId",
+          "name",
+          "color",
+          "cycleId",
+          "serverId",
+          "role",
+          "captain"
+        ],
+        "type": "object"
+      },
+      "MembersResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MemberRow"
+            },
+            "type": "array"
+          },
+          "staff": {
+            "description": "La personne connectée voit tous les comptes, masqués compris, et qui n'est pas lié.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "staff"
+        ],
+        "type": "object"
+      },
       "ModuleStatus": {
         "description": "État d'un module.",
         "enum": [
@@ -685,6 +1217,46 @@
           "off"
         ],
         "type": "string"
+      },
+      "MyBoard": {
+        "description": "Situation de la personne connectée dans le cycle.",
+        "properties": {
+          "inReserve": {
+            "type": "boolean"
+          },
+          "linked": {
+            "description": "Compte Steam lié : condition pour s'inscrire.",
+            "type": "boolean"
+          },
+          "remplacantOf": {
+            "description": "Équipes dont elle est remplaçante.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "slot": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "titulaireOf": {
+            "description": "Équipe dont elle est titulaire.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "linked",
+          "titulaireOf",
+          "remplacantOf",
+          "inReserve",
+          "slot"
+        ],
+        "type": "object"
       },
       "Perm": {
         "description": "Clé d'action soumise à permission.",
@@ -828,6 +1400,115 @@
         },
         "type": "object"
       },
+      "PlayerInGame": {
+        "description": "Membre en jeu.",
+        "properties": {
+          "member": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "since": {
+            "description": "En jeu depuis (ISO 8601 UTC).",
+            "type": "string"
+          },
+          "steam": {
+            "$ref": "#/components/schemas/SteamAccount"
+          },
+          "team": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TeamTag",
+                "description": "Son équipe dans un cycle en cours (titulaire d'abord)."
+              }
+            ]
+          }
+        },
+        "required": [
+          "member",
+          "steam",
+          "since",
+          "team"
+        ],
+        "type": "object"
+      },
+      "PresenceState": {
+        "description": "Ce que Steam montre d'un membre lié.",
+        "enum": [
+          "ingame",
+          "other",
+          "online",
+          "offline",
+          "private"
+        ],
+        "type": "string"
+      },
+      "Proposal": {
+        "description": "Serveur de jeu proposé pour le prochain cycle.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "mine": {
+            "description": "La personne connectée a voté pour elle.",
+            "type": "boolean"
+          },
+          "serverId": {
+            "type": "string"
+          },
+          "serverName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "votes": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "serverId",
+          "serverName",
+          "votes",
+          "mine"
+        ],
+        "type": "object"
+      },
+      "ProposalCreate": {
+        "description": "Serveur de jeu proposé pour le prochain cycle.",
+        "properties": {
+          "serverId": {
+            "type": "string"
+          },
+          "serverName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "serverId"
+        ],
+        "type": "object"
+      },
+      "ReserveJoin": {
+        "description": "Inscription à la réserve.",
+        "properties": {
+          "userId": {
+            "default": null,
+            "description": "Membre à inscrire (`equipe.gerer`) ; absent : soi-même.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "Role": {
         "description": "Rôle Discord (`Role` du contrat).",
         "properties": {
@@ -850,6 +1531,339 @@
           "id",
           "name",
           "color"
+        ],
+        "type": "object"
+      },
+      "SlotUpdate": {
+        "description": "Créneau horaire habituel ; vide : le retirer.",
+        "properties": {
+          "slot": {
+            "description": "Texte libre court (40 caractères au plus) : « 21 h - 1 h ».",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot"
+        ],
+        "type": "object"
+      },
+      "SteamAccount": {
+        "description": "Compte Steam lié à un membre.",
+        "properties": {
+          "avatarUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hidden": {
+            "description": "Masqué aux autres membres (le staff le voit toujours).",
+            "type": "boolean"
+          },
+          "personaName": {
+            "description": "Nom Steam lu au dernier passage.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profileUrl": {
+            "type": "string"
+          },
+          "steamId": {
+            "description": "SteamID64.",
+            "type": "string"
+          },
+          "verified": {
+            "description": "Prouvé par la connexion Steam (sinon lié en secours par le staff).",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "steamId",
+          "personaName",
+          "avatarUrl",
+          "profileUrl",
+          "verified",
+          "hidden"
+        ],
+        "type": "object"
+      },
+      "SteamLinkRequest": {
+        "description": "Compte Steam à lier pour un membre, en secours.",
+        "properties": {
+          "profile": {
+            "description": "Adresse du profil, SteamID64, code ami ou nom personnalisé.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile"
+        ],
+        "type": "object"
+      },
+      "SteamPresence": {
+        "description": "État Steam d'un membre lié au dernier passage.",
+        "properties": {
+          "gameName": {
+            "description": "Autre jeu en cours (état `other`).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "since": {
+            "description": "Début de cet état (ISO 8601 UTC).",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PresenceState"
+          }
+        },
+        "required": [
+          "state",
+          "gameName",
+          "since"
+        ],
+        "type": "object"
+      },
+      "SteamVisibility": {
+        "description": "Masquer ou montrer son compte Steam aux autres membres.",
+        "properties": {
+          "hidden": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hidden"
+        ],
+        "type": "object"
+      },
+      "TeamCreate": {
+        "description": "Équipe à fonder : la personne connectée en est titulaire et capitaine.",
+        "properties": {
+          "color": {
+            "description": "Couleur `0xRRGGBB` en entier.",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "32 caractères au plus, unique dans le cycle.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "TeamEdit": {
+        "description": "Nom et couleur d'une équipe.",
+        "properties": {
+          "color": {
+            "description": "`null` : pas de couleur.",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "TeamInGame": {
+        "description": "Équipe dont au moins un membre est en jeu.",
+        "properties": {
+          "cycleId": {
+            "type": "string"
+          },
+          "players": {
+            "description": "Membres de l'équipe en jeu, titulaires d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/MemberRef"
+            },
+            "type": "array"
+          },
+          "team": {
+            "$ref": "#/components/schemas/TeamTag"
+          },
+          "trioInGame": {
+            "description": "Les 3 titulaires sont en jeu.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "team",
+          "cycleId",
+          "players",
+          "trioInGame"
+        ],
+        "type": "object"
+      },
+      "TeamJoin": {
+        "description": "Inscription dans une équipe.",
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/TeamRole"
+          },
+          "userId": {
+            "description": "Membre à inscrire (capitaine de l'équipe ou `equipe.gerer`) ; absent : soi-même.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "type": "object"
+      },
+      "TeamMemberView": {
+        "description": "Membre d'une équipe ou de la réserve.",
+        "properties": {
+          "inGame": {
+            "description": "En jeu en ce moment ; `null` : compte Steam non lié, ou masqué à la personne connectée.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "member": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "slot": {
+            "description": "Créneau horaire habituel.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "member",
+          "slot",
+          "inGame"
+        ],
+        "type": "object"
+      },
+      "TeamRenew": {
+        "description": "Cycle où reconduire l'équipe.",
+        "properties": {
+          "cycleId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cycleId"
+        ],
+        "type": "object"
+      },
+      "TeamRole": {
+        "description": "Place d'un membre dans une équipe.",
+        "enum": [
+          "titulaire",
+          "remplacant"
+        ],
+        "type": "string"
+      },
+      "TeamTag": {
+        "description": "Équipe, en bref.",
+        "properties": {
+          "color": {
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "color"
+        ],
+        "type": "object"
+      },
+      "TeamView": {
+        "description": "Équipe d'un cycle.",
+        "properties": {
+          "canManage": {
+            "description": "La personne connectée peut gérer l'équipe (capitaine, ou `equipe.gerer`).",
+            "type": "boolean"
+          },
+          "captain": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "color": {
+            "description": "Couleur (`0xRRGGBB` en entier).",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cycleId": {
+            "type": "string"
+          },
+          "full": {
+            "description": "Les 3 places de titulaire sont prises.",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "remplacants": {
+            "items": {
+              "$ref": "#/components/schemas/TeamMemberView"
+            },
+            "type": "array"
+          },
+          "titulaires": {
+            "description": "Le trio : 3 places au plus, par ancienneté.",
+            "items": {
+              "$ref": "#/components/schemas/TeamMemberView"
+            },
+            "type": "array"
+          },
+          "trioInGame": {
+            "description": "Trio complet et ses 3 titulaires en jeu (selon ce que la personne connectée voit).",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "cycleId",
+          "name",
+          "color",
+          "captain",
+          "titulaires",
+          "remplacants",
+          "full",
+          "trioInGame",
+          "canManage"
         ],
         "type": "object"
       },
@@ -1064,6 +2078,43 @@
           "name"
         ],
         "type": "object"
+      },
+      "Vote": {
+        "description": "Vote du prochain serveur de jeu, la proposition la plus votée d'abord.",
+        "properties": {
+          "proposals": {
+            "items": {
+              "$ref": "#/components/schemas/Proposal"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "proposals"
+        ],
+        "type": "object"
+      },
+      "WipeSourceKey": {
+        "description": "D'où vient l'heure du wipe.",
+        "enum": [
+          "calcul",
+          "estimation",
+          "manuel"
+        ],
+        "type": "string"
+      },
+      "WipeUpdate": {
+        "description": "Wipe corrigé à la main.",
+        "properties": {
+          "wipeAt": {
+            "description": "Nouveau wipe (ISO 8601), après l'ouverture.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wipeAt"
+        ],
+        "type": "object"
       }
     }
   },
@@ -1077,6 +2128,58 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/guilds/{guild}/accueil": {
+      "get": {
+        "operationId": "getHome",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeResponse"
+                }
+              }
+            },
+            "description": "Accueil"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Accueil en direct : qui est en jeu, cycles en cours, équipes en jeu (`steam.voir`).",
+        "tags": [
+          "accueil"
+        ]
+      }
+    },
     "/api/guilds/{guild}/config": {
       "get": {
         "operationId": "getConfigStatus",
@@ -1125,6 +2228,1215 @@
         },
         "tags": [
           "reglages"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/cycles": {
+      "get": {
+        "operationId": "getCycles",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page de l'archive (1 = première).",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CyclesResponse"
+                }
+              }
+            },
+            "description": "Cycles"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Cycles en cours, archive paginée, objectifs du jour et vote (membres du clan).",
+        "tags": [
+          "cycles"
+        ]
+      },
+      "post": {
+        "operationId": "openCycle",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CycleOpen"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CycleSummary"
+                }
+              }
+            },
+            "description": "Cycle ouvert"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cycle déjà en cours sur ce serveur de jeu"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Saisie refusée (identifiant, heures)"
+          }
+        },
+        "summary": "Déclare le serveur de jeu d'un nouveau cycle (`cycle.gerer`, journal).",
+        "tags": [
+          "cycles"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/cycles/{cycle}": {
+      "get": {
+        "operationId": "getCycle",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du cycle",
+            "in": "path",
+            "name": "cycle",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CycleDetail"
+                }
+              }
+            },
+            "description": "Cycle"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cycle introuvable"
+          }
+        },
+        "summary": "Détail d'un cycle : jour, objectifs, équipes, temps de jeu par membre (membres du clan).",
+        "tags": [
+          "cycles"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/cycles/{cycle}/cloture": {
+      "post": {
+        "operationId": "closeCycle",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du cycle",
+            "in": "path",
+            "name": "cycle",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CycleSummary"
+                }
+              }
+            },
+            "description": "Cycle clos"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cycle introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Déjà clos"
+          }
+        },
+        "summary": "Clôt un cycle en cours (`cycle.gerer`, journal) : il passe à l'archive.",
+        "tags": [
+          "cycles"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/cycles/{cycle}/completion": {
+      "post": {
+        "operationId": "autofillTeams",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du cycle",
+            "in": "path",
+            "name": "cycle",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Board"
+                }
+              }
+            },
+            "description": "Tableau à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cycle introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cycle clos"
+          }
+        },
+        "summary": "Places la réserve sur les places de titulaire libres (`equipe.gerer`, journal).",
+        "tags": [
+          "equipes"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/cycles/{cycle}/equipes": {
+      "get": {
+        "operationId": "getTeamBoard",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du cycle",
+            "in": "path",
+            "name": "cycle",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Board"
+                }
+              }
+            },
+            "description": "Tableau"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cycle introuvable"
+          }
+        },
+        "summary": "Tableau des équipes d'un cycle, avec la réserve et les créneaux (membres du clan).",
+        "tags": [
+          "equipes"
+        ]
+      },
+      "post": {
+        "operationId": "createTeam",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du cycle",
+            "in": "path",
+            "name": "cycle",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Board"
+                }
+              }
+            },
+            "description": "Tableau à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas de cycle en cours avec cet identifiant"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nom pris, ou déjà titulaire ailleurs"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nom ou couleur invalide, compte Steam non lié"
+          }
+        },
+        "summary": "Fonde une équipe dans un cycle en cours (`equipe.rejoindre`, compte Steam lié).",
+        "tags": [
+          "equipes"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/cycles/{cycle}/reserve": {
+      "post": {
+        "operationId": "joinReserve",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du cycle",
+            "in": "path",
+            "name": "cycle",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReserveJoin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Board"
+                }
+              }
+            },
+            "description": "Tableau à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cycle introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Déjà titulaire, ou cycle clos"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Compte Steam non lié, ou membre hors du clan"
+          }
+        },
+        "summary": "S'inscrit à la réserve d'un cycle en cours (`equipe.rejoindre`, compte Steam\nlié) ; un autre membre : `equipe.gerer`.",
+        "tags": [
+          "equipes"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/cycles/{cycle}/reserve/{user}": {
+      "delete": {
+        "operationId": "leaveReserve",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du cycle",
+            "in": "path",
+            "name": "cycle",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant Discord du membre",
+            "in": "path",
+            "name": "user",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Board"
+                }
+              }
+            },
+            "description": "Tableau à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas dans la réserve"
+          }
+        },
+        "summary": "Quitte la réserve d'un cycle ; un autre membre : `equipe.gerer`.",
+        "tags": [
+          "equipes"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/cycles/{cycle}/wipe": {
+      "put": {
+        "operationId": "setCycleWipe",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du cycle",
+            "in": "path",
+            "name": "cycle",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WipeUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CycleSummary"
+                }
+              }
+            },
+            "description": "Cycle à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cycle introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cycle clos"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Wipe illisible ou avant l'ouverture"
+          }
+        },
+        "summary": "Corrige le wipe d'un cycle en cours (`cycle.gerer`, journal).",
+        "tags": [
+          "cycles"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/equipes/{team}": {
+      "delete": {
+        "operationId": "deleteTeam",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de l'équipe",
+            "in": "path",
+            "name": "team",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Board"
+                }
+              }
+            },
+            "description": "Tableau à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Équipe introuvable"
+          }
+        },
+        "summary": "Supprime une équipe et ses inscriptions (`equipe.gerer`, journal).",
+        "tags": [
+          "equipes"
+        ]
+      },
+      "patch": {
+        "operationId": "editTeam",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de l'équipe",
+            "in": "path",
+            "name": "team",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Board"
+                }
+              }
+            },
+            "description": "Tableau à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Équipe introuvable ou cycle clos"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nom pris"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nom ou couleur invalide"
+          }
+        },
+        "summary": "Renomme une équipe et change sa couleur (capitaine, ou `equipe.gerer`, journal).",
+        "tags": [
+          "equipes"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/equipes/{team}/capitaine": {
+      "put": {
+        "operationId": "setTeamCaptain",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de l'équipe",
+            "in": "path",
+            "name": "team",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptainUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Board"
+                }
+              }
+            },
+            "description": "Tableau à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Équipe introuvable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas membre de l'équipe, ou cycle clos"
+          }
+        },
+        "summary": "Nomme capitaine un membre de l'équipe (capitaine, ou `equipe.gerer`, journal).",
+        "tags": [
+          "equipes"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/equipes/{team}/membres": {
+      "post": {
+        "operationId": "joinTeam",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de l'équipe",
+            "in": "path",
+            "name": "team",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamJoin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Board"
+                }
+              }
+            },
+            "description": "Tableau à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Équipe introuvable ou cycle clos"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Trio complet, ou déjà titulaire ailleurs"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Compte Steam non lié, ou membre hors du clan"
+          }
+        },
+        "summary": "Rejoint une équipe comme titulaire ou remplaçant, ou y change de place\n(`equipe.rejoindre`). Inscrire un autre membre : capitaine de l'équipe, ou\n`equipe.gerer` (journal). Compte Steam lié obligatoire.",
+        "tags": [
+          "equipes"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/equipes/{team}/membres/{user}": {
+      "delete": {
+        "operationId": "leaveTeam",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de l'équipe",
+            "in": "path",
+            "name": "team",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant Discord du membre",
+            "in": "path",
+            "name": "user",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Board"
+                }
+              }
+            },
+            "description": "Tableau à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas dans cette équipe, ou cycle clos"
+          }
+        },
+        "summary": "Quitte une équipe, ou en retire un membre (capitaine de l'équipe, ou\n`equipe.gerer`, journal). Le capitaine qui part laisse sa place au plus\nancien titulaire ; le dernier membre parti, l'équipe est supprimée.",
+        "tags": [
+          "equipes"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/equipes/{team}/reconduction": {
+      "post": {
+        "operationId": "renewTeam",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de l'équipe à reconduire",
+            "in": "path",
+            "name": "team",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamRenew"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Board"
+                }
+              }
+            },
+            "description": "Tableau du cycle visé"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Équipe ou cycle introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Déjà reconduite (nom pris)"
+          }
+        },
+        "summary": "Reconduit une équipe dans un autre cycle en cours : même nom, couleur,\ncapitaine et membres (capitaine, ou `equipe.gerer` ; journal).",
+        "tags": [
+          "equipes"
         ]
       }
     },
@@ -1321,6 +3633,478 @@
         ]
       }
     },
+    "/api/guilds/{guild}/membres": {
+      "get": {
+        "operationId": "getMembers",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembersResponse"
+                }
+              }
+            },
+            "description": "Membres, par nom"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Membres du clan avec leur compte Steam, leur état et leur temps de jeu (`steam.voir`).",
+        "tags": [
+          "membres"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/membres/{user}": {
+      "get": {
+        "operationId": "getMemberSheet",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant Discord du membre",
+            "in": "path",
+            "name": "user",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberSheet"
+                }
+              }
+            },
+            "description": "Fiche"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Membre invalide"
+          }
+        },
+        "summary": "Fiche d'un membre : la sienne pour tous, celle des autres avec `membre.fiche`.",
+        "tags": [
+          "membres"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/membres/{user}/creneau": {
+      "put": {
+        "operationId": "setMemberSlot",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant Discord du membre",
+            "in": "path",
+            "name": "user",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SlotUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberSheet"
+                }
+              }
+            },
+            "description": "Fiche à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Créneau trop long, ou membre hors du clan"
+          }
+        },
+        "summary": "Fixe son créneau horaire habituel (celui d'un autre : `equipe.gerer`).",
+        "tags": [
+          "membres"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/membres/{user}/steam": {
+      "delete": {
+        "operationId": "unlinkSteam",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant Discord du membre",
+            "in": "path",
+            "name": "user",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Compte délié"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Aucun compte lié"
+          }
+        },
+        "summary": "Délie un compte Steam : le sien, ou celui d'un autre avec `steam.lier_autrui`\n(journal). Le temps de jeu enregistré est effacé.",
+        "tags": [
+          "membres"
+        ]
+      },
+      "patch": {
+        "operationId": "setSteamHidden",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant Discord du membre (soi-même)",
+            "in": "path",
+            "name": "user",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SteamVisibility"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberSheet"
+                }
+              }
+            },
+            "description": "Fiche à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas son propre compte"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Aucun compte lié"
+          }
+        },
+        "summary": "Masque ou montre son propre compte Steam aux autres membres (le staff le voit toujours).",
+        "tags": [
+          "membres"
+        ]
+      },
+      "put": {
+        "operationId": "linkSteamFor",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant Discord du membre",
+            "in": "path",
+            "name": "user",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SteamLinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberSheet"
+                }
+              }
+            },
+            "description": "Fiche à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Compte déjà lié à un autre membre"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Profil illisible, ou membre hors du clan"
+          }
+        },
+        "summary": "Lie un compte Steam pour un membre, en secours (`steam.lier_autrui`, journal) :\nla liaison n'est pas prouvée. La voie normale est la connexion Steam du membre.",
+        "tags": [
+          "membres"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/objectifs/{day}": {
+      "put": {
+        "operationId": "setCycleGoal",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Jour du cycle, 1 à 7",
+            "in": "path",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Goal"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Objectifs à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Jour hors du cycle ou texte trop long"
+          }
+        },
+        "summary": "Fixe l'objectif d'un jour du cycle, 1 à 7 (`cycle.objectifs`).",
+        "tags": [
+          "cycles"
+        ]
+      }
+    },
     "/api/guilds/{guild}/permissions": {
       "get": {
         "operationId": "getPermissions",
@@ -1450,6 +4234,129 @@
         "summary": "Change le rôle membre et des niveaux, comme `/config permission` (« Gérer le serveur »).",
         "tags": [
           "reglages"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/propositions": {
+      "post": {
+        "operationId": "proposeServer",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Vote"
+                }
+              }
+            },
+            "description": "Vote à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Identifiant illisible, ou hors du clan"
+          }
+        },
+        "summary": "Propose un serveur de jeu pour le prochain cycle (`cycle.voter`).",
+        "tags": [
+          "cycles"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/propositions/{proposal}/vote": {
+      "put": {
+        "operationId": "voteServer",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la proposition",
+            "in": "path",
+            "name": "proposal",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Vote"
+                }
+              }
+            },
+            "description": "Vote à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Proposition introuvable"
+          }
+        },
+        "summary": "Donne sa voix à une proposition (`cycle.voter`) ; elle quitte la précédente.",
+        "tags": [
+          "cycles"
         ]
       }
     },
@@ -1693,6 +4600,22 @@
     {
       "description": "Tickets (module ticket)",
       "name": "tickets"
+    },
+    {
+      "description": "Accueil en direct : qui est en jeu, cycles, équipes en jeu",
+      "name": "accueil"
+    },
+    {
+      "description": "Cycles, objectifs du jour et vote du prochain serveur de jeu",
+      "name": "cycles"
+    },
+    {
+      "description": "Équipes, réserve et créneaux",
+      "name": "equipes"
+    },
+    {
+      "description": "Membres, comptes Steam et temps de jeu",
+      "name": "membres"
     }
   ]
 }
