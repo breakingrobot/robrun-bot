@@ -6,7 +6,7 @@ use super::{
     config, cron,
     input::{self, Choice, InputError, Schedule},
     limiter::{self, Lookup},
-    panel::{self, CREDIT, GOAL_MAX, server_label},
+    panel::{self, CREDIT, GOAL_MAX, server_label, source_label},
     service::{self, Cycle, Opened, WipeSource},
 };
 use crate::{
@@ -135,14 +135,6 @@ async fn respond(ix: &Ix, text: impl Into<String>) -> Result<()> {
     if ix.answered() { ix.edit(Reply::text(text)).await } else { ix.reply(Reply::ephemeral(text)).await }
 }
 
-fn source_note(source: WipeSource) -> &'static str {
-    match source {
-        WipeSource::Computed => "ouverture + 7 jours",
-        WipeSource::Estimate => "estimation de ROB RUN Status",
-        WipeSource::Manual => "saisi à la main",
-    }
-}
-
 /// Ouverture et wipe d'après ROB RUN Status, ou le message à montrer.
 async fn estimate_for(server_id: &str, now: DbTime) -> std::result::Result<Schedule, String> {
     const TYPE_IT: &str = "saisis l'ouverture ou le wipe (`JJ/MM/AAAA HH:MM`, heure de Paris).";
@@ -230,7 +222,7 @@ pub async fn declare(ix: &Ix, form: Declaration) -> Result<()> {
         Entry::new(
             Action::CycleOpen,
             None,
-            format!("**{label}** · wipe <t:{wipe}:f> ({})", source_note(schedule.source)),
+            format!("**{label}** · wipe <t:{wipe}:f> ({})", source_label(schedule.source)),
         ),
     )
     .await;
@@ -238,7 +230,7 @@ pub async fn declare(ix: &Ix, form: Declaration) -> Result<()> {
     let mut message = format!(
         "🎯 Serveur du clan déclaré : **{label}**.\nOuverture <t:{}:f> · wipe <t:{wipe}:f> (<t:{wipe}:R>), {}.",
         cycle.opened_at.unix(),
-        source_note(schedule.source)
+        source_label(schedule.source)
     );
     if schedule.source == WipeSource::Estimate {
         message.push_str(&format!("\n-# {CREDIT}"));
@@ -293,12 +285,12 @@ pub async fn correct_wipe(ix: &Ix, raw: &str, date: Option<&str>) -> Result<()> 
         Entry::new(
             Action::CycleUpdate,
             None,
-            format!("**{label}** · wipe <t:{}:f> → <t:{unix}:f> ({})", cycle.wipe_at.unix(), source_note(source)),
+            format!("**{label}** · wipe <t:{}:f> → <t:{unix}:f> ({})", cycle.wipe_at.unix(), source_label(source)),
         ),
     )
     .await;
     panel::refresh(&ix.ctx, &guild).await;
-    let mut message = format!("⏳ Wipe de **{label}** : <t:{unix}:f> (<t:{unix}:R>), {}.", source_note(source));
+    let mut message = format!("⏳ Wipe de **{label}** : <t:{unix}:f> (<t:{unix}:R>), {}.", source_label(source));
     if source == WipeSource::Estimate {
         message.push_str(&format!("\n-# {CREDIT}"));
     }

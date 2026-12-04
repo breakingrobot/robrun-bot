@@ -1,11 +1,11 @@
 //! Messages d'annonce du cycle : rappels avant le wipe et bilan publié au wipe.
 
-use super::panel::server_label;
+use super::panel::{full_trio, server_label};
 use super::service::Cycle;
 use super::{JAIL_YEAR_COST, JAIL_YEARS_MAX, Reminder, jail_years};
 use crate::{
     discord::components::{container, text_displays},
-    modules::equipes::service::{Role, TITULAIRES_MAX, Team},
+    modules::equipes::service::{Role, Team},
     util::{
         format::{ListBlock, format_price, pack_blocks, truncate},
         time::DbTime,
@@ -70,7 +70,7 @@ pub struct Summary {
 fn team_line(team: &Team) -> String {
     let titulaires: Vec<String> =
         team.members.iter().filter(|m| m.role == Role::Titulaire).map(|m| format!("<@{}>", m.user_id)).collect();
-    let full = if titulaires.len() as i64 >= TITULAIRES_MAX { " ✅" } else { "" };
+    let full = if full_trio(team) { " ✅" } else { "" };
     let names = if titulaires.is_empty() { "aucun titulaire".to_owned() } else { titulaires.join(", ") };
     format!("- **{}**{full} : {names}", truncate(&team.name, 40))
 }

@@ -5,6 +5,7 @@
 
 use super::service::{self, Cycle, Tally, WipeSource};
 use super::{CYCLE_DAYS, day_of};
+use crate::modules::equipes::service as equipes;
 use crate::{
     context::Ctx,
     discord::{
@@ -67,25 +68,25 @@ pub fn server_label(server_id: &str, server_name: Option<&str>) -> String {
     }
 }
 
+/// L'équipe a ses 3 titulaires.
+pub fn full_trio(team: &equipes::Team) -> bool {
+    let titulaires = team.members.iter().filter(|m| m.role == equipes::Role::Titulaire).count();
+    titulaires as i64 >= equipes::TITULAIRES_MAX
+}
+
 /// Lit en base ce que montre le panneau.
 pub async fn load(db: &SqlitePool, guild: &str) -> Result<PanelData> {
     let mut cycles = Vec::new();
     for cycle in service::active(db, guild).await? {
-        let teams = crate::modules::equipes::service::board(db, guild, &cycle.id).await?;
-        let full_teams = teams
-            .iter()
-            .filter(|team| {
-                let titulaires =
-                    team.members.iter().filter(|m| m.role == crate::modules::equipes::service::Role::Titulaire).count();
-                titulaires as i64 >= crate::modules::equipes::service::TITULAIRES_MAX
-            })
-            .count();
+        let teams = equipes::board(db, guild, &cycle.id).await?;
+        let full_teams = teams.iter().filter(|team| full_trio(team)).count();
         cycles.push(CycleCard { cycle, teams: teams.len(), full_teams });
     }
     Ok(PanelData { cycles, goals: service::goals(db, guild).await?, tally: service::tally(db, guild).await? })
 }
 
-fn source_label(source: WipeSource) -> &'static str {
+/// D'où vient le wipe, en clair.
+pub fn source_label(source: WipeSource) -> &'static str {
     match source {
         WipeSource::Computed => "ouverture + 7 jours",
         WipeSource::Estimate => "estimation ROB RUN Status",
