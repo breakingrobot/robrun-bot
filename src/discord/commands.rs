@@ -17,6 +17,7 @@ use twilight_model::application::{
 pub fn definitions(with_tickets: bool) -> Vec<Command> {
     let mut commands = vec![super::admin::config_definition()];
     commands.extend(super::context_menus::definitions(with_tickets));
+    commands.push(crate::modules::equipes::commands::definition());
     commands
 }
 
@@ -78,6 +79,7 @@ async fn route(ix: &Ix) -> Result<()> {
             let options = Options::parse(command);
             match command.name.as_str() {
                 "config" => super::admin::handle_config(ix, &options).await,
+                "equipe" => crate::modules::equipes::commands::handle(ix, &options).await,
                 _ => Ok(()),
             }
         }
@@ -87,6 +89,7 @@ async fn route(ix: &Ix) -> Result<()> {
                 "config" if options.sub() == "permission" => {
                     crate::modules::permissions::commands::autocomplete(ix, &options).await
                 }
+                "equipe" => crate::modules::equipes::commands::autocomplete(ix, &options).await,
                 _ => ix.autocomplete(Vec::new()).await,
             }
         }
@@ -96,6 +99,9 @@ async fn route(ix: &Ix) -> Result<()> {
             };
             match custom_id.namespace {
                 crate::modmail::buttons::NAMESPACE => crate::modmail::buttons::button(ix, &custom_id).await,
+                crate::modules::equipes::interactions::NAMESPACE => {
+                    crate::modules::equipes::interactions::component(ix, &custom_id, component).await
+                }
                 _ => Ok(()),
             }
         }
@@ -104,6 +110,9 @@ async fn route(ix: &Ix) -> Result<()> {
                 return Ok(());
             };
             match (custom_id.namespace, custom_id.action) {
+                (crate::modules::equipes::interactions::NAMESPACE, _) => {
+                    crate::modules::equipes::interactions::modal(ix, &custom_id, modal).await
+                }
                 (crate::modmail::buttons::NAMESPACE, "reply-modal") => {
                     crate::modmail::buttons::modal(ix, &custom_id, modal).await
                 }
