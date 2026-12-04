@@ -253,6 +253,35 @@ pub async fn unlink(db: &SqlitePool, guild: &str, user: &str) -> Result<bool> {
     Ok(removed > 0)
 }
 
+/// Mémorise le nom et l'avatar Steam d'un membre lié (lus à chaque passage).
+pub async fn remember_identity(
+    db: &SqlitePool,
+    guild: &str,
+    user: &str,
+    persona_name: &str,
+    avatar_url: Option<&str>,
+) -> Result<()> {
+    sqlx::query(r#"UPDATE "SteamLink" SET "personaName" = ?, "avatarUrl" = ? WHERE "guildId" = ? AND "userId" = ?"#)
+        .bind(persona_name)
+        .bind(avatar_url)
+        .bind(guild)
+        .bind(user)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+/// Masque ou montre le lien Steam aux autres membres. `false` si le membre n'est pas lié.
+pub async fn set_hidden(db: &SqlitePool, guild: &str, user: &str, hidden: bool) -> Result<bool> {
+    let updated = sqlx::query(r#"UPDATE "SteamLink" SET "hidden" = ? WHERE "guildId" = ? AND "userId" = ?"#)
+        .bind(hidden)
+        .bind(guild)
+        .bind(user)
+        .execute(db)
+        .await?;
+    Ok(updated.rows_affected() > 0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -401,6 +430,29 @@ mod tests {
         // Relié plus tard, il repart de zéro.
         link(&db, new("u1", STEAM_A)).await.unwrap();
         assert_eq!(roster(&db, "g1").await.unwrap()[0].state, State::Offline);
+
+        db.close().await;
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn a_link_remembers_the_steam_name_and_can_be_hidden() {
+        let (db, dir) = temp_db().await;
+        link(&db, new("u1", STEAM_A)).await.unwrap();
+
+        remember_identity(&db, "g1", "u1", "Robot", Some("https://avatars.example/robot.jpg")).await.unwrap();
+        assert!(set_hidden(&db, "g1", "u1", true).await.unwrap());
+        let found = link_of(&db, "g1", "u1").await.unwrap().unwrap();
+        assert_eq!(found.persona_name.as_deref(), Some("Robot"));
+        assert_eq!(found.avatar_url.as_deref(), Some("https://avatars.example/robot.jpg"));
+        assert!(found.hidden);
+
+        // Changer de compte : le nom de l'ancien compte ne reste pas, le choix de masquage si.
+        link(&db, new("u1", STEAM_B)).await.unwrap();
+        let found = link_of(&db, "g1", "u1").await.unwrap().unwrap();
+        assert_eq!((found.persona_name, found.hidden), (None, true));
+        // Rien à masquer pour un membre non lié.
+        assert!(!set_hidden(&db, "g1", "u9", true).await.unwrap());
 
         db.close().await;
         let _ = std::fs::remove_dir_all(dir);

@@ -35,7 +35,7 @@ cargo-deny) et porte les tâches du projet (`mise.toml`), identiques sous PowerS
 ```bash
 git clone <dépôt> && cd <dépôt>
 mise trust          # autorise le mise.toml du dépôt
-mise install        # Rust stable, Node 22, cargo-deny
+mise install        # Rust stable, Node 26, cargo-deny
 mise run setup      # npm ci de l'interface
 cp .env.example .env   # PowerShell : Copy-Item .env.example .env — puis renseigner DISCORD_TOKEN
 mise run dev        # bot (cargo run) + interface (Vite) en parallèle

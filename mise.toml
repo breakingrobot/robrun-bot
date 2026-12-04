@@ -1,6 +1,6 @@
 # Environnement de développement (Windows, macOS, Linux) : https://mise.jdx.dev
 #
-#   mise trust && mise install     # Rust stable (clippy, rustfmt), Node 22, cargo-deny
+#   mise trust && mise install     # Rust stable (clippy, rustfmt), Node 26, cargo-deny
 #   mise run setup                 # dépendances de l'interface
 #   mise run dev                   # bot + interface en parallèle
 #   mise run check                 # tout ce que vérifie la CI
@@ -15,7 +15,7 @@ min_version = "2025.1.0"
 [tools]
 # Même canal que la CI (dtolnay/rust-toolchain@stable). L'image Docker fixe sa propre version.
 rust = { version = "stable", components = "clippy,rustfmt" }
-node = "22"
+node = "26"
 cargo-deny = "latest"
 
 # --- Mise en route ------------------------------------------------------------

@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # --- 1. Interface web (React, dossier ui/) -----------------------------------
-FROM node:22-trixie-slim AS ui
+FROM node:26-trixie-slim AS ui
 WORKDIR /build/ui
 COPY ui/package.json ui/package-lock.json ./
 RUN npm ci --no-audit --no-fund
