@@ -17,6 +17,7 @@ use twilight_model::application::{
 pub fn definitions(with_tickets: bool) -> Vec<Command> {
     let mut commands = vec![super::admin::config_definition()];
     commands.push(crate::modules::cycle::commands::definition());
+    commands.push(crate::modules::steam::commands::definition());
     commands.extend(super::context_menus::definitions(with_tickets));
     commands
 }
@@ -80,6 +81,7 @@ async fn route(ix: &Ix) -> Result<()> {
             match command.name.as_str() {
                 "config" => super::admin::handle_config(ix, &options).await,
                 "cycle" => crate::modules::cycle::commands::handle(ix, &options).await,
+                "steam" => crate::modules::steam::commands::handle(ix, &options).await,
                 _ => Ok(()),
             }
         }
@@ -101,6 +103,9 @@ async fn route(ix: &Ix) -> Result<()> {
                 crate::modmail::buttons::NAMESPACE => crate::modmail::buttons::button(ix, &custom_id).await,
                 crate::modules::cycle::panel::NAMESPACE => {
                     crate::modules::cycle::interactions::component(ix, &custom_id, component).await
+                }
+                crate::modules::steam::interactions::NAMESPACE => {
+                    crate::modules::steam::interactions::button(ix, &custom_id).await
                 }
                 _ => Ok(()),
             }

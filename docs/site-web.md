@@ -334,3 +334,8 @@ openapi_spec_is_up_to_date`). Les écritures exigent `Content-Type: application/
 **Sans `DISCORD_CLIENT_SECRET`**, la connexion est désactivée : les logs restent lisibles par leur lien
 (identifiant non devinable, comme dans modmailbot) et l'accueil indique que la connexion n'est pas
 configurée. Déconseillé en production : n'importe qui ayant reçu un lien de log peut le lire.
+
+**Connexion Steam.** `GET /auth/steam?serveur=<id>` (connexion Discord requise) envoie chez Steam (OpenID 2.0) ;
+`GET /auth/steam/retour` fait confirmer l'assertion par Steam (`check_authentication`), puis lie le SteamID64 au
+membre connecté (compte prouvé). Un nonce voyage dans l'adresse de retour et dans un cookie signé lié au membre et
+au serveur. Issue renvoyée sur `/serveurs/<id>?steam=lie|refuse|pris|non-membre|erreur`.

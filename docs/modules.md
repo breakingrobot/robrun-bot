@@ -569,3 +569,25 @@ Les membres ayant `site.stats` (« Gérer le serveur » par défaut) retrouvent 
 [connexion Discord](site-web.md#2-connexion-discord)) : assiduité de chaque membre aux présences, absences
 en cours, transactions en cours, véhicules, et l'activité des
 tickets si le module est configuré.
+
+## Steam
+
+Liaison du compte Steam, panneau « Qui est en jeu » et temps de jeu. La relève interroge Steam chaque minute si
+`STEAM_API_KEY` est réglée (sans clé : liaison possible, mais ni présence ni temps de jeu).
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/steam lier` | Membres du groupe | Lien vers la connexion Steam du site (compte prouvé). Avec `profil:` (adresse, SteamID64, code ami ou nom personnalisé) et `membre:` : saisie par le staff (`steam.lier_autrui`), journalisée. |
+| `/steam delier [membre]` | Chacun le sien ; `steam.lier_autrui` pour les autres (journalisé) | Efface la liaison, la présence et le temps de jeu. |
+| `/steam profil [membre]` | `steam.voir` | Compte, état, temps de jeu sur 7 jours et sur le cycle en cours. Un compte masqué n'est montré qu'à son titulaire et à `steam.lier_autrui`. |
+| `/steam visible actif:` | Membres du groupe | Masque ou montre son compte aux autres membres (absent du panneau une fois masqué). |
+| `/steam alerte actif:` | Membres du groupe | Message privé quand un coéquipier (équipe d'un cycle en cours) lance ROB RUN ; une fois par coéquipier, pas de second message dans l'heure. |
+| `/config steam` | « Gérer le serveur » | Salons des panneaux « Qui est en jeu » et « Lier ton compte Steam », accueil en message privé. |
+
+| Action | Module | Ce qu'elle permet | Par défaut |
+|---|---|---|---|
+| `steam.voir` | Steam | Voir qui est en jeu, les comptes liés et le temps de jeu | Membres du groupe |
+| `steam.lier_autrui` | Steam | Lier ou délier le compte Steam d'un autre membre | Leads |
+
+Messages privés : marche à suivre (avec « Revérifier ») quand un profil lié passe en privé, une fois par passage ;
+accueil à l'arrivée du rôle membre sans compte lié, relancé à J+1 et J+3.

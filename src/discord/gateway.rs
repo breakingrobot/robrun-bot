@@ -120,7 +120,7 @@ async fn handle(ctx: Context, event: Event, previous_roles: Option<Vec<Id<RoleMa
         }
         Event::InteractionCreate(interaction) => commands::dispatch(ctx, interaction.0).await,
         Event::MemberUpdate(update) => {
-            let _ = previous_roles;
+            crate::modules::steam::welcome::on_member_update(&ctx, &update, previous_roles.as_deref()).await;
             if let Some(modmail) = &ctx.modmail {
                 modmail.on_event(&ctx, &Event::MemberUpdate(update)).await;
             }

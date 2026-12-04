@@ -58,11 +58,11 @@ fn key(ctx: &Ctx) -> hmac::Key {
     hmac::Key::new(hmac::HMAC_SHA256, derived.as_ref())
 }
 
-fn sign(ctx: &Ctx, payload: &[u8]) -> String {
+pub(crate) fn sign(ctx: &Ctx, payload: &[u8]) -> String {
     format!("{}.{}", B64.encode(payload), B64.encode(hmac::sign(&key(ctx), payload)))
 }
 
-fn verify(ctx: &Ctx, value: &str) -> Option<Vec<u8>> {
+pub(crate) fn verify(ctx: &Ctx, value: &str) -> Option<Vec<u8>> {
     let (payload, signature) = value.split_once('.')?;
     let payload = B64.decode(payload).ok()?;
     let signature = B64.decode(signature).ok()?;
@@ -75,7 +75,7 @@ fn verify_session(ctx: &Ctx, value: &str) -> Option<Viewer> {
     (viewer.exp > chrono::Utc::now().timestamp()).then_some(viewer)
 }
 
-fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+pub(crate) fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     headers
         .get_all(header::COOKIE)
         .iter()
@@ -86,7 +86,7 @@ fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
         .map(|(_, value)| value)
 }
 
-fn set_cookie(ctx: &Ctx, name: &str, value: &str, max_age: i64) -> HeaderValue {
+pub(crate) fn set_cookie(ctx: &Ctx, name: &str, value: &str, max_age: i64) -> HeaderValue {
     let secure = if public_url(ctx).is_some_and(|u| u.starts_with("https://")) { "; Secure" } else { "" };
     HeaderValue::from_str(&format!("{name}={value}; Path=/; Max-Age={max_age}; HttpOnly; SameSite=Lax{secure}"))
         .expect("cookie ASCII")

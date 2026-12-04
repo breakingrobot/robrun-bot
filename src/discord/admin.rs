@@ -27,6 +27,7 @@ pub fn config_definition() -> Command {
         .option(audit::config_subcommand())
         .option(crate::modules::status::config_subcommand())
         .option(crate::modules::cycle::commands::config_subcommand())
+        .option(crate::modules::steam::commands::config_subcommand())
         .build()
 }
 
@@ -40,6 +41,7 @@ pub async fn handle_config(ix: &Ix, options: &Options) -> Result<()> {
         "permission" => crate::modules::permissions::commands::config(ix, options, &guild).await,
         "etat" => crate::modules::status::command(ix).await,
         "cycle" => crate::modules::cycle::commands::config(ix, options).await,
+        "steam" => crate::modules::steam::commands::config(ix, options).await,
         _ => Ok(()),
     };
     // Sans option, la commande ne fait qu'afficher : rien à journaliser.
