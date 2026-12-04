@@ -233,7 +233,8 @@ pub async fn show_profile(ix: &Ix, guild_id: Id<GuildMarker>, target: Id<UserMar
         return ix.reply(Reply::ephemeral(format!("<@{user}> n'a pas lié son compte Steam."))).await;
     };
     // Lien masqué : visible du membre lui-même et du staff seulement.
-    if presence.link.hidden && !own && !permissions::can(ix, Perm::SteamLierAutrui).await? {
+    // Même droit que la fiche membre du site.
+    if presence.link.hidden && !own && !permissions::can(ix, Perm::MembreFiche).await? {
         return ix.reply(Reply::ephemeral(format!("<@{user}> a masqué son compte Steam aux autres membres."))).await;
     }
     let link = &presence.link;

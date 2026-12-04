@@ -80,7 +80,7 @@ async fn remind(db: &SqlitePool, now: DbTime, out: &impl Announcer, due: &servic
 }
 
 /// Clôt un cycle passé au wipe. Seul le passage qui le clôt publie le bilan,
-/// garde les objectifs et vide le vote.
+/// et garde les objectifs (le vote se vide avec le dernier cycle ouvert).
 async fn close(
     db: &SqlitePool,
     now: DbTime,
@@ -99,7 +99,6 @@ async fn close(
             tracing::warn!(%guild, cycle = %cycle.id, ?error, "bilan du cycle non publié");
         }
     }
-    service::clear_vote(db, guild).await?;
     tracing::info!(%guild, cycle = %cycle.id, server = %cycle.server_id, "cycle clos avec son bilan");
     Ok(true)
 }

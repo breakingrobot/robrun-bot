@@ -150,16 +150,32 @@ pub async fn open(db: &SqlitePool, new: NewCycle<'_>, now: DbTime) -> Result<Ope
 }
 
 /// Clôt un cycle en cours ; `false` s'il n'existe pas ici ou l'est déjà.
+/// Le vote du prochain serveur est commun au clan : il se vide quand le
+/// dernier cycle ouvert se clôt, d'où que vienne la clôture.
 pub async fn close(db: &SqlitePool, guild: &str, id: &str, now: DbTime) -> Result<bool> {
+    let mut tx = db.begin_with("BEGIN IMMEDIATE").await?;
     let closed =
         sqlx::query(r#"UPDATE "Cycle" SET "closedAt" = ? WHERE "guildId" = ? AND "id" = ? AND "closedAt" IS NULL"#)
             .bind(now)
             .bind(guild)
             .bind(id)
-            .execute(db)
+            .execute(&mut *tx)
             .await?
             .rows_affected();
-    Ok(closed > 0)
+    if closed == 0 {
+        return Ok(false);
+    }
+    let still_open: Option<(i64,)> =
+        sqlx::query_as(r#"SELECT 1 FROM "Cycle" WHERE "guildId" = ? AND "closedAt" IS NULL LIMIT 1"#)
+            .bind(guild)
+            .fetch_optional(&mut *tx)
+            .await?;
+    if still_open.is_none() {
+        sqlx::query(r#"DELETE FROM "CycleVote" WHERE "guildId" = ?"#).bind(guild).execute(&mut *tx).await?;
+        sqlx::query(r#"DELETE FROM "CycleProposal" WHERE "guildId" = ?"#).bind(guild).execute(&mut *tx).await?;
+    }
+    tx.commit().await?;
+    Ok(true)
 }
 
 /// Cycles clos, le plus récent d'abord.
@@ -376,13 +392,6 @@ pub async fn tally(db: &SqlitePool, guild: &str) -> Result<Vec<Tally>> {
 }
 
 /// Vide le vote : propositions et voix.
-pub async fn clear_vote(db: &SqlitePool, guild: &str) -> Result<()> {
-    let mut tx = db.begin().await?;
-    sqlx::query(r#"DELETE FROM "CycleVote" WHERE "guildId" = ?"#).bind(guild).execute(&mut *tx).await?;
-    sqlx::query(r#"DELETE FROM "CycleProposal" WHERE "guildId" = ?"#).bind(guild).execute(&mut *tx).await?;
-    tx.commit().await?;
-    Ok(())
-}
 
 #[cfg(test)]
 mod tests {
@@ -558,8 +567,24 @@ mod tests {
             ]
         );
 
-        // Le vote se vide une fois le serveur de jeu choisi.
-        clear_vote(&db, "g1").await.unwrap();
+        db.close().await;
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn the_vote_empties_when_the_last_open_cycle_closes() {
+        let (db, dir) = temp_db().await;
+        let first = opened(&db, "EU-0 1810").await;
+        let second = opened(&db, "EU-0 2000").await;
+        let peak = propose(&db, "g1", "EU-0 3000", None, "u1", at(3, 12)).await.unwrap();
+        assert!(vote(&db, "g1", "u1", &peak).await.unwrap());
+
+        // Un autre serveur de jeu reste suivi : le vote du clan continue.
+        assert!(close(&db, "g1", &first.id, at(8, 17)).await.unwrap());
+        assert_eq!(tally(&db, "g1").await.unwrap().len(), 1);
+
+        // Plus aucun cycle ouvert : le vote se vide.
+        assert!(close(&db, "g1", &second.id, at(8, 18)).await.unwrap());
         assert!(tally(&db, "g1").await.unwrap().is_empty());
 
         db.close().await;

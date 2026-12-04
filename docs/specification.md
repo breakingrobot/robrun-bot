@@ -75,7 +75,7 @@ Lead accepte d'un bouton, le bot pose le rôle Soldat et lance l'accueil Steam. 
 - Site : composition par glisser-déposer pour le staff.
 
 ### Vocaux
-Un seul mécanisme : vocal à la demande, vocal d'équipe, vocal d'op, vocal de défense. Supprimés quand ils se vident.
+Un seul mécanisme pour les vocaux temporaires : vocal à la demande, vocal d'op, vocal de défense. Supprimés quand ils se vident. Le vocal d'équipe, lui, dure tout le cycle (voir Équipes) : le trio retrouve toujours son salon.
 
 ## Lot 2
 

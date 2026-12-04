@@ -455,10 +455,11 @@ pub async fn close(
     let guild_id = session.require(&guild, Perm::CycleGerer)?;
     let cycle = find(&ctx, guild_id, &id).await?;
     let now = DbTime::now();
-    if !cycles::close(&ctx.db, &guild_id.to_string(), &cycle.id, now).await? {
+    // Comme /cycle clore sur Discord : bilan publié et objectifs archivés.
+    if !cycle::cron::close_now(&ctx, &guild_id.to_string(), &cycle, now, true).await? {
         return Err(ApiError::new(StatusCode::CONFLICT, "Ce cycle est déjà clos."));
     }
-    let details = format!("**{}** clos", cycle.server_id);
+    let details = format!("**{}** (avec bilan)", cycle.server_id);
     record(&ctx, &session, guild_id, Entry::new(Action::CycleClose, None, details)).await;
     panneaux::after_site_write(&ctx, guild_id.to_string(), Salons::Aucun);
     Ok(json(&summary(&find(&ctx, guild_id, &cycle.id).await?, now)))

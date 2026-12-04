@@ -285,6 +285,24 @@ async fn the_home_page_shows_who_is_playing() {
     assert_eq!(app.get(42, &other_uri("/accueil")).await.0, StatusCode::FORBIDDEN);
 }
 
+#[tokio::test]
+async fn a_substitute_completes_the_trio_in_game() {
+    let app = App::new().await;
+    for user in [42, 43, 44] {
+        app.link(user).await;
+    }
+    let cycle = app.cycle("EU-0 1810").await;
+    let team = app.team(&cycle, "Alpha", 42, &[43]).await;
+    equipes::join(app.db(), &GUILD.to_string(), &team, "44", Role::Remplacant, DbTime::now()).await.unwrap();
+    for user in [42, 43, 44] {
+        app.playing(user, 20).await;
+    }
+
+    // Deux titulaires et un remplaçant en jeu : le trio est là, comme sur le panneau Discord.
+    let (_, body) = app.get(42, &uri("/accueil")).await;
+    assert_eq!(body["teams"][0]["trioInGame"], true, "{body}");
+}
+
 // ---------------------------------------------------------------------------
 // Cycles
 

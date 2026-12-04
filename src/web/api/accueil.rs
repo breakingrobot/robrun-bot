@@ -133,9 +133,8 @@ pub async fn home(State(ctx): State<Context>, session: Session, Path(guild): Pat
             if players.is_empty() {
                 return None;
             }
-            let titulaires: Vec<_> = team.members.iter().filter(|m| m.role == Role::Titulaire).collect();
-            let trio_in_game = titulaires.len() as i64 >= equipes::TITULAIRES_MAX
-                && titulaires.iter().all(|m| lookup.in_game(&m.user_id) == Some(true));
+            // Même règle que le panneau Discord : trois membres de l'équipe, remplaçants compris.
+            let trio_in_game = players.len() >= crate::modules::steam::panel::TRIO;
             Some(TeamInGame {
                 team: TeamTag { id: team.id.clone(), name: team.name.clone(), color: team.color },
                 cycle_id: team.cycle_id.clone(),

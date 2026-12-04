@@ -54,7 +54,7 @@ pub fn team_views(cycles: &[(String, Vec<Team>)]) -> Vec<TeamView> {
 }
 
 /// Taille d'un groupe en jeu.
-const TRIO: usize = 3;
+pub const TRIO: usize = 3;
 
 /// Trois membres de l'équipe au moins sont en jeu.
 pub fn trio_complete(team: &TeamView, playing: &HashSet<&str>) -> bool {
