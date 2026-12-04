@@ -266,6 +266,10 @@ pub async fn show_profile(ix: &Ix, guild_id: Id<GuildMarker>, target: Id<UserMar
 }
 
 pub async fn set_visible(ix: &Ix, guild_id: Id<GuildMarker>, visible: bool) -> Result<()> {
+    let name = ix.username();
+    if !permissions::require_member(ix, ix.user_id(), &name).await? {
+        return Ok(());
+    }
     let guild = guild_id.to_string();
     if !service::set_hidden(&ix.ctx.db, &guild, &ix.user_id().to_string(), !visible).await? {
         return reply_link(ix, guild_id).await;

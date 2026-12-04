@@ -217,6 +217,9 @@ async fn link_from_steam(
     let (Some(viewer), Some(public)) = (viewer, auth::public_url(ctx)) else {
         return Ok("refuse");
     };
+    if !ctx.config.is_guild_allowed(guild_id) {
+        return Ok("refuse");
+    }
     let Some(stored) = auth::cookie(headers, STATE_COOKIE).and_then(|value| auth::verify(ctx, value)) else {
         return Ok("refuse");
     };

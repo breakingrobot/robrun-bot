@@ -83,6 +83,14 @@ async fn poll_guild(ctx: &Ctx, key: &str, guild: &str) -> Result<()> {
     if !ctx.config.is_guild_allowed(guild_id) {
         return Ok(());
     }
+    // Steam en panne : le panneau est tout de même rafraîchi (équipes, membres déliés).
+    let observed = observe_guild(ctx, key, guild, guild_id).await;
+    let refreshed = panel::refresh(ctx, guild, false).await;
+    observed.and(refreshed)
+}
+
+/// Relève Steam d'un serveur : présence, sessions, messages privés, direct.
+async fn observe_guild(ctx: &Ctx, key: &str, guild: &str, guild_id: Id<GuildMarker>) -> Result<()> {
     let roster = service::roster(&ctx.db, guild).await?;
     if !roster.is_empty() {
         let ids: Vec<String> = roster.iter().map(|p| p.link.steam_id.clone()).collect();
@@ -142,7 +150,7 @@ async fn poll_guild(ctx: &Ctx, key: &str, guild: &str) -> Result<()> {
             ctx.events.publish(guild, crate::events::Topic::Steam);
         }
     }
-    panel::refresh(ctx, guild, false).await
+    Ok(())
 }
 
 /// Prévient les abonnés dont un coéquipier vient de lancer le jeu.

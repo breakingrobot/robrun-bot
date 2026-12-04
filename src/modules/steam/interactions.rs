@@ -68,7 +68,14 @@ async fn recheck(ix: &Ix, guild_id: Id<GuildMarker>) -> Result<()> {
             return ix.edit(Reply::ephemeral("Steam ne répond pas : réessaie dans quelques minutes.")).await;
         }
     };
-    let state = summaries.iter().find(|s| s.steam_id == link.steam_id).map_or(State::Private, api::Summary::state);
+    // Compte absent de la réponse (supprimé ?) : rien n'est enregistré, comme à la relève.
+    let Some(state) = summaries.iter().find(|s| s.steam_id == link.steam_id).map(api::Summary::state) else {
+        return ix
+            .edit(Reply::ephemeral(
+                "Steam ne connaît plus ce compte : délie-le avec `/steam delier` puis lie le bon compte.",
+            ))
+            .await;
+    };
     let change = service::observe(&ctx.db, &guild, &user, &state, DbTime::now()).await?;
     if decide::private_notice(&state, true) == decide::PrivateNotice::Clear {
         store::set_private_notified(&ctx.db, &guild, &user, None).await?;
