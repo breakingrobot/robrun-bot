@@ -134,6 +134,7 @@ async fn run(errors: Arc<health::ErrorLog>) -> Result<()> {
     if let Some(modmail) = &ctx.modmail {
         modmail.start(Arc::clone(&ctx));
     }
+    modules::steam::spawn(Arc::clone(&ctx));
 
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
     let tasks: Vec<_> = shards

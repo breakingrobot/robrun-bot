@@ -9,7 +9,40 @@
 //! privé » et reçoit la marche à suivre.
 
 pub mod api;
+pub mod commands;
+pub mod decide;
+pub mod dm;
+pub mod interactions;
+pub mod link_panel;
+pub mod panel;
+pub mod poll;
 pub mod service;
+pub mod stats;
+pub mod store;
+pub mod welcome;
+
+pub use poll::spawn;
+
+use crate::context::Ctx;
+use twilight_model::id::{Id, marker::GuildMarker};
+
+/// Adresse de la connexion Steam du site pour ce serveur ; `None` si la
+/// connexion au site n'est pas configurée.
+pub fn link_url(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Option<String> {
+    if !crate::web::auth::enabled(ctx) {
+        return None;
+    }
+    crate::web::auth::public_url(ctx).map(|base| format!("{base}/auth/steam?serveur={guild_id}"))
+}
+
+/// Après un changement de liaison (lier, délier, masquer) : site en direct et
+/// panneau « Qui est en jeu ». Les erreurs sont tracées, jamais remontées.
+pub async fn changed(ctx: &Ctx, guild: &str) {
+    ctx.events.publish(guild, crate::events::Topic::Steam);
+    if let Err(error) = panel::refresh(ctx, guild, false).await {
+        tracing::warn!(?error, %guild, "panneau « Qui est en jeu » impossible à mettre à jour");
+    }
+}
 
 /// Identifiant Steam de ROB RUN.
 pub const APP_ID: &str = "4262460";

@@ -11,6 +11,7 @@ pub mod api;
 pub mod auth;
 pub mod markdown;
 pub mod spa;
+pub mod steam;
 
 use crate::{
     context::{Context, Ctx},
@@ -185,6 +186,8 @@ pub fn app(ctx: Context) -> Router {
         .route("/login", get(auth::login))
         .route("/auth/callback", get(auth::callback))
         .route("/logout", get(auth::logout))
+        .route("/auth/steam", get(steam::start))
+        .route("/auth/steam/retour", get(steam::callback))
         .route("/healthz", get(|| async { "ok" }))
         .nest("/api", api::router());
     if ctx.modmail.is_some() {
