@@ -4,6 +4,7 @@ pub mod equipes;
 pub mod permissions;
 pub mod status;
 pub mod steam;
+pub mod vocaux;
 
 /// Motif `LIKE` « contient », avec échappement des jokers saisis par l'utilisateur.
 #[allow(dead_code)]

@@ -26,6 +26,8 @@ pub fn config_definition() -> Command {
         .option(crate::modules::permissions::commands::config_subcommand())
         .option(audit::config_subcommand())
         .option(crate::modules::status::config_subcommand())
+        .option(crate::modules::equipes::commands::config_subcommand())
+        .option(crate::modules::vocaux::config_subcommand())
         .build()
 }
 
@@ -38,6 +40,8 @@ pub async fn handle_config(ix: &Ix, options: &Options) -> Result<()> {
         "journal" => audit::config(ix, options).await,
         "permission" => crate::modules::permissions::commands::config(ix, options, &guild).await,
         "etat" => crate::modules::status::command(ix).await,
+        "equipes" => crate::modules::equipes::commands::config(ix, options).await,
+        "vocal" => crate::modules::vocaux::config(ix, options).await,
         _ => Ok(()),
     };
     // Sans option, la commande ne fait qu'afficher : rien à journaliser.

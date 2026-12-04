@@ -569,3 +569,27 @@ Les membres ayant `site.stats` (« Gérer le serveur » par défaut) retrouvent 
 [connexion Discord](site-web.md#2-connexion-discord)) : assiduité de chaque membre aux présences, absences
 en cours, transactions en cours, véhicules, et l'activité des
 tickets si le module est configuré.
+
+## Équipes
+
+Panneau permanent réglé avec `/config equipes salon:#…`, mis à jour sur place : pour chaque cycle en cours, les
+équipes (nom, couleur, capitaine, titulaires, remplaçants, créneau habituel de chacun) et la réserve. Boutons
+**Rejoindre**, **Quitter**, **Créer**, **Mon équipe**, **Réserve**, **Mon créneau** et **Staff** ; les mêmes gestes
+existent en commandes `/equipe …`. S'inscrire (équipe ou réserve) demande un compte Steam lié.
+
+| Qui | Peut |
+|---|---|
+| Membre (`equipe.rejoindre`) | Créer une équipe, rejoindre (titulaire d'une seule équipe par serveur de jeu, remplaçant d'autant que voulu), quitter, entrer dans la réserve ou en sortir, donner son créneau |
+| Capitaine | Sur son équipe seulement : nom et couleur, nommer un autre capitaine, retirer un membre |
+| Staff (`equipe.gerer`, leads par défaut) | Tout cela sur toutes les équipes, plus compléter automatiquement depuis la réserve, supprimer, reconduire les équipes du cycle précédent |
+
+Réglages facultatifs : `/config equipes categorie_vocaux:…` crée un vocal privé de 3 places par équipe, ouvert à ses
+membres, et `salon_fils:#…` un fil privé. Leurs droits suivent les membres ; ils sont supprimés avec l'équipe, et au
+plus tard 5 minutes après la clôture de son cycle.
+
+## Vocaux à la demande
+
+`/config vocal entree:… categorie:…` : rejoindre le salon d'entrée crée un vocal dans la catégorie et y déplace le
+membre ; le vocal est supprimé dès qu'il se vide (et au redémarrage du bot s'il est resté vide). Il faut le droit
+`vocal.creer` (membres par défaut) et un compte Steam lié ; sinon le membre est sorti du salon d'entrée et reçoit
+l'explication en message privé.
