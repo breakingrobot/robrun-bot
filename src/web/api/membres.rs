@@ -11,10 +11,10 @@ use super::{
 };
 use crate::{
     context::{Context, Ctx},
-    events::Topic,
     modules::{
         audit::{Action, Entry},
         equipes::service::{self as equipes, Role},
+        panneaux::{self, Panneau},
         permissions::{Perm, service as permissions},
         steam::{self, ProfileRef, State as SteamState, service as links},
     },
@@ -393,7 +393,7 @@ pub async fn set_hidden(
     if !links::set_hidden(&ctx.db, &guild_id.to_string(), &me, body.hidden).await? {
         return Err(ApiError::not_found("Aucun compte Steam lié."));
     }
-    ctx.events.publish(guild_id, Topic::Steam);
+    panneaux::refresh_in_background(&ctx, guild_id.to_string(), Panneau::Steam);
     Ok(json(&sheet(&ctx, &session, guild_id, &me).await?))
 }
 
@@ -431,7 +431,7 @@ pub async fn unlink(
         let entry = Entry::new(Action::SteamUnlinkFor, Some(user.clone()), format!("Compte Steam de <@{user}> délié"));
         record(&ctx, &session, guild_id, entry).await;
     }
-    ctx.events.publish(guild_id, Topic::Steam);
+    panneaux::refresh_in_background(&ctx, guild_id.to_string(), Panneau::Steam);
     Ok(no_content())
 }
 
@@ -503,7 +503,7 @@ pub async fn link_for(
     }
     let details = format!("Compte Steam {} lié à <@{user}>", steam::profile_url(&steam_id));
     record(&ctx, &session, guild_id, Entry::new(Action::SteamLinkFor, Some(user.clone()), details)).await;
-    ctx.events.publish(guild_id, Topic::Steam);
+    panneaux::refresh_in_background(&ctx, guild_id.to_string(), Panneau::Steam);
     Ok(json(&sheet(&ctx, &session, guild_id, &user).await?))
 }
 
@@ -553,7 +553,7 @@ pub async fn set_slot(
         let details = format!("Créneau de <@{user}> : {}", body.slot.trim());
         record(&ctx, &session, guild_id, Entry::new(Action::TeamEdit, Some(user.clone()), details)).await;
     }
-    ctx.events.publish(guild_id, Topic::Equipes);
+    panneaux::refresh_in_background(&ctx, guild_id.to_string(), Panneau::Equipes);
     Ok(json(&sheet(&ctx, &session, guild_id, &user).await?))
 }
 

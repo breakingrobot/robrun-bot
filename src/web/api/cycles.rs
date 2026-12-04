@@ -13,7 +13,6 @@ use super::{
 };
 use crate::{
     context::{Context, Ctx},
-    events::Topic,
     modules::{
         audit::{Action, Entry},
         cycle::{
@@ -21,6 +20,7 @@ use crate::{
             service::{self as cycles, Cycle, NewCycle, Opened, WipeSource},
         },
         equipes::service as equipes,
+        panneaux::{self, Panneau, Salons},
         permissions::Perm,
     },
     util::time::{DbTime, format_date_label},
@@ -382,7 +382,7 @@ pub async fn open(
     };
     let details = format!("**{server}** — wipe le {}", format_date_label(cycle.wipe_at));
     record(&ctx, &session, guild_id, Entry::new(Action::CycleOpen, None, details)).await;
-    ctx.events.publish(guild_id, Topic::Cycles);
+    panneaux::after_site_write(&ctx, guild_id.to_string(), Salons::Aucun);
     Ok(created(&summary(&cycle, now)))
 }
 
@@ -429,7 +429,7 @@ pub async fn set_wipe(
     }
     let details = format!("**{}** — wipe corrigé : {}", cycle.server_id, format_date_label(wipe));
     record(&ctx, &session, guild_id, Entry::new(Action::CycleUpdate, None, details)).await;
-    ctx.events.publish(guild_id, Topic::Cycles);
+    panneaux::refresh_in_background(&ctx, guild_id.to_string(), Panneau::Cycle);
     Ok(json(&summary(&find(&ctx, guild_id, &cycle.id).await?, now)))
 }
 
@@ -460,8 +460,7 @@ pub async fn close(
     }
     let details = format!("**{}** clos", cycle.server_id);
     record(&ctx, &session, guild_id, Entry::new(Action::CycleClose, None, details)).await;
-    ctx.events.publish(guild_id, Topic::Cycles);
-    ctx.events.publish(guild_id, Topic::Equipes);
+    panneaux::after_site_write(&ctx, guild_id.to_string(), Salons::Aucun);
     Ok(json(&summary(&find(&ctx, guild_id, &cycle.id).await?, now)))
 }
 
@@ -509,7 +508,7 @@ pub async fn set_goal(
         return Err(ApiError::invalid("Jour hors du cycle : de 1 à 7."));
     }
     // Pas de journal : un objectif du jour n'est pas une donnée sensible (pas d'action prévue au journal).
-    ctx.events.publish(guild_id, Topic::Cycles);
+    panneaux::refresh_in_background(&ctx, guild_id.to_string(), Panneau::Cycle);
     Ok(json(&goals(&ctx, &gid).await?))
 }
 
@@ -543,7 +542,7 @@ pub async fn propose(
     let server = server_id(&body.server_id)?;
     let (gid, me) = (guild_id.to_string(), session.viewer.id.to_string());
     cycles::propose(&ctx.db, &gid, &server, server_name(body.server_name.as_deref()), &me, DbTime::now()).await?;
-    ctx.events.publish(guild_id, Topic::Cycles);
+    panneaux::refresh_in_background(&ctx, guild_id.to_string(), Panneau::Cycle);
     Ok(json(&vote(&ctx, &gid, &me).await?))
 }
 
@@ -571,7 +570,7 @@ pub async fn cast_vote(
     if !cycles::vote(&ctx.db, &gid, &me, proposal.trim()).await? {
         return Err(ApiError::not_found("Proposition introuvable."));
     }
-    ctx.events.publish(guild_id, Topic::Cycles);
+    panneaux::refresh_in_background(&ctx, guild_id.to_string(), Panneau::Cycle);
     Ok(json(&vote(&ctx, &gid, &me).await?))
 }
 

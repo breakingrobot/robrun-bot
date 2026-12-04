@@ -134,6 +134,10 @@ pub fn spawn(ctx: Context) {
                 Ok(report) => {
                     for guild in &report.guilds {
                         ctx.events.publish(guild, crate::events::Topic::Cycles);
+                        // Ouverture ou clôture : équipes et « Qui est en jeu » suivent ;
+                        // le panneau du cycle est resynchronisé juste après.
+                        crate::modules::equipes::panel::refresh(&ctx, guild).await;
+                        crate::modules::steam::changed(&ctx, guild).await;
                     }
                 }
                 Err(error) => tracing::error!(?error, "tâche du cycle"),

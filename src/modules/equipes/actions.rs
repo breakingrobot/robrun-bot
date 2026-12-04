@@ -117,7 +117,7 @@ async fn cycle_of(ix: &Ix, guild: &str, given: Option<&str>, several: &str) -> R
 /// Après un changement de membres : salons de l'équipe et panneau.
 async fn after_change(ix: &Ix, guild: &str, team_id: &str) {
     salons::sync(&ix.ctx, guild, team_id).await;
-    panel::refresh(&ix.ctx, guild).await;
+    crate::modules::panneaux::clan_changed(&ix.ctx, guild).await;
 }
 
 /// Après un départ : l'équipe dissoute perd ses salons, sinon ils suivent les membres.
@@ -125,7 +125,7 @@ async fn after_leave(ix: &Ix, guild: &str, team_id: &str, left: &Left) {
     match left {
         Left::Disbanded(team) => {
             salons::drop_channels(&ix.ctx, team).await;
-            panel::refresh(&ix.ctx, guild).await;
+            crate::modules::panneaux::clan_changed(&ix.ctx, guild).await;
         }
         _ => after_change(ix, guild, team_id).await,
     }
@@ -272,7 +272,7 @@ pub async fn reserve(ix: &Ix, cycle: Option<&str>) -> Result<()> {
         }
         say(ix, format!("Tu es dans la réserve de {} : le staff peut te placer dans une équipe.", cycle.label)).await?;
     }
-    panel::refresh(&ix.ctx, &guild).await;
+    crate::modules::panneaux::clan_changed(&ix.ctx, &guild).await;
     Ok(())
 }
 
@@ -293,7 +293,7 @@ pub async fn set_slot(ix: &Ix, slot: &str) -> Result<()> {
         format!("Créneau enregistré : {}.", slot.trim())
     };
     say(ix, message).await?;
-    panel::refresh(&ix.ctx, &guild).await;
+    crate::modules::panneaux::clan_changed(&ix.ctx, &guild).await;
     Ok(())
 }
 
@@ -370,7 +370,7 @@ pub async fn set_captain(ix: &Ix, team_id: &str, user: &str) -> Result<()> {
         audit::record(ix, Entry::new(Action::TeamEdit, Some(user.to_owned()), details)).await;
     }
     say(ix, format!("{} est le capitaine de **{}**.", mention(user), team.name)).await?;
-    panel::refresh(&ix.ctx, &guild).await;
+    crate::modules::panneaux::clan_changed(&ix.ctx, &guild).await;
     Ok(())
 }
 
@@ -425,7 +425,7 @@ pub async fn delete(ix: &Ix, team_id: &str) -> Result<()> {
     audit::record(ix, Entry::new(Action::TeamDelete, None, format!("**{}**", gone.name))).await;
     say(ix, format!("Équipe **{}** supprimée.", gone.name)).await?;
     salons::drop_channels(&ix.ctx, &gone).await;
-    panel::refresh(&ix.ctx, &guild).await;
+    crate::modules::panneaux::clan_changed(&ix.ctx, &guild).await;
     Ok(())
 }
 
@@ -491,7 +491,7 @@ pub async fn autofill(ix: &Ix) -> Result<()> {
     for team_id in teams {
         salons::sync(&ix.ctx, &guild, team_id).await;
     }
-    panel::refresh(&ix.ctx, &guild).await;
+    crate::modules::panneaux::clan_changed(&ix.ctx, &guild).await;
     Ok(())
 }
 
@@ -537,6 +537,6 @@ pub async fn renew(ix: &Ix, to_cycle: Option<&str>) -> Result<()> {
     for team in &renewed {
         salons::sync(&ix.ctx, &guild, &team.id).await;
     }
-    panel::refresh(&ix.ctx, &guild).await;
+    crate::modules::panneaux::clan_changed(&ix.ctx, &guild).await;
     Ok(())
 }

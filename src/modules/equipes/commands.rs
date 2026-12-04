@@ -216,7 +216,7 @@ pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
     );
     ix.reply(Reply::ephemeral(truncate(&text, 2000))).await?;
     if panel_channel.is_some() {
-        panel::refresh(&ix.ctx, &guild).await;
+        crate::modules::panneaux::clan_changed(&ix.ctx, &guild).await;
     }
     Ok(())
 }

@@ -14,10 +14,10 @@ use super::{
 };
 use crate::{
     context::{Context, Ctx},
-    events::Topic,
     modules::{
         audit::{Action, Entry},
         equipes::service::{self as equipes, Created, Edited, Joined, Left, NewTeam, Renewed, Role, Team},
+        panneaux::{self, Salons},
         permissions::Perm,
         steam::service::Presence,
     },
@@ -274,9 +274,16 @@ fn manage(session: &Session, guild_id: Id<GuildMarker>, team: &Team) -> ApiResul
     }
 }
 
-/// Après une écriture : le direct, puis le tableau à jour.
-async fn done(ctx: &Ctx, session: &Session, guild_id: Id<GuildMarker>, cycle_id: &str) -> ApiResult<Board> {
-    ctx.events.publish(guild_id, Topic::Equipes);
+/// Après une écriture : salons d'équipe, panneaux Discord et direct (en tâche
+/// de fond), puis le tableau à jour.
+async fn done(
+    ctx: &Context,
+    session: &Session,
+    guild_id: Id<GuildMarker>,
+    cycle_id: &str,
+    follow: Salons,
+) -> ApiResult<Board> {
+    panneaux::after_site_write(ctx, guild_id.to_string(), follow);
     board(ctx, session, guild_id, cycle_id).await
 }
 
@@ -331,7 +338,9 @@ pub async fn create(
     let new =
         NewTeam { guild: &gid, cycle_id: cycle.trim(), name: &body.name, color: color(body.color)?, captain: &me };
     match equipes::create(&ctx.db, new, DbTime::now()).await? {
-        Created::Team(team) => Ok(created(&done(&ctx, &session, guild_id, &team.cycle_id).await?)),
+        Created::Team(team) => {
+            Ok(created(&done(&ctx, &session, guild_id, &team.cycle_id, Salons::Suivre(vec![team.id.clone()])).await?))
+        }
         Created::BadName => Err(bad_name()),
         Created::NameTaken => Err(conflict("Une équipe de ce cycle porte déjà ce nom.")),
         Created::AlreadyTitulaire => {
@@ -402,7 +411,7 @@ pub async fn join(
         let details = format!("**{}** — <@{user}> inscrit {place}", team.name);
         record(&ctx, &session, guild_id, Entry::new(Action::TeamEdit, Some(user.clone()), details)).await;
     }
-    Ok(json(&done(&ctx, &session, guild_id, &team.cycle_id).await?))
+    Ok(json(&done(&ctx, &session, guild_id, &team.cycle_id, Salons::Suivre(vec![team.id.clone()])).await?))
 }
 
 /// Quitte une équipe, ou en retire un membre (capitaine de l'équipe, ou
@@ -431,15 +440,19 @@ pub async fn leave(
     let user = parse_user(&user)?.to_string();
     let authority = if user == session.viewer.id.to_string() { None } else { Some(manage(&session, guild_id, &team)?) };
     let gid = guild_id.to_string();
-    let left = equipes::leave(&ctx.db, &gid, &team.id, &user).await?;
-    if left == Left::NotMember {
-        return Err(ApiError::not_found("Ce membre n'est pas dans cette équipe, ou son cycle est clos."));
-    }
+    let follow = match equipes::leave(&ctx.db, &gid, &team.id, &user).await? {
+        Left::NotMember => {
+            return Err(ApiError::not_found("Ce membre n'est pas dans cette équipe, ou son cycle est clos."));
+        }
+        // Dernier membre parti : l'équipe a disparu avec ses salons.
+        Left::Disbanded(gone) => Salons::Retirer(gone),
+        Left::Left | Left::CaptainNow(_) => Salons::Suivre(vec![team.id.clone()]),
+    };
     if authority == Some(Authority::Staff) {
         let details = format!("**{}** — <@{user}> retiré", team.name);
         record(&ctx, &session, guild_id, Entry::new(Action::TeamEdit, Some(user.clone()), details)).await;
     }
-    Ok(json(&done(&ctx, &session, guild_id, &team.cycle_id).await?))
+    Ok(json(&done(&ctx, &session, guild_id, &team.cycle_id, follow).await?))
 }
 
 /// Nom et couleur d'une équipe.
@@ -487,7 +500,7 @@ pub async fn edit(
         let details = format!("**{}** renommée « {} »", team.name, body.name.trim());
         record(&ctx, &session, guild_id, Entry::new(Action::TeamEdit, None, details)).await;
     }
-    Ok(json(&done(&ctx, &session, guild_id, &team.cycle_id).await?))
+    Ok(json(&done(&ctx, &session, guild_id, &team.cycle_id, Salons::Suivre(vec![team.id.clone()])).await?))
 }
 
 /// Nouveau capitaine, membre de l'équipe.
@@ -529,7 +542,7 @@ pub async fn set_captain(
         let details = format!("**{}** — <@{user}> nommé capitaine", team.name);
         record(&ctx, &session, guild_id, Entry::new(Action::TeamEdit, Some(user.clone()), details)).await;
     }
-    Ok(json(&done(&ctx, &session, guild_id, &team.cycle_id).await?))
+    Ok(json(&done(&ctx, &session, guild_id, &team.cycle_id, Salons::Suivre(vec![team.id.clone()])).await?))
 }
 
 /// Supprime une équipe et ses inscriptions (`equipe.gerer`, journal).
@@ -556,7 +569,7 @@ pub async fn delete(
     };
     record(&ctx, &session, guild_id, Entry::new(Action::TeamDelete, None, format!("**{}** supprimée", gone.name)))
         .await;
-    Ok(json(&done(&ctx, &session, guild_id, &gone.cycle_id).await?))
+    Ok(json(&done(&ctx, &session, guild_id, &gone.cycle_id.clone(), Salons::Retirer(gone)).await?))
 }
 
 /// Cycle où reconduire l'équipe.
@@ -599,7 +612,9 @@ pub async fn renew(
         Renewed::Team(renewed) => {
             let details = format!("**{}** reconduite", renewed.name);
             record(&ctx, &session, guild_id, Entry::new(Action::TeamRenew, None, details)).await;
-            Ok(created(&done(&ctx, &session, guild_id, &renewed.cycle_id).await?))
+            Ok(created(
+                &done(&ctx, &session, guild_id, &renewed.cycle_id, Salons::Suivre(vec![renewed.id.clone()])).await?,
+            ))
         }
         Renewed::NameTaken => Err(conflict("Le cycle visé a déjà une équipe de ce nom (déjà reconduite ?).")),
         Renewed::NoTeam => Err(ApiError::not_found("Équipe introuvable.")),
@@ -654,7 +669,7 @@ pub async fn reserve_join(
         let details = format!("<@{user}> inscrit à la réserve ({})", cycle.server_id);
         record(&ctx, &session, guild_id, Entry::new(Action::TeamEdit, Some(user.clone()), details)).await;
     }
-    Ok(json(&done(&ctx, &session, guild_id, &cycle.id).await?))
+    Ok(json(&done(&ctx, &session, guild_id, &cycle.id, Salons::Aucun).await?))
 }
 
 /// Quitte la réserve d'un cycle ; un autre membre : `equipe.gerer`.
@@ -690,7 +705,7 @@ pub async fn reserve_leave(
         let details = format!("<@{user}> retiré de la réserve ({})", cycle.server_id);
         record(&ctx, &session, guild_id, Entry::new(Action::TeamEdit, Some(user.clone()), details)).await;
     }
-    Ok(json(&done(&ctx, &session, guild_id, &cycle.id).await?))
+    Ok(json(&done(&ctx, &session, guild_id, &cycle.id, Salons::Aucun).await?))
 }
 
 /// Places la réserve sur les places de titulaire libres (`equipe.gerer`, journal).
@@ -723,5 +738,8 @@ pub async fn autofill(
         let details = format!("{} — {} placé(s) : {}", cycle.server_id, placed.len(), who.join(", "));
         record(&ctx, &session, guild_id, Entry::new(Action::TeamAutofill, None, details)).await;
     }
-    Ok(json(&done(&ctx, &session, guild_id, &cycle.id).await?))
+    let mut teams: Vec<String> = placed.into_iter().map(|(team, _)| team).collect();
+    teams.sort();
+    teams.dedup();
+    Ok(json(&done(&ctx, &session, guild_id, &cycle.id, Salons::Suivre(teams)).await?))
 }

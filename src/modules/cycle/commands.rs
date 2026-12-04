@@ -226,7 +226,7 @@ pub async fn declare(ix: &Ix, form: Declaration) -> Result<()> {
         ),
     )
     .await;
-    panel::refresh(&ix.ctx, &guild).await;
+    crate::modules::panneaux::clan_changed(&ix.ctx, &guild).await;
     let mut message = format!(
         "🎯 Serveur du clan déclaré : **{label}**.\nOuverture <t:{}:f> · wipe <t:{wipe}:f> (<t:{wipe}:R>), {}.",
         cycle.opened_at.unix(),
@@ -316,7 +316,7 @@ pub async fn close(ix: &Ix, raw: &str, with_summary: bool) -> Result<()> {
     let label = server_label(&cycle.server_id, cycle.server_name.as_deref());
     let bilan = if with_summary { "avec bilan" } else { "sans bilan" };
     audit::record(ix, Entry::new(Action::CycleClose, None, format!("**{label}** ({bilan})"))).await;
-    panel::refresh(&ix.ctx, &guild).await;
+    crate::modules::panneaux::clan_changed(&ix.ctx, &guild).await;
     respond(ix, format!("🏁 Cycle de **{label}** clos ({bilan}). Il reste consultable dans l'archive du site.")).await
 }
 
