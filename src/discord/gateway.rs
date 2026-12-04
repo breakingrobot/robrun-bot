@@ -9,11 +9,12 @@ use tokio::sync::watch;
 use twilight_gateway::{CloseFrame, Event, EventTypeFlags, Intents, Shard, StreamExt as _};
 use twilight_model::id::{Id, marker::RoleMarker};
 
-/// Intents du bot. Les modules à slash commands n'ont besoin que des guildes et
-/// des membres ; le flux des messages (serveurs, privés, contenu, réactions…)
+/// Intents du bot. Les modules à slash commands n'ont besoin que des guildes, des
+/// membres et des états vocaux (vocaux à la demande, toujours suivis) ;
+/// le flux des messages (serveurs, privés, contenu, réactions…)
 /// n'est demandé que si le module ticket est configuré.
 pub fn intents(ctx: &Context) -> Intents {
-    let base = Intents::GUILDS | Intents::GUILD_MEMBERS;
+    let base = Intents::GUILDS | Intents::GUILD_MEMBERS | Intents::GUILD_VOICE_STATES;
     match &ctx.modmail {
         Some(modmail) => base | modmail.intents(),
         None => base,
@@ -38,7 +39,8 @@ pub fn wanted_events(ctx: &Context) -> EventTypeFlags {
         | EventTypeFlags::MEMBER_UPDATE
         | EventTypeFlags::MEMBER_CHUNK
         | EventTypeFlags::INTERACTION_CREATE
-        | EventTypeFlags::USER_UPDATE;
+        | EventTypeFlags::USER_UPDATE
+        | EventTypeFlags::VOICE_STATE_UPDATE;
     match &ctx.modmail {
         Some(_) => {
             base | EventTypeFlags::MESSAGE_CREATE
@@ -117,8 +119,16 @@ async fn handle(ctx: Context, event: Event, previous_roles: Option<Vec<Id<RoleMa
                 return;
             }
             members::request_all_members(&ctx, guild_id);
+            // États vocaux reçus avec le serveur : les vocaux vides restés en base partent.
+            crate::modules::vocaux::sweep_guild(&ctx, guild_id).await;
         }
         Event::InteractionCreate(interaction) => commands::dispatch(ctx, interaction.0).await,
+        Event::VoiceStateUpdate(update) => {
+            crate::modules::vocaux::on_voice_state(&ctx, &update.0).await;
+            if let Some(modmail) = &ctx.modmail {
+                modmail.on_event(&ctx, &Event::VoiceStateUpdate(update)).await;
+            }
+        }
         Event::MemberUpdate(update) => {
             crate::modules::steam::welcome::on_member_update(&ctx, &update, previous_roles.as_deref()).await;
             if let Some(modmail) = &ctx.modmail {

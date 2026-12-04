@@ -77,15 +77,14 @@ async fn run(errors: Arc<health::ErrorLog>) -> Result<()> {
 
     // Cache minimal : guildes, salons, rôles et membres (rangs du clan,
     // permissions modmail). Ni messages, ni présences, ni emojis.
-    let mut resources = ResourceType::GUILD
+    // États vocaux toujours suivis : vocaux à la demande (et modmail).
+    let resources = ResourceType::GUILD
         | ResourceType::CHANNEL
         | ResourceType::ROLE
         | ResourceType::MEMBER
         | ResourceType::USER
-        | ResourceType::USER_CURRENT;
-    if modmail.is_some() {
-        resources |= ResourceType::VOICE_STATE;
-    }
+        | ResourceType::USER_CURRENT
+        | ResourceType::VOICE_STATE;
     let cache = DefaultInMemoryCache::builder().resource_types(resources).message_cache_size(0).build();
 
     let ctx = Arc::new(Ctx {
@@ -136,6 +135,7 @@ async fn run(errors: Arc<health::ErrorLog>) -> Result<()> {
     }
     modules::cycle::cron::spawn(Arc::clone(&ctx));
     modules::steam::spawn(Arc::clone(&ctx));
+    modules::vocaux::spawn_sweeper(Arc::clone(&ctx));
 
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
     let tasks: Vec<_> = shards

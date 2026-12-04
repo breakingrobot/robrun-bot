@@ -19,6 +19,7 @@ pub fn definitions(with_tickets: bool) -> Vec<Command> {
     commands.push(crate::modules::cycle::commands::definition());
     commands.push(crate::modules::steam::commands::definition());
     commands.extend(super::context_menus::definitions(with_tickets));
+    commands.push(crate::modules::equipes::commands::definition());
     commands
 }
 
@@ -82,6 +83,7 @@ async fn route(ix: &Ix) -> Result<()> {
                 "config" => super::admin::handle_config(ix, &options).await,
                 "cycle" => crate::modules::cycle::commands::handle(ix, &options).await,
                 "steam" => crate::modules::steam::commands::handle(ix, &options).await,
+                "equipe" => crate::modules::equipes::commands::handle(ix, &options).await,
                 _ => Ok(()),
             }
         }
@@ -92,6 +94,7 @@ async fn route(ix: &Ix) -> Result<()> {
                     crate::modules::permissions::commands::autocomplete(ix, &options).await
                 }
                 "cycle" => crate::modules::cycle::commands::autocomplete(ix, &options).await,
+                "equipe" => crate::modules::equipes::commands::autocomplete(ix, &options).await,
                 _ => ix.autocomplete(Vec::new()).await,
             }
         }
@@ -107,6 +110,9 @@ async fn route(ix: &Ix) -> Result<()> {
                 crate::modules::steam::interactions::NAMESPACE => {
                     crate::modules::steam::interactions::button(ix, &custom_id).await
                 }
+                crate::modules::equipes::interactions::NAMESPACE => {
+                    crate::modules::equipes::interactions::component(ix, &custom_id, component).await
+                }
                 _ => Ok(()),
             }
         }
@@ -115,6 +121,9 @@ async fn route(ix: &Ix) -> Result<()> {
                 return Ok(());
             };
             match (custom_id.namespace, custom_id.action) {
+                (crate::modules::equipes::interactions::NAMESPACE, _) => {
+                    crate::modules::equipes::interactions::modal(ix, &custom_id, modal).await
+                }
                 (crate::modmail::buttons::NAMESPACE, "reply-modal") => {
                     crate::modmail::buttons::modal(ix, &custom_id, modal).await
                 }
