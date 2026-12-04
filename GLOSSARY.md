@@ -9,7 +9,7 @@ Vocabulaire du bot et du site. Un mot, un sens : le code, les textes visibles et
 | **Serveur de jeu** | Un « State » de ROB RUN, désigné par son identifiant (`EU-0 1810`) et son nom en deux mots. À ne pas confondre avec le **serveur Discord** (« guilde » dans le code). |
 | **Wipe** | Remise à zéro d'un serveur de jeu (« Federal Raid »), 7 jours après son ouverture. Chaque serveur de jeu a sa propre date. |
 | **Cycle** | La période de 7 jours que le clan passe sur un serveur de jeu, de son arrivée au wipe. Les équipes, bases et cibles appartiennent à un cycle. |
-| **Temps de prison** | Progression permanente du joueur, en années. L'argent possédé au wipe y est converti (500 000 $ = 1 an, 40 ans au plus par serveur de jeu). |
+| **Temps de prison** | Progression permanente du joueur, en années. L'argent possédé au wipe y est converti (500 000 $ = 1 an, 40 ans au plus par serveur de jeu et par jour). |
 | **Notoriété** | Niveau de 1 à 5 d'un groupe pendant une visite en ville ; il multiplie les prix de revente. |
 | **Colonie** | Regroupement de terrains dans un district. Une base se désigne par district, numéro de colonie et numéro de terrain. |
 | **Conflit** | Combat de clans pour un commerce (3v3, 6v6 ou 12v12) ou un district, en trois phases : enchères, pause, combat. |

@@ -95,6 +95,8 @@ CREATE TABLE IF NOT EXISTS "Cycle" (
     "closedAt" DATETIME
 );
 CREATE INDEX IF NOT EXISTS "Cycle_guildId_wipeAt_idx" ON "Cycle"("guildId", "wipeAt");
+-- Un seul cycle en cours par serveur de jeu.
+CREATE UNIQUE INDEX IF NOT EXISTS "Cycle_active_key" ON "Cycle"("guildId", "serverId") WHERE "closedAt" IS NULL;
 
 -- Objectif du jour (1 à 7) affiché sur la frise du cycle.
 CREATE TABLE IF NOT EXISTS "CycleGoal" (
