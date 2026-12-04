@@ -1,0 +1,21 @@
+/target
+.env
+config.ini
+# Données locales
+/data/
+/prisma/
+/db/
+/logs/
+/attachments/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+.claude/worktrees/
+
+# Réglages personnels (mise, Claude Code) et état local des hooks
+mise.local.toml
+.mise.local.toml
+.claude/settings.local.json
+.claude/.verify-state.json

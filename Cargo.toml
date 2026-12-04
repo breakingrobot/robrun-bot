@@ -1,0 +1,79 @@
+[package]
+name = "robrun-bot"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Bot de clan pour ROB RUN : équipes, cycles de wipe, liaison Steam, présence en jeu et tickets (modmail)"
+publish = false
+
+# Lints du projet : la CI tourne en `-D warnings`, chaque « warn » y est donc bloquant.
+# Tests : unwrap/expect/panic admis (clippy.toml). Ajouter un lint seulement s'il passe partout.
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+# Jamais de code de débogage ni de trou laissé en production.
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+exit = "deny"
+mem_forget = "deny"
+# Pas de `unwrap()` hors des tests : `expect("raison")` documente l'invariant, `?` propage l'erreur.
+unwrap_used = "deny"
+# Lisibilité et idiomes (tous déjà respectés).
+uninlined_format_args = "warn"
+manual_let_else = "warn"
+cloned_instead_of_copied = "warn"
+explicit_iter_loop = "warn"
+implicit_clone = "warn"
+inefficient_to_string = "warn"
+if_not_else = "warn"
+unnested_or_patterns = "warn"
+str_to_string = "warn"
+lossy_float_literal = "warn"
+rest_pat_in_fully_bound_structs = "warn"
+rc_buffer = "warn"
+
+[dependencies]
+# Discord — Twilight : briques séparées, cache filtrable, événements filtrés avant désérialisation.
+twilight-gateway = { version = "0.17.1", default-features = false, features = ["rustls-webpki-roots", "twilight-http", "zstd"] }
+twilight-http = { version = "0.17.1", default-features = false, features = ["rustls-webpki-roots", "decompression"] }
+twilight-model = "0.17.1"
+twilight-cache-inmemory = { version = "0.17.1", features = ["permission-calculator"] }
+twilight-util = { version = "0.17.0", features = ["builder", "snowflake"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+
+tokio = { version = "1.47", features = ["macros", "rt-multi-thread", "signal", "time", "sync", "fs", "net"] }
+sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate", "chrono"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "json", "http2"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "query", "tracing"] }
+
+chrono = { version = "0.4.41", default-features = false, features = ["std", "clock", "serde"] }
+chrono-tz = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+dotenvy = "0.15"
+regex = "1"
+deunicode = "1.6"
+rand = "0.9"
+uuid = { version = "1", features = ["v4"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+ring = "0.17"
+base64 = "0.22"
+# Spécification OpenAPI de l'API JSON (client TypeScript généré par l'interface).
+utoipa = { version = "=5.5.0", default-features = false, features = ["macros"] }
+
+[dev-dependencies]
+twilight-validate = "0.17"
+tower = { version = "0.5", default-features = false, features = ["util"] }
+tokio = { version = "1.47", features = ["macros", "rt-multi-thread", "test-util"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

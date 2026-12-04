@@ -1,0 +1,6 @@
+node_modules/
+dist/
+dist-mock/
+*.local
+src/api/generated/
+coverage/

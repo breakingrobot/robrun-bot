@@ -1,0 +1,49 @@
+//! `/config` : réglages de chaque module, réservés à « Gérer le serveur ».
+//!
+//! Discord n'applique une permission par défaut qu'à une commande entière : les
+//! réglages de tous les modules sont donc regroupés ici. Les admins du serveur
+//! peuvent ajuster la visibilité dans *Paramètres → Intégrations*.
+
+use super::{
+    interaction::{GUILD_ONLY, Ix, Reply},
+    options::Options,
+};
+use crate::modules::audit::{self, Action, Entry};
+use anyhow::Result;
+use twilight_model::{
+    application::{
+        command::{Command, CommandType},
+        interaction::InteractionContextType,
+    },
+    guild::Permissions,
+};
+use twilight_util::builder::command::CommandBuilder;
+
+pub fn config_definition() -> Command {
+    CommandBuilder::new("config", "Configuration des modules du bot", CommandType::ChatInput)
+        .default_member_permissions(Permissions::MANAGE_GUILD)
+        .contexts([InteractionContextType::Guild])
+        .option(crate::modules::permissions::commands::config_subcommand())
+        .option(audit::config_subcommand())
+        .option(crate::modules::status::config_subcommand())
+        .build()
+}
+
+pub async fn handle_config(ix: &Ix, options: &Options) -> Result<()> {
+    let Some(guild_id) = ix.guild_id() else {
+        return ix.reply(Reply::ephemeral(GUILD_ONLY)).await;
+    };
+    let guild = guild_id.to_string();
+    let result = match options.sub() {
+        "journal" => audit::config(ix, options).await,
+        "permission" => crate::modules::permissions::commands::config(ix, options, &guild).await,
+        "etat" => crate::modules::status::command(ix).await,
+        _ => Ok(()),
+    };
+    // Sans option, la commande ne fait qu'afficher : rien à journaliser.
+    let summary = options.summary();
+    if result.is_ok() && !summary.is_empty() && ix.has_permission(Permissions::MANAGE_GUILD) {
+        audit::record(ix, Entry::new(Action::Config, None, format!("**{}** — {summary}", options.sub()))).await;
+    }
+    result
+}

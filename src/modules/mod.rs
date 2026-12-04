@@ -1,0 +1,10 @@
+pub mod audit;
+pub mod permissions;
+pub mod status;
+
+/// Motif `LIKE` « contient », avec échappement des jokers saisis par l'utilisateur.
+#[allow(dead_code)]
+pub fn like_contains(query: &str) -> String {
+    let escaped = query.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
+    format!("%{escaped}%")
+}
