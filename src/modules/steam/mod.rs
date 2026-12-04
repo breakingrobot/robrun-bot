@@ -1,0 +1,157 @@
+//! Liaison Steam et présence en jeu.
+//!
+//! Chaque membre lie son compte Steam (connexion Steam sur le site, ou saisie
+//! par le staff). Le bot interroge ensuite Steam chaque minute : il sait qui
+//! joue à ROB RUN, tient le panneau « Qui est en jeu » et enregistre les
+//! sessions de jeu, d'où vient le temps de jeu par cycle.
+//!
+//! Steam ne dit rien d'un profil privé : le membre apparaît alors « profil
+//! privé » et reçoit la marche à suivre.
+
+pub mod api;
+pub mod service;
+
+/// Identifiant Steam de ROB RUN.
+pub const APP_ID: &str = "4262460";
+
+/// Ce que Steam montre d'un membre lié.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum State {
+    /// Joue à ROB RUN.
+    InGame,
+    /// Joue à autre chose.
+    Other(String),
+    /// Connecté à Steam, sans jeu en cours.
+    Online,
+    Offline,
+    /// Profil privé : Steam ne dit rien.
+    Private,
+}
+
+impl State {
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::InGame => "ingame",
+            Self::Other(_) => "other",
+            Self::Online => "online",
+            Self::Offline => "offline",
+            Self::Private => "private",
+        }
+    }
+
+    /// Relit un état stocké ; une valeur inconnue vaut « hors ligne ».
+    pub fn from_stored(code: &str, game_name: Option<String>) -> Self {
+        match code {
+            "ingame" => Self::InGame,
+            "other" => Self::Other(game_name.unwrap_or_default()),
+            "online" => Self::Online,
+            "private" => Self::Private,
+            _ => Self::Offline,
+        }
+    }
+
+    pub fn game_name(&self) -> Option<&str> {
+        match self {
+            Self::Other(name) if !name.is_empty() => Some(name),
+            _ => None,
+        }
+    }
+}
+
+/// Ce qu'un membre a saisi pour désigner un compte Steam.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ProfileRef {
+    /// SteamID64, lu tel quel ou dans une adresse `/profiles/…`.
+    Id(String),
+    /// Nom personnalisé (`/id/…`), à résoudre auprès de Steam.
+    Vanity(String),
+}
+
+/// Premier SteamID64 des comptes individuels.
+const STEAM_ID_BASE: u64 = 76_561_197_960_265_728;
+
+/// SteamID64 d'un compte individuel : 17 chiffres au-dessus de la base.
+pub fn is_steam_id(raw: &str) -> bool {
+    raw.len() == 17 && raw.bytes().all(|b| b.is_ascii_digit()) && raw.parse::<u64>().is_ok_and(|id| id > STEAM_ID_BASE)
+}
+
+/// Lit une adresse de profil, un SteamID64, un code ami ou un nom personnalisé.
+pub fn parse_profile(raw: &str) -> Option<ProfileRef> {
+    let raw = raw.trim().trim_end_matches('/');
+    if raw.is_empty() {
+        return None;
+    }
+    if is_steam_id(raw) {
+        return Some(ProfileRef::Id(raw.to_owned()));
+    }
+    // Code ami : l'identifiant de compte, à ajouter à la base.
+    if (1..=10).contains(&raw.len())
+        && raw.bytes().all(|b| b.is_ascii_digit())
+        && let Ok(account) = raw.parse::<u64>()
+    {
+        return Some(ProfileRef::Id((STEAM_ID_BASE + account).to_string()));
+    }
+    let path = raw
+        .strip_prefix("https://")
+        .or_else(|| raw.strip_prefix("http://"))
+        .unwrap_or(raw)
+        .strip_prefix("steamcommunity.com/");
+    match path {
+        Some(path) => {
+            let mut parts = path.split('/');
+            match (parts.next(), parts.next()) {
+                (Some("profiles"), Some(id)) if is_steam_id(id) => Some(ProfileRef::Id(id.to_owned())),
+                (Some("id"), Some(name)) if is_vanity(name) => Some(ProfileRef::Vanity(name.to_owned())),
+                _ => None,
+            }
+        }
+        None => is_vanity(raw).then(|| ProfileRef::Vanity(raw.to_owned())),
+    }
+}
+
+/// Nom personnalisé Steam : lettres, chiffres, `_` et `-`, 2 à 32 caractères.
+fn is_vanity(raw: &str) -> bool {
+    (2..=32).contains(&raw.len()) && raw.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+/// Adresse du profil d'un compte.
+pub fn profile_url(steam_id: &str) -> String {
+    format!("https://steamcommunity.com/profiles/{steam_id}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_every_way_to_name_a_profile() {
+        let id = "76561198000000001";
+        let found = |raw: &str| parse_profile(raw);
+        assert_eq!(found(id), Some(ProfileRef::Id(id.into())));
+        assert_eq!(found(&format!("https://steamcommunity.com/profiles/{id}/")), Some(ProfileRef::Id(id.into())));
+        assert_eq!(found(&format!("steamcommunity.com/profiles/{id}/games")), Some(ProfileRef::Id(id.into())));
+        assert_eq!(found("https://steamcommunity.com/id/ton-pseudo/"), Some(ProfileRef::Vanity("ton-pseudo".into())));
+        assert_eq!(found("  ton_pseudo "), Some(ProfileRef::Vanity("ton_pseudo".into())));
+        // Code ami : identifiant de compte.
+        assert_eq!(found("39734273"), Some(ProfileRef::Id("76561198000000001".into())));
+    }
+
+    #[test]
+    fn refuses_what_is_not_a_profile() {
+        for raw in ["", "https://example.com/id/x", "steamcommunity.com/groups/clan", "un pseudo", "é", "x"] {
+            assert_eq!(parse_profile(raw), None, "{raw}");
+        }
+        // 17 chiffres hors de la plage des comptes individuels.
+        assert!(!is_steam_id("12345678901234567"));
+        assert!(!is_steam_id("7656119800000000a"));
+    }
+
+    #[test]
+    fn states_round_trip_through_storage() {
+        for state in [State::InGame, State::Other("Rust".into()), State::Online, State::Offline, State::Private] {
+            let name = state.game_name().map(str::to_owned);
+            assert_eq!(State::from_stored(state.code(), name), state);
+        }
+        assert_eq!(State::from_stored("inconnu", None), State::Offline);
+    }
+}

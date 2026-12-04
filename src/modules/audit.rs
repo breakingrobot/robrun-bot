@@ -27,161 +27,42 @@ use twilight_model::{
 };
 use twilight_util::builder::command::{BooleanBuilder, ChannelBuilder, SubCommandBuilder};
 
-/// Actions journalisées. Le code est stocké en base, le libellé affiché.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Action {
-    Config,
-    PresenceForceVote,
-    PresenceCancel,
-    PresenceReset,
-    PresenceSchedule,
-    PresenceUnschedule,
-    BlocklistAdd,
-    BlocklistRemove,
-    AbsenceDeclaredFor,
-    AbsenceEndedFor,
-    TransactionDelete,
-    TransactionTemplate,
-    RecrueAdd,
-    RecrueRemove,
-    RecrueReset,
-    VetoSet,
-    VetoLifted,
-    PhoneSetFor,
-    PhoneRemovedFor,
-    CotisationAddFor,
-    CotisationDelete,
-    CoffreLink,
-    CoffreUnlink,
-    CoffreName,
-    CoffreInventory,
-    ContactAdd,
-    ContactUpdate,
-    ContactDelete,
-    ContactNote,
-    // Écritures du site sans équivalent journalisé sur Discord.
-    TransactionCreate,
-    TransactionStatus,
-    TransactionItem,
-    TransactionCancel,
+macro_rules! actions {
+    ($($variant:ident => $code:literal, $label:literal;)*) => {
+        /// Actions journalisées. Le code est stocké en base, le libellé affiché.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub enum Action {
+            $($variant,)*
+        }
+
+        impl Action {
+            pub const ALL: &'static [Self] = &[$(Self::$variant,)*];
+
+            pub fn code(self) -> &'static str {
+                match self { $(Self::$variant => $code,)* }
+            }
+
+            pub fn label(self) -> &'static str {
+                match self { $(Self::$variant => $label,)* }
+            }
+
+            pub fn from_code(code: &str) -> Option<Self> {
+                Self::ALL.iter().copied().find(|a| a.code() == code)
+            }
+        }
+    };
 }
 
-impl Action {
-    pub const ALL: [Self; 33] = [
-        Self::Config,
-        Self::PresenceForceVote,
-        Self::PresenceCancel,
-        Self::PresenceReset,
-        Self::PresenceSchedule,
-        Self::PresenceUnschedule,
-        Self::BlocklistAdd,
-        Self::BlocklistRemove,
-        Self::AbsenceDeclaredFor,
-        Self::AbsenceEndedFor,
-        Self::TransactionDelete,
-        Self::TransactionTemplate,
-        Self::RecrueAdd,
-        Self::RecrueRemove,
-        Self::RecrueReset,
-        Self::VetoSet,
-        Self::VetoLifted,
-        Self::PhoneSetFor,
-        Self::PhoneRemovedFor,
-        Self::CotisationAddFor,
-        Self::CotisationDelete,
-        Self::CoffreLink,
-        Self::CoffreUnlink,
-        Self::CoffreName,
-        Self::CoffreInventory,
-        Self::ContactAdd,
-        Self::ContactUpdate,
-        Self::ContactDelete,
-        Self::ContactNote,
-        Self::TransactionCreate,
-        Self::TransactionStatus,
-        Self::TransactionItem,
-        Self::TransactionCancel,
-    ];
-
-    pub fn code(self) -> &'static str {
-        match self {
-            Self::Config => "config",
-            Self::PresenceForceVote => "presence.forcevote",
-            Self::PresenceCancel => "presence.cancel",
-            Self::PresenceReset => "presence.reset",
-            Self::PresenceSchedule => "presence.schedule",
-            Self::PresenceUnschedule => "presence.unschedule",
-            Self::BlocklistAdd => "blocklist.add",
-            Self::BlocklistRemove => "blocklist.remove",
-            Self::AbsenceDeclaredFor => "absence.declare",
-            Self::AbsenceEndedFor => "absence.end",
-            Self::TransactionDelete => "transaction.delete",
-            Self::TransactionTemplate => "transaction.modele",
-            Self::RecrueAdd => "recrue.add",
-            Self::RecrueRemove => "recrue.remove",
-            Self::RecrueReset => "recrue.reset",
-            Self::VetoSet => "recrue.veto",
-            Self::VetoLifted => "recrue.unveto",
-            Self::PhoneSetFor => "numero.set",
-            Self::PhoneRemovedFor => "numero.remove",
-            Self::CotisationAddFor => "cotisation.add",
-            Self::CotisationDelete => "cotisation.delete",
-            Self::CoffreLink => "coffre.link",
-            Self::CoffreUnlink => "coffre.unlink",
-            Self::CoffreName => "coffre.name",
-            Self::CoffreInventory => "coffre.inventory",
-            Self::ContactAdd => "contact.add",
-            Self::ContactUpdate => "contact.update",
-            Self::ContactDelete => "contact.delete",
-            Self::ContactNote => "contact.note",
-            Self::TransactionCreate => "transaction.create",
-            Self::TransactionStatus => "transaction.status",
-            Self::TransactionItem => "transaction.item",
-            Self::TransactionCancel => "transaction.cancel",
-        }
-    }
-
-    pub fn from_code(code: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|a| a.code() == code)
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Config => "⚙️ Configuration modifiée",
-            Self::PresenceForceVote => "🗳️ Vote forcé",
-            Self::PresenceCancel => "🗑️ Présence annulée",
-            Self::PresenceReset => "♻️ Statistiques de présence réinitialisées",
-            Self::PresenceSchedule => "🗓️ Présence planifiée",
-            Self::PresenceUnschedule => "🗓️ Planning supprimé",
-            Self::BlocklistAdd => "🚫 Ajout à la blocklist",
-            Self::BlocklistRemove => "✅ Retrait de la blocklist",
-            Self::AbsenceDeclaredFor => "🌙 Absence déclarée pour un membre",
-            Self::AbsenceEndedFor => "🌙 Absence clôturée pour un membre",
-            Self::TransactionDelete => "🗑️ Transaction supprimée",
-            Self::TransactionTemplate => "🧩 Modèle de transaction créé ou supprimé",
-            Self::RecrueAdd => "🧑‍🎓 Recrue ajoutée",
-            Self::RecrueRemove => "🧑‍🎓 Recrue retirée",
-            Self::RecrueReset => "♻️ Nouvelle semaine de recrues forcée",
-            Self::VetoSet => "⛔ Véto posé",
-            Self::VetoLifted => "⛔ Véto levé",
-            Self::PhoneSetFor => "📞 Numéro enregistré pour un membre",
-            Self::PhoneRemovedFor => "📞 Numéro supprimé pour un membre",
-            Self::CotisationAddFor => "💰 Cotisation déclarée pour un membre",
-            Self::CotisationDelete => "💰 Cotisation supprimée",
-            Self::CoffreLink => "📦 Personnage relié à un membre",
-            Self::CoffreUnlink => "📦 Personnage détaché d'un membre",
-            Self::CoffreName => "📦 Propriété renommée",
-            Self::CoffreInventory => "📦 Inventaire d'un coffre",
-            Self::ContactAdd => "📇 Contact ajouté",
-            Self::ContactUpdate => "📇 Contact modifié",
-            Self::ContactDelete => "📇 Contact supprimé",
-            Self::ContactNote => "📝 Note ajoutée sur un contact",
-            Self::TransactionCreate => "🧾 Transaction créée",
-            Self::TransactionStatus => "🧾 Statut d'une transaction changé",
-            Self::TransactionItem => "🧾 Objet ajouté à une transaction",
-            Self::TransactionCancel => "🧾 Transaction annulée",
-        }
-    }
+actions! {
+    Config => "config", "⚙️ Configuration modifiée";
+    SteamLinkFor => "steam.link", "🔗 Compte Steam lié pour un membre";
+    SteamUnlinkFor => "steam.unlink", "🔗 Compte Steam délié pour un membre";
+    CycleOpen => "cycle.open", "🗓️ Cycle ouvert";
+    CycleUpdate => "cycle.update", "🗓️ Cycle modifié";
+    CycleClose => "cycle.close", "🏁 Cycle clôturé";
+    TeamEdit => "equipe.edit", "👥 Équipe modifiée par le staff";
+    TeamDelete => "equipe.delete", "🗑️ Équipe supprimée par le staff";
+    TeamAutofill => "equipe.autofill", "🧩 Équipes complétées automatiquement";
 }
 
 /// Une action à journaliser.
@@ -395,7 +276,7 @@ mod tests {
     #[test]
     fn codes_are_unique_and_reversible() {
         for action in Action::ALL {
-            assert_eq!(Action::from_code(action.code()), Some(action));
+            assert_eq!(Action::from_code(action.code()), Some(*action));
         }
         let mut codes: Vec<_> = Action::ALL.iter().map(|a| a.code()).collect();
         codes.sort_unstable();
