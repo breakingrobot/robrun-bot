@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarOff, UserPlus } from 'lucide-react'
+import { CalendarOff } from 'lucide-react'
 
 import { statsQuery } from '@/api/queries'
 import { Badge } from '@/atoms/Badge'
@@ -95,42 +95,6 @@ export const StatsView = () => {
       </Section>
 
       <div className="mt-10 grid gap-x-6 gap-y-10 lg:grid-cols-2 [&>section]:mt-0">
-        <Section title="Recrues de la semaine">
-          {stats.recruits.length === 0 ? (
-            <EmptyState title="Aucune recrue en période d'essai." icon={<UserPlus />} />
-          ) : (
-            <Card className="gap-0 py-0">
-              <ul className="divide-y">
-                {stats.recruits.map((recruit) => (
-                  <li key={recruit.member.id} className="px-5 py-3">
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                      <MemberName
-                        member={recruit.member}
-                        {...(linkTo ? { guildId: linkTo } : {})}
-                        className="min-w-0 basis-full sm:flex-1 sm:basis-auto"
-                      />
-                      <span className="text-sm text-staff tabular-nums" title="Pour">
-                        Pour {recruit.pour}
-                      </span>
-                      <span className="text-sm text-danger tabular-nums" title="Contre">
-                        Contre {recruit.contre}
-                      </span>
-                      <span className="text-sm text-ink-muted tabular-nums" title="Blanc">
-                        Blanc {recruit.blanc}
-                      </span>
-                    </div>
-                    {recruit.veto && (
-                      <p className="mt-2 rounded-md bg-danger-soft px-2 py-1 text-xs text-danger">
-                        Véto de {recruit.veto.by.name} · {recruit.veto.motif}
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
-        </Section>
-
         <Section title="Absences en cours">
           {stats.absencesCurrent.length === 0 ? (
             <EmptyState title="Personne n'est absent en ce moment." icon={<CalendarOff />} />

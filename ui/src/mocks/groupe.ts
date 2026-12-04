@@ -1,4 +1,4 @@
-// Maquette des pages Présences, Absences, Recrues, Annuaire et des écritures des transactions
+// Maquette des pages Présences, Absences, Annuaire et des écritures des transactions
 // (branchée par server.ts, mêmes outils : droits du scénario, erreurs HTTP, pagination).
 
 import type {
@@ -16,8 +16,6 @@ import type {
   PresenceSchedule,
   PresenceStats,
   PresenceSummary,
-  Recrue,
-  RecrueVoteInput,
   Transaction,
   TransactionItemInput,
   TransactionStatus,
@@ -132,31 +130,6 @@ const ABSENCES: AbsenceEntry[] = [
   absence(7, 15, 20, 'Examens'),
   { ...absence(10, -20, -12, 'Voyage'), endedAt: daysAgo(12) },
 ]
-
-const RECRUES: Recrue[] = [14, 15, 16].map((index, position) => ({
-  entryId: nextId(),
-  member: member(index),
-  since: daysAgo(position * 9 + 4),
-  weeks: position + 1,
-  pour: 0,
-  contre: 0,
-  blanc: 0,
-  veto: position === 2 ? { by: member(1), motif: 'Comportement en jeu à revoir.' } : null,
-  myVote: null,
-  votes: [
-    { voter: member(1), choice: 'POUR', motif: 'Motivé, toujours présent.' },
-    { voter: member(2), choice: position === 1 ? 'CONTRE' : 'POUR', motif: 'Bon contact avec le groupe.' },
-    { voter: member(3), choice: 'BLANC', motif: 'Pas encore assez vu.' },
-  ],
-}))
-
-const recount = (recrue: Recrue) => {
-  const votes = recrue.votes ?? []
-  recrue.pour = votes.filter((vote) => vote.choice === 'POUR').length
-  recrue.contre = votes.filter((vote) => vote.choice === 'CONTRE').length
-  recrue.blanc = votes.filter((vote) => vote.choice === 'BLANC').length
-}
-for (const recrue of RECRUES) recount(recrue)
 
 const VEHICLE_LIST: VehicleEntry[] = [
   ...Object.entries(VEHICLES).flatMap(([index, list]) =>
@@ -368,61 +341,6 @@ export const registerGroupeRoutes = ({
     const cancelled = Date.parse(found.from) > Date.now()
     found.endedAt = new Date().toISOString()
     return { cancelled, roleWarning: null }
-  })
-
-  const findRecrue = (id: string) => {
-    const found = RECRUES.find((item) => item.entryId === id)
-    if (!found) throw fail(404, 'Cette recrue n’est plus suivie.')
-    return found
-  }
-  route('GET', `${G}/recrues`, (m) => {
-    const guild = requireGuild(at(m, 1))
-    if (!['recrue.suivi', 'recrue.avis', 'recrue.veto'].some((perm) => guild.perms.includes(perm as Perm))) {
-      throw fail(403, '« Donner un avis sur une recrue » est réservé aux gradés et leads.')
-    }
-    const detailed = guild.perms.includes('recrue.suivi')
-    return {
-      configured: true,
-      weekStart: mondayOf(parisDay(Date.now())),
-      recruits: RECRUES.map((recrue) => ({ ...recrue, votes: detailed ? recrue.votes : null })),
-    }
-  })
-  route('GET', `${G}/recrues/:id/history`, (m) => {
-    requireGuild(at(m, 1), 'recrue.suivi')
-    const found = RECRUES.find((item) => item.member.id === at(m, 2))
-    if (!found) return []
-    const monday = mondayOf(parisDay(Date.now()))
-    return Array.from({ length: found.weeks }, (_, index) => ({
-      weekStart: addDays(monday, -7 * index),
-      pour: found.pour,
-      contre: found.contre,
-      blanc: found.blanc,
-      veto: index === 0 ? found.veto : null,
-      votes: found.votes ?? [],
-    }))
-  })
-  route('PUT', `${G}/recrues/:id/vote`, (m, _p, body) => {
-    requireGuild(at(m, 1), 'recrue.avis')
-    const recrue = findRecrue(at(m, 2))
-    const input = body as RecrueVoteInput
-    if (!input.motif.trim()) throw fail(422, 'Le motif est obligatoire.')
-    recrue.votes = [...(recrue.votes ?? []).filter((vote) => vote.voter.id !== ME.id), { voter: ME, ...input }]
-    recrue.myVote = input
-    recount(recrue)
-    return input
-  })
-  route('PUT', `${G}/recrues/:id/veto`, (m, _p, body) => {
-    requireGuild(at(m, 1), 'recrue.veto')
-    const recrue = findRecrue(at(m, 2))
-    if (recrue.veto) throw fail(422, `Cette recrue est déjà sous véto de ${recrue.veto.by.name}. Lève-le d'abord.`)
-    recrue.veto = { by: ME, motif: String((body as { motif?: unknown }).motif ?? '') }
-    return recrue.veto
-  })
-  route('DELETE', `${G}/recrues/:id/veto`, (m) => {
-    requireGuild(at(m, 1), 'recrue.veto')
-    const recrue = findRecrue(at(m, 2))
-    if (!recrue.veto) throw fail(422, 'Aucun véto actif sur cette recrue.')
-    recrue.veto = null
   })
 
   route('GET', `${G}/vehicules`, (m, p) => {

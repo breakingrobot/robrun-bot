@@ -43,7 +43,6 @@ export type Perm =
   | 'transaction.utiliser' | 'transaction.supprimer' | 'transaction.historique' | 'transaction.modeles'
   | 'vehicule.utiliser'
   | 'numero.ajouter_autrui' | 'numero.supprimer_autrui'
-  | 'recrue.suivi' | 'recrue.avis' | 'recrue.veto' | 'recrue.reset'
   | 'cotisation.ajouter' | 'cotisation.gerer' | 'cotisation.stats'
   | 'coffre.voir' | 'coffre.gerer'
   | 'contact.voir' | 'contact.ajouter' | 'contact.modifier' | 'contact.notes'
@@ -118,10 +117,6 @@ export type MemberProfile = {
     withdrawn: number
     recent: CoffreMovement[]
   } | null
-  recrue: {
-    /** Semaines d'avis, de la plus récente à la plus ancienne. */
-    weeks: { weekStart: string; pour: number; contre: number; blanc: number; veto: { by: MemberRef; motif: string } | null }[]
-  } | null
   phone: string | null
   vehicles: { plate: string; model: string | null }[]
 }
@@ -134,7 +129,6 @@ export type GuildStats = {
   attendance: { member: MemberRef; present: number; retard: number; absent: number; percent: number }[]
   /** Taux de présence moyen par semaine (12 dernières, lundi de Paris). */
   attendanceWeekly: { weekStart: string; rate: number | null; presences: number }[]
-  recruits: { member: MemberRef; pour: number; contre: number; blanc: number; veto: { by: MemberRef; motif: string } | null }[]
   absencesCurrent: { member: MemberRef; from: string; to: string; motif: string }[]
   /** Présent seulement sur le serveur du module ticket et pour son staff. */
   tickets: TicketStats | null
@@ -229,7 +223,7 @@ export type ObjectiveProgress = {
   amount: number
   target: number
   reached: boolean
-  /** Absence déclarée ou recrue : non concerné cette semaine. */
+  /** Absence déclarée : non concerné cette semaine. */
   exempt: boolean
 }
 
@@ -496,5 +490,5 @@ export type LogEntry = {
   technical: string | null
 }
 
-// Présences, absences, recrues, annuaire et écritures des transactions : types-groupe.ts.
+// Présences, absences, annuaire et écritures des transactions : types-groupe.ts.
 export type * from './types-groupe'

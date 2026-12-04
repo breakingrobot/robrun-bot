@@ -14,7 +14,6 @@ import {
   ScrollText,
   Settings2,
   ShieldCheck,
-  UserPlus,
   UserRound,
   Users,
   Vault,
@@ -31,7 +30,6 @@ export type GuildPageKey =
   | 'contacts'
   | 'presences'
   | 'absences'
-  | 'recrues'
   | 'annuaire'
   | 'journal'
   | 'membres'
@@ -50,7 +48,6 @@ export type GuildPagePath =
   | '/serveurs/$guildId/contacts'
   | '/serveurs/$guildId/presences'
   | '/serveurs/$guildId/absences'
-  | '/serveurs/$guildId/recrues'
   | '/serveurs/$guildId/annuaire'
   | '/serveurs/$guildId/journal'
   | '/serveurs/$guildId/membres'
@@ -88,7 +85,6 @@ export const GUILD_PAGES: GuildPage[] = [
     section: 'serveur',
   },
   { key: 'absences', label: 'Absences', to: '/serveurs/$guildId/absences', icon: CalendarOff, section: 'serveur' },
-  { key: 'recrues', label: 'Recrues', to: '/serveurs/$guildId/recrues', icon: UserPlus, section: 'serveur' },
   { key: 'annuaire', label: 'Annuaire', to: '/serveurs/$guildId/annuaire', icon: Contact, section: 'serveur' },
   { key: 'journal', label: 'Journal du staff', to: '/serveurs/$guildId/journal', icon: ScrollText, section: 'serveur' },
   { key: 'membres', label: 'Membres', to: '/serveurs/$guildId/membres', icon: Users, section: 'serveur' },
@@ -109,9 +105,6 @@ export const GUILD_PAGES: GuildPage[] = [
   },
   { key: 'sante', label: 'Santé', to: '/serveurs/$guildId/sante', icon: HeartPulse, section: 'reglages' },
 ]
-
-/** Actions strictes des recrues : une seule suffit pour ouvrir la page. */
-export const RECRUE_PERMS: Perm[] = ['recrue.suivi', 'recrue.avis', 'recrue.veto']
 
 export const hasPerm = (guild: GuildAccess | undefined, perm: Perm): boolean => guild?.perms.includes(perm) ?? false
 
@@ -142,9 +135,6 @@ export const canSeePage = (guild: GuildAccess, key: GuildPageKey): boolean => {
     case 'absences': {
       // Ouvert au groupe, comme `/absence list` ; « Gérer le serveur » pour administrer.
       return guild.inGroup || guild.isAdmin
-    }
-    case 'recrues': {
-      return RECRUE_PERMS.some((perm) => hasPerm(guild, perm))
     }
     case 'annuaire': {
       // Véhicules (`vehicule.utiliser`) ou numéros (membres du groupe).

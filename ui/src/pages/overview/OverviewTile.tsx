@@ -9,11 +9,7 @@ import type { Tone } from '@/lib/tone'
 import { cn } from '@/lib/utils'
 
 /** Pages d'un serveur vers lesquelles mène une tuile. */
-export type OverviewTarget =
-  | GuildPagePath
-  | '/serveurs/$guildId/presences'
-  | '/serveurs/$guildId/absences'
-  | '/serveurs/$guildId/recrues'
+export type OverviewTarget = GuildPagePath | '/serveurs/$guildId/presences' | '/serveurs/$guildId/absences'
 
 export type OverviewTileProps = {
   guildId: string

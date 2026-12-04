@@ -120,7 +120,6 @@ export const ROLES: Role[] = [
   { id: '1188000000000000002', name: 'Bras droit', color: 0xe6_7e_22 },
   { id: '1188000000000000003', name: 'Gradé', color: 0x8e_44_ad },
   { id: '1188000000000000004', name: 'Membre', color: 0x34_98_db },
-  { id: '1188000000000000005', name: 'Recrue', color: 0x95_a5_a6 },
   { id: '1188000000000000006', name: 'Mécano', color: 0x16_a0_85 },
   { id: '1188000000000000007', name: 'Bot', color: null },
 ]
@@ -136,7 +135,8 @@ export const memberRoles = (index: number): Role[] => {
   if (index === 0) return [role('Fondateur'), role('Gradé'), role('Membre')]
   if (index === 1) return [role('Bras droit'), role('Gradé'), role('Membre')]
   if (index <= 4) return [role('Gradé'), role('Membre'), ...(index === 3 ? [role('Mécano')] : [])]
-  if (index >= 14) return [role('Recrue')]
+  // Derniers arrivés : pas encore de rôle membre.
+  if (index >= 14) return []
   return [role('Membre'), ...(index % 4 === 0 ? [role('Mécano')] : [])]
 }
 
@@ -154,10 +154,6 @@ export const ALL_PERMS: Perm[] = [
   'vehicule.utiliser',
   'numero.ajouter_autrui',
   'numero.supprimer_autrui',
-  'recrue.suivi',
-  'recrue.avis',
-  'recrue.veto',
-  'recrue.reset',
   'cotisation.ajouter',
   'cotisation.gerer',
   'cotisation.stats',
@@ -285,28 +281,6 @@ export const ACTIONS: ActionDef[] = [
     strict: false,
   },
   {
-    key: 'recrue.suivi',
-    module: 'Recrues',
-    label: "Liste, détail et historique des avis, ajout et retrait, salon d'essai",
-    defaultLevel: 'grade',
-    strict: true,
-  },
-  {
-    key: 'recrue.avis',
-    module: 'Recrues',
-    label: 'Donner un avis sur une recrue',
-    defaultLevel: 'grade',
-    strict: true,
-  },
-  { key: 'recrue.veto', module: 'Recrues', label: 'Poser ou lever un véto', defaultLevel: 'lead', strict: true },
-  {
-    key: 'recrue.reset',
-    module: 'Recrues',
-    label: "Forcer une nouvelle semaine d'avis",
-    defaultLevel: 'admin',
-    strict: false,
-  },
-  {
     key: 'cotisation.ajouter',
     module: 'Cotisations',
     label: 'Déclarer ses cotisations',
@@ -360,7 +334,7 @@ export const ACTIONS: ActionDef[] = [
   {
     key: 'membre.fiche',
     module: 'Membres',
-    label: "Fiche d'un membre (présences, cotisations, coffres, recrue…)",
+    label: "Fiche d'un membre (présences, cotisations, coffres…)",
     defaultLevel: 'grade',
     strict: false,
   },
@@ -766,8 +740,6 @@ export const JOURNAL_ACTIONS: { key: string; label: string }[] = [
   { key: 'cotisation.autrui', label: 'Cotisation déclarée pour un membre' },
   { key: 'cotisation.suppression', label: 'Cotisation supprimée' },
   { key: 'presence.forcer', label: 'Réponse de présence forcée' },
-  { key: 'recrue.veto', label: 'Véto posé' },
-  { key: 'recrue.ajout', label: 'Recrue ajoutée' },
   { key: 'contact.modification', label: 'Contact modifié' },
   { key: 'coffre.lien', label: 'Personnage relié' },
   { key: 'transaction.suppression', label: 'Transaction supprimée' },
@@ -779,8 +751,6 @@ const DETAILS: Record<string, () => string> = {
     `<p><strong>${int(2, 30) * 500} $</strong> propre · motif : <em>${pick(MOTIFS) || 'sans motif'}</em></p>`,
   'cotisation.suppression': () => `<p>Doublon de la déclaration du ${int(1, 28)}/${int(8, 10)}.</p>`,
   'presence.forcer': () => `<p>Présence <strong>Soirée au port</strong> : réponse passée à <code>RETARD</code>.</p>`,
-  'recrue.veto': () => `<p>Motif : <span class="spoiler" tabindex="0">a parlé de la planque à un inconnu</span></p>`,
-  'recrue.ajout': () => '<p>Période d’essai de 2 semaines.</p>',
   'contact.modification': () => '<p>Relation : <strong>Neutre</strong> → <strong>Hostile</strong></p>',
   'coffre.lien': () => `<p>Personnage <code>${pick(CHARACTERS).name}</code> relié.</p>`,
   'transaction.suppression': () => `<p>Transaction avec <strong>${pick(GROUPES)}</strong> (saisie en double).</p>`,
@@ -942,7 +912,7 @@ export const ticketLogEntries = (openedAt: string): LogEntry[] => {
 }
 
 // ---------------------------------------------------------------------------
-// Présences, absences, recrues, véhicules
+// Présences, absences, véhicules
 
 export const PRESENCE_TITLES = [
   'Soirée au port',

@@ -17,7 +17,6 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/contacts` | [Contacts](#contacts) : répertoire, notes du staff, saisie | `contact.voir` (notes : `contact.notes`) |
 | `/serveurs/<serveur>/presences` | [Présences](#présences) : liste, détail, assiduité, plannings, création | `presence.stats` (créer : `presence.creer`, plannings : `presence.gerer`) |
 | `/serveurs/<serveur>/absences` | [Absences](#absences) : frise, liste, déclaration | Membres du groupe (pour un autre : `absence.autrui`) |
-| `/serveurs/<serveur>/recrues` | [Recrues](#recrues) : avis de la semaine, vétos, historique | `recrue.suivi`, `recrue.avis` ou `recrue.veto` (strictes) |
 | `/serveurs/<serveur>/annuaire` | [Annuaire](#annuaire) : véhicules et numéros | `vehicule.utiliser` (véhicules), membres du groupe (numéros) |
 | `/serveurs/<serveur>/membres/<id>` | [Fiche d'un membre](#fiche-dun-membre) | `membre.fiche` (gradés par défaut), ou soi-même |
 | `/serveurs/<serveur>/journal` | [Journal du staff](modules.md#journal-du-staff) | `site.journal` (« Gérer le serveur » par défaut) |
@@ -100,7 +99,6 @@ compte a le droit correspondant (et que le module sert sur le serveur).
 | Prochaine présence | Titre, date, sa propre réponse, nombre de réponses | `presence.stats` |
 | Absents aujourd'hui | Nombre et noms | `presence.stats` |
 | Stock bas | Objets sous leur seuil, les 3 plus en manque | `coffre.voir` |
-| Recrues en cours | Recrues de la semaine, avis encore à donner (avec `recrue.avis`) | `recrue.suivi` |
 | Transactions en cours | Nombre et montant engagé | `transaction.utiliser` |
 | Tickets ouverts | Sur le serveur principal du module ticket | Staff des tickets |
 | Dernière activité | Dernière entrée du journal du staff | `site.journal` |
@@ -118,7 +116,7 @@ sur téléphone.
 ### Mise à jour en direct
 
 Dans un serveur, les pages se mettent à jour seules quand quelque chose change (mouvement de coffre, cotisation,
-transaction, contact, présence, absence, recrue, journal, réglage), sur Discord comme sur le site. La pastille
+transaction, contact, présence, absence, journal, réglage), sur Discord comme sur le site. La pastille
 **En direct** (menu latéral, ou barre du haut sur téléphone) le confirme ; **Reconnexion…** signale une coupure, le
 site retente seul et recharge tout à la reprise.
 
@@ -159,7 +157,7 @@ prise au rechargement suivant).
 <img src="images/statistiques.png" alt="Statistiques d'un serveur" width="640"> <img src="images/mobile-statistiques.png" alt="Statistiques sur mobile" width="200">
 
 Présences clôturées, taux de présence moyen et **courbe de l'assiduité par semaine**, assiduité de chaque membre
-(présent / retard / absent), absences en cours, recrues de la semaine avec leurs avis et vétos. Le bloc tickets
+(présent / retard / absent), absences en cours. Le bloc tickets
 s'affiche sur le serveur principal du module ticket.
 
 ### Transactions
@@ -185,7 +183,7 @@ s'affiche sur le serveur principal du module ticket.
 <img src="images/cotisations.png" alt="Cotisations" width="640"> <img src="images/dialogue-cotisation.png" alt="Ajout d'une cotisation" width="300">
 
 Périodes 7, 30, 90 jours, 1 an ou tout ; totaux propre / sale ; **graphique par semaine** ; classement avec la part
-de chacun ; **objectif de la semaine** et avancement de chaque membre (absents et recrues exemptés) ; détail paginé.
+de chacun ; **objectif de la semaine** et avancement de chaque membre (absents exemptés) ; détail paginé.
 Bouton **Ajouter une cotisation** (pour soi, ou pour un membre avec `cotisation.gerer`), suppression de ses
 propres saisies, export CSV.
 
@@ -245,17 +243,6 @@ mêmes règles et mêmes effets que `/absence declare` (annonce dans le salon de
 ouvertes passées en absent). **Terminer** une absence en cours ou **annuler** une absence à venir : la sienne, ou celle
 d'un autre avec `absence.autrui`. Les actions pour un autre membre vont au journal du staff.
 
-### Recrues
-
-Une carte par recrue de la semaine : ancienneté d'essai, décompte ✅ / ❌ / ⬜, véto, son propre avis. Actions
-**strictes** (seuls les rôles comptent, « Gérer le serveur » n'y donne pas accès) :
-
-- `recrue.avis` : **donner ou modifier son avis** (vote et motif obligatoire), comme le menu du message hebdomadaire ;
-- `recrue.veto` : **poser** (motif obligatoire) ou **lever un véto** (journal du staff) ;
-- `recrue.suivi` : avis détaillés (qui a voté quoi, avec le motif) et **historique** des semaines d'une recrue.
-
-Chaque action met à jour le message d'avis de la semaine sur Discord. Une semaine clôturée n'accepte plus d'avis.
-
 ### Annuaire
 
 Deux onglets, avec recherche (insensible aux tirets et aux espaces) :
@@ -273,7 +260,7 @@ Deux onglets, avec recherche (insensible aux tirets et aux espaces) :
 ![Fiche d'un membre](images/fiche-membre.png)
 
 Tout un membre sur une page : rôles, présences récentes et taux, absences, cotisations (graphique et objectif de
-la semaine), personnages et mouvements des coffres, semaines de recrue (avis et vétos, avec `recrue.suivi`),
+la semaine), personnages et mouvements des coffres,
 numéro, véhicules. Accessible depuis la liste des membres, le classement des cotisations et le clic droit
 **Fiche du membre** sur Discord.
 

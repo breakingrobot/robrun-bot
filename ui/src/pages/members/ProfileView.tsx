@@ -4,15 +4,7 @@ import type { MemberProfile } from '@/api/types'
 import { Badge } from '@/atoms/Badge'
 import type { BadgeVariant } from '@/atoms/Badge'
 import { Card, CardContent } from '@/atoms/Card'
-import {
-  formatDate,
-  formatDateTime,
-  formatDay,
-  formatMoney,
-  formatNumber,
-  formatPercent,
-  formatWeek,
-} from '@/lib/format'
+import { formatDate, formatDateTime, formatDay, formatMoney, formatNumber, formatPercent } from '@/lib/format'
 import { hasPerm } from '@/lib/guild'
 import { useGuild } from '@/lib/guild-context'
 import { attendanceTone } from '@/lib/tone'
@@ -21,7 +13,6 @@ import { MemberAvatar } from '@/molecules/MemberAvatar'
 import { ObjectiveBar } from '@/molecules/ObjectiveBar'
 import { ObjectiveStatus } from '@/molecules/ObjectiveStatus'
 import { Section } from '@/molecules/Section'
-import { ShareBar } from '@/molecules/ShareBar'
 import { StatCard } from '@/molecules/StatCard'
 import { StatGrid } from '@/molecules/StatGrid'
 import { AddCotisationDialog } from '@/organisms/AddCotisationDialog'
@@ -194,37 +185,6 @@ export const ProfileView = ({ profile, own }: ProfileViewProps) => {
               <MovementsTable items={profile.coffres.recent} guildId={guild.id} />
             </Card>
           )}
-        </Section>
-      )}
-
-      {profile.recrue && (
-        <Section title="Recrutement" description="Avis par semaine, de la plus récente à la plus ancienne.">
-          <Card className="gap-0 py-0">
-            <ul className="divide-y">
-              {profile.recrue.weeks.map((week) => (
-                <li key={week.weekStart} className="px-5 py-3">
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                    <span className="min-w-0 flex-1 font-medium text-ink">{formatWeek(week.weekStart)}</span>
-                    <span className="text-sm text-staff tabular-nums">Pour {week.pour}</span>
-                    <span className="text-sm text-danger tabular-nums">Contre {week.contre}</span>
-                    <span className="text-sm text-ink-muted tabular-nums">Blanc {week.blanc}</span>
-                  </div>
-                  {week.veto && (
-                    <p className="mt-2 rounded-md bg-danger-soft px-2 py-1 text-xs text-danger">
-                      Véto de {week.veto.by.name} · {week.veto.motif}
-                    </p>
-                  )}
-                  <ShareBar
-                    value={week.pour}
-                    max={Math.max(1, week.pour + week.contre + week.blanc)}
-                    label={`Part d'avis favorables, ${formatWeek(week.weekStart)}`}
-                    tone="staff"
-                    className="mt-2 w-full max-w-xs"
-                  />
-                </li>
-              ))}
-            </ul>
-          </Card>
         </Section>
       )}
 

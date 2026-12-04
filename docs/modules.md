@@ -6,7 +6,7 @@
 |---|---|---|
 | `/config <module>` | « Gérer le serveur » | Réglages de chaque module, **une fois par serveur**. Sans option, affiche la configuration actuelle. `/config etat` fait le point sur tous les modules ([détails](#état-de-la-configuration)). |
 | `/gestion …` | Selon l'action (gradés par défaut) | Actions de staff : votes forcés, annulations, planning des présences, blocklist, panneau des absences… |
-| `/presence`, `/absence`, `/transaction`, `/vehicle`, `/recrue`, `/numero`, `/cotisation`, `/contact`, `/coffre` | Selon l'action, voir [Permissions](#permissions) | Utilisation courante. |
+| `/presence`, `/absence`, `/transaction`, `/vehicle`, `/numero`, `/cotisation`, `/contact`, `/coffre` | Selon l'action, voir [Permissions](#permissions) | Utilisation courante. |
 | `/fiche [membre]` | Chacun la sienne ; `membre.fiche` pour les autres | [Fiche du membre](#fiche-du-membre). |
 | `/rappels` | Membres du groupe | Ses [rappels en message privé](#rappels-en-message-privé). |
 | `/m2t` | Gradés et leads (`m2t.utiliser`) | Publie « @… t’es co? » dans le salon où la commande est lancée ; seule la personne visée est notifiée. Le niveau se règle avec `/config permission action:m2t.utiliser`. |
@@ -37,8 +37,7 @@ journal du bot : à donner à un admin pour retrouver l'erreur exacte.
 
 Le **rôle membre** est le passage obligé : sans lui (ou sans rôle gradé ou lead), une personne ne peut utiliser
 aucune commande du bot, et **rien n'est enregistré à son nom** : cotisation, absence, réponse à une présence,
-numéro, véhicule, personnage des coffres. Seul « Gérer le serveur » passe outre, pour administrer. Les recrues
-sont suivies par leur propre module (avis, vétos), sans avoir besoin du rôle membre.
+numéro, véhicule, personnage des coffres. Seul « Gérer le serveur » passe outre, pour administrer.
 
 ```
 /config permission role_membre:@Membres     ← à régler en premier
@@ -50,12 +49,9 @@ s'emboîtent : un lead peut tout ce que peut un gradé, qui peut tout ce que peu
 | Niveau | Qui |
 |---|---|
 | Membres du groupe | Rôle membre de `/config permission` (ou rôle gradé ou lead). |
-| Gradés | Rôle gradé de `/config recrue`, ou un membre qui a « Gérer les messages » sur le serveur (accordée dans un seul salon, elle ne compte pas). |
-| Leads | Rôle lead de `/config recrue`. |
-| « Gérer le serveur » | Permission Discord. Elle ouvre **toutes** les actions, sauf les actions *strictes*. |
-
-Les actions **strictes** (suivi, avis et vétos des recrues) ne regardent que les rôles : ni « Gérer le
-serveur » ni « Gérer les messages » n'y donnent accès.
+| Gradés | Rôle lieutenant de `/config permission`, ou un membre qui a « Gérer les messages » sur le serveur (accordée dans un seul salon, elle ne compte pas). |
+| Leads | Rôle lead de `/config permission`. |
+| « Gérer le serveur » | Permission Discord. Elle ouvre **toutes** les actions. |
 
 ```
 /config permission                                         ← affiche tous les niveaux (✏️ = modifié)
@@ -66,7 +62,7 @@ serveur » ni « Gérer les messages » n'y donnent accès.
 
 L'action se choisit dans la liste proposée par Discord. Changer un niveau demande « Gérer le serveur ».
 Les pages du site suivent les mêmes réglages (`site.stats`, `cotisation.stats`, `coffre.voir`…).
-Présences, absences, recrues, véhicules et numéros se gèrent aussi depuis le site, avec les mêmes actions et les
+Présences, absences, véhicules et numéros se gèrent aussi depuis le site, avec les mêmes actions et les
 mêmes effets que les commandes ([pages du site](site-web.md#présences)).
 
 | Action | Module | Ce qu'elle permet | Par défaut |
@@ -84,10 +80,6 @@ mêmes effets que les commandes ([pages du site](site-web.md#présences)).
 | `vehicule.utiliser` | Véhicules | Enregistrer, consulter, modifier, retirer un véhicule | Membres du groupe |
 | `numero.ajouter_autrui` | Numéros | Enregistrer le numéro d'un autre membre | « Gérer le serveur » |
 | `numero.supprimer_autrui` | Numéros | Supprimer le numéro d'un autre membre | Gradés |
-| `recrue.suivi` | Recrues | Liste, détail et historique des avis, ajout et retrait, salon d'essai *(stricte)* | Gradés |
-| `recrue.avis` | Recrues | Donner un avis sur une recrue *(stricte)* | Gradés |
-| `recrue.veto` | Recrues | Poser ou lever un véto *(stricte)* | Leads |
-| `recrue.reset` | Recrues | Forcer une nouvelle semaine d'avis | « Gérer le serveur » |
 | `cotisation.ajouter` | Cotisations | Déclarer ses cotisations | Membres du groupe |
 | `cotisation.gerer` | Cotisations | Cotisations des autres : déclarer, consulter, supprimer | Gradés |
 | `cotisation.stats` | Cotisations | Statistiques (Discord et site) | Gradés |
@@ -97,7 +89,7 @@ mêmes effets que les commandes ([pages du site](site-web.md#présences)).
 | `contact.ajouter` | Contacts | Ajouter un contact | Membres du groupe |
 | `contact.modifier` | Contacts | Modifier ou supprimer un contact | Gradés |
 | `contact.notes` | Contacts | Lire et écrire les notes du staff (Discord et site) | Gradés |
-| `membre.fiche` | Membres | Fiche d'un membre (présences, cotisations, coffres, recrue…) | Gradés |
+| `membre.fiche` | Membres | Fiche d'un membre (présences, cotisations, coffres…) | Gradés |
 | `site.stats` | Site | Statistiques du serveur sur le site | « Gérer le serveur » |
 | `site.journal` | Site | Journal du staff sur le site | « Gérer le serveur » |
 | `m2t.utiliser` | Divers | Relancer la personne visée avec `/m2t` | Gradés |
@@ -240,30 +232,6 @@ de l'API n'empêche pas l'ajout). `/vehicle lookup plaque` interroge l'API pour 
 (modèle, propriétaire **en jeu**, acheteur, illégal). `owner` transfère, `remove` retire. Les plaques sont
 normalisées : `d6cs 3p0g` = `D6CS3P0G`.
 
-## Recrues
-
-```
-/config recrue role_recrue:@Recrue role_grade:@Gradé role_lead:@Lead categorie:#Essais salon:#avis-recrues
-```
-
-| Option | Rôle |
-|---|---|
-| `role_recrue` | **Requis.** Rôle des membres en période d'essai : son attribution ajoute le membre au suivi. |
-| `role_grade` | **Requis.** Rôle autorisé à donner son avis. |
-| `role_lead` | Rôle autorisé à poser un véto (les leads votent aussi). |
-| `categorie` | Catégorie où créer les salons d'essai privés. |
-| `salon` | Salon où est publié le message d'avis de la semaine. |
-
-- **Chaque semaine** (lundi 00:00), un nouveau message liste les recrues avec le décompte ✅ / ❌ / ⬜.
-  Trois menus : donner son avis (vote **et motif obligatoires**, un avis par gradé, modifiable), poser
-  un véto, voir le détail. Les semaines passées restent visibles et consultables via `/recrue historique`.
-- **Le dimanche à 18:00**, un rappel dans le salon des avis mentionne les gradés qui n'ont pas donné leur
-  avis sur toutes les recrues de la semaine (une fois par semaine, rien si tout le monde a voté).
-- Recevoir le rôle recrue crée un salon `essai-<pseudo>` visible par la recrue, les gradés et les leads.
-  Perdre le rôle retire de la liste mais conserve le salon.
-- `/recrue liste`, `avis`, `ajouter`, `retirer`, `salon`, `historique` (gradés) ; `veto poser` / `veto lever`
-  (`recrue.veto`, leads par défaut : « Gérer le serveur » ne donne **pas** le véto) ; `/gestion recrue reset` force une nouvelle semaine.
-
 ## Numéros
 
 ```
@@ -290,7 +258,7 @@ Ce que chaque membre rapporte au groupe, en argent **propre** et/ou **sale**.
 | `supprimer` | Celui qui l'a déclarée, ou gradés et leads | Supprime une cotisation saisie par erreur (journalisé). |
 | `objectif` | Membres | Où tu en es de l'objectif de la semaine. Les gradés (`cotisation.stats`) voient aussi tous les membres suivis. |
 
-Les gradés et leads sont ceux des rôles configurés avec `/config recrue`. `/config cotisation salon:#…`
+Les gradés et leads sont ceux des rôles configurés avec `/config permission`. `/config cotisation salon:#…`
 annonce chaque nouvelle cotisation dans un salon ; `sans_annonce:true` arrête les annonces.
 
 ### Objectif hebdomadaire
@@ -308,7 +276,7 @@ annonce chaque nouvelle cotisation dans un salon ; `sans_annonce:true` arrête l
 - **Membres suivis** : porteurs du rôle membre (`/config permission role_membre:@…`), sinon du rôle des
   présences. Bots exclus.
 - **Non concernés** pour la semaine : les membres ayant une absence déclarée qui chevauche la semaine (une
-  absence annulée avant son début ne compte pas) et les recrues de la semaine.
+  absence annulée avant son début ne compte pas).
 - **Le dimanche à 18:00**, un rappel dans le salon des annonces (à défaut, celui du tableau de bord)
   **mentionne** les membres encore en dessous, avec leur montant. Une fois par semaine.
 - **Le lundi à 09:00**, le bilan de la semaine écoulée (atteint, pas atteint, non concernés) est publié au
@@ -467,7 +435,7 @@ Sur le site : `/contacts` (ou `/stats/<serveur>/contacts`), avec les notes, voir
 
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`), votes forcés, présences
 annulées ou planifiées, statistiques réinitialisées, blocklist, absences déclarées ou clôturées **pour un
-autre membre**, transactions supprimées (commande ou bouton), modèles de transaction, recrues ajoutées ou retirées, vétos, numéros modifiés pour un
+autre membre**, transactions supprimées (commande ou bouton), modèles de transaction, numéros modifiés pour un
 autre membre, cotisations déclarées pour un autre membre ou supprimées, contacts ajoutés, modifiés ou
 supprimés et notes du staff sur les contacts, et, depuis le site, transactions créées, statut changé, objet ajouté
 ou transaction annulée.
@@ -484,7 +452,6 @@ Clic droit sur un membre ou un message → **Applications** :
 |---|---|---|---|
 | Présences du membre | Membre | Sa fiche de présence (comme `/presence stats joueur`) | Membres |
 | Fiche du membre | Membre | Comme `/fiche` ([détails](#fiche-du-membre)) | `membre.fiche` (gradés par défaut) ; chacun peut voir la sienne |
-| Ajouter aux recrues | Membre | L'ajoute aux recrues de la semaine et crée son salon d'essai | `recrue.suivi` (gradés par défaut) |
 | Ouvrir un ticket | Membre | Ouvre un ticket avec lui (comme `!newthread`) | « Gérer les messages » ; module ticket requis |
 | Signaler au staff | Message | Transmet le message (texte, auteur, lien) dans le ticket de la personne qui signale, ouvert au besoin | Tout le monde ; module ticket requis |
 
@@ -495,9 +462,9 @@ Discord limite à 5 les actions sur un membre : le bot en utilise 4 (3 sans le m
 `/fiche [membre]` ou clic droit → *Fiche du membre* : résumé privé de tous les modules — arrivée sur le serveur,
 taux de présence global et sur les **4 dernières semaines** (même règle que le rapport hebdomadaire), absence en
 cours ou à venir et absences déclarées sur 90 jours, cotisations (semaine, 30 jours, objectif), transactions
-créées sur 30 jours, activité des coffres (personnages reliés, dernier mouvement), recrue, numéro, véhicules, et
+créées sur 30 jours, activité des coffres (personnages reliés, dernier mouvement), numéro, véhicules, et
 le bouton 🌐 vers sa fiche sur le site. Chacun voit la sienne ; celle des autres demande `membre.fiche` (gradés
-par défaut). Le détail des avis d'une recrue reste réservé à `recrue.suivi`.
+par défaut).
 
 ## Rappels en message privé
 
@@ -586,7 +553,6 @@ exemple :
 | Présences | Rôle ciblé configuré, salon des présences, salon des rappels, rapport hebdomadaire |
 | Absences | Rôle d'absence, salon des absences |
 | Transactions, Véhicules, Numéros | Tableau de bord ou annuaire publié |
-| Recrues | Rôles recrue, gradé et lead, catégorie des salons d'essai, salon des avis |
 | Cotisations | Salon des annonces, objectif, membres suivis, salon du rappel, tableau de bord |
 | Coffres | *Message Content Intent*, salon du webhook suivi, webhook du jeu reconnu, alertes et leurs déclencheurs, tableau du stock |
 | Contacts, Journal du staff | Salon de publication |
@@ -601,5 +567,5 @@ module d'être prêt. Le site affiche le même état aux administrateurs.
 
 Les membres ayant `site.stats` (« Gérer le serveur » par défaut) retrouvent sur le site du bot (`/stats`, après
 [connexion Discord](site-web.md#2-connexion-discord)) : assiduité de chaque membre aux présences, absences
-en cours, recrues de la semaine avec leurs avis et vétos, transactions en cours, véhicules, et l'activité des
+en cours, transactions en cours, véhicules, et l'activité des
 tickets si le module est configuré.

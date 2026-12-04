@@ -1,4 +1,4 @@
-// Contrat des pages Présences, Absences, Recrues, Annuaire et des écritures des transactions (suite de
+// Contrat des pages Présences, Absences, Annuaire et des écritures des transactions (suite de
 // types.ts, mêmes conventions ; réexporté par types.ts).
 
 import type { MemberRef, Role } from './types'
@@ -152,58 +152,6 @@ export type DeclaredAbsence = {
 }
 
 export type EndedAbsence = { cancelled: boolean; roleWarning: string | null }
-
-// ---------------------------------------------------------------------------
-// Recrues — actions strictes (rôles seulement) : page ouverte avec `recrue.suivi`, `recrue.avis` ou `recrue.veto`
-// GET    /api/guilds/:g/recrues                      → RecruesResponse (`votes` détaillés : `recrue.suivi`)
-// GET    /api/guilds/:g/recrues/:userId/history      → RecrueHistoryWeek[] (`recrue.suivi`)
-// PUT    /api/guilds/:g/recrues/:entryId/vote  RecrueVoteInput → { choice, motif } (`recrue.avis`)
-// PUT    /api/guilds/:g/recrues/:entryId/veto  { motif }       → Veto (`recrue.veto`)
-// DELETE /api/guilds/:g/recrues/:entryId/veto                   (`recrue.veto`)
-
-export type RecrueChoice = 'POUR' | 'CONTRE' | 'BLANC'
-
-export type RecrueVote = { voter: MemberRef; choice: RecrueChoice; motif: string }
-
-export type Veto = { by: MemberRef; motif: string }
-
-export type Recrue = {
-  /** Suivi de la semaine (avis et vétos). */
-  entryId: string
-  member: MemberRef
-  /** Première semaine suivie comme recrue. */
-  since: string
-  /** Semaines d'avis, celle-ci comprise. */
-  weeks: number
-  pour: number
-  contre: number
-  blanc: number
-  veto: Veto | null
-  /** Avis de la personne connectée. */
-  myVote: { choice: RecrueChoice; motif: string } | null
-  /** `null` sans `recrue.suivi`. */
-  votes: RecrueVote[] | null
-}
-
-export type RecruesResponse = {
-  /** Rôles recrue et gradé configurés. */
-  configured: boolean
-  /** Lundi de la semaine (jour de Paris), `null` sans semaine ouverte. */
-  weekStart: string | null
-  recruits: Recrue[]
-}
-
-export type RecrueHistoryWeek = {
-  weekStart: string
-  pour: number
-  contre: number
-  blanc: number
-  veto: Veto | null
-  votes: RecrueVote[]
-}
-
-/** Motif obligatoire, 500 caractères au plus. */
-export type RecrueVoteInput = { choice: RecrueChoice; motif: string }
 
 // ---------------------------------------------------------------------------
 // Annuaire — véhicules `vehicule.utiliser`, numéros : membres du groupe (`inGroup`)

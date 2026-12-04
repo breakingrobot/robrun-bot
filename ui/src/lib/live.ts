@@ -3,7 +3,7 @@
 // Les clés des requêtes d'un serveur commencent toutes par `['guild', guildId, <domaine>, …]`
 // (src/api/queries.ts) : un sujet invalide les domaines qu'il touche, quels que soient les filtres
 // ou la page. Une nouvelle page d'un serveur range ses requêtes sous son domaine (`presences`,
-// `absences`, `recrues`…) et l'ajoute ici au sujet qui la concerne.
+// `absences`…) et l'ajoute ici au sujet qui la concerne.
 
 import type { QueryKey } from '@tanstack/react-query'
 
@@ -19,7 +19,6 @@ export const LIVE_TOPICS: readonly LiveTopic[] = [
   'contacts',
   'presences',
   'absences',
-  'recrues',
   'journal',
   'config',
 ]
@@ -33,7 +32,6 @@ export const TOPIC_DOMAINS: Record<LiveTopic, readonly (readonly string[])[]> = 
   presences: [['presences'], ['stats'], ['member'], ['overview']],
   // Une absence exempte de l'objectif de cotisation de la semaine.
   absences: [['absences'], ['presences'], ['stats'], ['member'], ['overview'], ['cotisations']],
-  recrues: [['recrues'], ['stats'], ['member'], ['overview']],
   journal: [['journal'], ['overview']],
   config: [['config'], ['permissions'], ['objective'], ['coffres', 'alerts'], ['health'], ['overview']],
 }

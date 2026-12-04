@@ -41,7 +41,7 @@ dans `ui/` : `npm run format:check`, `lint`, `typecheck`, `check:api`, `check:co
 2. **Permissions.** Toute action passe par une `Perm` (ligne `perms!` dans `src/modules/permissions/mod.rs`, niveau
    par défaut ≥ Membre) et se documente dans le tableau de `docs/modules.md`. Le rôle membre est le passage obligé :
    rien n'est jamais enregistré au nom de quelqu'un hors du groupe (`permissions::require_member`, côté API
-   `require_member`). Les actions *strictes* (recrues) ignorent « Gérer le serveur ».
+   `require_member`).
 3. **Écritures.** Une écriture sensible journalise (`audit::record`) et rafraîchit ce qu'elle touche (tableau de bord
    Discord, message, événement temps réel via les fonctions `refresh`/`sync_*` existantes). Même comportement depuis
    Discord et depuis le site.

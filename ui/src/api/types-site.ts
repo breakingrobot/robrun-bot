@@ -36,8 +36,6 @@ export type GuildOverview = {
   } | null
   /** `presence.stats` : absents aujourd'hui (8 noms au plus). */
   absences: { count: number; members: MemberRef[] } | null
-  /** `recrue.suivi` : recrues de la semaine ; avis manquants de la personne avec `recrue.avis`. */
-  recrues: { count: number; missingVotes: number | null } | null
   /** `transaction.utiliser` : transactions en cours et montant engagé. */
   transactions: { count: number; amount: number } | null
   /** Staff des tickets, serveur principal du module ticket. */
@@ -58,7 +56,6 @@ export type LiveTopic =
   | 'contacts'
   | 'presences'
   | 'absences'
-  | 'recrues'
   | 'journal'
   | 'config'
 

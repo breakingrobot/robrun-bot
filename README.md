@@ -9,7 +9,6 @@ forme d'image Docker.
 | **Absences** | Déclaration d'absences, rôle d'absence posé et retiré automatiquement. |
 | **Transactions** | Fiches de transactions avec statuts et objets, tableau de bord permanent. |
 | **Véhicules** | Registre des plaques par propriétaire, consultation de l'API GLife. |
-| **Recrues** | Suivi des périodes d'essai : avis hebdomadaires des gradés, vétos des leads, salons d'essai privés. |
 | **Numéros** | Annuaire téléphonique du serveur. |
 | **Coffres** | Stock et historique des coffres de propriété, lus automatiquement dans les messages du jeu. |
 | **Cotisations** | Ce que les membres rapportent au groupe (argent propre et sale), statistiques pour les gradés et leads. |
@@ -24,7 +23,7 @@ forme d'image Docker.
 1. **Créer le bot** sur le portail Discord, activer les intents et l'inviter : [docs/discord.md](docs/discord.md).
 2. **Déployer** l'image (Northflank ou Docker) avec un volume sur `/app/data` et le port `8890` public :
    [docs/deploiement.md](docs/deploiement.md), qui contient une checklist complète.
-3. **Configurer les modules** sur Discord (`/config presence`, `/config recrue`…) et, si besoin, qui peut faire
+3. **Configurer les modules** sur Discord (`/config presence`…) et, si besoin, qui peut faire
    quoi (`/config permission`) : [docs/modules.md](docs/modules.md).
 
 Le bot crée ses bases et déploie ses slash commands tout seul au démarrage.

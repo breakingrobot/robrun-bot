@@ -1,4 +1,4 @@
-// Requêtes des pages Présences, Absences, Recrues, Annuaire et écritures des transactions (suite de
+// Requêtes des pages Présences, Absences, Annuaire et écritures des transactions (suite de
 // queries.ts : mêmes fabriques d'options et même mutation commune).
 
 import { keepPreviousData, queryOptions } from '@tanstack/react-query'
@@ -19,16 +19,12 @@ import type {
   PresenceSchedule,
   PresenceStats,
   PresenceSummary,
-  RecrueHistoryWeek,
-  RecrueVoteInput,
-  RecruesResponse,
   Transaction,
   TransactionItemInput,
   TransactionStatus,
   VehicleEntry,
   VehicleInput,
   VehiclesResponse,
-  Veto,
 } from './types'
 
 export type PresenceFilters = { etat?: string; du?: string; au?: string }
@@ -65,19 +61,6 @@ export const absencesQuery = (guildId: string) =>
   queryOptions({
     queryKey: ['guild', guildId, 'absences'],
     queryFn: ({ signal }) => api<AbsencesResponse>('GET', `${g(guildId)}/absences`, { signal }),
-  })
-
-export const recruesQuery = (guildId: string) =>
-  queryOptions({
-    queryKey: ['guild', guildId, 'recrues', 'week'],
-    queryFn: ({ signal }) => api<RecruesResponse>('GET', `${g(guildId)}/recrues`, { signal }),
-  })
-
-export const recrueHistoryQuery = (guildId: string, userId: string) =>
-  queryOptions({
-    queryKey: ['guild', guildId, 'recrues', 'history', userId],
-    queryFn: ({ signal }) =>
-      api<RecrueHistoryWeek[]>('GET', `${g(guildId)}/recrues/${encodeURIComponent(userId)}/history`, { signal }),
   })
 
 export const vehiclesQuery = (guildId: string, q: string) =>
@@ -152,32 +135,6 @@ export const useEndAbsence = (guildId: string) =>
           ? 'Absence annulée.'
           : 'Absence terminée.',
     [['absences'], ['stats'], ['member']],
-  )
-
-export const useVoteRecrue = (guildId: string) =>
-  useGuildMutation(
-    guildId,
-    ({ entryId, body }: { entryId: string; body: RecrueVoteInput }) =>
-      api<RecrueVoteInput>('PUT', `${g(guildId)}/recrues/${encodeURIComponent(entryId)}/vote`, { body }),
-    'Avis enregistré.',
-    [['recrues'], ['stats']],
-  )
-
-export const useSetRecrueVeto = (guildId: string) =>
-  useGuildMutation(
-    guildId,
-    ({ entryId, motif }: { entryId: string; motif: string }) =>
-      api<Veto>('PUT', `${g(guildId)}/recrues/${encodeURIComponent(entryId)}/veto`, { body: { motif } }),
-    'Véto posé.',
-    [['recrues'], ['stats'], ['journal']],
-  )
-
-export const useClearRecrueVeto = (guildId: string) =>
-  useGuildMutation(
-    guildId,
-    (entryId: string) => api<void>('DELETE', `${g(guildId)}/recrues/${encodeURIComponent(entryId)}/veto`),
-    'Véto levé.',
-    [['recrues'], ['stats'], ['journal']],
   )
 
 export const useCreateVehicle = (guildId: string) =>

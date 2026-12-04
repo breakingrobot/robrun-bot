@@ -98,7 +98,7 @@ src/
                 mutations, seul point d'accès à l'API), hey-api.ts, contract-check.ts (spécification ↔ types) ;
                 types-site.ts et queries-site.ts : leur suite pour l'accueil, la santé, les suppressions
                 annulables et les exports CSV côté client (fichiers limités à 300 lignes) ;
-                types-groupe.ts / queries-groupe.ts : suite pour présences, absences, recrues, annuaire et
+                types-groupe.ts / queries-groupe.ts : suite pour présences, absences, annuaire et
                 écritures des transactions (limite de 300 lignes par fichier)
   lib/          fonctions sans React : format (Intl, « 12 500 $ »), droits par page, paramètres d'adresse,
                 constantes partagées (graphiques, contacts, niveaux de permission, tons)
@@ -135,7 +135,7 @@ apparaît d'elle-même si elle est dans `GUILD_PAGES` ; une nouvelle source se b
 `/api/guilds/:id/events`, reconnecte avec une attente croissante et invalide, pour chaque sujet reçu, les domaines
 de `TOPIC_DOMAINS` (`lib/live.ts`). Les clés de requête d'un serveur commencent toutes par
 `['guild', guildId, <domaine>, …]` : une nouvelle page range ses requêtes sous son domaine (`presences`,
-`absences`, `recrues`, `annuaire`…) et l'ajoute au sujet concerné dans `TOPIC_DOMAINS`. Rien en maquette.
+`absences`, `annuaire`…) et l'ajoute au sujet concerné dans `TOPIC_DOMAINS`. Rien en maquette.
 
 **« Annuler »** : `useUndoableAction` (`hooks/use-undoable-action.ts`) prend `hide` (retire l'élément du cache
 TanStack Query, renvoie la remise en état), `commit` (requête réelle, `keepalive` si l'onglet se ferme), `message`
@@ -251,8 +251,8 @@ alias) : on teste le code tel qu'il est livré. Fichiers `*.test.ts(x)` à côt�
   les lignes modifiées partent, retour au défaut = `null`), inventaire des coffres (seules les lignes qui changent
   partent, liste collée, erreur 422 affichée dans le dialogue) ;
 - `lib/absence-timeline.ts` (frise des absences : fenêtre de cinq semaines, barres découpées, navigation au clavier),
-  `lib/presence.ts`, `lib/recrue.ts` ;
-- pages Présences, Absences, Recrues, Annuaire (`src/test/app.tsx` : application complète sur la maquette) et
+  `lib/presence.ts` ;
+- pages Présences, Absences, Annuaire (`src/test/app.tsx` : application complète sur la maquette) et
   dialogue « Nouvelle transaction » ;
 - une page complète (`JournalPage.test.tsx`) : routeur en mémoire, maquette de l'API (`vi.stubEnv('VITE_MOCK',
 '1')`), filtre écrit dans l'adresse ;
@@ -319,13 +319,12 @@ au client générés par Hey API ne touche que `src/api/`.
 | `/serveurs/:id/contacts`                                       | Répertoire, fiche et notes, création / modification (`contact.*`)                           |
 | `/serveurs/:id/presences`                                      | Présences, assiduité, plannings (`presence.stats`, `presence.creer`, `presence.gerer`)      |
 | `/serveurs/:id/absences`                                       | Frise et liste des absences, déclaration (membres du groupe, `absence.autrui`)              |
-| `/serveurs/:id/recrues`                                        | Avis, vétos, historique des recrues (`recrue.avis`, `recrue.veto`, `recrue.suivi`)          |
 | `/serveurs/:id/annuaire`                                       | Véhicules et numéros (`vehicule.utiliser`, membres du groupe)                               |
 | `/serveurs/:id/journal`                                        | Journal du staff (`site.journal`)                                                           |
 | `/serveurs/:id/membres`, `/serveurs/:id/membres/:user`         | Recherche et fiche d'un membre (`membre.fiche` ; sa propre fiche pour tous)                 |
 | `/serveurs/:id/permissions`, `/serveurs/:id/configuration`     | Réglages (« Gérer le serveur »)                                                             |
 | `/serveurs/:id/sante`                                          | Santé du bot, webhooks des coffres, dernières erreurs (« Gérer le serveur »)                |
-| `/serveurs/:id/presences`, `…/absences`, `…/recrues`           | Pages provisoires « bientôt » (`pages/soon/`), remplacées par les vraies pages              |
+| `/serveurs/:id/presences`, `…/absences`                        | Pages provisoires « bientôt » (`pages/soon/`), remplacées par les vraies pages              |
 | `/tickets`, `/tickets/staff`, `/logs/:thread`                  | Tickets, statistiques du staff, log d'un ticket                                             |
 | `/membres/:user?serveur=:id`                                   | Redirection vers la fiche (liens envoyés par le bot)                                        |
 | `/stats…`, `/cotisations`, `/contacts`, `/logs`, `/logs/staff` | Redirections des anciennes adresses                                                         |

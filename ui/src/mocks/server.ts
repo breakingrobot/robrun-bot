@@ -176,7 +176,7 @@ const memberById = (id: string): MemberRef => {
 
 const memberIndex = (id: string): number => MEMBERS.findIndex((item) => item.id === id)
 
-/** Les recrues de la maquette n'ont pas le rôle membre : rien n'est enregistré pour elles. */
+/** Les derniers arrivés de la maquette n'ont pas encore le rôle membre : rien n'est enregistré pour eux. */
 const requireMemberRole = (person: MemberRef) => {
   if (memberIndex(person.id) >= 14) {
     throw new HttpError(422, `${person.name} n'a pas le rôle membre : rien n'est enregistré pour cette personne.`)
@@ -239,16 +239,6 @@ const buildStats = (): GuildStats => {
     ],
     attendance,
     attendanceWeekly,
-    recruits: [
-      { member: member(14), pour: 5, contre: 1, blanc: 2, veto: null },
-      {
-        member: member(15),
-        pour: 2,
-        contre: 3,
-        blanc: 1,
-        veto: { by: member(1), motif: 'A parlé de la planque à un inconnu.' },
-      },
-    ],
     absencesCurrent: [
       { member: member(6), from: addDays(today(), -2), to: addDays(today(), 4), motif: 'Vacances' },
       { member: member(9), from: addDays(today(), -1), to: addDays(today(), 1), motif: 'Examens' },
@@ -669,7 +659,7 @@ const findContact = (id: string): Contact => {
 const profile = (userId: string): MemberProfile => {
   const ref = memberById(userId)
   const index = memberIndex(userId)
-  const recrue = index >= 14
+  const sansRole = index >= 14
   const own = COTISATIONS.filter((entry) => entry.member.id === userId)
   const characters = [...LINKS.entries()]
     .filter(([, memberId]) => memberId === userId)
@@ -686,7 +676,7 @@ const profile = (userId: string): MemberProfile => {
     member: ref,
     joinedAt: daysAgo(400 - index * 20),
     roles: memberRoles(index),
-    presence: recrue
+    presence: sansRole
       ? null
       : { present: 24 - index, retard: 3 + (index % 3), absent: 2 + (index % 4), rate: 88 - index * 2, recent },
     absences:
@@ -709,7 +699,7 @@ const profile = (userId: string): MemberProfile => {
               },
             ]
           : [],
-    cotisations: recrue
+    cotisations: sansRole
       ? null
       : {
           totals: {
@@ -730,20 +720,6 @@ const profile = (userId: string): MemberProfile => {
             withdrawn: moves.filter((move) => move.kind === 'WITHDRAW').reduce((sum, move) => sum + move.amount, 0),
             recent: moves.slice(0, 8).map((movement) => withLinks(movement)),
           },
-    recrue: recrue
-      ? {
-          weeks: [
-            {
-              weekStart: mondayOf(today()),
-              pour: 2,
-              contre: 3,
-              blanc: 1,
-              veto: index === 15 ? { by: member(1), motif: 'A parlé de la planque à un inconnu.' } : null,
-            },
-            { weekStart: addDays(mondayOf(today()), -7), pour: 4, contre: 1, blanc: 0, veto: null },
-          ],
-        }
-      : null,
     phone: PHONES[index] ?? null,
     vehicles: VEHICLES[index] ?? [],
   }
@@ -795,15 +771,6 @@ const config = (): ConfigStatus => ({
           fix: '/config coffres salon',
         },
         { label: 'Alertes', ok: coffreAlerts.value.channelId !== null, detail: null, fix: null },
-      ],
-    },
-    {
-      key: 'recrues',
-      label: 'Recrues',
-      status: 'incomplete',
-      checks: [
-        { label: 'Salon d’essai', ok: true, detail: '#recrues', fix: null },
-        { label: 'Rôle recrue', ok: false, detail: 'Rôle supprimé sur Discord.', fix: '/config recrues role' },
       ],
     },
     {
@@ -1094,9 +1061,6 @@ route('GET', `${G}/overview`, (m): GuildOverview => {
           members: stats().absencesCurrent.map((absence) => absence.member),
         }
       : null,
-    recrues: can('recrue.suivi')
-      ? { count: stats().recruits.length, missingVotes: can('recrue.avis') ? 1 : null }
-      : null,
     transactions: can('transaction.utiliser')
       ? { count: open.length, amount: open.reduce((sum, item) => sum + item.prix, 0) }
       : null,
@@ -1172,7 +1136,7 @@ route('GET', `${G}/health`, (m, p): GuildHealth => {
   }
 })
 
-// Présences, absences, recrues, annuaire, écritures des transactions : groupe.ts.
+// Présences, absences, annuaire, écritures des transactions : groupe.ts.
 registerGroupeRoutes({
   route,
   requireGuild,

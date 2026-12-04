@@ -40,7 +40,7 @@ export type ContractChecks = [
   // Accueil et santé.
   Fits<G.GetGuildOverviewResponse, S.GuildOverview>,
   Fits<G.GetGuildHealthResponse, S.GuildHealth>,
-  // Présences, absences, recrues, annuaire, écritures des transactions.
+  // Présences, absences, annuaire, écritures des transactions.
   Fits<G.GetPresencesResponse, T.Page<T.PresenceSummary>>,
   Fits<G.GetPresenceResponse, T.PresenceDetail>,
   Fits<G.GetPresenceStatsResponse, T.PresenceStats>,
@@ -54,11 +54,6 @@ export type ContractChecks = [
   Fits<G.CreateAbsenceResponse, T.DeclaredAbsence>,
   Fits<G.EndAbsenceResponse, T.EndedAbsence>,
   Fits<T.NewAbsence, G.NewAbsenceInput>,
-  Fits<G.GetRecruesResponse, T.RecruesResponse>,
-  Fits<G.GetRecrueHistoryResponse, T.RecrueHistoryWeek[]>,
-  Fits<G.VoteRecrueResponse, T.Recrue['myVote'] & object>,
-  Fits<G.SetRecrueVetoResponse, T.Veto>,
-  Fits<T.RecrueVoteInput, G.RecrueVoteInput>,
   Fits<G.GetVehiclesResponse, T.VehiclesResponse>,
   Fits<G.CreateVehicleResponse, T.VehicleEntry>,
   Fits<T.VehicleInput, G.VehicleInput>,

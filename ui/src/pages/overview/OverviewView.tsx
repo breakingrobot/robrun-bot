@@ -6,7 +6,6 @@ import {
   LayoutDashboard,
   ScrollText,
   Ticket,
-  UserPlus,
   Vault,
 } from 'lucide-react'
 
@@ -33,7 +32,7 @@ export type OverviewViewProps = { overview: GuildOverview }
 
 export const OverviewView = ({ overview }: OverviewViewProps) => {
   const { guild } = useGuild()
-  const { lowStock, objective, presence, absences, recrues, transactions, tickets, journal } = overview
+  const { lowStock, objective, presence, absences, transactions, tickets, journal } = overview
   const empty = Object.values(overview).every((tile) => tile === null)
   return (
     <>
@@ -160,23 +159,6 @@ export const OverviewView = ({ overview }: OverviewViewProps) => {
                 </ul>
               )}
             </OverviewTile>
-          )}
-          {recrues && (
-            <OverviewTile
-              guildId={guild.id}
-              title="Recrues en cours"
-              icon={UserPlus}
-              to="/serveurs/$guildId/recrues"
-              value={formatNumber(recrues.count)}
-              tone={recrues.missingVotes ? 'internal' : 'default'}
-              hint={
-                recrues.missingVotes === null
-                  ? 'cette semaine'
-                  : recrues.missingVotes === 0
-                    ? 'Tous les avis sont donnés.'
-                    : `${plural(recrues.missingVotes, 'avis', 'avis')} à donner`
-              }
-            />
           )}
           {transactions && (
             <OverviewTile

@@ -104,20 +104,11 @@ MM_CLOSE_MESSAGE=Ce ticket est fermé. Écris-nous à nouveau si besoin.
 
 | Fichier | Contenu |
 |---|---|
-| `bot.db` | Base principale (présences, transactions, véhicules, recrues, numéros, prises en charge des tickets) |
+| `bot.db` | Base principale (présences, transactions, véhicules, numéros, prises en charge des tickets) |
 | `modmail.sqlite` | Base des tickets, au schéma de modmailbot |
 | `logs/`, `attachments/` | Seulement avec `logStorage = attachment` ou `attachmentStorage = local` |
 | `config.ini` | Facultatif : configuration des tickets si `MODMAIL_CONFIG=/app/data/config.ini` |
 
 Sauvegarder le volume (snapshots de volume Northflank) suffit à tout sauvegarder.
-
-## Reprendre les données de l'ancien bot (TypeScript)
-
-Copier son fichier `dev.db` dans le volume `/app/data` **avant le premier démarrage**. Le bot le renomme
-en `bot.db` et le met à jour sans perte : tables `Prospect*` renommées en `Recrue*` (avis, vétos et salons
-d'essai conservés), dates normalisées.
-
-- `/prospect` est remplacée par `/recrue` (option `role_prospect` → `role_recrue`) ;
-- les messages déjà publiés (présences, tableaux de bord, avis de la semaine) restent fonctionnels.
 
 Pour reprendre une installation modmailbot : [Tickets](tickets.md#reprendre-une-installation-modmailbot).

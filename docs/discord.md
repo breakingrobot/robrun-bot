@@ -28,7 +28,7 @@ Le rôle créé pour le bot reçoit ces permissions :
 | Gérer les messages | Suppression des messages de transaction et des commandes de ticket |
 | Épingler des messages | En-tête des tickets (`pinThreadHeader`) |
 | Gérer les rôles | Rôle d'absence |
-| Gérer les salons | Salons d'essai des recrues, salons de tickets |
+| Gérer les salons | Salons de tickets |
 | Gérer les fils, Envoyer des messages dans les fils | Tickets en fils de forum (`newThreadForumId`) |
 | Mentionner @everyone, @here et tous les rôles | Ping des rôles non mentionnables |
 | Ajouter des réactions | Option `reactOnSeen` des tickets |
@@ -37,7 +37,7 @@ Deux réglages restent à faire à la main :
 
 - **Ordre des rôles** (*Paramètres du serveur → Rôles*) : le rôle du bot doit être **au-dessus** du rôle
   d'absence.
-- **Catégories privées** (essais des recrues, tickets) : si `@everyone` ne les voit pas, y ajouter le rôle
+- **Catégories privées** (tickets) : si `@everyone` ne les voit pas, y ajouter le rôle
   du bot avec *Voir le salon*, *Envoyer des messages*, *Gérer les salons* et *Gérer les permissions*.
   Pour un **forum de tickets**, même chose sur le forum, avec *Gérer les fils* et *Envoyer des messages
   dans les fils*.

@@ -26,7 +26,6 @@ const PAGES = [
     '/membres',
     '/presences',
     '/absences',
-    '/recrues',
     '/annuaire',
     '/permissions',
     '/configuration',
