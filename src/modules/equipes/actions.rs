@@ -293,7 +293,7 @@ pub async fn set_slot(ix: &Ix, slot: &str) -> Result<()> {
         format!("Créneau enregistré : {}.", slot.trim())
     };
     say(ix, message).await?;
-    crate::modules::panneaux::clan_changed(&ix.ctx, &guild).await;
+    panel::refresh(&ix.ctx, &guild).await;
     Ok(())
 }
 

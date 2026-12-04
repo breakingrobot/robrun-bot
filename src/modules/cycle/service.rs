@@ -99,7 +99,8 @@ pub enum Opened {
     Already(Cycle),
 }
 
-const COLUMNS: &str = r#""id", "serverId", "serverName", "openedAt", "wipeAt", "wipeSource", "remindedDayAt", "remindedHourAt", "closedAt""#;
+/// Colonnes de `Cycle`, dans l'ordre attendu par le type.
+pub const COLUMNS: &str = r#""id", "serverId", "serverName", "openedAt", "wipeAt", "wipeSource", "remindedDayAt", "remindedHourAt", "closedAt""#;
 
 /// Cycles en cours du serveur Discord, le prochain wipe d'abord.
 pub async fn active(db: &SqlitePool, guild: &str) -> Result<Vec<Cycle>> {

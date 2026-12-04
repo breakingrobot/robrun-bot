@@ -3,7 +3,10 @@
 //! d'un membre. Toutes bornées au serveur Discord (`"guildId"`).
 
 use crate::{
-    modules::{cycle::service::Cycle, equipes::service::Role},
+    modules::{
+        cycle::service::{COLUMNS, Cycle},
+        equipes::service::Role,
+    },
     util::time::{DbTime, paris_day_start},
 };
 use anyhow::Result;
@@ -11,11 +14,9 @@ use chrono::{Duration, NaiveDate};
 use sqlx::SqlitePool;
 use std::collections::HashMap;
 
-const CYCLE_COLUMNS: &str = r#""id", "serverId", "serverName", "openedAt", "wipeAt", "wipeSource", "remindedDayAt", "remindedHourAt", "closedAt""#;
-
 /// Un cycle du serveur Discord, en cours ou clos.
 pub async fn cycle(db: &SqlitePool, guild: &str, id: &str) -> Result<Option<Cycle>> {
-    Ok(sqlx::query_as(&format!(r#"SELECT {CYCLE_COLUMNS} FROM "Cycle" WHERE "guildId" = ? AND "id" = ?"#))
+    Ok(sqlx::query_as(&format!(r#"SELECT {COLUMNS} FROM "Cycle" WHERE "guildId" = ? AND "id" = ?"#))
         .bind(guild)
         .bind(id)
         .fetch_optional(db)
@@ -30,7 +31,7 @@ pub async fn archive_page(db: &SqlitePool, guild: &str, limit: i64, offset: i64)
             .fetch_one(db)
             .await?;
     let rows = sqlx::query_as(&format!(
-        r#"SELECT {CYCLE_COLUMNS} FROM "Cycle" WHERE "guildId" = ? AND "closedAt" IS NOT NULL
+        r#"SELECT {COLUMNS} FROM "Cycle" WHERE "guildId" = ? AND "closedAt" IS NOT NULL
            ORDER BY "closedAt" DESC, "id" LIMIT ? OFFSET ?"#
     ))
     .bind(guild)

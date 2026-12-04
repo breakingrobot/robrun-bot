@@ -499,15 +499,15 @@ pub async fn set_goal(
     if body.text.trim().chars().count() > GOAL_MAX {
         return Err(ApiError::invalid(format!("Objectif trop long ({GOAL_MAX} caractères au plus).")));
     }
-    let day = day.trim().parse::<u8>().ok();
-    let saved = match day {
-        Some(day) => cycles::set_goal(&ctx.db, &gid, day, &body.text).await?,
-        None => false,
-    };
-    if !saved {
-        return Err(ApiError::invalid("Jour hors du cycle : de 1 à 7."));
+    let out_of_cycle = || ApiError::invalid("Jour hors du cycle : de 1 à 7.");
+    let day = day.trim().parse::<u8>().map_err(|_| out_of_cycle())?;
+    if !cycles::set_goal(&ctx.db, &gid, day, &body.text).await? {
+        return Err(out_of_cycle());
     }
-    // Pas de journal : un objectif du jour n'est pas une donnée sensible (pas d'action prévue au journal).
+    // Même trace que /cycle objectif sur Discord.
+    let text = body.text.trim();
+    let summary = if text.is_empty() { format!("J{day} retiré") } else { format!("J{day} : {text}") };
+    record(&ctx, &session, guild_id, Entry::new(Action::CycleUpdate, None, format!("Objectif {summary}"))).await;
     panneaux::refresh_in_background(&ctx, guild_id.to_string(), Panneau::Cycle);
     Ok(json(&goals(&ctx, &gid).await?))
 }
