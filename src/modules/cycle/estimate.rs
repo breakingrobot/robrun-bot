@@ -1,7 +1,8 @@
 //! Ouverture et wipe d'un serveur de jeu, d'après ROB RUN Status.
 //!
 //! Données : ROB RUN Status (robrunstatus.com), CC BY 4.0. Une requête par
-//! minute au plus : on n'interroge qu'à la déclaration d'un serveur de jeu.
+//! minute au plus : on n'interroge qu'à la déclaration d'un serveur de jeu, et
+//! toujours par [`super::limiter::lookup`].
 
 use crate::util::http;
 use crate::util::time::DbTime;

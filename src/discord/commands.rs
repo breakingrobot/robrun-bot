@@ -16,6 +16,7 @@ use twilight_model::application::{
 
 pub fn definitions(with_tickets: bool) -> Vec<Command> {
     let mut commands = vec![super::admin::config_definition()];
+    commands.push(crate::modules::cycle::commands::definition());
     commands.extend(super::context_menus::definitions(with_tickets));
     commands
 }
@@ -78,6 +79,7 @@ async fn route(ix: &Ix) -> Result<()> {
             let options = Options::parse(command);
             match command.name.as_str() {
                 "config" => super::admin::handle_config(ix, &options).await,
+                "cycle" => crate::modules::cycle::commands::handle(ix, &options).await,
                 _ => Ok(()),
             }
         }
@@ -87,6 +89,7 @@ async fn route(ix: &Ix) -> Result<()> {
                 "config" if options.sub() == "permission" => {
                     crate::modules::permissions::commands::autocomplete(ix, &options).await
                 }
+                "cycle" => crate::modules::cycle::commands::autocomplete(ix, &options).await,
                 _ => ix.autocomplete(Vec::new()).await,
             }
         }
@@ -96,6 +99,9 @@ async fn route(ix: &Ix) -> Result<()> {
             };
             match custom_id.namespace {
                 crate::modmail::buttons::NAMESPACE => crate::modmail::buttons::button(ix, &custom_id).await,
+                crate::modules::cycle::panel::NAMESPACE => {
+                    crate::modules::cycle::interactions::component(ix, &custom_id, component).await
+                }
                 _ => Ok(()),
             }
         }
@@ -106,6 +112,9 @@ async fn route(ix: &Ix) -> Result<()> {
             match (custom_id.namespace, custom_id.action) {
                 (crate::modmail::buttons::NAMESPACE, "reply-modal") => {
                     crate::modmail::buttons::modal(ix, &custom_id, modal).await
+                }
+                (crate::modules::cycle::panel::NAMESPACE, _) => {
+                    crate::modules::cycle::interactions::modal(ix, &custom_id, modal).await
                 }
                 _ => Ok(()),
             }

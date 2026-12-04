@@ -4,8 +4,17 @@
 //! 7 jours après sa propre ouverture. Le clan déclare donc le serveur où il
 //! joue, et tout le reste (compte à rebours, rappels, bilan) en découle.
 
+pub mod commands;
+pub mod config;
+pub mod cron;
 pub mod estimate;
+pub mod input;
+pub mod interactions;
+pub mod limiter;
+pub mod notice;
+pub mod panel;
 pub mod service;
+pub mod summary;
 
 use crate::util::time::DbTime;
 

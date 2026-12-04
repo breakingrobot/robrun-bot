@@ -62,6 +62,22 @@ impl Cycle {
     pub fn source(&self) -> WipeSource {
         WipeSource::from_code(&self.wipe_source)
     }
+
+    /// Cycle en cours fabriqué pour les tests de rendu.
+    #[cfg(test)]
+    pub fn sample(server_id: &str, source: WipeSource, opened_at: DbTime, wipe_at: DbTime) -> Self {
+        Self {
+            id: format!("c-{server_id}"),
+            server_id: server_id.to_owned(),
+            server_name: Some("Burning Peak".to_owned()),
+            opened_at,
+            wipe_at,
+            wipe_source: source.code().to_owned(),
+            reminded_day_at: None,
+            reminded_hour_at: None,
+            closed_at: None,
+        }
+    }
 }
 
 /// Cycle à ouvrir.

@@ -1,0 +1,335 @@
+//! Tâche de chaque minute : rappels de wipe dus, clôture des cycles passés au
+//! wipe avec leur bilan, et panneaux « Serveur du clan » tenus à jour.
+
+use super::{config, notice, panel, service, summary};
+use crate::{
+    context::{Context, Ctx},
+    discord::messages::{self, Mentions, Outgoing, parse_id},
+    util::time::DbTime,
+};
+use anyhow::{Context as _, Result};
+use sqlx::SqlitePool;
+use std::collections::{BTreeSet, HashMap};
+use std::time::Duration;
+
+const INTERVAL: Duration = Duration::from_secs(60);
+
+/// Publication d'un message dans un salon (Discord en vrai, un relevé en test).
+trait Announcer {
+    async fn post(&self, channel_id: &str, message: Outgoing) -> Result<()>;
+}
+
+struct Discord<'a>(&'a Ctx);
+
+impl Announcer for Discord<'_> {
+    async fn post(&self, channel_id: &str, message: Outgoing) -> Result<()> {
+        let channel_id = parse_id(channel_id).context("salon d'annonce du cycle invalide")?;
+        messages::send(self.0, channel_id, &message).await?;
+        Ok(())
+    }
+}
+
+/// Ce qu'a fait un passage.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Report {
+    /// Serveurs Discord dont un cycle a changé (rappel noté, cycle clos).
+    guilds: BTreeSet<String>,
+    /// Cycles clos à ce passage.
+    closed: Vec<String>,
+}
+
+/// Envoie les rappels dus puis clôt les cycles passés au wipe. Une erreur sur
+/// un cycle n'empêche pas de traiter les autres.
+async fn tick(db: &SqlitePool, now: DbTime, out: &impl Announcer) -> Result<Report> {
+    let mut report = Report::default();
+    for due in service::due_reminders(db, now).await? {
+        match remind(db, now, out, &due).await {
+            Ok(()) => {
+                report.guilds.insert(due.guild_id.clone());
+            }
+            Err(error) => {
+                tracing::warn!(guild = %due.guild_id, cycle = %due.cycle.id, ?error, "rappel de wipe non envoyé")
+            }
+        }
+    }
+    for (guild, cycle) in service::wiped(db, now).await? {
+        match close(db, now, out, &guild, &cycle).await {
+            Ok(true) => {
+                report.closed.push(cycle.id.clone());
+                report.guilds.insert(guild);
+            }
+            Ok(false) => {}
+            Err(error) => tracing::error!(%guild, cycle = %cycle.id, ?error, "clôture du cycle au wipe"),
+        }
+    }
+    Ok(report)
+}
+
+/// Poste un rappel dans le salon d'annonce, puis le note. Sans salon réglé,
+/// le rappel est noté sans être envoyé ; un envoi refusé sera retenté.
+async fn remind(db: &SqlitePool, now: DbTime, out: &impl Announcer, due: &service::DueReminder) -> Result<()> {
+    let settings = config::get(db, &due.guild_id).await?;
+    if let Some(channel) = &settings.announce_channel_id {
+        let role = settings.announce_role_id.as_deref();
+        let roles = role.and_then(parse_id).into_iter().collect();
+        let message = Outgoing::text(notice::reminder(&due.cycle, due.reminder, now, role))
+            .with_mentions(Mentions::Explicit { users: Vec::new(), roles, everyone: false });
+        out.post(channel, message).await?;
+    }
+    service::mark_reminded(db, &due.guild_id, &due.cycle.id, due.reminder, now).await
+}
+
+/// Clôt un cycle passé au wipe. Seul le passage qui le clôt publie le bilan,
+/// garde les objectifs et vide le vote.
+async fn close(
+    db: &SqlitePool,
+    now: DbTime,
+    out: &impl Announcer,
+    guild: &str,
+    cycle: &service::Cycle,
+) -> Result<bool> {
+    if !service::close(db, guild, &cycle.id, now).await? {
+        return Ok(false);
+    }
+    let bilan = summary::build(db, guild, cycle).await?;
+    summary::archive_goals(db, guild, &cycle.id, &bilan.goals, now).await?;
+    if let Some(channel) = config::get(db, guild).await?.announce_channel_id {
+        // Le bilan ne part qu'une fois : un envoi refusé est tracé, pas retenté.
+        if let Err(error) = out.post(&channel, Outgoing::components_v2(notice::summary(&bilan))).await {
+            tracing::warn!(%guild, cycle = %cycle.id, ?error, "bilan du cycle non publié");
+        }
+    }
+    service::clear_vote(db, guild).await?;
+    tracing::info!(%guild, cycle = %cycle.id, server = %cycle.server_id, "cycle clos avec son bilan");
+    Ok(true)
+}
+
+/// Clôture demandée par le staff (`/cycle clore`) : avec bilan, comme au wipe
+/// (bilan publié, objectifs gardés, vote vidé) ; sans bilan, le cycle est
+/// seulement clos. `false` s'il l'était déjà.
+pub async fn close_now(
+    ctx: &Ctx,
+    guild: &str,
+    cycle: &service::Cycle,
+    now: DbTime,
+    with_summary: bool,
+) -> Result<bool> {
+    if with_summary {
+        close(&ctx.db, now, &Discord(ctx), guild, cycle).await
+    } else {
+        service::close(&ctx.db, guild, &cycle.id, now).await
+    }
+}
+
+/// Lance la tâche de chaque minute.
+pub fn spawn(ctx: Context) {
+    tokio::spawn(async move {
+        let mut ticker = tokio::time::interval(INTERVAL);
+        ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        // Dernier rendu publié par panneau : un panneau inchangé n'est pas réédité.
+        let mut seen: HashMap<String, String> = HashMap::new();
+        loop {
+            ticker.tick().await;
+            match tick(&ctx.db, DbTime::now(), &Discord(&ctx)).await {
+                Ok(report) => {
+                    for guild in &report.guilds {
+                        ctx.events.publish(guild, crate::events::Topic::Cycles);
+                    }
+                }
+                Err(error) => tracing::error!(?error, "tâche du cycle"),
+            }
+            match config::guilds_with_panel(&ctx.db).await {
+                Ok(guilds) => {
+                    for guild in guilds {
+                        if let Err(error) = panel::sync(&ctx, &guild, &mut seen).await {
+                            tracing::warn!(%guild, ?error, "panneau du cycle : mise à jour impossible");
+                        }
+                    }
+                }
+                Err(error) => tracing::error!(?error, "lecture des panneaux du cycle"),
+            }
+        }
+    });
+    tracing::info!("tâche du cycle démarrée (rappels, wipe et panneau chaque minute)");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::discord::components::v2_text;
+    use crate::modules::cycle::service::{NewCycle, Opened, WipeSource};
+    use chrono::TimeZone as _;
+    use std::sync::Mutex;
+
+    /// Relève les messages au lieu de les envoyer.
+    #[derive(Default)]
+    struct Recorder {
+        sent: Mutex<Vec<(String, String)>>,
+        fail: bool,
+    }
+
+    impl Recorder {
+        fn take(&self) -> Vec<(String, String)> {
+            std::mem::take(&mut *self.sent.lock().unwrap())
+        }
+    }
+
+    impl Announcer for Recorder {
+        async fn post(&self, channel_id: &str, message: Outgoing) -> Result<()> {
+            if self.fail {
+                anyhow::bail!("Discord refuse");
+            }
+            let text = message.content.clone().unwrap_or_else(|| v2_text(&message.components));
+            self.sent.lock().unwrap().push((channel_id.to_owned(), text));
+            Ok(())
+        }
+    }
+
+    fn at(day: u32, hour: u32) -> DbTime {
+        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, day, hour, 0, 0).unwrap())
+    }
+
+    async fn temp_db() -> (SqlitePool, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("cycle-cron-test-{}", uuid::Uuid::new_v4()));
+        let db = crate::db::open_main(&dir.join("bot.db")).await.unwrap();
+        (db, dir)
+    }
+
+    async fn open(db: &SqlitePool, guild: &str) -> service::Cycle {
+        let new = NewCycle {
+            guild,
+            server_id: "EU-0 1810",
+            server_name: Some("Burning Peak"),
+            opened_at: at(1, 17),
+            wipe_at: at(8, 17),
+            source: WipeSource::Computed,
+            by: "lead",
+        };
+        match service::open(db, new, at(2, 9)).await.unwrap() {
+            Opened::New(cycle) | Opened::Already(cycle) => cycle,
+        }
+    }
+
+    async fn announce_in(db: &SqlitePool, guild: &str, channel: &str, role: Option<&str>) {
+        let changes = config::Changes {
+            announce_channel_id: Some(channel.to_owned()),
+            announce_role_id: role.map(str::to_owned),
+            ..Default::default()
+        };
+        config::update(db, guild, &changes, at(1, 0)).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn reminders_go_out_once_in_the_announce_channel() {
+        let (db, dir) = temp_db().await;
+        let cycle = open(&db, "g1").await;
+        announce_in(&db, "g1", "20", Some("30")).await;
+        let out = Recorder::default();
+
+        assert_eq!(tick(&db, at(7, 9), &out).await.unwrap(), Report::default());
+        assert!(out.take().is_empty());
+
+        // La veille : rappel avec le rôle, le temps restant et la règle de prison.
+        let report = tick(&db, at(7, 18), &out).await.unwrap();
+        assert_eq!(report.guilds, BTreeSet::from(["g1".to_owned()]));
+        let sent = out.take();
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0].0, "20");
+        assert!(sent[0].1.contains("<@&30>") && sent[0].1.contains("dans 23 h 00 min"), "{}", sent[0].1);
+        assert!(sent[0].1.contains("Convertis ton argent"));
+        assert!(tick(&db, at(7, 19), &out).await.unwrap().guilds.is_empty());
+        assert!(out.take().is_empty());
+
+        // Dernière heure : le second rappel.
+        tick(&db, at(8, 16), &out).await.unwrap();
+        assert!(out.take()[0].1.starts_with("🚨 <@&30> **Wipe de EU-0 1810 · Burning Peak dans 1 h 00 min**"));
+        assert_eq!(service::active(&db, "g1").await.unwrap()[0].reminded_hour_at, Some(at(8, 16)));
+        assert_eq!(service::active(&db, "g1").await.unwrap()[0].id, cycle.id);
+
+        db.close().await;
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn a_refused_reminder_is_tried_again_and_no_channel_means_no_message() {
+        let (db, dir) = temp_db().await;
+        open(&db, "g1").await;
+        open(&db, "g2").await;
+        announce_in(&db, "g1", "20", None).await;
+
+        // Discord refuse : rien n'est noté pour g1, le rappel repartira.
+        let failing = Recorder { fail: true, ..Default::default() };
+        let report = tick(&db, at(7, 18), &failing).await.unwrap();
+        // g2 n'a pas de salon d'annonce : rappel noté sans message.
+        assert_eq!(report.guilds, BTreeSet::from(["g2".to_owned()]));
+
+        let out = Recorder::default();
+        let report = tick(&db, at(7, 19), &out).await.unwrap();
+        assert_eq!(report.guilds, BTreeSet::from(["g1".to_owned()]));
+        let sent = out.take();
+        assert_eq!(sent.len(), 1);
+        assert!(!sent[0].1.contains("<@&"), "pas de rôle réglé, pas de mention");
+
+        db.close().await;
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn at_the_wipe_the_cycle_closes_once_with_its_summary() {
+        let (db, dir) = temp_db().await;
+        let cycle = open(&db, "g1").await;
+        announce_in(&db, "g1", "20", None).await;
+        service::set_goal(&db, "g1", 1, "Base posée").await.unwrap();
+        let proposal = service::propose(&db, "g1", "EU-0 2000", None, "u1", at(7, 9)).await.unwrap();
+        service::vote(&db, "g1", "u1", &proposal).await.unwrap();
+        // Un membre lié qui a joué 2 h pendant le cycle, et 5 h avant.
+        sqlx::query(
+            r#"INSERT INTO "SteamLink" ("guildId", "userId", "steamId", "linkedById", "linkedAt")
+               VALUES ('g1', 'u1', '765', 'u1', ?)"#,
+        )
+        .bind(at(1, 0))
+        .execute(&db)
+        .await
+        .unwrap();
+        for (start, end) in [(at(2, 20), at(2, 22)), (DbTime(at(1, 0).0 - chrono::Duration::days(3)), at(1, 0))] {
+            sqlx::query(
+                r#"INSERT INTO "PlaySession" ("guildId", "userId", "startedAt", "lastSeenAt", "endedAt")
+                   VALUES ('g1', 'u1', ?, ?, ?)"#,
+            )
+            .bind(start)
+            .bind(end)
+            .bind(end)
+            .execute(&db)
+            .await
+            .unwrap();
+        }
+        let out = Recorder::default();
+
+        // Avant le wipe : rien à clore (seul le rappel de l'heure part).
+        assert!(tick(&db, at(8, 16), &out).await.unwrap().closed.is_empty());
+        out.take();
+
+        let report = tick(&db, at(8, 17), &out).await.unwrap();
+        assert_eq!(report.closed, std::slice::from_ref(&cycle.id));
+        let sent = out.take();
+        assert_eq!(sent.len(), 1);
+        let bilan = &sent[0].1;
+        assert!(bilan.contains("Bilan du cycle — EU-0 1810 · Burning Peak"));
+        assert!(bilan.contains("1. <@u1> — 2 h 00 min"), "seul le temps du cycle compte : {bilan}");
+        assert!(bilan.contains("J1 — Base posée"));
+
+        // Le vote est vidé, le cycle archivé avec ses objectifs, et rien ne repart.
+        assert!(service::tally(&db, "g1").await.unwrap().is_empty());
+        assert!(service::active(&db, "g1").await.unwrap().is_empty());
+        assert_eq!(service::archive(&db, "g1", 10).await.unwrap()[0].id, cycle.id);
+        assert_eq!(
+            summary::archived_goals(&db, "g1", &cycle.id).await.unwrap(),
+            Some(vec![(1, "Base posée".to_owned())])
+        );
+        assert_eq!(tick(&db, at(8, 18), &out).await.unwrap(), Report::default());
+        assert!(out.take().is_empty());
+
+        db.close().await;
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
