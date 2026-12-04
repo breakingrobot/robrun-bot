@@ -1,5 +1,6 @@
 pub mod audit;
 pub mod cycle;
+pub mod equipes;
 pub mod permissions;
 pub mod status;
 pub mod steam;
