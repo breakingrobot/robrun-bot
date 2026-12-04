@@ -19,6 +19,8 @@ pub struct Config {
     /// Déploie les slash commands au démarrage (idempotent, activé par défaut).
     pub deploy_commands: bool,
     pub web: WebConfig,
+    /// `STEAM_API_KEY` : relève Steam (présence, temps de jeu). Absente : relève coupée.
+    pub steam_api_key: Option<String>,
 }
 
 /// Serveur web (logs des tickets, statistiques, `/healthz`).
@@ -80,7 +82,9 @@ impl Config {
             client_secret: non_empty("DISCORD_CLIENT_SECRET"),
         };
 
-        Ok(Self { token, guild_whitelist, database_path, deploy_commands, web })
+        let steam_api_key = non_empty("STEAM_API_KEY");
+
+        Ok(Self { token, guild_whitelist, database_path, deploy_commands, web, steam_api_key })
     }
 
     pub fn is_guild_allowed(&self, guild_id: Id<GuildMarker>) -> bool {

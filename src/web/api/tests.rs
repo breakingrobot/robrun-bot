@@ -33,6 +33,7 @@ impl TestApp {
             database_path: dir.join("bot.db"),
             deploy_commands: false,
             web,
+            steam_api_key: None,
         };
         let ctx = Arc::new(Ctx {
             http: twilight_http::Client::new(config.token.clone()),

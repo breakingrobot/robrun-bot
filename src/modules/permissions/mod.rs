@@ -119,6 +119,15 @@ perms! {
     MembreFiche => "membre.fiche", "Membres", "Fiche d'un autre membre", Grade, false;
     SiteStats => "site.stats", "Site", "Statistiques du serveur sur le site", Admin, false;
     Journal => "site.journal", "Site", "Journal du staff sur le site", Admin, false;
+    SteamVoir => "steam.voir", "Steam", "Voir qui est en jeu, les comptes liés et le temps de jeu", Membre, false;
+    SteamLierAutrui => "steam.lier_autrui", "Steam", "Lier ou délier le compte Steam d'un autre membre", Lead, false;
+    CycleVoter => "cycle.voter", "Cycles", "Proposer un serveur de jeu et voter pour le prochain", Membre, false;
+    CycleObjectifs => "cycle.objectifs", "Cycles", "Fixer les objectifs du jour", Grade, false;
+    CycleGerer => "cycle.gerer", "Cycles", "Déclarer le serveur du clan, corriger le wipe, clore un cycle", Lead, false;
+    EquipeRejoindre => "equipe.rejoindre", "Équipes", "Créer, rejoindre et quitter une équipe, s'inscrire à la réserve", Membre, false;
+    EquipeGerer => "equipe.gerer", "Équipes", "Gérer toutes les équipes (compléter, supprimer, nommer le capitaine, reconduire)", Lead, false;
+    VocalCreer => "vocal.creer", "Vocaux", "Ouvrir un vocal à la demande", Membre, false;
+    TicketCandidature => "ticket.candidature", "Tickets", "Accepter ou refuser une candidature", Lead, false;
 }
 
 impl Perm {

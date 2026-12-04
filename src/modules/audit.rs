@@ -63,6 +63,9 @@ actions! {
     TeamEdit => "equipe.edit", "👥 Équipe modifiée par le staff";
     TeamDelete => "equipe.delete", "🗑️ Équipe supprimée par le staff";
     TeamAutofill => "equipe.autofill", "🧩 Équipes complétées automatiquement";
+    TeamRenew => "equipe.renew", "🔁 Équipe reconduite";
+    CandidatureAccept => "candidature.accept", "✅ Candidature acceptée";
+    CandidatureRefuse => "candidature.refuse", "❌ Candidature refusée";
 }
 
 /// Une action à journaliser.

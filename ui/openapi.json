@@ -691,7 +691,16 @@
         "enum": [
           "membre.fiche",
           "site.stats",
-          "site.journal"
+          "site.journal",
+          "steam.voir",
+          "steam.lier_autrui",
+          "cycle.voter",
+          "cycle.objectifs",
+          "cycle.gerer",
+          "equipe.rejoindre",
+          "equipe.gerer",
+          "vocal.creer",
+          "ticket.candidature"
         ],
         "type": "string"
       },

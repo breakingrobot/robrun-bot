@@ -24,6 +24,7 @@ pub const MAX_CONNECTIONS_PER_USER: usize = 4;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Topic {
     Equipes,
+    Vocaux,
     Cycles,
     Steam,
     Journal,
@@ -32,11 +33,12 @@ pub enum Topic {
 
 impl Topic {
     #[cfg(test)]
-    pub const ALL: [Self; 5] = [Self::Equipes, Self::Cycles, Self::Steam, Self::Journal, Self::Config];
+    pub const ALL: [Self; 6] = [Self::Equipes, Self::Vocaux, Self::Cycles, Self::Steam, Self::Journal, Self::Config];
 
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Equipes => "equipes",
+            Self::Vocaux => "vocaux",
             Self::Cycles => "cycles",
             Self::Steam => "steam",
             Self::Journal => "journal",
@@ -149,6 +151,6 @@ mod tests {
     #[test]
     fn topics_have_stable_names() {
         let names: Vec<&str> = Topic::ALL.iter().map(|t| t.as_str()).collect();
-        assert_eq!(names, ["equipes", "cycles", "steam", "journal", "config"]);
+        assert_eq!(names, ["equipes", "vocaux", "cycles", "steam", "journal", "config"]);
     }
 }
