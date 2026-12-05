@@ -15,6 +15,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/equipes` | [Équipes](#équipes) et réserve d'un cycle | Membres du clan (s'inscrire : `equipe.rejoindre`, tout gérer : `equipe.gerer`) |
 | `/serveurs/<serveur>/ops` | [Ops](#ops) : ops à venir, réponses, absences, assiduité, agenda | `op.repondre` (Soldats par défaut ; créer, clore : `op.creer` ; assiduité : `op.assiduite`) |
 | `/serveurs/<serveur>/raid` | [Alerte raid](#alerte-raid) : alertes en cours, bases du cycle, historique, rôle Défense | `raid.alerter` (Soldats par défaut ; corriger toute base, clore toute alerte : `raid.gerer`) |
+| `/serveurs/<serveur>/classements` | [Classements](#classements) : classements par cycle ou de tous les temps, distinctions, résultats du clan, années de prison | `stats.voir` (Soldats par défaut ; déclarer : `stats.declarer` ; corriger un membre : `stats.gerer`) |
 | `/serveurs/<serveur>/membres` | [Membres](#membres) : comptes Steam, présence, filtre d'inactivité | `steam.voir` (Soldats par défaut) |
 | `/serveurs/<serveur>/membres/<id>` | [Fiche d'un membre](#fiche-dun-membre) | Soi-même, ou `membre.fiche` (Lieutenants par défaut) |
 | `/serveurs/<serveur>/activite` | [Heures de jeu](#heures-de-jeu) du clan | `steam.voir` |
@@ -170,6 +171,23 @@ d'alerte et les appels suivent chaque geste fait ici.
 - **Clore** apparaît pour qui a lancé l'alerte, pour qui a répondu « J'arrive » et pour `raid.gerer` : issue
   (repoussé, base raidée, fausse alerte) et clan attaquant. Journalisé.
 - L'interrupteur **Rôle Défense**, en haut de la page, pose ou retire son rôle Défense (s'il est réglé).
+
+### Classements
+
+Classements du clan pour un cycle (le cycle en cours par défaut, sinon le dernier clos) ou **de tous les temps**,
+au choix en haut de la page (`?cycle=<cycle>` ou `?cycle=tout` dans l'adresse). Mêmes calculs que `/stats` sur
+Discord ([Stats et classements](modules.md#stats-et-classements)) : seuls les membres actuels du clan apparaissent.
+
+- **Résultats du clan** : ops réussies sur ops closes (taux de réussite), raids repoussés, bases raidées, fausses
+  alertes.
+- **Distinctions** du cycle : le premier de chaque catégorie, ex æquo compris ; provisoires tant que le cycle est en
+  cours, publiées avec le bilan du wipe.
+- **Classements** : temps de jeu, assiduité aux ops, défenses rejointes, temps de réponse, années de prison ; votre
+  ligne est mise en avant et votre place rappelée.
+- **Années de prison** : les membres du clan déclarent les leurs pour le cycle montré, jusqu'à 48 h après le wipe ;
+  avec `stats.gerer`, le staff choisit un membre et corrige sa déclaration, même hors délai. Journalisé.
+
+La page se recharge en direct quand un cycle, une op ou une alerte change, et à chaque déclaration.
 
 ### Membres
 
