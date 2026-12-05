@@ -1,4 +1,5 @@
 pub mod aide;
+pub mod annonces;
 pub mod audit;
 pub mod candidature;
 pub mod cycle;

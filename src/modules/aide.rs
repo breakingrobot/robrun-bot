@@ -121,6 +121,14 @@ pub const CATALOGUE: &[Entry] = &[
         "Salons des panneaux et réglages",
         Admin,
     ),
+    entry("📰 Annonces", "/annonces liste", "Dernières annonces Steam du jeu (patch notes)", P(Perm::AnnoncesVoir)),
+    entry(
+        "📰 Annonces",
+        "/annonces resume · verifier",
+        "Résumer une annonce pour le clan, relever Steam tout de suite",
+        P(Perm::AnnoncesGerer),
+    ),
+    entry("📰 Annonces", "/config annonces", "Salon où publier les annonces Steam", Admin),
 ];
 
 /// Sections et lignes visibles : `can` dit si la personne a un droit, `admin`

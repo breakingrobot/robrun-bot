@@ -93,6 +93,134 @@
         ],
         "type": "object"
       },
+      "AnnonceStatus": {
+        "description": "Où en est une annonce.",
+        "enum": [
+          "a_publier",
+          "publiee",
+          "historique"
+        ],
+        "type": "string"
+      },
+      "AnnonceSummaryInput": {
+        "description": "Résumé saisi ; vide : retire le résumé.",
+        "properties": {
+          "summary": {
+            "description": "1000 caractères au plus.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "summary"
+        ],
+        "type": "object"
+      },
+      "AnnonceView": {
+        "description": "Une annonce Steam du jeu.",
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "bodyHtml": {
+            "description": "Patch note convertie, en HTML sûr (texte échappé).",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "description": "Première image de l'annonce.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "messageUrl": {
+            "description": "Message publié sur Discord.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publishedAt": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AnnonceStatus"
+          },
+          "summary": {
+            "description": "Résumé d'un Lead.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summaryAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summaryBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MemberRef"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "description": "Annonce sur Steam.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "url",
+          "author",
+          "publishedAt",
+          "status",
+          "messageUrl",
+          "bodyHtml",
+          "imageUrl",
+          "summary",
+          "summaryBy",
+          "summaryAt"
+        ],
+        "type": "object"
+      },
+      "AnnoncesBoard": {
+        "description": "Page des annonces.",
+        "properties": {
+          "canManage": {
+            "description": "`annonces.gerer` et du clan : rédiger les résumés.",
+            "type": "boolean"
+          },
+          "channelConfigured": {
+            "description": "Un salon de publication est réglé (sinon rien n'est relevé).",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "La plus récente d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/AnnonceView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "canManage",
+          "channelConfigured"
+        ],
+        "type": "object"
+      },
       "ApiError": {
         "description": "Erreur : message lisible en français, lien de connexion pour un 401.",
         "properties": {
@@ -1913,7 +2041,9 @@
           "op.assiduite",
           "raid.alerter",
           "raid.gerer",
-          "ticket.candidature"
+          "ticket.candidature",
+          "annonces.voir",
+          "annonces.gerer"
         ],
         "type": "string"
       },
@@ -3471,6 +3601,139 @@
         "summary": "Accueil en direct : qui est en jeu, cycles en cours, équipes en jeu (`steam.voir`).",
         "tags": [
           "accueil"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/annonces": {
+      "get": {
+        "operationId": "getAnnonces",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnoncesBoard"
+                }
+              }
+            },
+            "description": "Annonces du serveur"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Historique des annonces Steam du jeu (`annonces.voir`).",
+        "tags": [
+          "annonces"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/annonces/{annonce}/resume": {
+      "put": {
+        "operationId": "summarizeAnnonce",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de l'annonce",
+            "in": "path",
+            "name": "annonce",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnonceSummaryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnonceView"
+                }
+              }
+            },
+            "description": "Annonce à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Annonce introuvable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Résumé trop long, ou hors du clan"
+          }
+        },
+        "summary": "Rédige, corrige ou retire le résumé d'une annonce (`annonces.gerer`, membre du clan).",
+        "tags": [
+          "annonces"
         ]
       }
     },
@@ -6846,6 +7109,10 @@
     {
       "description": "Alerte raid : bases des équipes, alertes, défenseurs",
       "name": "raid"
+    },
+    {
+      "description": "Annonces Steam du jeu et résumés du staff",
+      "name": "annonces"
     }
   ]
 }

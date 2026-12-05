@@ -195,6 +195,9 @@ pub struct ConfigStatus {
         super::raid::respond,
         super::raid::close,
         super::raid::set_defense,
+        // Lot 3 : annonces Steam.
+        super::annonces::show,
+        super::annonces::summarize,
     ),
     components(schemas(PermKey, LevelKey, RoleRef, ConfigStatus)),
     tags(
@@ -208,6 +211,7 @@ pub struct ConfigStatus {
         (name = "membres", description = "Membres, comptes Steam et temps de jeu"),
         (name = "ops", description = "Ops du clan, réponses, absences et assiduité"),
         (name = "raid", description = "Alerte raid : bases des équipes, alertes, défenseurs"),
+        (name = "annonces", description = "Annonces Steam du jeu et résumés du staff"),
     )
 )]
 pub struct ApiDoc;

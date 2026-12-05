@@ -133,6 +133,8 @@ perms! {
     RaidAlerter => "raid.alerter", "Alerte raid", "Voir les bases, déclarer celle de son équipe, alerter, répondre « J'arrive »", Membre, false;
     RaidGerer => "raid.gerer", "Alerte raid", "Corriger toute base, clore toute alerte, passer outre le délai anti-abus", Grade, false;
     TicketCandidature => "ticket.candidature", "Tickets", "Accepter ou refuser une candidature", Lead, false;
+    AnnoncesVoir => "annonces.voir", "Annonces", "Voir les annonces Steam du jeu et leur historique", Membre, false;
+    AnnoncesGerer => "annonces.gerer", "Annonces", "Rédiger le résumé d'une annonce, vérifier Steam sans attendre", Lead, false;
 }
 
 impl Perm {
