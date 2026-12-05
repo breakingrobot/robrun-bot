@@ -187,6 +187,8 @@ effets que sur Discord ([Cibles de raid](modules.md#cibles-de-raid)) : la fiche 
   cible, qui passe « Planifiée ». Journalisé.
 - Avec `cible.gerer` : **Exporter en CSV** (toutes les cibles, séparateur `;`). Chaque export est journalisé.
 - Une cible close au wipe est en lecture seule.
+- La galerie montre 200 cibles au plus (ouvertes d'abord, puis les plus soutenues et les plus récentes) ; l'export
+  CSV les contient toutes. Un lien vers une fiche absente de la galerie affiche « Cible introuvable ».
 - Les cibles se repèrent sur Discord (`/cible nouvelle` ou le panneau du forum), captures à l'appui.
 
 ### Membres

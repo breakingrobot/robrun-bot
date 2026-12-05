@@ -244,8 +244,8 @@ forum:#cibles` règle le forum ; le bot y publie un panneau « 🎯 Cibles de ra
   corrections, statuts, conversions en op et exports sont journalisés ; les votes ne le sont pas et s'effacent au
   départ d'un membre (ses fiches soutenues et le panneau se mettent à jour).
 - **Clôture au wipe** : quand un cycle se clôt, ses cibles passent en lecture seule (plus de vote, de statut ni
-  d'op) ; la fiche est renommée « 🔒 … », archivée et verrouillée. Elles restent consultables dans les archives
-  du site.
+  d'op) ; la fiche est renommée « 🔒 … », archivée et verrouillée. Elles restent dans les archives du site (la
+  galerie montre 200 cibles au plus, ouvertes d'abord ; l'export CSV les contient toutes).
 
 ## Vocaux à la demande
 

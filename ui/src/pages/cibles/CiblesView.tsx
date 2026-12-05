@@ -13,6 +13,7 @@ import type { SearchPatch } from '@/lib/search'
 import { EmptyState } from '@/molecules/EmptyState'
 import { CibleCard } from '@/pages/cibles/CibleCard'
 import { CibleDialog } from '@/pages/cibles/CibleDialog'
+import { CibleMissingDialog } from '@/pages/cibles/CibleMissingDialog'
 import type { CiblesSearch } from '@/pages/cibles/cibles-search'
 
 const route = getRouteApi('/serveurs/$guildId/cibles')
@@ -82,7 +83,7 @@ export const CiblesView = ({ guildId, board, canAct }: CiblesViewProps) => {
           ))}
         </div>
       )}
-      {selected && (
+      {selected ? (
         <CibleDialog
           guildId={guildId}
           cible={selected}
@@ -90,6 +91,8 @@ export const CiblesView = ({ guildId, board, canAct }: CiblesViewProps) => {
           canCreateOp={board.canCreateOp}
           onClose={() => go({ cible: undefined })}
         />
+      ) : (
+        search.cible && <CibleMissingDialog onClose={() => go({ cible: undefined })} />
       )}
     </>
   )
