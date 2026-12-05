@@ -60,19 +60,23 @@ export const PublishStaffForm = ({ guildId, channels, roles }: PublishStaffFormP
   const mutation = usePublishStaffAnnonce(guildId)
   const color = parseColor(draft.color)
   const noChannel = channels.length === 0
+  // Salon choisi s'il est toujours proposé, sinon le premier : la liste peut arriver ou changer après coup.
+  const channelId = channels.some((channel) => channel.id === draft.channelId)
+    ? draft.channelId
+    : (channels[0]?.id ?? '')
 
   const set = (key: 'title' | 'text' | 'color' | 'imageUrl') => (event: { target: { value: string } }) =>
     setDraft((current) => ({ ...current, [key]: event.target.value }))
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const checked = checkStaffDraft(draft)
+    const checked = checkStaffDraft({ ...draft, channelId })
     if (!checked.ok) {
       setErrors(checked.errors)
       return
     }
     setErrors({})
-    mutation.mutate(checked.value, { onSuccess: () => setDraft((current) => blank(current.channelId)) })
+    mutation.mutate(checked.value, { onSuccess: () => setDraft(blank(channelId)) })
   }
 
   return (
@@ -87,12 +91,12 @@ export const PublishStaffForm = ({ guildId, channels, roles }: PublishStaffFormP
         <Field label="Salon" error={errors.channelId}>
           {(props) => (
             <Select
-              value={draft.channelId}
-              onValueChange={(channelId) => setDraft((current) => ({ ...current, channelId }))}
+              value={channelId}
+              onValueChange={(chosen) => setDraft((current) => ({ ...current, channelId: chosen }))}
               disabled={noChannel}
             >
               <SelectTrigger {...props}>
-                <SelectValue placeholder="Aucun salon disponible" />
+                <SelectValue placeholder={noChannel ? 'Aucun salon disponible' : 'Choisir un salon'} />
               </SelectTrigger>
               <SelectContent>
                 {channels.map((channel) => (

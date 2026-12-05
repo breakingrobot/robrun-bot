@@ -1,12 +1,15 @@
 // Formulaire « Publier une annonce » : aperçu, contrôle avant envoi, requête JSON ; rien sans salon où le bot écrit.
 
-import { screen } from '@testing-library/react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
+import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { StaffAnnonceView } from '@/api/types'
+import { GuildContext } from '@/lib/guild-context'
 import { PublishStaffForm } from '@/pages/annonces/PublishStaffForm'
-import { jsonResponse, renderInGuild, TEST_GUILD } from '@/test/render'
+import { createTestQueryClient, jsonResponse, renderInGuild, TEST_GUILD, TEST_ME } from '@/test/render'
 
 const CHANNELS = [
   { id: '500', name: 'annonces' },
@@ -72,6 +75,27 @@ describe('formulaire « Publier une annonce »', () => {
     expect(screen.getByText(/Couleur inconnue/u)).toBeVisible()
     expect(screen.getByText(/commence par https:\/\//u)).toBeVisible()
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('choisit le premier salon quand la liste arrive après coup', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.fn<typeof fetch>(() => jsonResponse(PUBLISHED, 201))
+    vi.stubGlobal('fetch', fetchMock)
+    const client = createTestQueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>
+        <GuildContext value={{ guild: TEST_GUILD, me: TEST_ME, userId: '' }}>{children}</GuildContext>
+      </QueryClientProvider>
+    )
+    const view = render(<PublishStaffForm guildId={TEST_GUILD.id} channels={[]} roles={ROLES} />, { wrapper })
+    view.rerender(<PublishStaffForm guildId={TEST_GUILD.id} channels={CHANNELS} roles={ROLES} />)
+
+    expect(screen.getByRole('combobox', { name: 'Salon' })).toHaveTextContent('#annonces')
+    await user.type(screen.getByLabelText(/^Titre/u), 'Op')
+    await user.type(screen.getByLabelText(/^Texte/u), '21 h')
+    await user.click(screen.getByRole('button', { name: 'Publier l’annonce' }))
+    const [, init] = fetchMock.mock.calls[0] ?? []
+    expect(JSON.parse(String(init?.body))).toMatchObject({ channelId: '500' })
   })
 
   it('sans salon où le bot peut écrire, dit quoi faire', () => {
