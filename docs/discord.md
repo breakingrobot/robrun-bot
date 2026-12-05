@@ -30,7 +30,7 @@ Le rôle créé pour le bot reçoit ces permissions :
 | Gérer les rôles | Rôle membre posé à l'acceptation d'une candidature, rôles des rangs créés par `/config installer`, accès aux vocaux d'équipe, rôle Défense de l'alerte raid (le rôle du bot doit être au-dessus) |
 | Gérer les salons | Salons de tickets, vocaux d'équipe, d'op, de défense et à la demande, salons créés par `/config installer` |
 | Se connecter, Déplacer des membres | Vocaux à la demande : y déplacer le membre, ou le sortir du salon d'entrée |
-| Gérer les fils, Créer des fils privés, Envoyer des messages dans les fils | Fils d'équipe (créés et supprimés par le bot), tickets en fils de forum (`newThreadForumId`) |
+| Gérer les fils, Créer des fils privés, Envoyer des messages dans les fils | Fils d'équipe (créés et supprimés par le bot), tickets en fils de forum (`newThreadForumId`), fiches des cibles de raid (publiées dans le forum, archivées et verrouillées au wipe) |
 | Créer des fils publics | Fil de discussion de chaque op, ouvert sur son message |
 | Parler, Vidéo, Utiliser la détection de voix | Accordés aux membres d'une équipe sur son vocal (le bot ne peut accorder que ce qu'il a) |
 | Mentionner @everyone, @here et tous les rôles | Ping des rôles non mentionnables |

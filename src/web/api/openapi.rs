@@ -195,6 +195,13 @@ pub struct ConfigStatus {
         super::raid::respond,
         super::raid::close,
         super::raid::set_defense,
+        super::cibles::show,
+        super::cibles::capture,
+        super::cibles::update,
+        super::cibles::set_status,
+        super::cibles::set_interest,
+        super::cibles::convert,
+        super::cibles::export,
     ),
     components(schemas(PermKey, LevelKey, RoleRef, ConfigStatus)),
     tags(
@@ -208,6 +215,7 @@ pub struct ConfigStatus {
         (name = "membres", description = "Membres, comptes Steam et temps de jeu"),
         (name = "ops", description = "Ops du clan, réponses, absences et assiduité"),
         (name = "raid", description = "Alerte raid : bases des équipes, alertes, défenseurs"),
+        (name = "cibles", description = "Cibles de raid : galerie, statut, intérêt, conversion en op, export"),
     )
 )]
 pub struct ApiDoc;

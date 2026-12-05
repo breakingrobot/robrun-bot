@@ -1,0 +1,188 @@
+//! Publication des cibles de raid sur Discord : fiche de chaque cible (un fil
+//! du forum, captures jointes), panneau du forum, verrouillage au wipe,
+//! téléchargement des captures. Les erreurs Discord sont tracées sans faire
+//! échouer l'action qui a précédé.
+
+use super::{
+    MAX_CAPTURE_BYTES, capture_name, config,
+    service::{self, Cible},
+    thread_title,
+    views::{self, Listed},
+};
+use crate::{
+    context::Ctx,
+    discord::{
+        messages::{self, Outgoing, is_not_found, parse_id},
+        site,
+    },
+    events::Topic,
+};
+use anyhow::{Result, bail};
+use twilight_model::{
+    channel::{message::MessageFlags, thread::AutoArchiveDuration},
+    http::attachment::Attachment,
+    id::{Id, marker::ChannelMarker},
+};
+
+/// Adresse du fil d'une cible.
+pub fn link(cible: &Cible) -> Option<String> {
+    cible.thread_id.as_ref().map(|thread| format!("https://discord.com/channels/{}/{thread}", cible.guild_id))
+}
+
+/// Lien vers le message de l'op née de la cible, s'il est publié.
+async fn op_link(ctx: &Ctx, cible: &Cible) -> Result<Option<String>> {
+    let Some(op_id) = &cible.op_id else { return Ok(None) };
+    let Some(op) = crate::modules::ops::service::get(&ctx.db, &cible.guild_id, op_id).await? else { return Ok(None) };
+    crate::modules::ops::publish::link(ctx, &op).await
+}
+
+/// Texte et boutons de la fiche.
+async fn render(ctx: &Ctx, cible: &Cible) -> Result<(String, Vec<twilight_model::channel::message::Component>)> {
+    let votes = service::voters(&ctx.db, &cible.guild_id, &cible.id).await?.len();
+    let text = views::card_text(cible, votes, op_link(ctx, cible).await?.as_deref());
+    let button = parse_id(&cible.guild_id)
+        .and_then(|guild_id| site::button(ctx, guild_id, site::Page::Cibles { cible: Some(&cible.id) }));
+    Ok((text, views::card_components(cible, votes, button)))
+}
+
+/// Ouvre la fiche d'une nouvelle cible dans le forum, captures jointes. `false` sans forum réglé.
+pub async fn post_card(ctx: &Ctx, cible: &Cible, captures: &[(&str, Vec<u8>)]) -> Result<bool> {
+    let Some(forum) = config::get(&ctx.db, &cible.guild_id).await?.forum_id.as_deref().and_then(parse_id) else {
+        return Ok(false);
+    };
+    let (text, components) = render(ctx, cible).await?;
+    let files: Vec<Attachment> = (1_u64..)
+        .zip(captures)
+        .map(|(position, (kind, data))| {
+            let name = capture_name(usize::try_from(position).unwrap_or(1), kind);
+            Attachment::from_bytes(name, data.clone(), position)
+        })
+        .collect();
+    let title = thread_title(cible.status(), &cible.name, cible.district, cible.colony, false);
+    let post = ctx
+        .http
+        .create_forum_thread(forum, &title)
+        .auto_archive_duration(AutoArchiveDuration::Week)
+        .message()
+        .content(&text)
+        .attachments(&files)
+        .components(&components)
+        .await?
+        .model()
+        .await?;
+    service::set_thread(&ctx.db, &cible.guild_id, &cible.id, &post.channel.id.to_string()).await?;
+    Ok(true)
+}
+
+/// Remet à jour la fiche, son titre, le panneau et le site.
+pub async fn refresh(ctx: &Ctx, guild: &str, id: &str) {
+    ctx.events.publish(guild, Topic::Cibles);
+    if let Err(error) = try_refresh_card(ctx, guild, id).await {
+        tracing::warn!(%guild, cible = %id, ?error, "fiche de cible : mise à jour impossible");
+    }
+    refresh_panel(ctx, guild).await;
+}
+
+/// Désarchive un fil (et le renomme) : un fil inactif une semaine s'archive seul, et un message d'un fil archivé ne
+/// se modifie pas. `false` si le fil n'existe plus. Rien n'est envoyé si le cache voit le fil ouvert et déjà bien
+/// nommé (Discord limite les renommages d'un salon).
+async fn reopen(ctx: &Ctx, thread: Id<ChannelMarker>, title: Option<&str>) -> Result<bool> {
+    let settled = ctx.cache.channel(thread).is_some_and(|cached| {
+        let archived = cached.thread_metadata.as_ref().is_some_and(|meta| meta.archived);
+        !archived && title.is_none_or(|title| cached.name.as_deref() == Some(title))
+    });
+    if settled {
+        return Ok(true);
+    }
+    let mut update = ctx.http.update_thread(thread).archived(false);
+    if let Some(title) = title {
+        update = update.name(title);
+    }
+    match update.await {
+        Ok(_) => Ok(true),
+        Err(error) if is_not_found(&error) => Ok(false),
+        Err(error) => Err(error.into()),
+    }
+}
+
+async fn try_refresh_card(ctx: &Ctx, guild: &str, id: &str) -> Result<()> {
+    let Some(cible) = service::get(&ctx.db, guild, id).await? else { return Ok(()) };
+    let Some(thread) = cible.thread_id.as_deref().and_then(parse_id::<ChannelMarker>) else { return Ok(()) };
+    let (text, components) = render(ctx, &cible).await?;
+    let title = thread_title(cible.status(), &cible.name, cible.district, cible.colony, !cible.is_open());
+    if !reopen(ctx, thread, Some(&title)).await? {
+        // Fiche supprimée à la main : la cible reste sur le site.
+        return Ok(());
+    }
+    // Le premier message d'un fil de forum porte l'identifiant du fil.
+    let edited = messages::edit(ctx, thread, thread.cast(), &Outgoing::text(text).with_components(components)).await;
+    if let Err(error) = edited {
+        if error.downcast_ref::<twilight_http::Error>().is_some_and(is_not_found) {
+            return Ok(());
+        }
+        return Err(error);
+    }
+    if !cible.is_open() {
+        // Close au wipe : fil archivé et verrouillé, l'historique reste lisible.
+        ctx.http.update_thread(thread).archived(true).locked(true).await?;
+    }
+    Ok(())
+}
+
+/// Met à jour le panneau du forum (republié s'il a disparu) et le site.
+pub async fn refresh_panel(ctx: &Ctx, guild: &str) {
+    ctx.events.publish(guild, Topic::Cibles);
+    if let Err(error) = try_refresh_panel(ctx, guild).await {
+        tracing::warn!(%guild, ?error, "panneau des cibles : mise à jour impossible");
+    }
+}
+
+async fn try_refresh_panel(ctx: &Ctx, guild: &str) -> Result<()> {
+    let settings = config::get(&ctx.db, guild).await?;
+    let Some(forum) = settings.forum_id.as_deref().and_then(parse_id::<ChannelMarker>) else { return Ok(()) };
+    let listed = service::list(&ctx.db, guild, 100).await?;
+    let open: Vec<Listed<'_>> = listed
+        .iter()
+        .filter(|entry| entry.cible.is_open())
+        .map(|entry| Listed { cible: &entry.cible, votes: entry.votes, link: link(&entry.cible) })
+        .collect();
+    let mut components = views::panel(&open);
+    site::attach_page(ctx, guild, site::Page::Cibles { cible: None }, &mut components);
+    let outgoing = Outgoing::components_v2(components);
+    if let Some(thread) = settings.panel_thread_id.as_deref().and_then(parse_id::<ChannelMarker>)
+        && reopen(ctx, thread, None).await?
+    {
+        match messages::edit(ctx, thread, thread.cast(), &outgoing).await {
+            Ok(_) => return Ok(()),
+            Err(error) if error.downcast_ref::<twilight_http::Error>().is_some_and(is_not_found) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    let post = ctx
+        .http
+        .create_forum_thread(forum, "🎯 Cibles de raid : mode d'emploi")
+        .auto_archive_duration(AutoArchiveDuration::Week)
+        .message()
+        .flags(MessageFlags::IS_COMPONENTS_V2)
+        .components(&outgoing.components)
+        .await?
+        .model()
+        .await?;
+    config::set_panel_thread(&ctx.db, guild, &post.channel.id.to_string()).await?;
+    Ok(())
+}
+
+/// Télécharge une capture envoyée sur Discord (taille déjà vérifiée, revérifiée ici).
+pub async fn download(url: &str) -> Result<Vec<u8>> {
+    let response = crate::util::http::client()
+        .get(url)
+        .timeout(std::time::Duration::from_secs(20))
+        .send()
+        .await?
+        .error_for_status()?;
+    let bytes = response.bytes().await?;
+    if bytes.len() as u64 > MAX_CAPTURE_BYTES {
+        bail!("capture de {} octets, au-delà de la limite", bytes.len());
+    }
+    Ok(bytes.to_vec())
+}

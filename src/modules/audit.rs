@@ -72,6 +72,11 @@ actions! {
     RaidBase => "raid.base", "🏠 Base d'équipe déclarée";
     RaidAlert => "raid.alert", "🚨 Alerte raid lancée";
     RaidClose => "raid.close", "🏁 Alerte raid close";
+    CibleCreate => "cible.create", "🎯 Cible de raid repérée";
+    CibleUpdate => "cible.update", "✏️ Cible de raid modifiée";
+    CibleStatus => "cible.status", "🔁 Statut de cible changé";
+    CibleOp => "cible.op", "📅 Cible convertie en op";
+    CibleExport => "cible.export", "📤 Cibles de raid exportées";
 }
 
 /// Une action à journaliser.

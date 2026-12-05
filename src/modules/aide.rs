@@ -121,6 +121,21 @@ pub const CATALOGUE: &[Entry] = &[
         "Salons des panneaux et réglages",
         Admin,
     ),
+    entry(
+        "🎯 Cibles de raid",
+        "Panneau du forum · Nouvelle cible",
+        "Repérer une base adverse à partir de tes captures",
+        P(Perm::CibleVoir),
+    ),
+    entry(
+        "🎯 Cibles de raid",
+        "/cible liste · interet · statut · modifier",
+        "Cibles ouvertes, ton intérêt, statut et fiche de tes cibles",
+        P(Perm::CibleVoir),
+    ),
+    entry("🎯 Cibles de raid", "/cible op", "Lancer une op de raid sur une cible", P(Perm::OpCreer)),
+    entry("🎯 Cibles de raid", "Toute cible", "Modifier toute cible et son statut, exporter", P(Perm::CibleGerer)),
+    entry("⚙️ Configuration", "/config cibles", "Forum des fiches de cibles", Admin),
 ];
 
 /// Sections et lignes visibles : `can` dit si la personne a un droit, `admin`

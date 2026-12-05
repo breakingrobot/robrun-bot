@@ -72,4 +72,14 @@ export type ContractChecks = [
   Fits<T.RaidAlertCreate, G.RaidAlertCreate>,
   Fits<T.RaidAlertClose, G.RaidAlertClose>,
   Fits<T.RaidDefense, G.RaidDefense>,
+  // Cibles de raid.
+  Fits<G.GetCiblesResponse, T.CiblesBoard>,
+  Fits<G.UpdateCibleResponse, T.CibleView>,
+  Fits<G.SetCibleStatusResponse, T.CibleView>,
+  Fits<G.SetCibleInterestResponse, T.CibleView>,
+  Fits<G.ConvertCibleResponse, T.CibleView>,
+  Fits<T.CibleInput, G.CibleInput>,
+  Fits<T.CibleStatusInput, G.CibleStatusInput>,
+  Fits<T.CibleInterest, G.CibleInterest>,
+  Fits<T.CibleOpInput, G.CibleOpInput>,
 ]

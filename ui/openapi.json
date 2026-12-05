@@ -248,6 +248,251 @@
         ],
         "type": "object"
       },
+      "CibleInput": {
+        "description": "Saisie d'une cible (champs facultatifs vides : effacés).",
+        "properties": {
+          "clan": {
+            "description": "60 caractères au plus.",
+            "type": "string"
+          },
+          "colony": {
+            "description": "1 à 51.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "district": {
+            "description": "1 à 10.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "description": "60 caractères au plus.",
+            "type": "string"
+          },
+          "notes": {
+            "description": "1000 caractères au plus.",
+            "type": "string"
+          },
+          "plot": {
+            "description": "20 caractères au plus.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "district",
+          "colony"
+        ],
+        "type": "object"
+      },
+      "CibleInterest": {
+        "description": "Intérêt voulu.",
+        "properties": {
+          "interested": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "interested"
+        ],
+        "type": "object"
+      },
+      "CibleOpInput": {
+        "description": "Date et heure de l'op de raid.",
+        "properties": {
+          "date": {
+            "description": "`AAAA-MM-JJ` ; absent : aujourd'hui (heure de Paris).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time": {
+            "description": "`HH:MM`, heure de Paris.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time"
+        ],
+        "type": "object"
+      },
+      "CibleStatus": {
+        "description": "Statut d'une cible.",
+        "enum": [
+          "reperee",
+          "planifiee",
+          "raidee",
+          "vide"
+        ],
+        "type": "string"
+      },
+      "CibleStatusInput": {
+        "description": "Statut voulu.",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/CibleStatus"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "CibleView": {
+        "description": "Une cible de la galerie.",
+        "properties": {
+          "canEdit": {
+            "description": "La personne connectée peut corriger la fiche et son statut : du clan, et auteur ou `cible.gerer`.",
+            "type": "boolean"
+          },
+          "captures": {
+            "description": "Positions des captures (1 à 4), à lire sur `…/captures/{position}`.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "clan": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "closedAt": {
+            "description": "Close au wipe : lecture seule.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "colony": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "district": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "description": "« District 3 · colonie 12 · terrain 7B ».",
+            "type": "string"
+          },
+          "mine": {
+            "description": "La personne connectée est intéressée.",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "opId": {
+            "description": "Op née de la cible.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plot": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "serverId": {
+            "description": "Serveur de jeu du cycle où la base a été repérée.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/CibleStatus"
+          },
+          "threadUrl": {
+            "description": "Fiche dans le forum Discord.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "votes": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "district",
+          "colony",
+          "plot",
+          "clan",
+          "notes",
+          "label",
+          "status",
+          "serverId",
+          "captures",
+          "votes",
+          "mine",
+          "opId",
+          "threadUrl",
+          "createdBy",
+          "createdAt",
+          "updatedBy",
+          "updatedAt",
+          "closedAt",
+          "canEdit"
+        ],
+        "type": "object"
+      },
+      "CiblesBoard": {
+        "description": "Galerie des cibles d'un serveur.",
+        "properties": {
+          "canCreateOp": {
+            "description": "`op.creer` (et du clan) : convertir une cible en op.",
+            "type": "boolean"
+          },
+          "canManage": {
+            "description": "`cible.gerer` : toute cible, export.",
+            "type": "boolean"
+          },
+          "cibles": {
+            "description": "Ouvertes d'abord, puis les plus soutenues, la plus récente d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/CibleView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "cibles",
+          "canManage",
+          "canCreateOp"
+        ],
+        "type": "object"
+      },
       "CompositionView": {
         "description": "Composition par trios entiers (op liée à un cycle en cours).",
         "properties": {
@@ -1913,7 +2158,9 @@
           "op.assiduite",
           "raid.alerter",
           "raid.gerer",
-          "ticket.candidature"
+          "ticket.candidature",
+          "cible.voir",
+          "cible.gerer"
         ],
         "type": "string"
       },
@@ -3542,6 +3789,550 @@
         "summary": "Carte de chaleur des heures de connexion du clan (`steam.voir`). Les comptes\nmasqués n'y comptent que pour le staff (`membre.fiche`) et pour eux-mêmes.",
         "tags": [
           "membres"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/cibles": {
+      "get": {
+        "operationId": "getCibles",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CiblesBoard"
+                }
+              }
+            },
+            "description": "Galerie des cibles"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Galerie des cibles : ouvertes et closes au wipe (`cible.voir`).",
+        "tags": [
+          "cibles"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/cibles.csv": {
+      "get": {
+        "operationId": "exportCibles",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Export CSV (séparateur `;`)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Toutes les cibles au format CSV (`cible.gerer`) ; l'export est journalisé.",
+        "tags": [
+          "cibles"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/cibles/{cible}": {
+      "put": {
+        "operationId": "updateCible",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la cible",
+            "in": "path",
+            "name": "cible",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CibleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CibleView"
+                }
+              }
+            },
+            "description": "Fiche à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant : ni auteur ni `cible.gerer`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cible introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cible close au wipe"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Saisie invalide, ou hors du clan"
+          }
+        },
+        "summary": "Corrige une fiche : son auteur, ou `cible.gerer`.",
+        "tags": [
+          "cibles"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/cibles/{cible}/captures/{position}": {
+      "get": {
+        "operationId": "getCibleCapture",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la cible",
+            "in": "path",
+            "name": "cible",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Position de la capture, 1 à 4",
+            "in": "path",
+            "name": "position",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {
+                "schema": {
+                  "items": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Image"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Capture introuvable"
+          }
+        },
+        "summary": "Capture d'une cible (`cible.voir`).",
+        "tags": [
+          "cibles"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/cibles/{cible}/interet": {
+      "put": {
+        "operationId": "setCibleInterest",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la cible",
+            "in": "path",
+            "name": "cible",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CibleInterest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CibleView"
+                }
+              }
+            },
+            "description": "Cible à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cible introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cible close au wipe"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Ajoute ou retire l'intérêt de la personne connectée (membre du clan).",
+        "tags": [
+          "cibles"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/cibles/{cible}/op": {
+      "post": {
+        "operationId": "convertCible",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la cible",
+            "in": "path",
+            "name": "cible",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CibleOpInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CibleView"
+                }
+              }
+            },
+            "description": "Op créée, cible planifiée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cible introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cible close, ou une op ouverte en est déjà née"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Date ou heure invalide, ou hors du clan"
+          }
+        },
+        "summary": "Convertit une cible en op de raid sur son serveur de jeu (`op.creer`) ; la cible passe « planifiée ».",
+        "tags": [
+          "cibles"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/cibles/{cible}/statut": {
+      "put": {
+        "operationId": "setCibleStatus",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la cible",
+            "in": "path",
+            "name": "cible",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CibleStatusInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CibleView"
+                }
+              }
+            },
+            "description": "Cible à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant : ni auteur ni `cible.gerer`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cible introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cible close au wipe"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Change le statut d'une cible : son auteur, ou `cible.gerer`.",
+        "tags": [
+          "cibles"
         ]
       }
     },
@@ -6846,6 +7637,10 @@
     {
       "description": "Alerte raid : bases des équipes, alertes, défenseurs",
       "name": "raid"
+    },
+    {
+      "description": "Cibles de raid : galerie, statut, intérêt, conversion en op, export",
+      "name": "cibles"
     }
   ]
 }

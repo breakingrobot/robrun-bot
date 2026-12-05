@@ -5,6 +5,7 @@ use twilight_model::{
         InteractionDataResolved,
         application_command::{CommandData, CommandDataOption, CommandOptionValue},
     },
+    channel::Attachment,
     id::{
         Id,
         marker::{ChannelMarker, RoleMarker, UserMarker},
@@ -93,6 +94,14 @@ impl Options {
     pub fn channel(&self, name: &str) -> Option<Id<ChannelMarker>> {
         match self.get(name)? {
             CommandOptionValue::Channel(value) => Some(*value),
+            _ => None,
+        }
+    }
+
+    /// Pièce jointe envoyée avec la commande (option de type fichier).
+    pub fn attachment(&self, name: &str) -> Option<Attachment> {
+        match self.get(name)? {
+            CommandOptionValue::Attachment(id) => self.resolved.as_ref()?.attachments.get(id).cloned(),
             _ => None,
         }
     }
