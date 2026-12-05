@@ -7,11 +7,14 @@
 //! Ce fichier tient les règles pures (saisie d'une base, anti-abus, étapes de
 //! la tâche de fond) ; la base, Discord et le site sont dans les sous-modules.
 
-// Temporaire : branché sur Discord et le site au commit suivant.
-#![expect(dead_code, reason = "branché sur Discord au commit suivant")]
-
+pub mod actions;
+pub mod commands;
 pub mod config;
+pub mod cron;
+pub mod interactions;
+pub mod publish;
 pub mod service;
+pub mod views;
 
 use crate::util::time::DbTime;
 use chrono::Duration;

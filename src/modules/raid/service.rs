@@ -184,17 +184,6 @@ pub async fn bases(db: &SqlitePool, guild: &str) -> Result<Vec<Base>> {
     .await?)
 }
 
-pub async fn base(db: &SqlitePool, guild: &str, id: &str) -> Result<Option<Base>> {
-    Ok(sqlx::query_as(&format!(
-        r#"SELECT {BASE_COLUMNS} FROM "RaidBase" b JOIN "Team" t ON t."id" = b."teamId"
-           WHERE b."guildId" = ? AND b."id" = ?"#
-    ))
-    .bind(guild)
-    .bind(id)
-    .fetch_optional(db)
-    .await?)
-}
-
 /// Équipes des cycles en cours où `user` est titulaire (il peut déclarer leur base) : identifiant, nom.
 pub async fn titular_teams(db: &SqlitePool, guild: &str, user: &str) -> Result<Vec<(String, String)>> {
     Ok(sqlx::query_as(
@@ -509,7 +498,6 @@ mod tests {
         // Un autre serveur ne voit ni ne déclare rien sur cette équipe.
         assert!(bases(&db, "g2").await.unwrap().is_empty());
         assert_eq!(save_base(&db, "g2", &team, &spot("9"), "x", at(2, 12, 0)).await.unwrap(), None);
-        assert_eq!(super::base(&db, "g2", &base.id).await.unwrap(), None);
         std::fs::remove_dir_all(dir).ok();
     }
 
