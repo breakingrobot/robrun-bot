@@ -360,12 +360,17 @@ pub fn unique_name(wanted: &str, taken: &[String]) -> String {
         .expect("une infinité de suffixes pour un nombre fini de noms pris")
 }
 
+/// Refus quand la personne a déjà `MAX_ACTIVE` minuteurs en cours.
+pub fn too_many() -> String {
+    format!(
+        "Tu as déjà {MAX_ACTIVE} minuteurs en cours : arrête-en un avec `/minuteur arreter` avant d'en lancer un autre."
+    )
+}
+
 /// Limite de minuteurs en cours.
 pub fn may_start(running: usize) -> Result<(), String> {
     if running >= MAX_ACTIVE {
-        return Err(format!(
-            "Tu as déjà {MAX_ACTIVE} minuteurs en cours : arrête-en un avec `/minuteur arreter` avant d'en lancer un autre."
-        ));
+        return Err(too_many());
     }
     Ok(())
 }

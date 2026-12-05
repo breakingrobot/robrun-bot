@@ -21,6 +21,7 @@ mod lot1;
 mod lot2;
 mod me;
 mod membres;
+mod minuteurs;
 pub mod openapi;
 mod ops;
 mod permissions;
@@ -33,6 +34,8 @@ pub(crate) mod tickets;
 mod tests;
 #[cfg(test)]
 mod tests_lot1;
+#[cfg(test)]
+mod tests_minuteurs;
 #[cfg(test)]
 mod tests_ops;
 #[cfg(test)]

@@ -1913,7 +1913,9 @@
           "op.assiduite",
           "raid.alerter",
           "raid.gerer",
-          "ticket.candidature"
+          "ticket.candidature",
+          "minuteur.utiliser",
+          "minuteur.regler"
         ],
         "type": "string"
       },
@@ -3165,6 +3167,268 @@
         "required": [
           "id",
           "name"
+        ],
+        "type": "object"
+      },
+      "TimerBoard": {
+        "description": "Tableau des minuteurs.",
+        "properties": {
+          "canManage": {
+            "description": "`minuteur.regler` : changer les durées de référence.",
+            "type": "boolean"
+          },
+          "clan": {
+            "description": "Minuteurs en cours de tout le clan, le plus proche d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/TimerView"
+            },
+            "type": "array"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/TimerKindChoice"
+            },
+            "type": "array"
+          },
+          "maxActive": {
+            "description": "Minuteurs en cours par personne, au plus.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "mine": {
+            "description": "Minuteurs de la personne : en cours, puis terminés (gardés deux jours).",
+            "items": {
+              "$ref": "#/components/schemas/TimerView"
+            },
+            "type": "array"
+          },
+          "settings": {
+            "items": {
+              "$ref": "#/components/schemas/TimerSettingView"
+            },
+            "type": "array"
+          },
+          "upgrades": {
+            "$ref": "#/components/schemas/TimerUpgrades"
+          }
+        },
+        "required": [
+          "mine",
+          "clan",
+          "kinds",
+          "upgrades",
+          "settings",
+          "canManage",
+          "maxActive"
+        ],
+        "type": "object"
+      },
+      "TimerCreate": {
+        "description": "Minuteur à lancer.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TimerKind"
+          },
+          "minutes": {
+            "description": "Durée à la main, 1 à 1440 ; défaut : calculée (améliorations, réglages).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "40 caractères au plus ; défaut : le type.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "TimerKind": {
+        "description": "Ce qu'on minute.",
+        "enum": [
+          "culture",
+          "labo",
+          "congelateur",
+          "cargo",
+          "coffre",
+          "blanchiment"
+        ],
+        "type": "string"
+      },
+      "TimerKindChoice": {
+        "description": "Durée d'un type pour la personne connectée (ses améliorations, les réglages du serveur).",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TimerKind"
+          },
+          "label": {
+            "type": "string"
+          },
+          "seconds": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "seconds"
+        ],
+        "type": "object"
+      },
+      "TimerSettingInput": {
+        "description": "Nouvelle valeur d'un réglage.",
+        "properties": {
+          "value": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "type": "object"
+      },
+      "TimerSettingUnit": {
+        "description": "Unité d'un réglage.",
+        "enum": [
+          "minutes",
+          "percent"
+        ],
+        "type": "string"
+      },
+      "TimerSettingView": {
+        "description": "Durée de référence (ou gain d'amélioration) du serveur.",
+        "properties": {
+          "defaultValue": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "max": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "min": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/TimerSettingUnit"
+          },
+          "value": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "unit",
+          "value",
+          "defaultValue",
+          "min",
+          "max"
+        ],
+        "type": "object"
+      },
+      "TimerUpgrades": {
+        "description": "Améliorations mémorisées.",
+        "properties": {
+          "fan": {
+            "type": "boolean"
+          },
+          "pump": {
+            "type": "boolean"
+          },
+          "reactor": {
+            "description": "Réacteur du labo, 1 à 3.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "tools": {
+            "description": "Outils d'ouverture, 0 à 3.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "uvLamp": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "fan",
+          "pump",
+          "uvLamp",
+          "reactor",
+          "tools"
+        ],
+        "type": "object"
+      },
+      "TimerView": {
+        "description": "Un minuteur, en cours ou terminé.",
+        "properties": {
+          "custom": {
+            "description": "Durée saisie à la main (« Relancer » la garde).",
+            "type": "boolean"
+          },
+          "dueAt": {
+            "type": "string"
+          },
+          "finishedAt": {
+            "description": "Message privé d'échéance envoyé : terminé.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TimerKind"
+          },
+          "mine": {
+            "description": "Minuteur de la personne connectée.",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "seconds": {
+            "description": "Durée totale.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "startedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "owner",
+          "seconds",
+          "custom",
+          "startedAt",
+          "dueAt",
+          "finishedAt",
+          "mine"
         ],
         "type": "object"
       },
@@ -5385,6 +5649,406 @@
         ]
       }
     },
+    "/api/guilds/{guild}/minuteurs": {
+      "get": {
+        "operationId": "getTimers",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimerBoard"
+                }
+              }
+            },
+            "description": "Tableau des minuteurs"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Mes minuteurs, ceux du clan, durées et réglages (`minuteur.utiliser`).",
+        "tags": [
+          "minuteurs"
+        ]
+      },
+      "post": {
+        "operationId": "startTimer",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimerCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimerView"
+                }
+              }
+            },
+            "description": "Minuteur lancé"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Trop de minuteurs en cours"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nom ou durée invalide, ou hors du clan"
+          }
+        },
+        "summary": "Lance un minuteur ; message privé avec « Relancer » à l'échéance.",
+        "tags": [
+          "minuteurs"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/minuteurs/ameliorations": {
+      "put": {
+        "operationId": "saveTimerUpgrades",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimerUpgrades"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimerUpgrades"
+                }
+              }
+            },
+            "description": "Améliorations mémorisées"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Réacteur ou outils hors bornes, ou hors du clan"
+          }
+        },
+        "summary": "Mémorise ses améliorations (les minuteurs en cours gardent leur échéance).",
+        "tags": [
+          "minuteurs"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/minuteurs/reglages/{key}": {
+      "put": {
+        "operationId": "saveTimerSetting",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Clé du réglage (`culture`, `labo.reacteur2`…)",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimerSettingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimerSettingView"
+                }
+              }
+            },
+            "description": "Réglage changé"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Réglage inconnu"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Valeur hors bornes, ou hors du clan"
+          }
+        },
+        "summary": "Change une durée de référence du serveur (`minuteur.regler`), journalisé.",
+        "tags": [
+          "minuteurs"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/minuteurs/{timer}": {
+      "delete": {
+        "operationId": "stopTimer",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du minuteur",
+            "in": "path",
+            "name": "timer",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Minuteur arrêté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Minuteur introuvable ou pas à soi"
+          }
+        },
+        "summary": "Arrête un de ses minuteurs (en cours ou terminé).",
+        "tags": [
+          "minuteurs"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/minuteurs/{timer}/relance": {
+      "post": {
+        "operationId": "relaunchTimer",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du minuteur",
+            "in": "path",
+            "name": "timer",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimerView"
+                }
+              }
+            },
+            "description": "Minuteur relancé"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Minuteur introuvable ou pas à soi"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Trop de minuteurs en cours"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Relance un de ses minuteurs à partir de maintenant.",
+        "tags": [
+          "minuteurs"
+        ]
+      }
+    },
     "/api/guilds/{guild}/objectifs/{day}": {
       "put": {
         "operationId": "setCycleGoal",
@@ -6846,6 +7510,10 @@
     {
       "description": "Alerte raid : bases des équipes, alertes, défenseurs",
       "name": "raid"
+    },
+    {
+      "description": "Minuteurs de production, améliorations et durées de référence",
+      "name": "minuteurs"
     }
   ]
 }

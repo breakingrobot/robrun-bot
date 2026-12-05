@@ -192,7 +192,8 @@ pub async fn list(ix: &Ix) -> Result<()> {
 
 pub async fn stop(ix: &Ix, id: &str) -> Result<()> {
     let Some(guild) = guild_of(ix).await? else { return Ok(()) };
-    if !may_act(ix).await? {
+    // Arrêter un de ses minuteurs n'enregistre rien : le droit suffit, même hors du clan.
+    if !permissions::require(ix, Perm::MinuteurUtiliser).await? {
         return Ok(());
     }
     match actions::stop(&ix.ctx, &guild, &ix.user_id().to_string(), id).await? {
