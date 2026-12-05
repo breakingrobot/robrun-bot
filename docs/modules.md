@@ -11,6 +11,7 @@
 | `/equipe …` | Selon l'action, voir [Équipes](#équipes) | Rejoindre, quitter, créer, gérer une équipe ; réserve ; créneau habituel. |
 | `/op …` | Selon l'action, voir [Ops](#ops) | Créer, clore ou annuler une op ; ops prévues ; absences. |
 | `/raid …` | Selon l'action, voir [Alerte raid](#alerte-raid) | Base de son équipe, alerte, rôle Défense, clôture. |
+| `/minuteur …` | Selon l'action, voir [Minuteurs](#minuteurs-de-production) | Minuteurs de production, améliorations, tableau du clan, durées de référence. |
 | Clic droit → *Applications* | Voir [plus bas](#actions-au-clic-droit) | Raccourcis des tickets sur un membre ou un message. |
 
 L'usage courant passe par les **panneaux** permanents (boutons et menus) ; les commandes en sont le doublon, avec
@@ -76,6 +77,8 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `site.journal` | Site | Journal du staff sur le site | « Gérer le serveur » |
 | `site.stats` | Site | Réservée aux statistiques du serveur (aucune page ne l'utilise pour l'instant) | « Gérer le serveur » |
 | `ticket.candidature` | Tickets | Accepter ou refuser une candidature depuis le ticket ([Tickets](tickets.md#candidatures)) | Leads |
+| `minuteur.utiliser` | Minuteurs | Lancer ses minuteurs, mémoriser ses améliorations, voir le tableau du clan | Soldats |
+| `minuteur.regler` | Minuteurs | Modifier les durées de référence des minuteurs du serveur (journalisé) | Leads |
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
 
@@ -212,6 +215,36 @@ et les alertes en cours, avec les boutons **Alerte raid**, **Base de mon équipe
   au-dessus du rôle Défense (@everyone est refusé). Quelqu'un qui n'est plus du clan n'est plus prévenu, et peut
   toujours couper son rôle (bouton, `/raid defense`, site) ; seul l'activer demande d'être du clan.
 
+## Minuteurs de production
+
+Culture, labo, congélateur, ouverture de cargo ou de coffre, blanchiment : chacun lance ses minuteurs, le bot
+envoie un **message privé** à l'échéance avec un bouton **Relancer**. `/config minuteurs salon:#…` publie le
+**tableau du clan** (minuteurs en cours de tous, le plus proche d'abord) avec les boutons **Lancer un minuteur**,
+**Mes minuteurs** et **Mes améliorations**.
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/minuteur lancer type: [nom:] [minutes:]` | `minuteur.utiliser` | Lance un minuteur. Durée calculée avec ses améliorations et les durées de référence du serveur, ou saisie à la main (1 à 1440 minutes). Nom libre (40 caractères, par défaut le type) ; un nom déjà pris reçoit un numéro (« Culture 2 »). Dix minuteurs en cours au plus. |
+| `/minuteur liste` | `minuteur.utiliser` | Ses minuteurs (en cours, puis terminés) et ses améliorations, avec de quoi en arrêter ou en relancer un. |
+| `/minuteur arreter minuteur:` | `minuteur.utiliser` | Arrête (supprime) un de ses minuteurs. Possible même après avoir perdu le rôle membre. |
+| `/minuteur relancer minuteur:` | `minuteur.utiliser` | Relance un de ses minuteurs à partir de maintenant (comme le bouton du message privé). |
+| `/minuteur ameliorations [ventilateur:] [pompe:] [lampe_uv:] [reacteur:] [outils:]` | `minuteur.utiliser` | Mémorise ses améliorations ; sans option, les affiche avec la durée de chaque type. |
+| `/minuteur clan` | `minuteur.utiliser` | Minuteurs en cours de tout le clan. |
+| `/minuteur reglage [cle:] [valeur:]` | `minuteur.regler` | Durées de référence du serveur ; sans option, les affiche. Journalisé. |
+| `/config minuteurs [salon:]` | « Gérer le serveur » | Salon du tableau du clan. |
+
+- **Durées de référence** (réglables par serveur, sans redéploiement) : culture 60 min, labo 60 / 54 / 48 min
+  selon le réacteur (I à III, cycles cumulés), congélateur 6 min, cargo 30 min, coffre 60 min, blanchiment
+  60 min. Gains : ventilateur +12 %, pompe à eau +14 %, lampe UV +24 % de vitesse de culture (cumulés : 40 min
+  avec les trois) ; chaque outil retire 20 % du temps d'ouverture (90 % au plus). Valeurs tirées de
+  [la recherche](recherche-rob-run.md#économie).
+- Un changement d'amélioration ou de durée de référence vaut pour les **prochains** minuteurs : ceux en cours
+  gardent leur échéance. **Relancer** recalcule la durée, sauf pour un minuteur saisi à la main.
+- **Message privé** : envoyé une seule fois, à 15 secondes près ; messages privés fermés, rien n'est renvoyé. Le
+  minuteur passe alors « terminé » et reste deux jours pour être relancé, puis disparaît.
+- Relancer depuis le message privé demande d'être encore du clan et d'avoir `minuteur.utiliser` sur ce serveur.
+- Minuteurs et améliorations sont des données personnelles : effacées au départ du serveur.
+
 ## Vocaux à la demande
 
 `/config vocal entree:… categorie:…` : rejoindre le salon d'entrée crée un vocal dans la catégorie et y déplace le
@@ -230,6 +263,7 @@ Soldat et lance l'accueil Steam ; refuser note la décision. Les deux sont journ
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`, assistant d'installation), compte Steam
 lié ou délié pour un autre membre, cycle ouvert, modifié ou clos, équipe modifiée, supprimée, reconduite ou complétée
 par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close. Même journal pour les gestes faits depuis Discord et depuis le site.
+Minuteurs : durée de référence modifiée (`/minuteur reglage`, page Minuteurs).
 
 - Sur le site : `/serveurs/<serveur>/journal`, filtrable par action (`site.journal`, « Gérer le serveur » par
   défaut).

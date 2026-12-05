@@ -15,6 +15,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/equipes` | [Équipes](#équipes) et réserve d'un cycle | Membres du clan (s'inscrire : `equipe.rejoindre`, tout gérer : `equipe.gerer`) |
 | `/serveurs/<serveur>/ops` | [Ops](#ops) : ops à venir, réponses, absences, assiduité, agenda | `op.repondre` (Soldats par défaut ; créer, clore : `op.creer` ; assiduité : `op.assiduite`) |
 | `/serveurs/<serveur>/raid` | [Alerte raid](#alerte-raid) : alertes en cours, bases du cycle, historique, rôle Défense | `raid.alerter` (Soldats par défaut ; corriger toute base, clore toute alerte : `raid.gerer`) |
+| `/serveurs/<serveur>/minuteurs` | [Minuteurs](#minuteurs) : lancer, mes minuteurs, minuteurs du clan, améliorations, durées de référence | `minuteur.utiliser` (Soldats par défaut ; durées de référence : `minuteur.regler`, Leads) |
 | `/serveurs/<serveur>/membres` | [Membres](#membres) : comptes Steam, présence, filtre d'inactivité | `steam.voir` (Soldats par défaut) |
 | `/serveurs/<serveur>/membres/<id>` | [Fiche d'un membre](#fiche-dun-membre) | Soi-même, ou `membre.fiche` (Lieutenants par défaut) |
 | `/serveurs/<serveur>/activite` | [Heures de jeu](#heures-de-jeu) du clan | `steam.voir` |
@@ -170,6 +171,21 @@ d'alerte et les appels suivent chaque geste fait ici.
 - **Clore** apparaît pour qui a lancé l'alerte, pour qui a répondu « J'arrive » et pour `raid.gerer` : issue
   (repoussé, base raidée, fausse alerte) et clan attaquant. Journalisé.
 - L'interrupteur **Rôle Défense**, en haut de la page, pose ou retire son rôle Défense (s'il est réglé).
+
+### Minuteurs
+
+Mêmes règles et mêmes effets que sur Discord ([Minuteurs](modules.md#minuteurs-de-production)) : le tableau du
+clan sur Discord suit chaque geste fait ici, et le message privé d'échéance part pareil.
+
+- **Lancer un minuteur** : un bouton par type, avec la durée calculée pour vous ; nom et durée à la main
+  facultatifs (vérifiés avant l'envoi).
+- **Mes minuteurs** : temps restant à la seconde, barre d'avancement, **Relancer** et **Arrêter**. Les minuteurs
+  terminés restent deux jours.
+- **Minuteurs du clan** : tout ce qui tourne, le plus proche d'abord, avec son propriétaire.
+- **Mes améliorations** : culture (ventilateur, pompe à eau, lampe UV), réacteur du labo, outils d'ouverture.
+- **Durées de référence** (`minuteur.regler`, Leads par défaut) : une valeur par ligne, bornée ; chaque changement
+  est journalisé.
+- Hors du clan (admin sans rang), la page se consulte mais rien ne se lance.
 
 ### Membres
 
