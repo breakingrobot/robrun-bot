@@ -99,6 +99,7 @@ actions! {
     BonPlanRefuse => "bonplan.refuser", "❌ Bon plan refusé";
     BonPlanRetire => "bonplan.retirer", "🗑️ Bon plan retiré";
     AnnonceResume => "annonces.resume", "📝 Résumé d'annonce";
+    StatsPrison => "stats.prison", "⛓️ Années de prison déclarées";
 }
 
 /// Une action à journaliser.

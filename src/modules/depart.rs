@@ -2,8 +2,8 @@
 //! serveur sont effacées.
 //!
 //! Liaison Steam, présence, sessions de jeu, accueil, alertes, vote, créneau,
-//! réponses aux ops, absences, réglages de notifications, places en équipe et en réserve des cycles en
-//! cours, places et abonnements de la recherche de mates partent ensemble, en
+//! réponses aux ops, absences, années de prison déclarées, réglages de notifications, places en équipe et en
+//! réserve des cycles en cours, places et abonnements de la recherche de mates partent ensemble, en
 //! une transaction ; ses recherches de mates ouvertes sont closes d'office. Le journal du staff reste tel
 //! quel, ainsi que la composition des cycles archivés. La simple perte du rôle Soldat n'efface rien.
 
@@ -40,6 +40,7 @@ const PERSONAL: &[&str] = &[
     "NotificationChoice",
     "NotificationQuiet",
     "BonPlanVote",
+    "JailDeclaration",
 ];
 
 /// Équipes touchées par un effacement : leurs salons et les panneaux suivent.
@@ -137,7 +138,7 @@ pub async fn on_member_remove(ctx: &Ctx, guild_id: Id<GuildMarker>, user_id: Id<
 /// Membres qui ont des données personnelles sur `guild` (liaison, vote,
 /// créneau, abonnement, réponse à une op, absence, « J'arrive » sur une
 /// alerte raid, place ou abonnement de la recherche de mates, place en équipe ou en
-/// réserve d'un cycle en cours, vote d'intérêt sur une cible).
+/// réserve d'un cycle en cours, vote d'intérêt sur une cible, années de prison déclarées).
 pub async fn traced_users(db: &SqlitePool, guild: &str) -> Result<Vec<String>> {
     let rows: Vec<(String,)> = sqlx::query_as(
         r#"SELECT "userId" FROM "SteamLink" WHERE "guildId" = ?1
@@ -154,6 +155,7 @@ pub async fn traced_users(db: &SqlitePool, guild: &str) -> Result<Vec<String>> {
            UNION SELECT "userId" FROM "NotificationChoice" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "NotificationQuiet" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "BonPlanVote" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "JailDeclaration" WHERE "guildId" = ?1
            UNION SELECT m."userId" FROM "TeamMember" m JOIN "Cycle" c ON c."id" = m."cycleId"
                  WHERE c."guildId" = ?1 AND c."closedAt" IS NULL
            UNION SELECT r."userId" FROM "TeamReserve" r JOIN "Cycle" c ON c."id" = r."cycleId"
@@ -226,6 +228,7 @@ mod tests {
     use crate::modules::notifications::service as notifications;
     use crate::modules::ops::service as ops;
     use crate::modules::raid::service as raid;
+    use crate::modules::stats::service as stats;
     use crate::modules::steam::{State, service as steam, store};
     use crate::util::time::DbTime;
 
@@ -346,6 +349,9 @@ mod tests {
         let draft = crate::modules::bonsplans::parse_draft("Revente", "Le port rachète plus cher.", "argent", None);
         let plan = bonsplans::create(db, guild, &draft.unwrap(), "autre", at(2, 13)).await.unwrap();
         assert!(bonsplans::toggle_vote(db, guild, &plan.id, user, at(2, 14)).await.unwrap());
+        let cycle_id = cycle(db, guild, "EU-0 3000").await;
+        let declaration = stats::Declaration { guild, cycle_id: &cycle_id, user, years: 12, by: user };
+        stats::declare(db, declaration, at(8, 18)).await.unwrap();
     }
 
     #[tokio::test]
@@ -376,6 +382,8 @@ mod tests {
         assert_eq!(erase(&db, "g1", "u1").await.unwrap(), Erased::default());
 
         assert_eq!(traces(&db, "g1", "u1").await, 0);
+        let jail = r#"SELECT COUNT(*) FROM "JailDeclaration" WHERE "guildId" = ? AND "userId" = ?"#;
+        assert_eq!(count(&db, jail, "g1", "u1").await, 0, "années de prison déclarées");
         // Le même membre ailleurs et les autres membres d'ici gardent tout.
         assert_eq!(traces(&db, "g2", "u1").await, elsewhere);
         assert_eq!(traces(&db, "g1", "u2").await, neighbour);

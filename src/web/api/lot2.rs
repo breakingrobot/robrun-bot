@@ -2,7 +2,7 @@
 //! notifications, sanctions, bons plans.
 //! Fusionnées dans le routeur de l'API (même garde, même CSRF, mêmes erreurs).
 
-use super::{absences, bonsplans, cibles, clans, mates, minuteurs, notifications, ops, raid, sanctions};
+use super::{absences, bonsplans, cibles, clans, mates, minuteurs, notifications, ops, raid, sanctions, stats};
 use crate::context::Context;
 use axum::{
     Router,
@@ -71,4 +71,7 @@ pub fn routes() -> Router<Context> {
         .route("/guilds/{guild}/bons-plans/{plan}", delete(bonsplans::withdraw))
         .route("/guilds/{guild}/bons-plans/{plan}/decision", post(bonsplans::review))
         .route("/guilds/{guild}/bons-plans/{plan}/vote", put(bonsplans::vote))
+        // Classements : par cycle ou de tous les temps, années de prison déclarées.
+        .route("/guilds/{guild}/stats", get(stats::show))
+        .route("/guilds/{guild}/stats/prison", put(stats::declare))
 }

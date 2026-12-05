@@ -65,6 +65,8 @@ pub struct Summary {
     pub playtime: Vec<(String, i64)>,
     pub teams: Vec<Team>,
     pub goals: Vec<(u8, String)>,
+    /// Distinctions de fin de cycle, déjà rédigées (`stats::Award::line`).
+    pub awards: Vec<String>,
 }
 
 fn team_line(team: &Team) -> String {
@@ -103,6 +105,11 @@ pub fn summary(summary: &Summary) -> Vec<Component> {
             header: format!("### 👥 Équipes ({})", summary.teams.len()),
             lines: summary.teams.iter().map(team_line).collect(),
             empty: "Aucune équipe.".to_owned(),
+        },
+        ListBlock {
+            header: "### 🏅 Distinctions".to_owned(),
+            lines: summary.awards.clone(),
+            empty: "Aucune distinction ce cycle.".to_owned(),
         },
         ListBlock {
             header: "### 🗓️ Objectifs du cycle".to_owned(),
@@ -181,6 +188,7 @@ mod tests {
             playtime: vec![("1".into(), 12 * 3600 + 30 * 60), ("2".into(), 45 * 60)],
             teams: vec![team("Les Rats", &["1", "2", "3"]), team("Duo", &["4", "5"])],
             goals: vec![(1, "Base posée".into())],
+            awards: vec!["🛡️ **Rempart** — <@1> (3 défenses)".into()],
         };
         let text = v2_text(&summary(&data));
         assert!(text.contains("Bilan du cycle — EU-0 1810 · Burning Peak"));
@@ -189,12 +197,13 @@ mod tests {
         assert!(text.contains("1. <@1> — 12 h 30 min\n2. <@2> — 45 min"));
         assert!(text.contains("- **Les Rats** ✅ : <@1>, <@2>, <@3>\n- **Duo** : <@4>, <@5>"));
         assert!(text.contains("J1 — Base posée"));
+        assert!(text.contains("### 🏅 Distinctions\n🛡️ **Rempart** — <@1> (3 défenses)"), "{text}");
         assert!(text.contains("archivé"));
     }
 
     #[test]
     fn an_empty_or_huge_summary_stays_readable_and_bounded() {
-        let empty = Summary { cycle: cycle(), playtime: vec![], teams: vec![], goals: vec![] };
+        let empty = Summary { cycle: cycle(), playtime: vec![], teams: vec![], goals: vec![], awards: vec![] };
         let text = v2_text(&summary(&empty));
         assert!(text.contains("Aucun temps de jeu enregistré.") && text.contains("Aucune équipe."));
 
@@ -203,6 +212,7 @@ mod tests {
             playtime: (0..300).map(|i| (format!("{}", 100_000_000_000_000_000u64 + i), 3600)).collect(),
             teams: (0..100).map(|i| team(&format!("Équipe {i}"), &["111111111111111111", "2", "3"])).collect(),
             goals: (1..=7).map(|day| (day, "y".repeat(300))).collect(),
+            awards: (0..5).map(|_| "z".repeat(200)).collect(),
         };
         let components = summary(&huge);
         assert!(v2_usage(&components).0 <= V2_TEXT_LIMIT);

@@ -37,7 +37,8 @@ export const TOPIC_DOMAINS: Record<LiveTopic, readonly (readonly string[])[]> = 
   equipes: [['equipes'], ['accueil'], ['membres'], ['cycles', 'detail']],
   // Qui est en vocal, sur l'accueil.
   vocaux: [['accueil']],
-  cycles: [['cycles'], ['accueil'], ['equipes']],
+  // Les classements suivent aussi les cycles (années de prison déclarées, clôture), les ops et les alertes.
+  cycles: [['cycles'], ['accueil'], ['equipes'], ['stats']],
   // Présence Steam : qui est en jeu, temps de jeu, carte de chaleur, trios en jeu.
   steam: [['accueil'], ['membres'], ['activite'], ['equipes'], ['cycles', 'detail']],
   journal: [['journal']],
@@ -45,9 +46,9 @@ export const TOPIC_DOMAINS: Record<LiveTopic, readonly (readonly string[])[]> = 
   config: [['config'], ['permissions'], ['health'], ['notifications']],
   // Ops, réponses et absences (la composition suit les équipes : le bot publie aussi ce sujet) ; une op close
   // peut entrer dans l'historique d'un clan.
-  ops: [['ops'], ['clans']],
+  ops: [['ops'], ['clans'], ['stats']],
   // Bases, alertes et défenseurs (le bot le publie aussi quand les équipes changent).
-  raid: [['raid'], ['clans']],
+  raid: [['raid'], ['clans'], ['stats']],
   // Cibles, statuts et intérêts (une op née d'une cible est publiée sous « ops »).
   cibles: [['cibles']],
   // Fiches, notes et affrontements des clans adverses (une alerte raid close peut en ajouter un).

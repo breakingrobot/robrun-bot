@@ -2,14 +2,22 @@
 
 use super::notice::Summary;
 use super::service::{self, Cycle};
-use crate::modules::{equipes, steam};
+use crate::modules::{equipes, stats, steam};
 use crate::util::time::DbTime;
 use anyhow::Result;
 use sqlx::SqlitePool;
+use std::collections::HashSet;
 
 /// Rassemble le bilan d'un cycle : temps de jeu de chaque membre lié sur la
-/// durée du cycle, équipes et objectifs du jour.
-pub async fn build(db: &SqlitePool, guild: &str, cycle: &Cycle) -> Result<Summary> {
+/// durée du cycle, équipes, objectifs du jour et distinctions des membres
+/// actuels du clan (`clan`).
+pub async fn build(
+    db: &SqlitePool,
+    guild: &str,
+    cycle: &Cycle,
+    clan: &HashSet<String>,
+    now: DbTime,
+) -> Result<Summary> {
     let mut playtime = Vec::new();
     for presence in steam::service::roster(db, guild).await? {
         let user = presence.link.user_id;
@@ -24,6 +32,7 @@ pub async fn build(db: &SqlitePool, guild: &str, cycle: &Cycle) -> Result<Summar
         playtime,
         teams: equipes::service::board(db, guild, &cycle.id).await?,
         goals: service::goals(db, guild).await?,
+        awards: stats::service::award_lines(db, guild, cycle, clan, now).await?,
     })
 }
 

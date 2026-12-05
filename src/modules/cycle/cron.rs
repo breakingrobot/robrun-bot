@@ -11,7 +11,7 @@ use crate::{
 };
 use anyhow::{Context as _, Result};
 use sqlx::SqlitePool;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::Duration;
 
 const INTERVAL: Duration = Duration::from_secs(60);
@@ -23,6 +23,8 @@ trait Announcer {
     /// Rappel personnel aux membres du clan, selon leurs notifications ; la
     /// mention tombe dans `channel_id` (salon d'annonce).
     async fn notify(&self, guild: &str, text: &str, channel_id: Option<&str>) -> Result<()>;
+    /// Membres actuels du clan : seuls eux reçoivent une distinction.
+    async fn clan(&self, guild: &str) -> Result<HashSet<String>>;
 }
 
 struct Discord<'a>(&'a Ctx);
@@ -45,6 +47,11 @@ impl Announcer for Discord<'_> {
         };
         notifications::send::deliver(self.0, guild, notifications::Kind::CycleReminder, &members, &notice).await?;
         Ok(())
+    }
+
+    async fn clan(&self, guild: &str) -> Result<HashSet<String>> {
+        let guild_id = parse_id(guild).context("serveur invalide")?;
+        crate::modules::stats::service::clan_of(self.0, guild_id).await
     }
 }
 
@@ -115,7 +122,12 @@ async fn close(
     if !service::close(db, guild, &cycle.id, now).await? {
         return Ok(false);
     }
-    let bilan = summary::build(db, guild, cycle).await?;
+    // Sans liste du clan lisible, le bilan part quand même, sans distinction.
+    let clan = out.clan(guild).await.unwrap_or_else(|error| {
+        tracing::warn!(%guild, ?error, "membres du clan illisibles : bilan sans distinction");
+        HashSet::new()
+    });
+    let bilan = summary::build(db, guild, cycle, &clan, now).await?;
     summary::archive_goals(db, guild, &cycle.id, &bilan.goals, now).await?;
     if let Some(channel) = config::get(db, guild).await?.announce_channel_id {
         // Le bilan ne part qu'une fois : un envoi refusé est tracé, pas retenté.
@@ -185,6 +197,7 @@ mod tests {
     use super::*;
     use crate::discord::components::v2_text;
     use crate::modules::cycle::service::{NewCycle, Opened, WipeSource};
+    use std::collections::HashSet;
     use std::sync::Mutex;
 
     /// Relève les messages au lieu de les envoyer.
@@ -194,6 +207,10 @@ mod tests {
         /// Notifications personnelles demandées : serveur, texte, salon de mention.
         notified: Mutex<Vec<(String, String, Option<String>)>>,
         fail: bool,
+        /// Membres actuels du clan.
+        clan: HashSet<String>,
+        /// La liste du clan ne se lit pas.
+        clan_fails: bool,
     }
 
     impl Recorder {
@@ -216,6 +233,13 @@ mod tests {
             let entry = (guild.to_owned(), text.to_owned(), channel_id.map(str::to_owned));
             self.notified.lock().unwrap().push(entry);
             Ok(())
+        }
+
+        async fn clan(&self, _guild: &str) -> Result<HashSet<String>> {
+            if self.clan_fails {
+                anyhow::bail!("cache illisible");
+            }
+            Ok(self.clan.clone())
         }
     }
 
@@ -346,7 +370,18 @@ mod tests {
             .await
             .unwrap();
         }
-        let out = Recorder::default();
+        // u1 est du clan ; u2, qui a quitté le rang, a joué plus mais n'apparaît pas.
+        sqlx::query(
+            r#"INSERT INTO "PlaySession" ("guildId", "userId", "startedAt", "lastSeenAt", "endedAt")
+               VALUES ('g1', 'u2', ?, ?, ?)"#,
+        )
+        .bind(at(3, 10))
+        .bind(at(3, 20))
+        .bind(at(3, 20))
+        .execute(&db)
+        .await
+        .unwrap();
+        let out = Recorder { clan: HashSet::from(["u1".to_owned()]), ..Default::default() };
 
         // Avant le wipe : rien à clore (seul le rappel de l'heure part).
         assert!(tick(&db, at(8, 16), &out).await.unwrap().closed.is_empty());
@@ -360,6 +395,9 @@ mod tests {
         assert!(bilan.contains("Bilan du cycle — EU-0 1810 · Burning Peak"));
         assert!(bilan.contains("1. <@u1> — 2 h 00 min"), "seul le temps du cycle compte : {bilan}");
         assert!(bilan.contains("J1 — Base posée"));
+        assert!(bilan.contains("🏅 Distinctions"), "{bilan}");
+        assert!(bilan.contains("⏱️ **Pilier du serveur** — <@u1> (2 h 00 min)"), "{bilan}");
+        assert!(!bilan.contains("**Pilier du serveur** — <@u2>"), "seuls les membres du clan : {bilan}");
 
         // Le vote est vidé, le cycle archivé avec ses objectifs, et rien ne repart.
         assert!(service::tally(&db, "g1").await.unwrap().is_empty());
@@ -372,6 +410,19 @@ mod tests {
         assert_eq!(tick(&db, at(8, 18), &out).await.unwrap(), Report::default());
         assert!(out.take().is_empty());
 
+        db.close().await;
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn the_summary_goes_out_even_when_the_clan_cannot_be_read() {
+        let (db, dir) = temp_db().await;
+        open(&db, "g1").await;
+        announce_in(&db, "g1", "20", None).await;
+        let out = Recorder { clan_fails: true, ..Default::default() };
+        assert_eq!(tick(&db, at(8, 17), &out).await.unwrap().closed.len(), 1);
+        let sent = out.take();
+        assert!(sent.iter().any(|(_, text)| text.contains("Aucune distinction ce cycle.")), "{sent:?}");
         db.close().await;
         let _ = std::fs::remove_dir_all(dir);
     }

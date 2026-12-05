@@ -54,6 +54,7 @@ pub enum Page<'a> {
     Encyclopedie,
     BonsPlans,
     Annonces,
+    Classements,
 }
 
 /// Encode une valeur de paramètre (tout sauf les caractères non réservés).
@@ -101,6 +102,7 @@ pub fn path(guild_id: Id<GuildMarker>, page: Page) -> String {
         Page::Encyclopedie => format!("{base}/encyclopedie"),
         Page::BonsPlans => format!("{base}/bons-plans"),
         Page::Annonces => format!("{base}/annonces"),
+        Page::Classements => format!("{base}/classements"),
     }
 }
 

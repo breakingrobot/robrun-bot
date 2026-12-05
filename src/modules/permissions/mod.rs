@@ -152,6 +152,9 @@ perms! {
     BonPlanValider => "bonplan.valider", "Bons plans", "Valider, refuser ou retirer un bon plan", Grade, false;
     AnnoncesVoir => "annonces.voir", "Annonces", "Voir les annonces Steam du jeu et leur historique", Membre, false;
     AnnoncesGerer => "annonces.gerer", "Annonces", "Rédiger le résumé d'une annonce, vérifier Steam sans attendre", Lead, false;
+    StatsVoir => "stats.voir", "Stats", "Voir les classements, les distinctions et les résultats du clan", Membre, false;
+    StatsDeclarer => "stats.declarer", "Stats", "Déclarer ses années de prison du cycle", Membre, false;
+    StatsGerer => "stats.gerer", "Stats", "Corriger les années de prison déclarées par un autre membre", Grade, false;
 }
 
 impl Perm {

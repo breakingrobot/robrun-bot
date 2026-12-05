@@ -22,6 +22,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/encyclopedie` | [Encyclopédie](#encyclopédie) : braquages, revente et calculateur de sac, trocs de Lenny, clés, cartes, calculateurs | `encyclopedie.consulter` (Soldats par défaut ; corriger : `encyclopedie.modifier` ; lancer en op : `op.creer`) |
 | `/serveurs/<serveur>/bons-plans` | [Bons plans](#bons-plans) : liste classée, propositions, relecture | `bonplan.proposer` (Soldats par défaut ; relire, retirer : `bonplan.valider`) |
 | `/serveurs/<serveur>/annonces` | [Annonces](#annonces) : historique des annonces Steam du jeu, résumés du staff | `annonces.voir` (Soldats par défaut ; résumer : `annonces.gerer`, Leads) |
+| `/serveurs/<serveur>/classements` | [Classements](#classements) : classements par cycle ou de tous les temps, distinctions, résultats du clan, années de prison | `stats.voir` (Soldats par défaut ; déclarer : `stats.declarer` ; corriger un membre : `stats.gerer`) |
 | `/serveurs/<serveur>/membres` | [Membres](#membres) : comptes Steam, présence, filtre d'inactivité | `steam.voir` (Soldats par défaut) |
 | `/serveurs/<serveur>/membres/<id>` | [Fiche d'un membre](#fiche-dun-membre) | Soi-même, ou `membre.fiche` (Lieutenants par défaut) |
 | `/serveurs/<serveur>/activite` | [Heures de jeu](#heures-de-jeu) du clan | `steam.voir` |
@@ -305,6 +306,23 @@ Les cinquante dernières annonces Steam du jeu, la plus récente d'abord ([Annon
 - Le résumé du staff s'affiche en tête (« En bref »), avec son auteur.
 - Avec `annonces.gerer` (Leads) et membre du clan : **Rédiger un résumé** / **Modifier le résumé** (1000 caractères ;
   vider le champ le retire). Le message Discord suit ; journalisé.
+
+### Classements
+
+Classements du clan pour un cycle (le cycle en cours par défaut, sinon le dernier clos) ou **de tous les temps**,
+au choix en haut de la page (`?cycle=<cycle>` ou `?cycle=tout` dans l'adresse). Mêmes calculs que `/stats` sur
+Discord ([Stats et classements](modules.md#stats-et-classements)) : seuls les membres actuels du clan apparaissent.
+
+- **Résultats du clan** : ops réussies sur ops closes (taux de réussite), raids repoussés, bases raidées, fausses
+  alertes.
+- **Distinctions** du cycle : le premier de chaque catégorie, ex æquo compris ; provisoires tant que le cycle est en
+  cours. Elles sont recalculées à chaque visite : le bilan du wipe garde celles du moment de la clôture.
+- **Classements** : temps de jeu, assiduité aux ops, défenses rejointes, temps de réponse, années de prison ; votre
+  ligne est mise en avant et votre place rappelée.
+- **Années de prison** : les membres du clan déclarent les leurs pour le cycle montré, jusqu'à 48 h après le wipe ;
+  avec `stats.gerer`, le staff choisit un membre et corrige sa déclaration, même hors délai. Journalisé.
+
+La page se recharge en direct quand un cycle, une op ou une alerte change, et à chaque déclaration.
 
 ### Membres
 

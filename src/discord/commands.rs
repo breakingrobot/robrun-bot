@@ -32,6 +32,7 @@ pub fn definitions(with_tickets: bool) -> Vec<Command> {
     commands.push(crate::modules::clans::commands::definition());
     commands.push(crate::modules::bonsplans::commands::definition());
     commands.push(crate::modules::annonces::commands::definition());
+    commands.push(crate::modules::stats::commands::definition());
     commands
 }
 
@@ -108,6 +109,7 @@ async fn route(ix: &Ix) -> Result<()> {
                 "clan" => crate::modules::clans::commands::handle(ix, &options).await,
                 "bonplan" => crate::modules::bonsplans::commands::handle(ix, &options).await,
                 "annonces" => crate::modules::annonces::commands::handle(ix, &options).await,
+                "stats" => crate::modules::stats::commands::handle(ix, &options).await,
                 _ => Ok(()),
             }
         }
@@ -129,6 +131,7 @@ async fn route(ix: &Ix) -> Result<()> {
                 "encyclopedie" => crate::modules::encyclopedie::commands::autocomplete(ix, &options).await,
                 "bonplan" => crate::modules::bonsplans::commands::autocomplete(ix, &options).await,
                 "annonces" => crate::modules::annonces::commands::autocomplete(ix, &options).await,
+                "stats" => crate::modules::stats::commands::autocomplete(ix, &options).await,
                 _ => ix.autocomplete(Vec::new()).await,
             }
         }

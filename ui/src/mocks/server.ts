@@ -44,6 +44,7 @@ import { registerNotificationsRoutes } from './notifications'
 import { registerOpsRoutes } from './ops'
 import { registerRaidRoutes } from './raid'
 import { registerSanctionRoutes } from './sanctions'
+import { registerStatsRoutes } from './stats'
 
 class HttpError extends Error {
   readonly status: number
@@ -318,6 +319,8 @@ registerEncyclopedieRoutes({ route, requireGuild, fail: (status, message) => new
 registerBonsPlansRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 // Annonces Steam : annonces.ts.
 registerAnnoncesRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Classements : stats.ts.
+registerStatsRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 
 const delay = (ms: number) =>
   // oxlint-disable-next-line promise/avoid-new -- seule façon d'attendre un minuteur

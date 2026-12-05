@@ -32,6 +32,13 @@ describe('mise à jour en direct', () => {
     expect(queryKeysFor('42', '*')).toStrictEqual([['guild', '42'], ['me']])
   })
 
+  it('les classements suivent les cycles, les ops et les alertes', () => {
+    for (const topic of ['cycles', 'ops', 'raid'] as const) {
+      expect(queryKeysFor('42', topic)).toContainEqual(['guild', '42', 'stats'])
+    }
+    expect(queryKeysFor('42', 'steam')).not.toContainEqual(['guild', '42', 'stats'])
+  })
+
   it('reconnexion : attente croissante, plafonnée', () => {
     expect(reconnectDelay(0, lowest)).toBe(500)
     expect(reconnectDelay(3, lowest)).toBe(4000)

@@ -21,6 +21,7 @@ import {
   Timer,
   Swords,
   Target,
+  Trophy,
   UserRound,
   Users,
 } from 'lucide-react'
@@ -49,6 +50,7 @@ export type GuildPageKey =
   | 'encyclopedie'
   | 'bonsplans'
   | 'annonces'
+  | 'classements'
 
 /** Routes d'un serveur sans autre paramètre que `guildId` (la fiche est traitée à part). */
 export type GuildPagePath =
@@ -72,6 +74,7 @@ export type GuildPagePath =
   | '/serveurs/$guildId/encyclopedie'
   | '/serveurs/$guildId/bons-plans'
   | '/serveurs/$guildId/annonces'
+  | '/serveurs/$guildId/classements'
 
 export type GuildPage = {
   key: GuildPageKey
@@ -128,6 +131,7 @@ export const GUILD_PAGES: GuildPage[] = [
     section: 'serveur',
   },
   { key: 'annonces', label: 'Annonces', to: '/serveurs/$guildId/annonces', icon: Newspaper, section: 'serveur' },
+  { key: 'classements', label: 'Classements', to: '/serveurs/$guildId/classements', icon: Trophy, section: 'serveur' },
 ]
 
 export const hasPerm = (guild: GuildAccess | undefined, perm: Perm): boolean => guild?.perms.includes(perm) ?? false
@@ -191,6 +195,9 @@ export const canSeePage = (guild: GuildAccess, key: GuildPageKey): boolean => {
     }
     case 'annonces': {
       return hasPerm(guild, 'annonces.voir')
+    }
+    case 'classements': {
+      return hasPerm(guild, 'stats.voir')
     }
   }
 }

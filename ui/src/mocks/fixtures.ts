@@ -160,6 +160,9 @@ export const ALL_PERMS: Perm[] = [
   'bonplan.valider',
   'annonces.voir',
   'annonces.gerer',
+  'stats.voir',
+  'stats.declarer',
+  'stats.gerer',
 ]
 
 export const GUILDS: GuildAccess[] = [
@@ -274,6 +277,9 @@ export const ACTIONS: ActionDef[] = [
   action('bonplan.valider', 'Bons plans', 'Valider, refuser ou retirer un bon plan', 'grade'),
   action('annonces.voir', 'Annonces', 'Voir les annonces Steam du jeu et leur historique', 'membre'),
   action('annonces.gerer', 'Annonces', "Rédiger le résumé d'une annonce, vérifier Steam sans attendre", 'lead'),
+  action('stats.voir', 'Stats', 'Voir les classements, les distinctions et les résultats du clan', 'membre'),
+  action('stats.declarer', 'Stats', 'Déclarer ses années de prison du cycle', 'membre'),
+  action('stats.gerer', 'Stats', 'Corriger les années de prison déclarées par un autre membre', 'grade'),
 ]
 
 export const permissionLevels = new Map<Perm, Level>([['site.stats', 'lead']])

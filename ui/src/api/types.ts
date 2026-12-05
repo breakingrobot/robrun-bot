@@ -54,6 +54,7 @@ export type Perm =
   | 'encyclopedie.consulter' | 'encyclopedie.modifier'
   | 'bonplan.proposer' | 'bonplan.valider'
   | 'annonces.voir' | 'annonces.gerer'
+  | 'stats.voir' | 'stats.declarer' | 'stats.gerer'
 
 // ---------------------------------------------------------------------------
 // Session — GET /api/me (toujours 200, même sans connexion)
@@ -231,3 +232,5 @@ export type * from './types-encyclopedie'
 export type * from './types-bonsplans'
 // Annonces Steam du jeu : types-annonces.ts.
 export type * from './types-annonces'
+// Classements : types-stats.ts.
+export type * from './types-stats'

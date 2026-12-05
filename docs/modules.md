@@ -19,6 +19,7 @@
 | `/encyclopedie …` | `encyclopedie.consulter`, voir [Encyclopédie](#encyclopédie) | Braquages (et « Lancer en op »), fiches, revente, calculateurs. |
 | `/bonplan …` | Selon l'action, voir [Bons plans](#bons-plans) | Proposer, parcourir, voter ; relire pour le staff. |
 | `/annonces …` | Selon l'action, voir [Annonces](#annonces) | Dernières annonces Steam du jeu, résumé du staff, relevé immédiat. |
+| `/stats …` | Selon l'action, voir [Stats et classements](#stats-et-classements) | Classements, fiche d'un membre, années de prison. |
 | Clic droit → *Applications* | Voir [plus bas](#actions-au-clic-droit) | Raccourcis des tickets sur un membre ou un message. |
 | `/cible …` | Selon l'action, voir [Cibles de raid](#cibles-de-raid) | Repérer une base adverse, statut, intérêt, op de raid. |
 
@@ -104,6 +105,9 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `bonplan.valider` | Bons plans | Valider, refuser ou retirer un bon plan | Lieutenants |
 | `annonces.voir` | Annonces | Voir les annonces Steam du jeu et leur historique | Soldats |
 | `annonces.gerer` | Annonces | Rédiger le résumé d'une annonce, vérifier Steam sans attendre | Leads |
+| `stats.voir` | Stats | Voir les classements, les distinctions et les résultats du clan | Soldats |
+| `stats.declarer` | Stats | Déclarer ses années de prison du cycle | Soldats |
+| `stats.gerer` | Stats | Corriger les années de prison déclarées par un autre membre, même hors délai | Lieutenants |
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
 
@@ -153,7 +157,7 @@ Panneau « Qui est en jeu » : membres liés regroupés par équipe des cycles e
 n'y figurent pas.
 
 **Départ du serveur** : quand un membre quitte le serveur Discord, ses données de ce serveur sont effacées d'un coup
-(liaison Steam, présence, sessions et temps de jeu, accueil, alertes, vote du prochain serveur, créneau, places en
+(liaison Steam, présence, sessions et temps de jeu, accueil, alertes, vote du prochain serveur, créneau, années de prison déclarées, places en
 équipe et en réserve des cycles en cours, places et abonnements de la recherche de mates ; ses recherches encore ouvertes sont closes, les autres membres
 libérés). L'historique des recherches garde le nom de qui les a lancées, comme le journal. Un capitaine qui part laisse sa place comme s'il quittait l'équipe (plus
 ancien titulaire, à défaut plus ancien remplaçant) ; une équipe vidée est dissoute avec son vocal et son fil. Le
@@ -503,6 +507,38 @@ rédigé par un Lead. `/config annonces salon:#annonces` règle le salon ; le bo
 - Si Discord refuse le message (droits du salon), l'annonce reste en attente et est retentée aux relevés suivants
   (quand Steam répond), pendant 7 jours ; au-delà, elle passe à l'historique sans message.
 
+## Stats et classements
+
+Classements du clan **par cycle** et **de tous les temps**, calculés à partir de ce que le bot sait déjà. Seuls les
+**membres actuels du clan** (rôle membre, lieutenant ou lead) apparaissent ; les données d'un membre qui quitte le
+serveur sont effacées avec le reste ([départ du serveur](#steam)). Perdre le rang sans quitter le serveur retire
+des classements sans rien effacer.
+
+| Catégorie | Ce qui compte |
+|---|---|
+| Temps de jeu | Sessions de jeu (compte Steam lié) dans la période. |
+| Assiduité aux ops | Ops closes de la période (hors annulées) où le membre a répondu **Présent** ou **Retard**. |
+| Défenses rejointes | « J'arrive » sur les alertes raid de la période, **fausses alertes exclues**. |
+| Temps de réponse | **Médiane** des délais entre le lancement de l'alerte et « J'arrive » ; à partir de **2 défenses**. Le plus rapide en tête. |
+| Années de prison | Années déclarées pour le cycle (0 à 40, le maximum d'un wipe) ; leur somme pour tous les temps. |
+
+Les ex æquo partagent leur rang (1, 1, 3). Les **résultats du clan** accompagnent chaque classement : ops réussies ou
+échouées, raids repoussés, bases raidées, fausses alertes. Un cycle court de son ouverture à son wipe (ou à sa
+clôture par le staff).
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/stats classement [categorie:] [periode:]` | `stats.voir` | Les dix premiers d'une catégorie (temps de jeu par défaut), sa propre place, les résultats du clan. Période : cycle en cours (sinon le dernier clos) ou tous les temps. |
+| `/stats fiche [membre:]` | `stats.voir` | Chiffres d'un membre du clan sur le cycle et de tous les temps. |
+| `/stats prison annees: [membre:] [cycle:]` | `stats.declarer` (membre du clan) ; `membre:` : `stats.gerer` | Déclare ses années de prison d'un cycle en cours ou clos depuis moins de **48 h** ; 0 efface. S'il y en a plusieurs (le cycle vient de finir et le suivant est ouvert), `cycle:` dit lequel. Le staff corrige la déclaration d'un membre, même hors délai. Journalisé. |
+
+- **Distinctions de fin de cycle** : le premier de chaque catégorie (ex æquo compris) reçoit une distinction —
+  ⏱️ Pilier du serveur, 📋 Toujours présent, 🛡️ Rempart, ⚡ Éclair, ⛓️ Taulard. Elles paraissent dans le **bilan du
+  wipe** (module Cycle), calculées à ce moment-là. La page Classements du site les recalcule à chaque visite (clan
+  actuel, déclarations faites pendant les 48 h) : provisoires tant que le cycle est en cours, elles peuvent ensuite
+  différer du bilan publié.
+- Les années de prison se déclarent aussi sur le site ; même règle, même journal.
+
 ## Vocaux à la demande
 
 `/config vocal entree:… categorie:…` : rejoindre le salon d'entrée crée un vocal dans la catégorie et y déplace le
@@ -520,7 +556,7 @@ Soldat et lance l'accueil Steam ; refuser note la décision. Les deux sont journ
 
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`, assistant d'installation), compte Steam
 lié ou délié pour un autre membre, cycle ouvert, modifié ou clos, équipe modifiée, supprimée, reconduite ou complétée
-par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close, notification par défaut changée, avertissement, note ou levée d'une sanction, fiche de l'encyclopédie ajoutée, corrigée ou supprimée, barème de l'encyclopédie corrigé, bon plan validé, refusé ou retiré, résumé d'annonce rédigé ou retiré. Même journal pour les gestes faits depuis Discord et depuis le site.
+par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close, notification par défaut changée, avertissement, note ou levée d'une sanction, fiche de l'encyclopédie ajoutée, corrigée ou supprimée, barème de l'encyclopédie corrigé, bon plan validé, refusé ou retiré, résumé d'annonce rédigé ou retiré, années de prison déclarées. Même journal pour les gestes faits depuis Discord et depuis le site.
 Minuteurs : durée de référence modifiée (`/minuteur reglage`, page Minuteurs).
 
 - Sur le site : `/serveurs/<serveur>/journal`, filtrable par action (`site.journal`, « Gérer le serveur » par
