@@ -24,6 +24,7 @@ pub fn definitions(with_tickets: bool) -> Vec<Command> {
     commands.push(crate::modules::raid::commands::definition());
     commands.push(crate::modules::aide::definition());
     commands.push(crate::modules::cibles::commands::definition());
+    commands.push(crate::modules::clans::commands::definition());
     commands
 }
 
@@ -92,6 +93,7 @@ async fn route(ix: &Ix) -> Result<()> {
                 "raid" => crate::modules::raid::commands::handle(ix, &options).await,
                 "aide" => crate::modules::aide::handle(ix).await,
                 "cible" => crate::modules::cibles::commands::handle(ix, &options).await,
+                "clan" => crate::modules::clans::commands::handle(ix, &options).await,
                 _ => Ok(()),
             }
         }
@@ -106,6 +108,7 @@ async fn route(ix: &Ix) -> Result<()> {
                 "op" => crate::modules::ops::commands::autocomplete(ix, &options).await,
                 "raid" => crate::modules::raid::commands::autocomplete(ix, &options).await,
                 "cible" => crate::modules::cibles::commands::autocomplete(ix, &options).await,
+                "clan" => crate::modules::clans::commands::autocomplete(ix, &options).await,
                 _ => ix.autocomplete(Vec::new()).await,
             }
         }

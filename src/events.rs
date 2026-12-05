@@ -32,11 +32,12 @@ pub enum Topic {
     Ops,
     Raid,
     Cibles,
+    Clans,
 }
 
 impl Topic {
     #[cfg(test)]
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Equipes,
         Self::Vocaux,
         Self::Cycles,
@@ -46,6 +47,7 @@ impl Topic {
         Self::Ops,
         Self::Raid,
         Self::Cibles,
+        Self::Clans,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -59,6 +61,7 @@ impl Topic {
             Self::Ops => "ops",
             Self::Raid => "raid",
             Self::Cibles => "cibles",
+            Self::Clans => "clans",
         }
     }
 }
@@ -167,6 +170,9 @@ mod tests {
     #[test]
     fn topics_have_stable_names() {
         let names: Vec<&str> = Topic::ALL.iter().map(|t| t.as_str()).collect();
-        assert_eq!(names, ["equipes", "vocaux", "cycles", "steam", "journal", "config", "ops", "raid", "cibles"]);
+        assert_eq!(
+            names,
+            ["equipes", "vocaux", "cycles", "steam", "journal", "config", "ops", "raid", "cibles", "clans"]
+        );
     }
 }

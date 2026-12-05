@@ -77,6 +77,14 @@ actions! {
     CibleStatus => "cible.status", "🔁 Statut de cible changé";
     CibleOp => "cible.op", "📅 Cible convertie en op";
     CibleExport => "cible.export", "📤 Cibles de raid exportées";
+    ClanCreate => "clan.create", "🏴 Clan adverse ajouté";
+    ClanEdit => "clan.edit", "🏴 Clan adverse modifié";
+    ClanStatus => "clan.status", "🤝 Statut d'un clan changé";
+    ClanDelete => "clan.delete", "🗑️ Clan adverse supprimé";
+    ClanNote => "clan.note", "📝 Note sur un clan ajoutée";
+    ClanNoteDelete => "clan.note_delete", "📝 Note sur un clan retirée";
+    ClanClash => "clan.clash", "⚔️ Affrontement noté";
+    ClanClashDelete => "clan.clash_delete", "⚔️ Affrontement retiré";
 }
 
 /// Une action à journaliser.

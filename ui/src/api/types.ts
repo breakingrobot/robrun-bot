@@ -46,6 +46,7 @@ export type Perm =
   | 'raid.alerter' | 'raid.gerer'
   | 'ticket.candidature'
   | 'cible.voir' | 'cible.gerer'
+  | 'clan.voir' | 'clan.gerer' | 'clan.statut'
 
 // ---------------------------------------------------------------------------
 // Session — GET /api/me (toujours 200, même sans connexion)
@@ -206,3 +207,5 @@ export type * from './types-ops'
 export type * from './types-raid'
 // Cibles de raid : types-cibles.ts.
 export type * from './types-cibles'
+// Clans adverses : types-clans.ts.
+export type * from './types-clans'

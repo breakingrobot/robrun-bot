@@ -1,7 +1,7 @@
-//! Routes des pages du lot 2 : ops et présences, alerte raid, cibles de raid.
+//! Routes des pages du lot 2 : ops et présences, alerte raid, cibles de raid, clans adverses.
 //! Fusionnées dans le routeur de l'API (même garde, même CSRF, mêmes erreurs).
 
-use super::{absences, cibles, ops, raid};
+use super::{absences, cibles, clans, ops, raid};
 use crate::context::Context;
 use axum::{
     Router,
@@ -34,4 +34,12 @@ pub fn routes() -> Router<Context> {
         .route("/guilds/{guild}/cibles/{cible}/statut", put(cibles::set_status))
         .route("/guilds/{guild}/cibles/{cible}/interet", put(cibles::set_interest))
         .route("/guilds/{guild}/cibles/{cible}/op", post(cibles::convert))
+        // Clans adverses : liste, fiche, statut, notes du staff, affrontements saisis.
+        .route("/guilds/{guild}/clans", get(clans::list).post(clans::create))
+        .route("/guilds/{guild}/clans/{clan}", get(clans::show).put(clans::edit).delete(clans::delete))
+        .route("/guilds/{guild}/clans/{clan}/statut", put(clans::set_status))
+        .route("/guilds/{guild}/clans/{clan}/notes", post(clans::add_note))
+        .route("/guilds/{guild}/clans/{clan}/notes/{note}", delete(clans::delete_note))
+        .route("/guilds/{guild}/clans/{clan}/affrontements", post(clans::add_clash))
+        .route("/guilds/{guild}/clans/{clan}/affrontements/{clash}", delete(clans::delete_clash))
 }

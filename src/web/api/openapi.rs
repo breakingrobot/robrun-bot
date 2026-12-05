@@ -202,6 +202,16 @@ pub struct ConfigStatus {
         super::cibles::set_interest,
         super::cibles::convert,
         super::cibles::export,
+        super::clans::list,
+        super::clans::show,
+        super::clans::create,
+        super::clans::edit,
+        super::clans::set_status,
+        super::clans::delete,
+        super::clans::add_note,
+        super::clans::delete_note,
+        super::clans::add_clash,
+        super::clans::delete_clash,
     ),
     components(schemas(PermKey, LevelKey, RoleRef, ConfigStatus)),
     tags(
@@ -216,6 +226,7 @@ pub struct ConfigStatus {
         (name = "ops", description = "Ops du clan, réponses, absences et assiduité"),
         (name = "raid", description = "Alerte raid : bases des équipes, alertes, défenseurs"),
         (name = "cibles", description = "Cibles de raid : galerie, statut, intérêt, conversion en op, export"),
+        (name = "clans", description = "Clans adverses : statut, tag, notes du staff, affrontements"),
     )
 )]
 pub struct ApiDoc;

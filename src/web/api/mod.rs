@@ -13,6 +13,7 @@ mod accueil;
 mod activite;
 mod cibles;
 mod clan;
+mod clans;
 mod cycles;
 mod donnees;
 mod equipes;
@@ -34,6 +35,8 @@ pub(crate) mod tickets;
 mod tests;
 #[cfg(test)]
 mod tests_cibles;
+#[cfg(test)]
+mod tests_clans;
 #[cfg(test)]
 mod tests_lot1;
 #[cfg(test)]

@@ -135,6 +135,9 @@ perms! {
     TicketCandidature => "ticket.candidature", "Tickets", "Accepter ou refuser une candidature", Lead, false;
     CibleVoir => "cible.voir", "Cibles de raid", "Voir les cibles et la galerie, en proposer, voter, modifier les siennes", Membre, false;
     CibleGerer => "cible.gerer", "Cibles de raid", "Modifier toute cible et son statut, exporter les cibles", Grade, false;
+    ClanVoir => "clan.voir", "Clans adverses", "Voir les clans adverses, les notes du staff et l'historique des affrontements", Membre, false;
+    ClanGerer => "clan.gerer", "Clans adverses", "Ajouter ou modifier un clan, écrire ou retirer une note, noter un affrontement", Grade, false;
+    ClanStatut => "clan.statut", "Clans adverses", "Changer le statut d'un clan (allié, trêve, neutre, hostile), supprimer sa fiche", Lead, false;
 }
 
 impl Perm {

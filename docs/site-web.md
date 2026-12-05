@@ -15,6 +15,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/equipes` | [Équipes](#équipes) et réserve d'un cycle | Membres du clan (s'inscrire : `equipe.rejoindre`, tout gérer : `equipe.gerer`) |
 | `/serveurs/<serveur>/ops` | [Ops](#ops) : ops à venir, réponses, absences, assiduité, agenda | `op.repondre` (Soldats par défaut ; créer, clore : `op.creer` ; assiduité : `op.assiduite`) |
 | `/serveurs/<serveur>/raid` | [Alerte raid](#alerte-raid) : alertes en cours, bases du cycle, historique, rôle Défense | `raid.alerter` (Soldats par défaut ; corriger toute base, clore toute alerte : `raid.gerer`) |
+| `/serveurs/<serveur>/clans` | [Clans](#clans) adverses : statut, bilan, notes du staff, affrontements | `clan.voir` (Soldats par défaut ; ajouter, noter : `clan.gerer` ; statut, suppression : `clan.statut`) |
 | `/serveurs/<serveur>/membres` | [Membres](#membres) : comptes Steam, présence, filtre d'inactivité | `steam.voir` (Soldats par défaut) |
 | `/serveurs/<serveur>/membres/<id>` | [Fiche d'un membre](#fiche-dun-membre) | Soi-même, ou `membre.fiche` (Lieutenants par défaut) |
 | `/serveurs/<serveur>/activite` | [Heures de jeu](#heures-de-jeu) du clan | `steam.voir` |
@@ -188,6 +189,18 @@ effets que sur Discord ([Cibles de raid](modules.md#cibles-de-raid)) : la fiche 
 - Avec `cible.gerer` : **Exporter en CSV** (toutes les cibles, séparateur `;`). Chaque export est journalisé.
 - Une cible close au wipe est en lecture seule.
 - Les cibles se repèrent sur Discord (`/cible nouvelle` ou le panneau du forum), captures à l'appui.
+
+### Clans
+
+Les clans adverses, filtrables par statut (allié, trêve, neutre, hostile) et par nom ou tag, avec leur bilan
+(victoires, défaites, nuls), leur dernier affrontement et le nombre de notes. Mêmes règles que sur Discord
+([Clans adverses](modules.md#clans-adverses)) ; chaque écriture est journalisée.
+
+- Un clic sur un clan ouvre sa **fiche** en panneau : statut et depuis quand, notes du staff, historique des
+  affrontements (saisis par le staff, alertes raid et ops closes qui nomment le clan).
+- Avec `clan.gerer` (Lieutenants), un membre du clan **ajoute** un clan (neutre), le **modifie**, écrit ou retire
+  une **note**, et **note** ou retire un affrontement saisi.
+- Avec `clan.statut` (Leads), il choisit le **statut** d'un clic (ou dès l'ajout) et **supprime** une fiche.
 
 ### Membres
 

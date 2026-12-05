@@ -11,6 +11,7 @@
 | `/equipe …` | Selon l'action, voir [Équipes](#équipes) | Rejoindre, quitter, créer, gérer une équipe ; réserve ; créneau habituel. |
 | `/op …` | Selon l'action, voir [Ops](#ops) | Créer, clore ou annuler une op ; ops prévues ; absences. |
 | `/raid …` | Selon l'action, voir [Alerte raid](#alerte-raid) | Base de son équipe, alerte, rôle Défense, clôture. |
+| `/clan …` | Selon l'action, voir [Clans adverses](#clans-adverses) | Statut, tag, notes du staff et affrontements des clans adverses. |
 | Clic droit → *Applications* | Voir [plus bas](#actions-au-clic-droit) | Raccourcis des tickets sur un membre ou un message. |
 | `/cible …` | Selon l'action, voir [Cibles de raid](#cibles-de-raid) | Repérer une base adverse, statut, intérêt, op de raid. |
 
@@ -79,6 +80,9 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `ticket.candidature` | Tickets | Accepter ou refuser une candidature depuis le ticket ([Tickets](tickets.md#candidatures)) | Leads |
 | `cible.voir` | Cibles de raid | Voir les cibles et leurs captures, en repérer, voter, corriger ses propres fiches | Soldats |
 | `cible.gerer` | Cibles de raid | Corriger toute fiche et son statut, exporter les cibles (CSV) | Lieutenants |
+| `clan.voir` | Clans adverses | Voir les clans adverses, les notes du staff et l'historique des affrontements | Soldats |
+| `clan.gerer` | Clans adverses | Ajouter ou modifier un clan, écrire ou retirer une note, noter un affrontement | Lieutenants |
+| `clan.statut` | Clans adverses | Changer le statut d'un clan (allié, trêve, neutre, hostile), supprimer sa fiche | Leads |
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
 
@@ -244,6 +248,33 @@ forum:#cibles` règle le forum ; le bot y publie un panneau « 🎯 Cibles de ra
 - **Clôture au wipe** : quand un cycle se clôt, ses cibles passent en lecture seule (plus de vote, de statut ni
   d'op) ; la fiche est renommée « 🔒 … », archivée et verrouillée. Elles restent consultables dans les archives
   du site.
+
+## Clans adverses
+
+Une fiche par clan croisé en jeu : nom, tag, statut (**allié**, **trêve**, **neutre**, **hostile**), notes du staff
+et historique des affrontements. Les notes sont des données sensibles : visibles à partir de Soldat (`clan.voir`),
+sur Discord comme sur le [site](site-web.md#clans) ; toute écriture est journalisée. Les réponses sont visibles de la
+personne seule. Aucun réglage `/config` : le module est prêt dès le premier clan ajouté.
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/clan liste [statut:]` | `clan.voir` | Clans par statut (hostiles d'abord), avec leur bilan. |
+| `/clan voir clan:` | `clan.voir` | Fiche : statut et depuis quand, bilan, cinq dernières notes, cinq derniers affrontements. |
+| `/clan ajouter nom: [tag:] [statut:]` | `clan.gerer` | Ajoute un clan, neutre par défaut ; un autre statut demande `clan.statut`. Nom (40 caractères) et tag (2 à 8 lettres ou chiffres, crochets facultatifs) uniques sur le serveur, sans tenir compte de la casse. Journalisé. |
+| `/clan modifier clan: [nom:] [tag:] [sans_tag:]` | `clan.gerer` | Renomme le clan ou change son tag ; `sans_tag:Oui` le retire. Journalisé. |
+| `/clan statut clan: statut:` | `clan.statut` | Change le statut. Journalisé (ancien et nouveau statut). |
+| `/clan note clan: texte:` | `clan.gerer` | Écrit une note du staff (1 000 caractères). Journalisé, avec un extrait. |
+| `/clan affrontement clan: issue: [date:] [heure:] [precision:]` | `clan.gerer` | Note un affrontement : **victoire**, **défaite** ou **match nul** pour nous. Sans date : maintenant ; date sans heure : midi (maintenant si c'est le jour même avant midi) ; heure sans date : aujourd'hui. Jamais dans le futur. Journalisé. |
+| `/clan supprimer clan: confirmer:` | `clan.statut` | Supprime la fiche, ses notes et ses saisies (les alertes et les ops restent) ; rien sans `confirmer:Oui`. Journalisé. |
+
+- **Historique** : les affrontements notés par le staff, plus ceux que le bot retrouve seul : les **alertes raid
+  closes** (repoussée : victoire, base raidée : défaite ; une fausse alerte ne compte pas) dont le clan attaquant
+  nomme le clan, et les **ops closes** (réussie : victoire, échouée : défaite ; une op annulée ne compte pas) dont le
+  titre ou le résultat le nomment. « Nommer » : le tag en mot entier (`[KRAK]`, `krak` ; entre crochets seulement pour un tag de 3 caractères au plus, `[KRA]`, trop souvent un mot ordinaire sinon) ou le nom complet, mots entiers
+  et dans l'ordre ; un mot du nom seul ne suffit pas. Les 500 dernières alertes et ops closes sont parcourues.
+- Retirer une note ou un affrontement saisi se fait sur le site (journalisé) ; ceux des alertes et des ops ne se
+  retirent pas : corrigez le clan attaquant ou le résultat à la source, ou le tag du clan.
+- Un admin hors du clan (« Gérer le serveur » sans rang) lit les fiches mais n'écrit rien en son nom.
 
 ## Vocaux à la demande
 

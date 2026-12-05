@@ -82,4 +82,17 @@ export type ContractChecks = [
   Fits<T.CibleStatusInput, G.CibleStatusInput>,
   Fits<T.CibleInterest, G.CibleInterest>,
   Fits<T.CibleOpInput, G.CibleOpInput>,
+  // Clans adverses.
+  Fits<G.GetClansResponse, T.ClanBoard>,
+  Fits<G.GetClanResponse, T.ClanDetailView>,
+  Fits<G.CreateClanResponse, T.ClanView>,
+  Fits<G.EditClanResponse, T.ClanView>,
+  Fits<G.SetClanStatusResponse, T.ClanView>,
+  Fits<G.AddClanNoteResponse, T.ClanNoteView>,
+  Fits<G.AddClanClashResponse, T.ClanClashView>,
+  Fits<T.ClanInput, G.ClanInput>,
+  Fits<T.ClanEdit, G.ClanEdit>,
+  Fits<T.ClanStatusInput, G.ClanStatusInput>,
+  Fits<T.ClanNoteInput, G.ClanNoteInput>,
+  Fits<T.ClanClashInput, G.ClanClashInput>,
 ]

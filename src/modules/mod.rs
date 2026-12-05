@@ -2,6 +2,7 @@ pub mod aide;
 pub mod audit;
 pub mod candidature;
 pub mod cibles;
+pub mod clans;
 pub mod cycle;
 pub mod depart;
 pub mod equipes;

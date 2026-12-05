@@ -4,6 +4,7 @@ import type { LucideIcon } from 'lucide-react'
 import {
   CalendarClock,
   Crosshair,
+  Flag,
   Flame,
   HeartPulse,
   LayoutDashboard,
@@ -33,6 +34,7 @@ export type GuildPageKey =
   | 'configuration'
   | 'sante'
   | 'cibles'
+  | 'clans'
 
 /** Routes d'un serveur sans autre paramètre que `guildId` (la fiche est traitée à part). */
 export type GuildPagePath =
@@ -48,6 +50,7 @@ export type GuildPagePath =
   | '/serveurs/$guildId/configuration'
   | '/serveurs/$guildId/sante'
   | '/serveurs/$guildId/cibles'
+  | '/serveurs/$guildId/clans'
 
 export type GuildPage = {
   key: GuildPageKey
@@ -84,6 +87,7 @@ export const GUILD_PAGES: GuildPage[] = [
   },
   { key: 'sante', label: 'Santé', to: '/serveurs/$guildId/sante', icon: HeartPulse, section: 'reglages' },
   { key: 'cibles', label: 'Cibles de raid', to: '/serveurs/$guildId/cibles', icon: Target, section: 'serveur' },
+  { key: 'clans', label: 'Clans', to: '/serveurs/$guildId/clans', icon: Flag, section: 'serveur' },
 ]
 
 export const hasPerm = (guild: GuildAccess | undefined, perm: Perm): boolean => guild?.perms.includes(perm) ?? false
@@ -107,6 +111,9 @@ export const canSeePage = (guild: GuildAccess, key: GuildPageKey): boolean => {
     }
     case 'raid': {
       return hasPerm(guild, 'raid.alerter')
+    }
+    case 'clans': {
+      return hasPerm(guild, 'clan.voir')
     }
     case 'fiche': {
       // Sa propre fiche suppose un rang : rien n'est enregistré au nom de quelqu'un hors du clan.
