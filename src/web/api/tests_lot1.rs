@@ -726,6 +726,26 @@ async fn the_member_list_hides_what_must_be() {
 }
 
 #[tokio::test]
+async fn the_member_list_gives_the_last_session_for_the_inactivity_filter() {
+    let app = App::new().await;
+    for user in [42, 43, 44] {
+        app.link(user).await;
+    }
+    app.playing(42, 30).await;
+    app.playing(43, 30).await;
+    app.hide(43).await;
+
+    let (_, body) = app.get(44, &uri("/membres")).await;
+    let last = row(&body, "42")["lastSessionAt"].as_str().unwrap().to_owned();
+    assert!(last.ends_with('Z') && last.starts_with("20"), "{last}");
+    // Jamais vu en jeu, ou compte masqué : rien.
+    assert_eq!(row(&body, "44")["lastSessionAt"], Value::Null, "{body}");
+    assert_eq!(row(&body, "43")["lastSessionAt"], Value::Null, "masqué");
+    let (_, body) = app.get(45, &uri("/membres")).await;
+    assert!(row(&body, "43")["lastSessionAt"].is_string(), "le staff voit tout");
+}
+
+#[tokio::test]
 async fn a_member_sheet_is_for_oneself_or_the_staff() {
     let app = App::new().await;
     app.link(42).await;
@@ -805,4 +825,35 @@ async fn a_member_sets_their_usual_slot() {
     // Celui d'un autre : le staff des équipes, journalisé.
     assert_eq!(app.write(46, Method::PUT, &slot(43), json!({ "slot": "soir" })).await.0, StatusCode::OK);
     assert_eq!(app.journal().await, ["equipe.edit"]);
+}
+
+// ---------------------------------------------------------------------------
+// Carte de chaleur
+
+#[tokio::test]
+async fn the_heatmap_counts_the_clan_hours_without_hidden_accounts() {
+    let app = App::new().await;
+    for user in [42, 43, 44] {
+        app.link(user).await;
+        app.playing(user, 20).await;
+    }
+    app.hide(43).await;
+
+    let (status, body) = app.get(44, &uri("/carte-chaleur")).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["days"], 28);
+    let cells = body["cells"].as_array().unwrap();
+    assert_eq!(cells.len(), 168);
+    let total = |body: &Value| body["cells"].as_array().unwrap().iter().map(|c| c["seconds"].as_i64().unwrap()).sum::<i64>();
+    let players = |body: &Value| body["cells"].as_array().unwrap().iter().map(|c| c["players"].as_i64().unwrap()).max();
+    // Un soldat ne compte pas le compte masqué de Bruno ; le staff, si.
+    assert_eq!(total(&body), 2 * 20 * 60, "{body}");
+    assert_eq!(players(&body), Some(2));
+    let (_, body) = app.get(45, &uri("/carte-chaleur?jours=7")).await;
+    assert_eq!(body["days"], 7);
+    assert_eq!(total(&body), 3 * 20 * 60);
+
+    assert_eq!(app.get(44, &uri("/carte-chaleur?jours=0")).await.0, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(app.get(47, &uri("/carte-chaleur")).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(app.get(42, &other_uri("/carte-chaleur")).await.0, StatusCode::FORBIDDEN);
 }

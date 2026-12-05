@@ -9,6 +9,7 @@
 //!   `X-Requested-With: fetch` (en plus du cookie `SameSite=Lax`).
 
 mod accueil;
+mod activite;
 mod clan;
 mod cycles;
 mod donnees;

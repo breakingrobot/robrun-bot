@@ -592,6 +592,17 @@ Liaison du compte Steam, panneau « Qui est en jeu » et temps de jeu. La relèv
 Messages privés : marche à suivre (avec « Revérifier ») quand un profil lié passe en privé, une fois par passage ;
 accueil à l'arrivée du rôle membre sans compte lié, relancé à J+1 et J+3.
 
+Panneau « Qui est en jeu » : membres liés regroupés par équipe des cycles en cours, avec « trio complet en jeu »
+(trois membres de l'équipe en jeu, remplaçants compris) ; un membre en vocal porte « 🔊 #salon » et l'en-tête compte
+les membres en vocal. Les comptes masqués n'y figurent pas.
+
+**Départ du serveur** : quand un membre quitte le serveur Discord, ses données de ce serveur sont effacées d'un coup
+(liaison Steam, présence, sessions et temps de jeu, accueil, alertes, vote du prochain serveur, créneau, places en
+équipe et en réserve des cycles en cours). Un capitaine qui part laisse sa place comme s'il quittait l'équipe (plus
+ancien titulaire, à défaut plus ancien remplaçant) ; une équipe vidée est dissoute avec son vocal et son fil. Le
+journal du staff et la composition des cycles archivés restent. Perdre le rôle Soldat sans quitter le serveur
+n'efface rien.
+
 ## Équipes
 
 Panneau permanent réglé avec `/config equipes salon:#…`, mis à jour sur place : pour chaque cycle en cours, les
