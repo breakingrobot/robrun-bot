@@ -14,10 +14,12 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/cycles/<cycle>` | [Bilan d'un cycle](#cycles) : objectifs, équipes, temps de jeu | Membres du clan |
 | `/serveurs/<serveur>/equipes` | [Équipes](#équipes) et réserve d'un cycle | Membres du clan (s'inscrire : `equipe.rejoindre`, tout gérer : `equipe.gerer`) |
 | `/serveurs/<serveur>/ops` | [Ops](#ops) : ops à venir, réponses, absences, assiduité, agenda | `op.repondre` (Soldats par défaut ; créer, clore : `op.creer` ; assiduité : `op.assiduite`) |
-| `/serveurs/<serveur>/mates` | [Recherche de mates](#recherche-de-mates) : recherches en cours, joueurs seuls en jeu, abonnements | `mates.chercher` (Soldats par défaut ; clore toute recherche : `mates.gerer`) |
 | `/serveurs/<serveur>/raid` | [Alerte raid](#alerte-raid) : alertes en cours, bases du cycle, historique, rôle Défense | `raid.alerter` (Soldats par défaut ; corriger toute base, clore toute alerte : `raid.gerer`) |
+| `/serveurs/<serveur>/cibles` | [Cibles de raid](#cibles-de-raid) : galerie des bases repérées, intérêt, fiche, op de raid, archives du wipe | `cible.voir` (Soldats par défaut ; corriger toute fiche, exporter : `cible.gerer`) ; actions strictes : « Gérer le serveur » sans rang du clan n'y a pas accès |
 | `/serveurs/<serveur>/clans` | [Clans](#clans) adverses : statut, bilan, notes du staff, affrontements | `clan.voir` (Soldats par défaut ; ajouter, noter : `clan.gerer` ; statut, suppression : `clan.statut`) |
 | `/serveurs/<serveur>/minuteurs` | [Minuteurs](#minuteurs) : lancer, mes minuteurs, minuteurs du clan, améliorations, durées de référence | `minuteur.utiliser` (Soldats par défaut ; durées de référence : `minuteur.regler`, Leads) |
+| `/serveurs/<serveur>/mates` | [Recherche de mates](#recherche-de-mates) : recherches en cours, joueurs seuls en jeu, abonnements | `mates.chercher` (Soldats par défaut ; clore toute recherche : `mates.gerer`) |
+| `/serveurs/<serveur>/notifications` | [Mes notifications](#mes-notifications) : façon d'être prévenu type par type, heures de silence, défauts du serveur | `notifications.regler` (Soldats par défaut ; défauts du serveur : `notifications.defauts`, Leads) |
 | `/serveurs/<serveur>/sanctions` | [Sanctions](#sanctions) : membres sanctionnés, historique, avertir, noter, lever | `sanction.voir` (Leads par défaut, ou rôle Modo ; avertir, noter, lever : `sanction.gerer`) |
 | `/serveurs/<serveur>/encyclopedie` | [Encyclopédie](#encyclopédie) : braquages, revente et calculateur de sac, trocs de Lenny, clés, cartes, calculateurs | `encyclopedie.consulter` (Soldats par défaut ; corriger : `encyclopedie.modifier` ; lancer en op : `op.creer`) |
 | `/serveurs/<serveur>/bons-plans` | [Bons plans](#bons-plans) : liste classée, propositions, relecture | `bonplan.proposer` (Soldats par défaut ; relire, retirer : `bonplan.valider`) |
@@ -36,7 +38,6 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/tickets`, `/tickets/staff` | Liste et recherche des tickets, statistiques du staff sur 30 jours | Staff des tickets |
 | `/logs/<id>` | [Log d'un ticket](#log-dun-ticket) (`?raw=1` : texte brut au format modmailbot) | Staff des tickets (ou lien seul, voir plus bas) |
 | `/healthz` | Répond `ok` (health check de la plateforme) | Tout le monde |
-| `/serveurs/<serveur>/cibles` | [Cibles de raid](#cibles-de-raid) : galerie des bases repérées, intérêt, fiche, op de raid, archives du wipe | `cible.voir` (Soldats par défaut ; corriger toute fiche, exporter : `cible.gerer`) ; actions strictes : « Gérer le serveur » sans rang du clan n'y a pas accès |
 
 Les anciennes adresses `/logs` et `/logs/staff` redirigent vers `/tickets` et `/tickets/staff`, filtres compris.
 

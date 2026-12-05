@@ -11,6 +11,7 @@
 | `/equipe …` | Selon l'action, voir [Équipes](#équipes) | Rejoindre, quitter, créer, gérer une équipe ; réserve ; créneau habituel. |
 | `/op …` | Selon l'action, voir [Ops](#ops) | Créer, clore ou annuler une op ; ops prévues ; absences. |
 | `/raid …` | Selon l'action, voir [Alerte raid](#alerte-raid) | Base de son équipe, alerte, rôle Défense, clôture. |
+| `/cible …` | Selon l'action, voir [Cibles de raid](#cibles-de-raid) | Repérer une base adverse, statut, intérêt, op de raid. |
 | `/clan …` | Selon l'action, voir [Clans adverses](#clans-adverses) | Statut, tag, notes du staff et affrontements des clans adverses. |
 | `/minuteur …` | Selon l'action, voir [Minuteurs](#minuteurs-de-production) | Minuteurs de production, améliorations, tableau du clan, durées de référence. |
 | `/mates …` | Selon l'action, voir [Recherche de mates](#recherche-de-mates) | Chercher des mates, rejoindre, quitter, clore, abonnements. |
@@ -21,7 +22,6 @@
 | `/annonces …` | Selon l'action, voir [Annonces](#annonces) | Dernières annonces Steam du jeu, résumé du staff, relevé immédiat. |
 | `/stats …` | Selon l'action, voir [Stats et classements](#stats-et-classements) | Classements, fiche d'un membre, années de prison. |
 | Clic droit → *Applications* | Voir [plus bas](#actions-au-clic-droit) | Raccourcis des tickets sur un membre ou un message. |
-| `/cible …` | Selon l'action, voir [Cibles de raid](#cibles-de-raid) | Repérer une base adverse, statut, intérêt, op de raid. |
 
 L'usage courant passe par les **panneaux** permanents (boutons et menus) ; les commandes en sont le doublon, avec
 autocomplétion. `/config` n'apparaît qu'aux membres ayant « Gérer le serveur ». Les autres commandes sont visibles de
@@ -82,8 +82,6 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `op.assiduite` | Ops | Voir l'assiduité et les absences de tous les membres (site) | Lieutenants |
 | `raid.alerter` | Alerte raid | Voir les bases, déclarer celle de son équipe, alerter, répondre « J'arrive » | Soldats |
 | `raid.gerer` | Alerte raid | Corriger toute base, clore toute alerte, alerter sans délai anti-abus | Lieutenants |
-| `mates.chercher` | Recherche de mates | Chercher des mates, rejoindre un groupe, s'abonner aux activités | Soldats |
-| `mates.gerer` | Recherche de mates | Clore toute recherche de mates | Lieutenants |
 | `membre.fiche` | Membres | Fiche d'un autre membre sur le site ; voir les comptes Steam masqués | Lieutenants |
 | `site.journal` | Site | Journal du staff sur le site | « Gérer le serveur » |
 | `site.stats` | Site | Réservée aux statistiques du serveur (aucune page ne l'utilise pour l'instant) | « Gérer le serveur » |
@@ -95,6 +93,8 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `clan.statut` | Clans adverses | Changer le statut d'un clan (allié, trêve, neutre, hostile), supprimer sa fiche | Leads |
 | `minuteur.utiliser` | Minuteurs | Lancer ses minuteurs, mémoriser ses améliorations, voir le tableau du clan | Soldats |
 | `minuteur.regler` | Minuteurs | Modifier les durées de référence des minuteurs du serveur (journalisé) | Leads |
+| `mates.chercher` | Recherche de mates | Chercher des mates, rejoindre un groupe, s'abonner aux activités | Soldats |
+| `mates.gerer` | Recherche de mates | Clore toute recherche de mates | Lieutenants |
 | `notifications.regler` | Notifications | Régler ses notifications personnelles et ses heures de silence | Soldats |
 | `notifications.defauts` | Notifications | Fixer les notifications par défaut du serveur (journalisé) | Leads |
 | `sanction.voir` | Sanctions | Voir l'historique des sanctions ([Sanctions](#sanctions)) ; le rôle Modo y donne aussi accès | Leads |
@@ -647,11 +647,12 @@ exemple :
 | Vocaux à la demande | Salon d'entrée, catégorie des vocaux |
 | Ops | Salon des ops, catégorie des vocaux d'op (facultative) |
 | Alerte raid | Salon d'alerte, rôle Défense, catégorie des vocaux de défense (facultative) |
+| Cibles de raid | Forum des fiches de cibles |
+| Minuteurs | Salon du tableau du clan (facultatif) |
 | Recherche de mates | Salon des recherches, catégorie des vocaux à la demande pour les vocaux de groupe (facultative) |
 | Bons plans | Salon du panneau |
 | Annonces | Salon des annonces |
 | Tickets | Serveur relié au module, salon des logs (si le module est configuré) |
-| Cibles de raid | Forum des fiches de cibles |
 
 Un salon ou un rôle réglé puis supprimé est signalé. Les réglages facultatifs (▫️) n'empêchent pas un
 module d'être prêt. Le site affiche le même état aux administrateurs.

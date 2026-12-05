@@ -313,27 +313,27 @@ au client générés par Hey API ne touche que `src/api/`.
 | `/serveurs/:id/equipes?cycle`                              | Équipes et réserve d'un cycle, glisser-déposer pour `equipe.gerer` (membres du clan)      |
 | `/serveurs/:id/ops`                                        | Ops à venir, réponses, absences, assiduité (`op.assiduite`), agenda .ics (`op.repondre`)  |
 | `/serveurs/:id/raid`                                       | Alerte raid : alertes en cours, bases du cycle, historique, rôle Défense (`raid.alerter`) |
+| `/serveurs/:id/cibles?cible&etat&statut`                   | Cibles de raid : galerie, fiche, intérêt, op de raid, archives du wipe (`cible.voir`)     |
 | `/serveurs/:id/clans`                                      | Clans adverses : statut, bilan, notes du staff, affrontements (`clan.voir`)               |
 | `/serveurs/:id/minuteurs`                                  | Minuteurs : lancer, mes minuteurs, clan, améliorations, durées (`minuteur.utiliser`)      |
+| `/serveurs/:id/mates`                                      | Recherche de mates : groupes, joueurs seuls en jeu, abonnements (`mates.chercher`)        |
+| `/serveurs/:id/notifications`                              | Mes notifications : type par type, silence, défauts (`notifications.regler`)              |
 | `/serveurs/:id/sanctions?membre`                           | Sanctions : membres sanctionnés, historique, avertir, noter, lever (`sanction.voir`)      |
 | `/serveurs/:id/encyclopedie`                               | Braquages, revente et sac, trocs, clés, cartes, calculateurs (`encyclopedie.consulter`)   |
 | `/serveurs/:id/bons-plans`                                 | Bons plans : liste classée, propositions, relecture (`bonplan.proposer`)                  |
+| `/serveurs/:id/annonces`                                   | Annonces Steam du jeu : historique, patch notes, résumé d'un Lead (`annonces.voir`)       |
+| `/serveurs/:id/classements?cycle`                          | Classements par cycle ou de tous les temps, distinctions, années de prison (`stats.voir`) |
+| `/serveurs/:id/guerre?op`                                  | Écran de guerre : op suivie, trios, alertes, en jeu, plein écran (`op.repondre`)          |
 | `/serveurs/:id/membres`                                    | Membres, comptes Steam, filtre d'inactivité dans l'adresse (`steam.voir`)                 |
 | `/serveurs/:id/membres/:user`                              | Fiche : Steam, créneau, équipes, temps de jeu (la sienne, ou `membre.fiche`)              |
 | `/serveurs/:id/activite?jours`                             | Heures de jeu du clan, meilleurs créneaux (`steam.voir`)                                  |
 | `/serveurs/:id/journal`                                    | Journal du staff (`site.journal`)                                                         |
 | `/serveurs/:id/permissions`, `/serveurs/:id/configuration` | Réglages (« Gérer le serveur »)                                                           |
 | `/serveurs/:id/sante`                                      | Santé du bot, dernières erreurs (« Gérer le serveur »)                                    |
-| `/serveurs/:id/notifications`                              | Mes notifications : type par type, silence, défauts (`notifications.regler`)              |
-| `/serveurs/:id/annonces`                                   | Annonces Steam du jeu : historique, patch notes, résumé d'un Lead (`annonces.voir`)       |
-| `/serveurs/:id/classements?cycle`                          | Classements par cycle ou de tous les temps, distinctions, années de prison (`stats.voir`) |
-| `/serveurs/:id/guerre?op`                                  | Écran de guerre : op suivie, trios, alertes, en jeu, plein écran (`op.repondre`)          |
 | `/serveurs/:id/page-publique`                              | Page publique : activer, rédiger, aperçu (`site.page_publique`)                           |
 | `/clan/:id`                                                | Page publique du clan, sans connexion (404 si désactivée)                                 |
 | `/tickets`, `/tickets/staff`, `/logs/:thread`              | Tickets, statistiques du staff, log d'un ticket                                           |
 | `/logs`, `/logs/staff`                                     | Redirections des anciennes adresses                                                       |
-| `/serveurs/:id/cibles?cible&etat&statut`                   | Cibles de raid : galerie, fiche, intérêt, op de raid, archives du wipe (`cible.voir`)     |
-| `/serveurs/:id/mates`                                      | Recherche de mates : groupes, joueurs seuls en jeu, abonnements (`mates.chercher`)        |
 
 ## Service par le bot
 
