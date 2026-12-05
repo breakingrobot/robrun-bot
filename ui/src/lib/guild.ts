@@ -15,6 +15,7 @@ import {
   Lightbulb,
   Newspaper,
   MonitorPlay,
+  Pin,
   ScrollText,
   Settings2,
   Bell,
@@ -55,6 +56,7 @@ export type GuildPageKey =
   | 'classements'
   | 'guerre'
   | 'page-publique'
+  | 'infos'
 
 /** Routes d'un serveur sans autre paramètre que `guildId` (la fiche est traitée à part). */
 export type GuildPagePath =
@@ -81,6 +83,7 @@ export type GuildPagePath =
   | '/serveurs/$guildId/classements'
   | '/serveurs/$guildId/guerre'
   | '/serveurs/$guildId/page-publique'
+  | '/serveurs/$guildId/infos'
 
 export type GuildPage = {
   key: GuildPageKey
@@ -144,6 +147,13 @@ export const GUILD_PAGES: GuildPage[] = [
     label: 'Page publique',
     to: '/serveurs/$guildId/page-publique',
     icon: Globe,
+    section: 'reglages',
+  },
+  {
+    key: 'infos',
+    label: 'Panneaux d’information',
+    to: '/serveurs/$guildId/infos',
+    icon: Pin,
     section: 'reglages',
   },
 ]
@@ -218,6 +228,9 @@ export const canSeePage = (guild: GuildAccess, key: GuildPageKey): boolean => {
     }
     case 'page-publique': {
       return hasPerm(guild, 'site.page_publique')
+    }
+    case 'infos': {
+      return hasPerm(guild, 'infos.regler')
     }
   }
 }

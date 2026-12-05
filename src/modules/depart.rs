@@ -2,8 +2,8 @@
 //! serveur sont effacées.
 //!
 //! Liaison Steam, présence, sessions de jeu, temps total relevé sur Steam, accueil, alertes, vote, créneau,
-//! réponses aux ops, absences, années de prison déclarées, réglages de notifications, places en équipe et en
-//! réserve des cycles en cours, places et abonnements de la recherche de mates partent ensemble, en
+//! réponses aux ops, absences, années de prison déclarées, acceptation du règlement, réglages de notifications,
+//! places en équipe et en réserve des cycles en cours, places et abonnements de la recherche de mates partent ensemble, en
 //! une transaction ; ses recherches de mates ouvertes sont closes d'office. Le journal du staff reste tel
 //! quel, ainsi que la composition des cycles archivés. La simple perte du rôle Soldat n'efface rien.
 
@@ -42,6 +42,7 @@ const PERSONAL: &[&str] = &[
     "NotificationQuiet",
     "BonPlanVote",
     "JailDeclaration",
+    "InfoAcceptance",
 ];
 
 /// Équipes touchées par un effacement : leurs salons et les panneaux suivent.
@@ -146,12 +147,15 @@ pub async fn on_member_remove(ctx: &Ctx, guild_id: Id<GuildMarker>, user_id: Id<
     crate::modules::mates::publish::refresh_all(ctx, &guild).await;
     // Ses votes partent : classement du panneau et site à jour.
     crate::modules::bonsplans::publish::refresh(ctx, &guild).await;
+    // Son acceptation du règlement part : liste du site à jour.
+    ctx.events.publish(&guild, crate::events::Topic::Infos);
 }
 
 /// Membres qui ont des données personnelles sur `guild` (liaison, vote,
 /// créneau, abonnement, réponse à une op, absence, « J'arrive » sur une
 /// alerte raid, place ou abonnement de la recherche de mates, place en équipe ou en
-/// réserve d'un cycle en cours, vote d'intérêt sur une cible, années de prison déclarées).
+/// réserve d'un cycle en cours, vote d'intérêt sur une cible, années de prison déclarées, acceptation du
+/// règlement).
 pub async fn traced_users(db: &SqlitePool, guild: &str) -> Result<Vec<String>> {
     let rows: Vec<(String,)> = sqlx::query_as(
         r#"SELECT "userId" FROM "SteamLink" WHERE "guildId" = ?1
@@ -174,6 +178,7 @@ pub async fn traced_users(db: &SqlitePool, guild: &str) -> Result<Vec<String>> {
            UNION SELECT r."userId" FROM "TeamReserve" r JOIN "Cycle" c ON c."id" = r."cycleId"
                  WHERE c."guildId" = ?1 AND c."closedAt" IS NULL
            UNION SELECT "userId" FROM "CibleVote" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "InfoAcceptance" WHERE "guildId" = ?1
            ORDER BY 1"#,
     )
     .bind(guild)
@@ -367,6 +372,7 @@ mod tests {
         let cycle_id = cycle(db, guild, "EU-0 3000").await;
         let declaration = stats::Declaration { guild, cycle_id: &cycle_id, user, years: 12, by: user };
         stats::declare(db, declaration, at(8, 18)).await.unwrap();
+        crate::modules::infos::service::accept(db, guild, user, at(2, 15)).await.unwrap();
     }
 
     #[tokio::test]
@@ -403,6 +409,9 @@ mod tests {
         let steam_total = r#"SELECT COUNT(*) FROM "SteamPlaytime" WHERE "guildId" = ? AND "userId" = ?"#;
         assert_eq!(count(&db, steam_total, "g1", "u1").await, 0, "temps total relevé sur Steam");
         assert_eq!(count(&db, steam_total, "g2", "u1").await, 1, "gardé sur l'autre serveur");
+        let rules = r#"SELECT COUNT(*) FROM "InfoAcceptance" WHERE "guildId" = ? AND "userId" = ?"#;
+        assert_eq!(count(&db, rules, "g1", "u1").await, 0, "acceptation du règlement");
+        assert_eq!(count(&db, rules, "g1", "u2").await, 1);
         // Le même membre ailleurs et les autres membres d'ici gardent tout.
         assert_eq!(traces(&db, "g2", "u1").await, elsewhere);
         assert_eq!(traces(&db, "g1", "u2").await, neighbour);
@@ -522,11 +531,13 @@ mod tests {
         ops::respond(&db, "g1", &op.id, "u5", crate::modules::ops::Status::Absent, at(2, 12)).await.unwrap();
         let day = jiff::civil::date(2026, 12, 20);
         ops::add_absence(&db, "g1", "u6", day, day, None, at(2, 12)).await.unwrap();
+        // Une acceptation du règlement (notée tant qu'il était membre) s'efface aussi.
+        crate::modules::infos::service::accept(&db, "g1", "u9", at(2, 12)).await.unwrap();
         let traced = traced_users(&db, "g1").await.unwrap();
-        assert_eq!(traced, ["u1", "u2", "u3", "u5", "u6", "u7", "u8"]);
+        assert_eq!(traced, ["u1", "u2", "u3", "u5", "u6", "u7", "u8", "u9"]);
 
         let present = HashSet::from(["u2".to_owned()]);
-        assert_eq!(missed_departures(traced.clone(), &present, true), ["u1", "u3", "u5", "u6", "u7", "u8"]);
+        assert_eq!(missed_departures(traced.clone(), &present, true), ["u1", "u3", "u5", "u6", "u7", "u8", "u9"]);
         // Liste des membres encore en chargement : personne n'est effacé.
         assert!(missed_departures(traced, &present, false).is_empty());
         std::fs::remove_dir_all(dir).ok();

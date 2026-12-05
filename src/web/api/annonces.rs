@@ -1,10 +1,15 @@
 //! Annonces Steam du jeu : historique (`annonces.voir`) et résumé d'un Lead
-//! (`annonces.gerer`).
+//! (`annonces.gerer`). Les annonces du staff sont dans `annonces_staff`.
 //!
 //! Même parcours que `/annonces resume` (`modules::annonces::actions`) : le
 //! message Discord et le direct suivent, le résumé est journalisé.
 
-use super::{ApiError, ApiResult, JsonBody, MemberRef, Members, Session, clan::record, iso_db, json, require_member};
+use super::{
+    ApiError, ApiResult, JsonBody, MemberRef, Members, RoleRef, Session,
+    annonces_staff::{self, ChannelRef, StaffAnnonceView},
+    clan::record,
+    iso_db, json, require_member,
+};
 use crate::{
     context::{Context, Ctx},
     modules::{
@@ -21,7 +26,7 @@ use crate::{
 use axum::{
     Router,
     extract::{Path, State},
-    routing::{get, put},
+    routing::{get, post, put},
 };
 use serde::{Deserialize, Serialize};
 use twilight_model::id::{Id, marker::GuildMarker};
@@ -34,6 +39,7 @@ pub fn routes() -> Router<Context> {
     Router::new()
         .route("/guilds/{guild}/annonces", get(show))
         .route("/guilds/{guild}/annonces/{annonce}/resume", put(summarize))
+        .route("/guilds/{guild}/annonces/publier", post(annonces_staff::publish))
 }
 
 /// Où en est une annonce.
@@ -95,6 +101,14 @@ pub struct AnnoncesBoard {
     pub can_manage: bool,
     /// Un salon de publication est réglé (sinon rien n'est relevé).
     pub channel_configured: bool,
+    /// `annonces.publier` et du clan : publier une annonce du staff.
+    pub can_publish: bool,
+    /// Salons où le bot peut publier (vide sans `canPublish`).
+    pub publish_channels: Vec<ChannelRef>,
+    /// Rôles mentionnables proposés à la mention, hors rôles gérés (vide sans `canPublish`).
+    pub mention_roles: Vec<RoleRef>,
+    /// Annonces du staff des salons que la personne voit, la plus récente d'abord.
+    pub staff_items: Vec<StaffAnnonceView>,
 }
 
 fn view(members: &Members<'_>, annonce: &Annonce) -> AnnonceView {
@@ -121,7 +135,7 @@ async fn can_manage(ctx: &Ctx, session: &Session, guild_id: Id<GuildMarker>) -> 
         && crate::modules::permissions::in_group(ctx, guild_id, session.viewer.id).await?)
 }
 
-/// Historique des annonces Steam du jeu (`annonces.voir`).
+/// Historique des annonces Steam du jeu et des annonces du staff (`annonces.voir`).
 #[utoipa::path(
     get, path = "/api/guilds/{guild}/annonces", tag = "annonces", operation_id = "getAnnonces",
     params(("guild" = String, Path, description = "Identifiant du serveur")),
@@ -136,10 +150,15 @@ pub async fn show(State(ctx): State<Context>, session: Session, Path(guild): Pat
     let gid = guild_id.to_string();
     let members = Members::new(&ctx, guild_id);
     let items = service::list(&ctx.db, &gid, HISTORY_LIMIT).await?.iter().map(|a| view(&members, a)).collect();
+    let staff = annonces_staff::board(&ctx, &session, guild_id).await?;
     Ok(json(&AnnoncesBoard {
         items,
         can_manage: can_manage(&ctx, &session, guild_id).await?,
         channel_configured: config::get(&ctx.db, &gid).await?.channel_id.is_some(),
+        can_publish: staff.can_publish,
+        publish_channels: staff.publish_channels,
+        mention_roles: staff.mention_roles,
+        staff_items: staff.items,
     }))
 }
 

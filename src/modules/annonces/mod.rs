@@ -14,6 +14,7 @@ pub mod interactions;
 pub mod publish;
 pub mod service;
 pub mod source;
+pub mod staff;
 pub mod views;
 
 use crate::modules::{

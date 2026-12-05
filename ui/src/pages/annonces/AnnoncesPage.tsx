@@ -16,7 +16,10 @@ export const AnnoncesPage = () => {
   if (!allowed) return <Forbidden>Les annonces sont réservées aux membres du clan.</Forbidden>
   return (
     <>
-      <PageHeader title="Annonces" description={`${guild.name} · patch notes Steam du jeu et résumés du staff`} />
+      <PageHeader
+        title="Annonces"
+        description={`${guild.name} · patch notes Steam du jeu, résumés et annonces du staff`}
+      />
       {query.isPending ? (
         <PageSkeleton stats={0} rows={3} />
       ) : query.isError ? (
