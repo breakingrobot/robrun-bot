@@ -79,10 +79,10 @@ async fn run(ctx: &Ctx, op: &Op, step: Step, now: DbTime) -> Result<()> {
 }
 
 /// Texte d'un rappel : l'op, quand, et le vocal s'il est ouvert.
-pub fn reminder_text(op: &Op, reminder: Reminder, link: Option<&str>) -> String {
+pub fn reminder_text(op: &Op, link: Option<&str>) -> String {
     let at = op.starts_at.unix();
     let what = if op.kind().is_conflict() { "Le combat" } else { "L'op" };
-    let mut text = format!("⏰ **{}** · {what} commence {} (<t:{at}:t>).", views::op_title(op), reminder.label());
+    let mut text = format!("⏰ **{}** · {what} commence <t:{at}:R> (<t:{at}:t>).", views::op_title(op));
     if let Some(voice) = &op.voice_channel_id {
         text.push_str(&format!("\n🔊 Vocal d'op : <#{voice}>"));
     }
@@ -95,7 +95,7 @@ pub fn reminder_text(op: &Op, reminder: Reminder, link: Option<&str>) -> String 
 /// Message privé à qui vient ; à 1 h, appel au rôle membre dans le fil.
 async fn remind(ctx: &Ctx, op: &Op, reminder: Reminder) -> Result<()> {
     let link = publish::link(ctx, op).await?;
-    let text = reminder_text(op, reminder, link.as_deref());
+    let text = reminder_text(op, link.as_deref());
     let responses = service::responses(&ctx.db, &op.guild_id, &op.id).await?;
     for response in responses.iter().filter(|r| r.status.coming()) {
         let Some(user_id) = parse_id(&response.user_id) else { continue };
@@ -151,19 +151,21 @@ mod tests {
         DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, day, hour, minute, 0).unwrap())
     }
 
+    /// Une op créée 30 min avant reçoit le premier rappel tout de suite : le texte
+    /// donne l'heure relative réelle, jamais « dans 1 heure ».
     #[test]
     fn reminders_say_what_starts_when_and_where() {
         let mut op = Op::sample("op1", Kind::Commerce, "Port", Some(3), utc(5, 16, 30));
         let at = utc(5, 16, 30).unix();
         assert_eq!(
-            reminder_text(&op, Reminder::Hour, None),
-            format!("⏰ **🏪 Conflit de commerce · Port** · Le combat commence dans 1 heure (<t:{at}:t>).")
+            reminder_text(&op, None),
+            format!("⏰ **🏪 Conflit de commerce · Port** · Le combat commence <t:{at}:R> (<t:{at}:t>).")
         );
         op.voice_channel_id = Some("555".to_owned());
-        let text = reminder_text(&op, Reminder::Quarter, Some("https://discord.com/channels/1/2/3"));
-        assert!(text.contains("dans 15 minutes") && text.contains("<#555>") && text.ends_with("/1/2/3"), "{text}");
+        let text = reminder_text(&op, Some("https://discord.com/channels/1/2/3"));
+        assert!(text.contains("<#555>") && text.ends_with("/1/2/3"), "{text}");
         let raid = Op::sample("op2", Kind::Raid, "Raid", None, utc(5, 21, 0));
-        assert!(reminder_text(&raid, Reminder::Hour, None).contains("L'op commence"));
+        assert!(reminder_text(&raid, None).contains("L'op commence"));
     }
 
     #[test]

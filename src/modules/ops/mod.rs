@@ -310,13 +310,6 @@ impl Reminder {
             Self::Quarter => Duration::minutes(15),
         }
     }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Hour => "dans 1 heure",
-            Self::Quarter => "dans 15 minutes",
-        }
-    }
 }
 
 /// Rappel à envoyer à `now` pour une op qui commence à `starts`. Un rappel
