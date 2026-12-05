@@ -121,15 +121,16 @@ async fn access(ctx: &Ctx, guild_id: Id<GuildMarker>, state: &VoiceState) -> Res
     Ok(Access::Allowed)
 }
 
-/// Crée un vocal dans la catégorie, l'enregistre et y déplace le membre.
-async fn open_room(
+/// Crée un vocal temporaire dans la catégorie et l'enregistre : il est
+/// supprimé quand il se vide, comme tout vocal à la demande.
+async fn create_room(
     ctx: &Ctx,
     guild_id: Id<GuildMarker>,
     category: Id<ChannelMarker>,
-    user_id: Id<UserMarker>,
-) -> Result<()> {
-    let owner = members::display_name(ctx, guild_id, user_id).unwrap_or_else(|| "membre".to_owned());
-    let name = crate::util::format::truncate(&format!("🔊 Vocal de {owner}"), 100);
+    name: &str,
+    owner: Id<UserMarker>,
+) -> Result<Id<ChannelMarker>> {
+    let name = crate::util::format::truncate(name, 100);
     let channel = ctx
         .http
         .create_guild_channel(guild_id, &name)
@@ -139,12 +140,42 @@ async fn open_room(
         .model()
         .await?;
     let guild = guild_id.to_string();
-    service::add_room(&ctx.db, &guild, &channel.id.to_string(), &user_id.to_string(), DbTime::now()).await?;
+    service::add_room(&ctx.db, &guild, &channel.id.to_string(), &owner.to_string(), DbTime::now()).await?;
     ctx.events.publish(&guild, Topic::Vocaux);
-    // Parti entre-temps : le vocal vide sera supprimé après le délai de grâce.
-    if let Err(error) = ctx.http.update_guild_member(guild_id, user_id).channel_id(Some(channel.id)).await {
-        tracing::debug!(%guild_id, %user_id, %error, "déplacement vers le vocal à la demande impossible");
+    Ok(channel.id)
+}
+
+/// Déplace dans un vocal un membre déjà connecté en vocal ; sans bruit sinon.
+pub async fn move_to(ctx: &Ctx, guild_id: Id<GuildMarker>, user_id: Id<UserMarker>, channel: Id<ChannelMarker>) {
+    if let Err(error) = ctx.http.update_guild_member(guild_id, user_id).channel_id(Some(channel)).await {
+        tracing::debug!(%guild_id, %user_id, %error, "déplacement vers un vocal temporaire impossible");
     }
+}
+
+/// Ouvre un vocal temporaire pour un autre module (groupe de mates…), dans la
+/// catégorie des vocaux à la demande. `None` sans catégorie réglée.
+pub async fn open_temporary(
+    ctx: &Ctx,
+    guild_id: Id<GuildMarker>,
+    name: &str,
+    owner: Id<UserMarker>,
+) -> Result<Option<Id<ChannelMarker>>> {
+    let config = service::config(&ctx.db, &guild_id.to_string()).await?;
+    let Some(category) = config.category_id.as_deref().and_then(parse_id) else { return Ok(None) };
+    Ok(Some(create_room(ctx, guild_id, category, name, owner).await?))
+}
+
+/// Crée un vocal dans la catégorie, l'enregistre et y déplace le membre.
+async fn open_room(
+    ctx: &Ctx,
+    guild_id: Id<GuildMarker>,
+    category: Id<ChannelMarker>,
+    user_id: Id<UserMarker>,
+) -> Result<()> {
+    let owner = members::display_name(ctx, guild_id, user_id).unwrap_or_else(|| "membre".to_owned());
+    let channel = create_room(ctx, guild_id, category, &format!("🔊 Vocal de {owner}"), user_id).await?;
+    // Parti entre-temps : le vocal vide sera supprimé après le délai de grâce.
+    move_to(ctx, guild_id, user_id, channel).await;
     Ok(())
 }
 

@@ -6,6 +6,7 @@ import {
   Crosshair,
   Flag,
   Flame,
+  Gamepad2,
   HeartPulse,
   LayoutDashboard,
   ScrollText,
@@ -37,6 +38,7 @@ export type GuildPageKey =
   | 'sante'
   | 'cibles'
   | 'clans'
+  | 'mates'
 
 /** Routes d'un serveur sans autre paramètre que `guildId` (la fiche est traitée à part). */
 export type GuildPagePath =
@@ -54,6 +56,7 @@ export type GuildPagePath =
   | '/serveurs/$guildId/sante'
   | '/serveurs/$guildId/cibles'
   | '/serveurs/$guildId/clans'
+  | '/serveurs/$guildId/mates'
 
 export type GuildPage = {
   key: GuildPageKey
@@ -92,6 +95,7 @@ export const GUILD_PAGES: GuildPage[] = [
   { key: 'sante', label: 'Santé', to: '/serveurs/$guildId/sante', icon: HeartPulse, section: 'reglages' },
   { key: 'cibles', label: 'Cibles de raid', to: '/serveurs/$guildId/cibles', icon: Target, section: 'serveur' },
   { key: 'clans', label: 'Clans', to: '/serveurs/$guildId/clans', icon: Flag, section: 'serveur' },
+  { key: 'mates', label: 'Recherche de mates', to: '/serveurs/$guildId/mates', icon: Gamepad2, section: 'serveur' },
 ]
 
 export const hasPerm = (guild: GuildAccess | undefined, perm: Perm): boolean => guild?.perms.includes(perm) ?? false
@@ -136,6 +140,9 @@ export const canSeePage = (guild: GuildAccess, key: GuildPageKey): boolean => {
     }
     case 'cibles': {
       return hasPerm(guild, 'cible.voir')
+    }
+    case 'mates': {
+      return hasPerm(guild, 'mates.chercher')
     }
   }
 }

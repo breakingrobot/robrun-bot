@@ -218,6 +218,12 @@ pub struct ConfigStatus {
         super::minuteurs::relaunch,
         super::minuteurs::save_upgrades,
         super::minuteurs::save_setting,
+        super::mates::show,
+        super::mates::launch,
+        super::mates::join,
+        super::mates::leave,
+        super::mates::close,
+        super::mates::set_subscriptions,
     ),
     components(schemas(PermKey, LevelKey, RoleRef, ConfigStatus)),
     tags(
@@ -234,6 +240,7 @@ pub struct ConfigStatus {
         (name = "cibles", description = "Cibles de raid : galerie, statut, intérêt, conversion en op, export"),
         (name = "clans", description = "Clans adverses : statut, tag, notes du staff, affrontements"),
         (name = "minuteurs", description = "Minuteurs de production, améliorations et durées de référence"),
+        (name = "mates", description = "Recherche de mates : recherches de groupe, abonnements, joueurs seuls en jeu"),
     )
 )]
 pub struct ApiDoc;

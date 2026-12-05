@@ -132,6 +132,19 @@ pub const CATALOGUE: &[Entry] = &[
     entry("⏱️ Minuteurs", "/minuteur clan", "Minuteurs en cours de tout le clan", P(Perm::MinuteurUtiliser)),
     entry("⏱️ Minuteurs", "/minuteur reglage", "Durées de référence du serveur", P(Perm::MinuteurRegler)),
     entry("⏱️ Minuteurs", "/config minuteurs", "Salon du tableau des minuteurs", Admin),
+    entry(
+        "🎮 Recherche de mates",
+        "Panneau · Chercher des mates",
+        "Trouver avec qui jouer ; un vocal s'ouvre quand le groupe est complet",
+        P(Perm::MatesChercher),
+    ),
+    entry(
+        "🎮 Recherche de mates",
+        "/mates rejoindre · quitter · abonnement · liste",
+        "Rejoindre un groupe, être appelé pour une activité, voir qui joue seul",
+        P(Perm::MatesChercher),
+    ),
+    entry("🎮 Recherche de mates", "/mates clore", "Clore toute recherche", P(Perm::MatesGerer)),
     entry("🔊 Vocaux", "Salon d'entrée", "Rejoindre le salon d'entrée ouvre ton vocal", P(Perm::VocalCreer)),
     entry("🎫 Tickets", "Bouton du ticket", "Accepter ou refuser une candidature", P(Perm::TicketCandidature)),
     entry("👤 Membres", "Site · Membres", "Fiche des autres membres, comptes masqués", P(Perm::MembreFiche)),
@@ -158,6 +171,7 @@ pub const CATALOGUE: &[Entry] = &[
     entry("🎯 Cibles de raid", "/cible op", "Lancer une op de raid sur une cible", P(Perm::OpCreer)),
     entry("🎯 Cibles de raid", "Toute cible", "Modifier toute cible et son statut, exporter", P(Perm::CibleGerer)),
     entry("⚙️ Configuration", "/config cibles", "Forum des fiches de cibles", Admin),
+    entry("⚙️ Configuration", "/config mates", "Salon de la recherche de mates", Admin),
 ];
 
 /// Sections et lignes visibles : `can` dit si la personne a un droit, `admin`

@@ -140,6 +140,8 @@ perms! {
     ClanStatut => "clan.statut", "Clans adverses", "Changer le statut d'un clan (allié, trêve, neutre, hostile), supprimer sa fiche", Lead, false;
     MinuteurUtiliser => "minuteur.utiliser", "Minuteurs", "Lancer ses minuteurs, mémoriser ses améliorations, voir le tableau du clan", Membre, false;
     MinuteurRegler => "minuteur.regler", "Minuteurs", "Modifier les durées de référence des minuteurs du serveur", Lead, false;
+    MatesChercher => "mates.chercher", "Recherche de mates", "Chercher des mates, rejoindre un groupe, s'abonner aux activités", Membre, false;
+    MatesGerer => "mates.gerer", "Recherche de mates", "Clore toute recherche de mates", Grade, false;
 }
 
 impl Perm {

@@ -35,6 +35,7 @@ pub fn config_definition() -> Command {
         .option(crate::modules::raid::commands::config_subcommand())
         .option(crate::modules::cibles::commands::config_subcommand())
         .option(crate::modules::minuteurs::commands::config_subcommand())
+        .option(crate::modules::mates::commands::config_subcommand())
         .build()
 }
 
@@ -56,6 +57,7 @@ pub async fn handle_config(ix: &Ix, options: &Options) -> Result<()> {
         "raid" => crate::modules::raid::commands::config(ix, options).await,
         "cibles" => crate::modules::cibles::commands::config(ix, options).await,
         "minuteurs" => crate::modules::minuteurs::commands::config(ix, options).await,
+        "mates" => crate::modules::mates::commands::config(ix, options).await,
         _ => Ok(()),
     };
     // Sans option, la commande ne fait qu'afficher : rien à journaliser.

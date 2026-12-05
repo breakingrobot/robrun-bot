@@ -148,6 +148,8 @@ export const ALL_PERMS: Perm[] = [
   'clan.statut',
   'minuteur.utiliser',
   'minuteur.regler',
+  'mates.chercher',
+  'mates.gerer',
 ]
 
 export const GUILDS: GuildAccess[] = [
@@ -235,6 +237,13 @@ export const ACTIONS: ActionDef[] = [
     'membre',
   ),
   action('minuteur.regler', 'Minuteurs', 'Modifier les durées de référence des minuteurs du serveur', 'lead'),
+  action(
+    'mates.chercher',
+    'Recherche de mates',
+    "Chercher des mates, rejoindre un groupe, s'abonner aux activités",
+    'membre',
+  ),
+  action('mates.gerer', 'Recherche de mates', 'Clore toute recherche de mates', 'grade'),
 ]
 
 export const permissionLevels = new Map<Perm, Level>([['site.stats', 'lead']])

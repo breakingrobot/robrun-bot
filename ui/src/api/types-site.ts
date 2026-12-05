@@ -19,6 +19,7 @@ export type LiveTopic =
   | 'cibles'
   | 'clans'
   | 'minuteurs'
+  | 'mates'
 
 /** GET /api/guilds/:g/health — santé du bot (« Gérer le serveur »). */
 export type GuildHealth = {

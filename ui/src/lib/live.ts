@@ -24,6 +24,7 @@ export const LIVE_TOPICS: readonly LiveTopic[] = [
   'cibles',
   'clans',
   'minuteurs',
+  'mates',
 ]
 
 /** Domaines (`['guild', id, …domaine]`) rechargés pour chaque sujet. */
@@ -48,6 +49,8 @@ export const TOPIC_DOMAINS: Record<LiveTopic, readonly (readonly string[])[]> = 
   clans: [['clans']],
   // Minuteurs du clan, améliorations et durées de référence.
   minuteurs: [['minuteurs']],
+  // Recherches, places et abonnements.
+  mates: [['mates']],
 }
 
 export const isLiveMessage = (value: string): value is LiveMessage =>

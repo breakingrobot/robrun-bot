@@ -86,6 +86,8 @@ actions! {
     ClanClash => "clan.clash", "⚔️ Affrontement noté";
     ClanClashDelete => "clan.clash_delete", "⚔️ Affrontement retiré";
     MinuteurReglage => "minuteur.reglage", "⏱️ Durée de minuteur modifiée";
+    MatesSearch => "mates.search", "🎮 Recherche de mates lancée";
+    MatesClose => "mates.close", "🏁 Recherche de mates close";
 }
 
 /// Une action à journaliser.

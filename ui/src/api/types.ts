@@ -48,6 +48,7 @@ export type Perm =
   | 'cible.voir' | 'cible.gerer'
   | 'clan.voir' | 'clan.gerer' | 'clan.statut'
   | 'minuteur.utiliser' | 'minuteur.regler'
+  | 'mates.chercher' | 'mates.gerer'
 
 // ---------------------------------------------------------------------------
 // Session — GET /api/me (toujours 200, même sans connexion)
@@ -212,3 +213,5 @@ export type * from './types-cibles'
 export type * from './types-clans'
 // Minuteurs de production : types-minuteurs.ts.
 export type * from './types-minuteurs'
+// Recherche de mates : types-mates.ts.
+export type * from './types-mates'

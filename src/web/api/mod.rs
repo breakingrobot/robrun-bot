@@ -21,6 +21,7 @@ mod journal;
 mod live;
 mod lot1;
 mod lot2;
+mod mates;
 mod me;
 mod membres;
 mod minuteurs;
@@ -40,6 +41,8 @@ mod tests_cibles;
 mod tests_clans;
 #[cfg(test)]
 mod tests_lot1;
+#[cfg(test)]
+mod tests_mates;
 #[cfg(test)]
 mod tests_minuteurs;
 #[cfg(test)]

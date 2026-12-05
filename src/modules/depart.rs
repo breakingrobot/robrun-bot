@@ -3,7 +3,8 @@
 //!
 //! Liaison Steam, présence, sessions de jeu, accueil, alertes, vote, créneau,
 //! réponses aux ops, absences, places en équipe et en réserve des cycles en
-//! cours partent ensemble, en une transaction. Le journal du staff reste tel
+//! cours, places et abonnements de la recherche de mates partent ensemble, en
+//! une transaction ; ses recherches de mates ouvertes sont closes d'office. Le journal du staff reste tel
 //! quel, ainsi que la composition des cycles archivés. La simple perte du rôle Soldat n'efface rien.
 
 use crate::context::Ctx;
@@ -34,6 +35,8 @@ const PERSONAL: &[&str] = &[
     "CibleVote",
     "Timer",
     "TimerUpgrade",
+    "MatesMember",
+    "MatesSubscription",
 ];
 
 /// Équipes touchées par un effacement : leurs salons et les panneaux suivent.
@@ -83,6 +86,15 @@ pub async fn erase(db: &SqlitePool, guild: &str, user: &str) -> Result<Erased> {
             .execute(&mut *tx)
             .await?;
     }
+    // Ses recherches de mates encore ouvertes sont closes d'office : les autres membres sont libérés.
+    sqlx::query(
+        r#"UPDATE "MatesSearch" SET "closedAt" = ? WHERE "guildId" = ? AND "hostId" = ? AND "closedAt" IS NULL"#,
+    )
+    .bind(crate::util::time::DbTime::now())
+    .bind(guild)
+    .bind(user)
+    .execute(&mut *tx)
+    .await?;
     sqlx::query(r#"DELETE FROM "SteamWatchNotice" WHERE "guildId" = ? AND ("watcherId" = ? OR "userId" = ?)"#)
         .bind(guild)
         .bind(user)
@@ -114,11 +126,12 @@ pub async fn on_member_remove(ctx: &Ctx, guild_id: Id<GuildMarker>, user_id: Id<
         salons::drop_channels(ctx, team).await;
     }
     crate::modules::panneaux::clan_changed(ctx, &guild).await;
+    crate::modules::mates::publish::refresh_all(ctx, &guild).await;
 }
 
 /// Membres qui ont des données personnelles sur `guild` (liaison, vote,
 /// créneau, abonnement, réponse à une op, absence, « J'arrive » sur une
-/// alerte raid, place en équipe ou en
+/// alerte raid, place ou abonnement de la recherche de mates, place en équipe ou en
 /// réserve d'un cycle en cours, vote d'intérêt sur une cible).
 pub async fn traced_users(db: &SqlitePool, guild: &str) -> Result<Vec<String>> {
     let rows: Vec<(String,)> = sqlx::query_as(
@@ -131,6 +144,8 @@ pub async fn traced_users(db: &SqlitePool, guild: &str) -> Result<Vec<String>> {
            UNION SELECT "userId" FROM "RaidResponder" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "Timer" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "TimerUpgrade" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "MatesMember" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "MatesSubscription" WHERE "guildId" = ?1
            UNION SELECT m."userId" FROM "TeamMember" m JOIN "Cycle" c ON c."id" = m."cycleId"
                  WHERE c."guildId" = ?1 AND c."closedAt" IS NULL
            UNION SELECT r."userId" FROM "TeamReserve" r JOIN "Cycle" c ON c."id" = r."cycleId"
@@ -308,6 +323,26 @@ mod tests {
         minuteurs::save_upgrades(db, guild, user, &Upgrades { fan: true, ..Upgrades::default() }, at(2, 13))
             .await
             .unwrap();
+        // Recherche de mates lancée (place prise) et abonnement à une activité.
+        let search = crate::modules::mates::parse_search("braquage", None, None).unwrap();
+        crate::modules::mates::service::launch(db, guild, &search, user, at(2, 13)).await.unwrap();
+        crate::modules::mates::service::toggle_subscription(db, guild, user, "cargo", at(2, 13)).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn the_searches_of_a_departing_host_are_closed() {
+        use crate::modules::mates::{parse_search, service as mates};
+        let (db, dir) = temp_db().await;
+        let new = parse_search("braquage", None, None).unwrap();
+        let mates::Launched::New(search) = mates::launch(&db, "g1", &new, "host", at(2, 13)).await.unwrap() else {
+            panic!("recherche")
+        };
+        mates::join(&db, "g1", &search.id, "u2", at(2, 14)).await.unwrap();
+        erase(&db, "g1", "host").await.unwrap();
+        let closed = mates::get(&db, "g1", &search.id).await.unwrap().unwrap();
+        assert!(closed.closed_at.is_some() && closed.closed_by.is_none(), "close d'office");
+        assert_eq!(mates::open_search_of(&db, "g1", "u2").await.unwrap(), None, "u2 est libre");
+        std::fs::remove_dir_all(dir).ok();
     }
 
     #[tokio::test]

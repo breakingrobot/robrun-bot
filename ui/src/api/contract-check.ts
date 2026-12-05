@@ -104,4 +104,13 @@ export type ContractChecks = [
   Fits<T.TimerCreate, G.TimerCreate>,
   Fits<T.TimerUpgrades, G.TimerUpgrades>,
   Fits<T.TimerSettingInput, G.TimerSettingInput>,
+  // Recherche de mates.
+  Fits<G.GetMatesResponse, T.MatesBoard>,
+  Fits<G.LaunchMatesSearchResponse, T.MatesSearchView>,
+  Fits<G.JoinMatesSearchResponse, T.MatesSearchView>,
+  Fits<G.LeaveMatesSearchResponse, T.MatesSearchView>,
+  Fits<G.CloseMatesSearchResponse, T.MatesSearchView>,
+  Fits<G.SetMatesSubscriptionsResponse, T.MatesSubscriptions>,
+  Fits<T.MatesSearchCreate, G.MatesSearchCreate>,
+  Fits<T.MatesSubscriptions, G.MatesSubscriptions>,
 ]
