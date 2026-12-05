@@ -1479,6 +1479,129 @@
         ],
         "type": "object"
       },
+      "NotificationChoiceInput": {
+        "description": "Façon voulue ; `null` : revenir au défaut.",
+        "properties": {
+          "delivery": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NotificationDelivery"
+              }
+            ]
+          }
+        },
+        "required": [
+          "delivery"
+        ],
+        "type": "object"
+      },
+      "NotificationDelivery": {
+        "description": "Façon de prévenir.",
+        "enum": [
+          "dm",
+          "mention",
+          "off"
+        ],
+        "type": "string"
+      },
+      "NotificationKindView": {
+        "description": "Un type de notification et son réglage pour la personne connectée.",
+        "properties": {
+          "choice": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NotificationDelivery",
+                "description": "Choix de la personne ; `null` : elle suit le défaut du serveur."
+              }
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "effective": {
+            "$ref": "#/components/schemas/NotificationDelivery",
+            "description": "Ce qui s'applique hors heures de silence."
+          },
+          "factoryDefault": {
+            "$ref": "#/components/schemas/NotificationDelivery"
+          },
+          "imposed": {
+            "description": "Imposé : toujours en message privé, ne se règle pas.",
+            "type": "boolean"
+          },
+          "kind": {
+            "description": "Code stable (`raid`, `equipe_en_jeu`, `rappel_wipe`, `rappel_op`, `minuteur`, `mates`).",
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "staffDefault": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NotificationDelivery",
+                "description": "Défaut fixé par le staff ; `null` : défaut d'usine."
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "description",
+          "imposed",
+          "choice",
+          "staffDefault",
+          "factoryDefault",
+          "effective"
+        ],
+        "type": "object"
+      },
+      "NotificationSettings": {
+        "description": "Réglages des notifications de la personne connectée sur un serveur.",
+        "properties": {
+          "canAdjust": {
+            "description": "Membre du clan : peut enregistrer ses réglages (un admin hors du clan regarde).",
+            "type": "boolean"
+          },
+          "canEditDefaults": {
+            "description": "`notifications.defauts`.",
+            "type": "boolean"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationKindView"
+            },
+            "type": "array"
+          },
+          "quiet": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/QuietHoursView"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kinds",
+          "quiet",
+          "canAdjust",
+          "canEditDefaults"
+        ],
+        "type": "object"
+      },
       "OpAnswer": {
         "properties": {
           "status": {
@@ -1913,7 +2036,9 @@
           "op.assiduite",
           "raid.alerter",
           "raid.gerer",
-          "ticket.candidature"
+          "ticket.candidature",
+          "notifications.regler",
+          "notifications.defauts"
         ],
         "type": "string"
       },
@@ -2164,6 +2289,22 @@
         },
         "required": [
           "serverId"
+        ],
+        "type": "object"
+      },
+      "QuietHoursView": {
+        "description": "Heures de silence, heure de Paris (« 23:00 » → « 07:30 », fin exclue).",
+        "properties": {
+          "end": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
         ],
         "type": "object"
       },
@@ -5385,6 +5526,342 @@
         ]
       }
     },
+    "/api/guilds/{guild}/notifications": {
+      "get": {
+        "operationId": "getNotifications",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            },
+            "description": "Réglages des notifications"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Réglages de la personne connectée (`notifications.regler`).",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/notifications/defauts/{kind}": {
+      "put": {
+        "operationId": "setNotificationDefault",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Code du type de notification",
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationChoiceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            },
+            "description": "Réglages à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Type inconnu"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Type imposé"
+          }
+        },
+        "summary": "Fixe le défaut du serveur pour un type (`notifications.defauts`), journalisé.",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/notifications/silence": {
+      "delete": {
+        "operationId": "clearQuietHours",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            },
+            "description": "Réglages à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Retire les heures de silence de la personne connectée (membre du clan).",
+        "tags": [
+          "notifications"
+        ]
+      },
+      "put": {
+        "operationId": "setQuietHours",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuietHoursView"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            },
+            "description": "Réglages à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Heures invalides, ou hors du clan"
+          }
+        },
+        "summary": "Règle les heures de silence de la personne connectée (membre du clan).",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/notifications/types/{kind}": {
+      "put": {
+        "operationId": "setNotificationChoice",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Code du type de notification",
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationChoiceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            },
+            "description": "Réglages à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Type inconnu"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Type imposé"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Règle un type pour la personne connectée (membre du clan).",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
     "/api/guilds/{guild}/objectifs/{day}": {
       "put": {
         "operationId": "setCycleGoal",
@@ -6846,6 +7323,10 @@
     {
       "description": "Alerte raid : bases des équipes, alertes, défenseurs",
       "name": "raid"
+    },
+    {
+      "description": "Notifications personnelles, heures de silence, défauts du staff",
+      "name": "notifications"
     }
   ]
 }

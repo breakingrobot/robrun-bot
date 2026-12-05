@@ -1,10 +1,12 @@
-//! Tâche de chaque minute : rappels de wipe dus, clôture des cycles passés au
+//! Tâche de chaque minute : rappels de wipe dus (salon d'annonce, puis
+//! notifications personnelles), clôture des cycles passés au
 //! wipe avec leur bilan, et panneaux « Serveur du clan » tenus à jour.
 
 use super::{config, notice, panel, service, summary};
 use crate::{
     context::{Context, Ctx},
     discord::messages::{self, Mentions, Outgoing, parse_id},
+    modules::notifications,
     util::time::DbTime,
 };
 use anyhow::{Context as _, Result};
@@ -17,6 +19,10 @@ const INTERVAL: Duration = Duration::from_secs(60);
 /// Publication d'un message dans un salon (Discord en vrai, un relevé en test).
 trait Announcer {
     async fn post(&self, channel_id: &str, message: Outgoing) -> Result<()>;
+
+    /// Rappel personnel aux membres du clan, selon leurs notifications ; la
+    /// mention tombe dans `channel_id` (salon d'annonce).
+    async fn notify(&self, guild: &str, text: &str, channel_id: Option<&str>) -> Result<()>;
 }
 
 struct Discord<'a>(&'a Ctx);
@@ -25,6 +31,19 @@ impl Announcer for Discord<'_> {
     async fn post(&self, channel_id: &str, message: Outgoing) -> Result<()> {
         let channel_id = parse_id(channel_id).context("salon d'annonce du cycle invalide")?;
         messages::send(self.0, channel_id, &message).await?;
+        Ok(())
+    }
+
+    async fn notify(&self, guild: &str, text: &str, channel_id: Option<&str>) -> Result<()> {
+        let guild_id = parse_id(guild).context("serveur du cycle invalide")?;
+        let members = notifications::send::clan_members(self.0, guild_id).await?;
+        let call = |users: &[String]| notifications::send::mention_line(users, "rappel du wipe ci-dessus.");
+        let notice = notifications::send::Notice {
+            dm: Outgoing::text(text),
+            channel: channel_id.and_then(parse_id),
+            mention: &call,
+        };
+        notifications::send::deliver(self.0, guild, notifications::Kind::CycleReminder, &members, &notice).await?;
         Ok(())
     }
 }
@@ -75,6 +94,11 @@ async fn remind(db: &SqlitePool, now: DbTime, out: &impl Announcer, due: &servic
         let message = Outgoing::text(notice::reminder(&due.cycle, due.reminder, now, role))
             .with_mentions(Mentions::Explicit { users: Vec::new(), roles, everyone: false });
         out.post(channel, message).await?;
+    }
+    // Rappel personnel (message privé ou mention, selon chacun) : un échec est tracé, pas retenté.
+    let text = notice::reminder(&due.cycle, due.reminder, now, None);
+    if let Err(error) = out.notify(&due.guild_id, &text, settings.announce_channel_id.as_deref()).await {
+        tracing::warn!(guild = %due.guild_id, cycle = %due.cycle.id, ?error, "rappel de wipe personnel non envoyé");
     }
     service::mark_reminded(db, &due.guild_id, &due.cycle.id, due.reminder, now).await
 }
@@ -167,6 +191,8 @@ mod tests {
     #[derive(Default)]
     struct Recorder {
         sent: Mutex<Vec<(String, String)>>,
+        /// Notifications personnelles demandées : serveur, texte, salon de mention.
+        notified: Mutex<Vec<(String, String, Option<String>)>>,
         fail: bool,
     }
 
@@ -183,6 +209,12 @@ mod tests {
             }
             let text = message.content.clone().unwrap_or_else(|| v2_text(&message.components));
             self.sent.lock().unwrap().push((channel_id.to_owned(), text));
+            Ok(())
+        }
+
+        async fn notify(&self, guild: &str, text: &str, channel_id: Option<&str>) -> Result<()> {
+            let entry = (guild.to_owned(), text.to_owned(), channel_id.map(str::to_owned));
+            self.notified.lock().unwrap().push(entry);
             Ok(())
         }
     }
@@ -239,7 +271,14 @@ mod tests {
         assert_eq!(sent[0].0, "20");
         assert!(sent[0].1.contains("<@&30>") && sent[0].1.contains("dans 23 h 00 min"), "{}", sent[0].1);
         assert!(sent[0].1.contains("Convertis ton argent"));
+        // Chacun est aussi prévenu selon ses notifications, sans l'appel au rôle.
+        let notified = std::mem::take(&mut *out.notified.lock().unwrap());
+        assert_eq!(notified.len(), 1);
+        let (guild, text, channel) = &notified[0];
+        assert_eq!((guild.as_str(), channel.as_deref()), ("g1", Some("20")));
+        assert!(text.contains("dans 23 h 00 min") && !text.contains("<@&"), "{text}");
         assert!(tick(&db, at(7, 19), &out).await.unwrap().guilds.is_empty());
+        assert!(out.notified.lock().unwrap().is_empty(), "une seule fois");
         assert!(out.take().is_empty());
 
         // Dernière heure : le second rappel.
@@ -262,8 +301,10 @@ mod tests {
         // Discord refuse : rien n'est noté pour g1, le rappel repartira.
         let failing = Recorder { fail: true, ..Default::default() };
         let report = tick(&db, at(7, 18), &failing).await.unwrap();
-        // g2 n'a pas de salon d'annonce : rappel noté sans message.
+        // g2 n'a pas de salon d'annonce : rappel noté sans message, notifications personnelles quand même.
         assert_eq!(report.guilds, BTreeSet::from(["g2".to_owned()]));
+        let notified = failing.notified.lock().unwrap().clone();
+        assert_eq!(notified.iter().map(|(g, _, c)| (g.as_str(), c.clone())).collect::<Vec<_>>(), [("g2", None)]);
 
         let out = Recorder::default();
         let report = tick(&db, at(7, 19), &out).await.unwrap();

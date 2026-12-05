@@ -2,7 +2,7 @@
 //! serveur sont effacées.
 //!
 //! Liaison Steam, présence, sessions de jeu, accueil, alertes, vote, créneau,
-//! réponses aux ops, absences, places en équipe et en réserve des cycles en
+//! réponses aux ops, absences, réglages de notifications, places en équipe et en réserve des cycles en
 //! cours partent ensemble, en une transaction. Le journal du staff reste tel
 //! quel, ainsi que la composition des cycles archivés. La simple perte du rôle Soldat n'efface rien.
 
@@ -31,6 +31,8 @@ const PERSONAL: &[&str] = &[
     "OpResponse",
     "OpAbsence",
     "RaidResponder",
+    "NotificationChoice",
+    "NotificationQuiet",
 ];
 
 /// Équipes touchées par un effacement : leurs salons et les panneaux suivent.
@@ -126,6 +128,8 @@ pub async fn traced_users(db: &SqlitePool, guild: &str) -> Result<Vec<String>> {
            UNION SELECT "userId" FROM "OpResponse" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "OpAbsence" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "RaidResponder" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "NotificationChoice" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "NotificationQuiet" WHERE "guildId" = ?1
            UNION SELECT m."userId" FROM "TeamMember" m JOIN "Cycle" c ON c."id" = m."cycleId"
                  WHERE c."guildId" = ?1 AND c."closedAt" IS NULL
            UNION SELECT r."userId" FROM "TeamReserve" r JOIN "Cycle" c ON c."id" = r."cycleId"
@@ -192,6 +196,7 @@ mod tests {
     use super::*;
     use crate::modules::cycle::service::{self as cycles, NewCycle, Opened, WipeSource};
     use crate::modules::equipes::service::{NewTeam, Role};
+    use crate::modules::notifications::service as notifications;
     use crate::modules::ops::service as ops;
     use crate::modules::raid::service as raid;
     use crate::modules::steam::{State, service as steam, store};
@@ -277,6 +282,12 @@ mod tests {
         ops::respond(db, guild, &op.id, user, crate::modules::ops::Status::Present, at(2, 12)).await.unwrap();
         let day = jiff::civil::date(2026, 12, 20);
         ops::add_absence(db, guild, user, day, day, None, at(2, 12)).await.unwrap();
+        let (raid, quiet) =
+            (crate::modules::notifications::Kind::RaidAlert, crate::modules::notifications::QuietHours::new(0, 60));
+        notifications::set_choice(db, guild, user, raid, Some(crate::modules::notifications::Delivery::Off), at(2, 12))
+            .await
+            .unwrap();
+        notifications::set_quiet(db, guild, user, quiet, at(2, 12)).await.unwrap();
     }
 
     #[tokio::test]

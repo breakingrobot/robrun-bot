@@ -72,6 +72,7 @@ actions! {
     RaidBase => "raid.base", "🏠 Base d'équipe déclarée";
     RaidAlert => "raid.alert", "🚨 Alerte raid lancée";
     RaidClose => "raid.close", "🏁 Alerte raid close";
+    NotificationDefault => "notifications.default", "🔔 Notification par défaut changée";
 }
 
 /// Une action à journaliser.

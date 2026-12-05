@@ -1,7 +1,7 @@
-//! Routes des pages du lot 2 : ops et présences, alerte raid.
+//! Routes des pages du lot 2 : ops et présences, alerte raid, notifications.
 //! Fusionnées dans le routeur de l'API (même garde, même CSRF, mêmes erreurs).
 
-use super::{absences, ops, raid};
+use super::{absences, notifications, ops, raid};
 use crate::context::Context;
 use axum::{
     Router,
@@ -26,4 +26,12 @@ pub fn routes() -> Router<Context> {
         .route("/guilds/{guild}/raid/alertes/{alert}/arrive", put(raid::respond))
         .route("/guilds/{guild}/raid/alertes/{alert}/cloture", post(raid::close))
         .route("/guilds/{guild}/raid/defense", put(raid::set_defense))
+        // Notifications personnelles : réglages, heures de silence, défauts du staff.
+        .route("/guilds/{guild}/notifications", get(notifications::show))
+        .route("/guilds/{guild}/notifications/types/{kind}", put(notifications::set_choice))
+        .route(
+            "/guilds/{guild}/notifications/silence",
+            put(notifications::set_quiet).delete(notifications::clear_quiet),
+        )
+        .route("/guilds/{guild}/notifications/defauts/{kind}", put(notifications::set_default))
 }
