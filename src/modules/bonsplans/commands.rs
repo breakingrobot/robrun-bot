@@ -153,8 +153,17 @@ async fn show_reply(
     components: Vec<twilight_model::channel::message::Component>,
     update: bool,
 ) -> Result<()> {
+    if ix.answered() {
+        return ix.edit(Reply::text(text).with_components(components)).await;
+    }
     let reply = Reply::ephemeral(text).with_components(components);
     if update { ix.update(reply).await } else { ix.reply(reply).await }
+}
+
+/// Accuse réception avant une écriture : le panneau se met à jour avant la réponse.
+/// `update` : la fiche cliquée sera remplacée ; sinon, réponse éphémère.
+async fn defer(ix: &Ix, update: bool) -> Result<()> {
+    if update { ix.defer_update().await } else { ix.defer(true).await }
 }
 
 /// Serveur de l'interaction, ou réponse « en serveur uniquement ».
@@ -232,6 +241,14 @@ pub async fn waiting(ix: &Ix, update: bool) -> Result<()> {
 /// Fiche d'un bon plan avec ses boutons.
 async fn card(ix: &Ix, guild: &str, plan: &Plan) -> Result<(String, Vec<twilight_model::channel::message::Component>)> {
     let me = ix.user_id().to_string();
+    // Hors du clan, aucun geste : comme sur le site, la fiche se lit sans boutons.
+    let member = match ix.guild_id() {
+        Some(guild_id) => permissions::in_group(&ix.ctx, guild_id, ix.user_id()).await?,
+        None => false,
+    };
+    if !member {
+        return Ok((views::plan_text(plan), Vec::new()));
+    }
     let manager = permissions::can(ix, Perm::BonPlanValider).await?;
     let voted = service::voted_by(&ix.ctx.db, guild, &me).await?.contains(&plan.id);
     Ok((views::plan_text(plan), views::plan_buttons(plan, Viewer { me: &me, manager, voted })))
@@ -258,6 +275,7 @@ pub async fn vote(ix: &Ix, id: &str, update: bool) -> Result<()> {
     if !may_act(ix).await? {
         return Ok(());
     }
+    defer(ix, update).await?;
     match actions::vote(&ix.ctx, &guild, id, &ix.user_id().to_string()).await? {
         Ok((plan, _)) if update => {
             let (text, components) = card(ix, &guild, &plan).await?;
@@ -275,6 +293,7 @@ pub async fn review(ix: &Ix, id: &str, decision: Decision<'_>, update: bool) -> 
     if !may_manage(ix).await? {
         return Ok(());
     }
+    defer(ix, update).await?;
     let plan = match actions::review(&ix.ctx, &guild, id, decision, &ix.user_id().to_string()).await? {
         Ok(plan) => plan,
         Err(refusal) => return say(ix, refusal.message).await,
@@ -298,6 +317,7 @@ pub async fn withdraw(ix: &Ix, id: &str, update: bool) -> Result<()> {
         return Ok(());
     }
     let manager = permissions::can(ix, Perm::BonPlanValider).await?;
+    defer(ix, update).await?;
     let (plan, withdrawal) = match actions::withdraw(&ix.ctx, &guild, id, &ix.user_id().to_string(), manager).await? {
         Ok(done) => done,
         Err(refusal) => return say(ix, refusal.message).await,

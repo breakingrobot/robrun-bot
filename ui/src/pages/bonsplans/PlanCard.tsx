@@ -32,14 +32,14 @@ export const PlanCard = ({ guildId, plan, category, now }: PlanCardProps) => {
   return (
     <li className="grid gap-2 rounded-xl border bg-card px-4 py-3 shadow-xs">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="font-semibold text-ink">
+        <h3 className="min-w-0 font-semibold break-words text-ink">
           {category && <span aria-hidden>{category.emoji} </span>}
           {plan.title}
         </h3>
         {category && <Badge variant="secondary">{category.label}</Badge>}
         {status && <Badge variant={status.variant}>{status.label}</Badge>}
       </div>
-      <p className="text-sm whitespace-pre-line text-ink-muted">{plan.body}</p>
+      <p className="text-sm break-words whitespace-pre-line text-ink-muted">{plan.body}</p>
       {plan.link && (
         <a
           href={plan.link}
@@ -50,7 +50,7 @@ export const PlanCard = ({ guildId, plan, category, now }: PlanCardProps) => {
           <ExternalLink aria-hidden className="size-3.5 shrink-0" /> {plan.link}
         </a>
       )}
-      {plan.reviewNote && <p className="text-sm text-ink-muted">Motif : {plan.reviewNote}</p>}
+      {plan.reviewNote && <p className="text-sm break-words text-ink-muted">Motif : {plan.reviewNote}</p>}
       <p className="text-xs text-ink-subtle">
         Proposé par {plan.author.name}, {formatRelative(plan.createdAt, now)}
         {plan.status === 'valide' && ` · ${plan.votes} 👍`}

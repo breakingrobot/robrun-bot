@@ -3,7 +3,7 @@
 //! `tests_lot1`). Sans salon réglé : aucun appel à Discord.
 
 use super::{
-    tests_lot1::{App, other_uri, uri},
+    tests_lot1::{App, GUILD, other_uri, uri},
     *,
 };
 use serde_json::{Value, json};
@@ -160,4 +160,18 @@ async fn an_admin_outside_the_clan_reads_but_acts_in_nobody_s_name() {
         StatusCode::UNPROCESSABLE_ENTITY
     );
     assert!(app.journal().await.is_empty());
+}
+
+#[tokio::test]
+async fn nothing_is_published_in_the_name_of_someone_who_left_the_clan() {
+    let app = App::new().await;
+    // Proposition d'une personne qui a perdu son rang depuis (47 : sur le serveur, sans rang).
+    let draft =
+        crate::modules::bonsplans::parse_draft("Revente", "Le port rachète plus cher.", "argent", None).unwrap();
+    let plan = crate::modules::bonsplans::service::create(app.db(), &GUILD.to_string(), &draft, "47", DbTime::now())
+        .await
+        .unwrap();
+    let (status, body) = decide(&app, 45, &plan.id, "valider").await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(decide(&app, 45, &plan.id, "refuser").await.0, StatusCode::OK, "refuser reste possible");
 }

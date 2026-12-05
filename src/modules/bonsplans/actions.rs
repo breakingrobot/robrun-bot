@@ -7,11 +7,12 @@ use super::{
     Status, Withdrawal, may_propose, may_review, may_see, may_vote, may_withdraw, parse_draft, parse_reason, publish,
     service::{self, Plan},
 };
-use crate::{context::Ctx, util::time::DbTime};
+use crate::{context::Ctx, discord::messages::parse_id, util::time::DbTime};
 use anyhow::Result;
 use sqlx::SqlitePool;
 
 pub const NOT_FOUND: &str = "Ce bon plan n'existe pas (ou plus) sur ce serveur.";
+pub const AUTHOR_GONE: &str = "L'auteur n'est plus du clan : rien n'est publié en son nom. Refuse la proposition.";
 const CHANGED: &str = "Ce bon plan vient de changer : rouvre-le pour voir où il en est.";
 
 /// Nature d'un refus : le site en tire le code HTTP.
@@ -90,6 +91,9 @@ pub async fn review(ctx: &Ctx, guild: &str, id: &str, decision: Decision<'_>, by
         let kind = if plan.status() == Status::EnAttente { Kind::Forbidden } else { Kind::Conflict };
         return Ok(Err(Refusal::new(kind, message)));
     }
+    if matches!(decision, Decision::Validate) && !author_in_clan(ctx, guild, &plan.author).await? {
+        return Ok(Err(Refusal::new(Kind::Conflict, AUTHOR_GONE)));
+    }
     let (to, note) = match decision {
         Decision::Validate => (Status::Valide, None),
         Decision::Refuse(reason) => match parse_reason(reason) {
@@ -159,6 +163,14 @@ pub async fn vote(ctx: &Ctx, guild: &str, id: &str, by: &str) -> Outcome<(Plan, 
     let voted = service::toggle_vote(&ctx.db, guild, &plan.id, by, DbTime::now()).await?;
     publish::refresh(ctx, guild).await;
     Ok(reload(&ctx.db, guild, &plan.id).await?.map(|plan| (plan, voted)))
+}
+
+/// L'auteur porte encore un rang du clan (rien n'est publié au nom d'un ancien membre).
+async fn author_in_clan(ctx: &Ctx, guild: &str, author: &str) -> Result<bool> {
+    match (parse_id(guild), parse_id(author)) {
+        (Some(guild_id), Some(user_id)) => crate::modules::permissions::in_group(ctx, guild_id, user_id).await,
+        _ => Ok(false),
+    }
 }
 
 async fn reload(db: &SqlitePool, guild: &str, id: &str) -> Outcome<Plan> {

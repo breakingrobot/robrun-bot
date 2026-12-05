@@ -112,6 +112,8 @@ pub async fn on_member_remove(ctx: &Ctx, guild_id: Id<GuildMarker>, user_id: Id<
         salons::drop_channels(ctx, team).await;
     }
     crate::modules::panneaux::clan_changed(ctx, &guild).await;
+    // Ses votes partent : classement du panneau et site à jour.
+    crate::modules::bonsplans::publish::refresh(ctx, &guild).await;
 }
 
 /// Membres qui ont des données personnelles sur `guild` (liaison, vote,

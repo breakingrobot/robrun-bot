@@ -115,7 +115,7 @@ pub async fn modal(ix: &Ix, custom_id: &CustomId<'_>, data: &ModalInteractionDat
         }
         "refuse-modal" => {
             let reason = modal_text(data, "motif");
-            commands::review(ix, custom_id.id, Decision::Refuse(Some(&reason)), false).await
+            commands::review(ix, custom_id.id, Decision::Refuse(Some(&reason)), true).await
         }
         _ => Ok(()),
     }

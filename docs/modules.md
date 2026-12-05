@@ -237,7 +237,8 @@ propositions en attente, et les boutons **Proposer** (formulaire), **Parcourir**
 - **Catégories** : Argent et revente, Braquages, Base et construction, Combat et raids, Astuces diverses.
 - **Classement** : par votes 👍, puis du plus récemment validé au plus ancien.
 - **Visibilité** : un bon plan en attente ou refusé n'est visible que de son auteur et du staff.
-- Un membre qui quitte le serveur perd ses votes ; ses bons plans restent.
+- Un membre qui quitte le serveur perd ses votes ; ses bons plans restent. Une proposition dont l'auteur n'est
+  plus du clan ne peut plus être validée (rien n'est publié en son nom) : le staff la refuse.
 
 ## Vocaux à la demande
 
