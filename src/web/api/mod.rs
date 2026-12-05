@@ -23,6 +23,7 @@ mod me;
 mod membres;
 pub mod openapi;
 mod ops;
+mod page_publique;
 mod permissions;
 mod raid;
 mod reglages;
@@ -35,6 +36,8 @@ mod tests;
 mod tests_lot1;
 #[cfg(test)]
 mod tests_ops;
+#[cfg(test)]
+mod tests_page_publique;
 #[cfg(test)]
 mod tests_raid;
 
@@ -77,6 +80,8 @@ pub fn router() -> Router<Context> {
         .merge(lot1::routes())
         // Lot 2 : ops et présences.
         .merge(lot2::routes())
+        // Page publique du clan : lecture sans connexion, réglages des admins.
+        .merge(page_publique::routes())
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)
         .layer(middleware::from_fn(csrf))

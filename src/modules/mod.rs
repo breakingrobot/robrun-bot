@@ -6,6 +6,7 @@ pub mod depart;
 pub mod equipes;
 pub mod installation;
 pub mod ops;
+pub mod page_publique;
 pub mod panneaux;
 pub mod permissions;
 pub mod raid;
