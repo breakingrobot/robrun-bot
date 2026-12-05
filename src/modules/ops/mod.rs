@@ -213,8 +213,10 @@ impl PhaseKind {
         }
     }
 
-    pub fn label(self) -> &'static str {
+    /// Libellé de la phase : les enchères d'un district sont des revendications.
+    pub fn label(self, kind: Kind) -> &'static str {
         match self {
+            Self::Encheres if kind == Kind::District => "Revendications",
             Self::Encheres => "Enchères",
             Self::Pause => "Pause",
             Self::Combat => "Combat",
@@ -296,6 +298,17 @@ pub fn next_combat(kind: Kind, now: DbTime) -> DbTime {
         .expect("un créneau existe dans les 24 h")
 }
 
+/// Sort de la publication d'une op toute neuve sur Discord.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Publication {
+    /// Publiée dans le salon des ops.
+    Done,
+    /// Aucun salon des ops n'est réglé : visible sur le site seulement.
+    NoChannel,
+    /// Un salon est réglé mais Discord a refusé (droits, salon supprimé…).
+    Failed,
+}
+
 /// Rappel avant une op (avant le combat pour un conflit).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reminder {
@@ -349,7 +362,15 @@ pub fn voice_step(starts: DbTime, now: DbTime, has_voice: bool, already_opened: 
     if due && !has_voice && !already_opened { VoiceStep::Open } else { VoiceStep::Keep }
 }
 
-/// Ce que la tâche de fond doit faire pour une op ouverte, à cet instant.
+/// Une suppression du vocal qui échoue (droits retirés, Discord indisponible)
+/// est retentée jusqu'à une heure après son échéance (clôture, ou 6 h après le
+/// début), puis abandonnée : le salon reste, la tâche ne boucle pas.
+pub fn voice_removal_given_up(starts: DbTime, closed_at: Option<DbTime>, now: DbTime) -> bool {
+    let deadline = closed_at.map_or(starts.0 + Duration::hours(VOICE_MAX_HOURS), |closed| closed.0);
+    now.0 >= deadline + Duration::hours(1)
+}
+
+/// Ce que la tâche de fond doit faire pour une op, à cet instant.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
     Remind(Reminder),
@@ -360,6 +381,10 @@ pub enum Step {
 
 /// Étapes dues pour `op` à `now`, dans l'ordre où les faire.
 pub fn plan(op: &service::Op, now: DbTime) -> Vec<Step> {
+    // Op close : seul reste à supprimer un vocal dont la suppression a échoué.
+    if !op.is_open() {
+        return if op.voice_channel_id.is_some() { vec![Step::RemoveVoice] } else { Vec::new() };
+    }
     let mut steps = Vec::new();
     match voice_step(op.starts_at, now, op.voice_channel_id.is_some(), op.voice_opened_at.is_some()) {
         VoiceStep::Open => steps.push(Step::OpenVoice),
@@ -484,6 +509,28 @@ mod tests {
         op.phase_notified = Some("combat".to_owned());
         assert_eq!(plan(&op, utc(5, 18, 0)), []);
         assert_eq!(plan(&op, utc(5, 22, 30)), [Step::RemoveVoice]);
+    }
+
+    #[test]
+    fn a_closed_op_whose_voice_could_not_be_dropped_only_retries_the_removal() {
+        let mut op = service::Op::sample("op1", Kind::Raid, "Raid", None, utc(5, 21, 0));
+        op.voice_channel_id = Some("555".to_owned());
+        op.voice_opened_at = Some(utc(5, 20, 30));
+        op.close_for_test(Outcome::Reussie, None);
+        assert_eq!(plan(&op, utc(5, 21, 0)), [Step::RemoveVoice], "ni rappel ni phase après la clôture");
+        op.voice_channel_id = None;
+        assert_eq!(plan(&op, utc(5, 21, 0)), []);
+    }
+
+    #[test]
+    fn a_failing_voice_removal_is_given_up_an_hour_after_its_deadline() {
+        let starts = utc(5, 21, 0);
+        // Sans clôture : échéance 6 h après le début, abandon une heure plus tard.
+        assert!(!voice_removal_given_up(starts, None, utc(6, 3, 59)));
+        assert!(voice_removal_given_up(starts, None, utc(6, 4, 0)));
+        // Close : une heure après la clôture.
+        assert!(!voice_removal_given_up(starts, Some(utc(5, 22, 0)), utc(5, 22, 59)));
+        assert!(voice_removal_given_up(starts, Some(utc(5, 22, 0)), utc(5, 23, 0)));
     }
 
     #[test]

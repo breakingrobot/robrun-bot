@@ -4,7 +4,7 @@
 //! droits et le journal restent à l'appelant (interaction ou requête).
 
 use super::{
-    Kind, Outcome, Status, check_size, publish,
+    Kind, Outcome, Publication, Status, check_size, publish,
     service::{self, Absence, NewOp, Op, Responded},
 };
 use crate::{
@@ -80,19 +80,18 @@ pub fn parse_form(form: &OpForm, cycles: &[Cycle], now: DbTime) -> Result<Parsed
             [] => None,
             [only] => Some(only.id.clone()),
             _ => {
-                return Err(
-                    "Plusieurs serveurs de jeu sont en cours : précise celui de l'op (option `serveur`).".to_owned()
-                );
+                // Même texte sur Discord (option `serveur`) et sur le site (liste « Serveur de jeu »).
+                return Err("Plusieurs serveurs de jeu sont en cours : précise celui de l'op.".to_owned());
             }
         },
     };
     Ok(Parsed { kind, title, starts_at, size, cycle_id })
 }
 
-/// Résultat d'une création : l'op, et si elle a pu être publiée sur Discord.
+/// Résultat d'une création : l'op, et le sort de sa publication sur Discord.
 pub struct Created {
     pub op: Op,
-    pub published: bool,
+    pub published: Publication,
 }
 
 /// Crée l'op, la publie dans le salon des ops et rafraîchit le panneau.
@@ -117,7 +116,7 @@ pub async fn create(ctx: &Ctx, guild: &str, form: &OpForm, by: &str) -> Result<R
         Ok(published) => published,
         Err(error) => {
             tracing::warn!(%guild, op_id = %op.id, ?error, "op : publication impossible");
-            false
+            Publication::Failed
         }
     };
     publish::refresh(ctx, guild, &op.id).await;

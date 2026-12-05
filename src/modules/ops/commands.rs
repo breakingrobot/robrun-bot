@@ -34,7 +34,7 @@ use twilight_model::{
     guild::Permissions,
 };
 use twilight_util::builder::command::{
-    ChannelBuilder, CommandBuilder, IntegerBuilder, StringBuilder, SubCommandBuilder,
+    BooleanBuilder, ChannelBuilder, CommandBuilder, IntegerBuilder, StringBuilder, SubCommandBuilder,
 };
 
 pub fn definition() -> Command {
@@ -181,13 +181,8 @@ pub async fn create(ix: &Ix, form: &OpForm) -> Result<()> {
     let at = op.starts_at.unix();
     audit::record(ix, Entry::new(Action::OpCreate, None, views::journal_created(op))).await;
     let mut message = format!("📅 Op créée : **{}**, <t:{at}:F> (<t:{at}:R>).", views::op_title(op));
-    match publish::link(&ix.ctx, op).await? {
-        Some(link) if created.published => message.push_str(&format!("\n{link}")),
-        _ => message.push_str(
-            "\nAucun salon des ops n'est réglé : elle n'est visible que sur le site. Un admin le règle avec \
-             `/config ops salon:#…`.",
-        ),
-    }
+    let link = publish::link(&ix.ctx, op).await?;
+    message.push_str(&views::publication_note(created.published, link.as_deref()));
     say(ix, message).await
 }
 
@@ -309,6 +304,9 @@ pub async fn remove_absence(ix: &Ix, id: &str) -> Result<()> {
     }
 }
 
+const VOICE_BOTH: &str =
+    "Choisis : `categorie_vocaux:` pour régler la catégorie, ou `sans_vocaux:true` pour la retirer, pas les deux.";
+
 /// `/config ops`.
 pub fn config_subcommand() -> SubCommandBuilder {
     SubCommandBuilder::new(
@@ -323,6 +321,7 @@ pub fn config_subcommand() -> SubCommandBuilder {
         ChannelBuilder::new("categorie_vocaux", "Catégorie des vocaux d'op (ouverts 30 min avant)")
             .channel_types([ChannelType::GuildCategory]),
     )
+    .option(BooleanBuilder::new("sans_vocaux", "Oui : retire la catégorie, plus de vocal d'op"))
 }
 
 pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
@@ -330,8 +329,12 @@ pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
     let changes = config::Changes {
         channel_id: options.channel("salon").map(|id| id.to_string()),
         voice_category_id: options.channel("categorie_vocaux").map(|id| id.to_string()),
+        clear_voice: options.boolean("sans_vocaux").unwrap_or(false),
     };
-    let settings = if changes.channel_id.is_none() && changes.voice_category_id.is_none() {
+    if changes.clear_voice && changes.voice_category_id.is_some() {
+        return ix.reply(Reply::ephemeral(VOICE_BOTH)).await;
+    }
+    let settings = if changes.is_empty() {
         config::get(&ix.ctx.db, &guild).await?
     } else {
         if !ix.has_permission(Permissions::MANAGE_GUILD) {

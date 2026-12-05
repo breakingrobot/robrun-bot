@@ -159,7 +159,7 @@ porte **Présent**, **Retard** et **Absent**, et se met à jour à chaque répon
 | `/op liste` | `op.repondre` | Ops prévues et sa propre réponse. |
 | `/op absence du: [au:] [motif:]` | `op.repondre` | Déclare une absence (60 jours au plus) : chaque op prévue ces jours-là compte le membre **Absent** d'office. Il peut toujours répondre autrement sur une op. |
 | `/op absences` | `op.repondre` | Ses absences en cours et à venir, avec de quoi en retirer une. |
-| `/config ops [salon:] [categorie_vocaux:]` | « Gérer le serveur » | Salon du panneau et des ops, catégorie des vocaux d'op. |
+| `/config ops [salon:] [categorie_vocaux:] [sans_vocaux:]` | « Gérer le serveur » | Salon du panneau et des ops, catégorie des vocaux d'op ; `sans_vocaux:true` retire la catégorie (plus de vocal d'op). |
 
 - **Phases des conflits**, déduites de l'heure du combat. Commerce : enchères de 3 h 30 à 1 h avant le combat,
   puis pause, puis combat de 30 min. District : revendications de 07 h à 16 h UTC le jour du combat, puis pause,
@@ -173,7 +173,8 @@ porte **Présent**, **Retard** et **Absent**, et se met à jour à chaque répon
 - **Rappels** : message privé 1 h puis 15 min avant le début (le combat pour un conflit) à ceux qui ont répondu
   Présent ou Retard ; à 1 h, le rôle membre est mentionné dans le fil.
 - **Vocal d'op** : avec `categorie_vocaux:`, un vocal est créé 30 min avant le début. Il est supprimé à la clôture
-  ou à l'annulation, et au plus tard 6 h après le début.
+  ou à l'annulation, et au plus tard 6 h après le début. Si Discord refuse de le supprimer, le bot réessaie chaque
+  minute pendant 1 h, puis l'oublie (à supprimer à la main).
 - **Assiduité** (site, `op.assiduite`) : pour chaque membre, ses réponses aux ops closes de la période (annulées
   exclues), les ops sans réponse et la part des ops où il est venu.
 

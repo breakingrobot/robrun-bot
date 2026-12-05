@@ -170,11 +170,14 @@ pub async fn open(db: &SqlitePool, guild: &str) -> Result<Vec<Op>> {
     .await?)
 }
 
-/// Ops ouvertes de tous les serveurs, pour la tâche de fond.
-pub async fn open_everywhere(db: &SqlitePool) -> Result<Vec<Op>> {
-    Ok(sqlx::query_as(&format!(r#"SELECT {OP_COLUMNS} FROM "Op" WHERE "closedAt" IS NULL ORDER BY "startsAt""#))
-        .fetch_all(db)
-        .await?)
+/// Ops que suit la tâche de fond, tous serveurs : les ouvertes, et les closes
+/// dont le vocal n'a pas encore pu être supprimé.
+pub async fn watched_everywhere(db: &SqlitePool) -> Result<Vec<Op>> {
+    Ok(sqlx::query_as(&format!(
+        r#"SELECT {OP_COLUMNS} FROM "Op" WHERE "closedAt" IS NULL OR "voiceChannelId" IS NOT NULL ORDER BY "startsAt""#
+    ))
+    .fetch_all(db)
+    .await?)
 }
 
 /// Ops closes d'un serveur, des plus récentes aux plus anciennes.
@@ -320,6 +323,23 @@ pub async fn set_phase_notified(db: &SqlitePool, guild: &str, id: &str, phase: &
         .execute(db)
         .await?;
     Ok(())
+}
+
+/// Retient l'ouverture du vocal d'op (`None` : ouverture impossible, pas de
+/// nouvel essai), seulement si l'op est encore ouverte : `false` si elle a été
+/// close entre-temps (le salon tout juste créé est alors à supprimer).
+pub async fn record_voice(db: &SqlitePool, guild: &str, id: &str, channel: Option<&str>, now: DbTime) -> Result<bool> {
+    let done = sqlx::query(
+        r#"UPDATE "Op" SET "voiceChannelId" = ?, "voiceOpenedAt" = COALESCE("voiceOpenedAt", ?)
+           WHERE "guildId" = ? AND "id" = ? AND "closedAt" IS NULL"#,
+    )
+    .bind(channel)
+    .bind(now)
+    .bind(guild)
+    .bind(id)
+    .execute(db)
+    .await?;
+    Ok(done.rows_affected() > 0)
 }
 
 /// Retient le vocal d'op créé (`Some`) ou supprimé (`None`). L'heure
@@ -684,7 +704,7 @@ mod tests {
         let op = create(&db, new_op("g1", at(10, 19)), at(9, 12)).await.unwrap();
         mark_reminded(&db, "g1", &op.id, Reminder::Hour, at(10, 18)).await.unwrap();
         set_phase_notified(&db, "g1", &op.id, "pause").await.unwrap();
-        set_voice(&db, "g1", &op.id, Some("555"), at(10, 18)).await.unwrap();
+        assert!(record_voice(&db, "g1", &op.id, Some("555"), at(10, 18)).await.unwrap());
         set_voice(&db, "g1", &op.id, None, at(10, 23)).await.unwrap();
         set_message(&db, "g1", &op.id, "777", Some("888")).await.unwrap();
         let op = get(&db, "g1", &op.id).await.unwrap().unwrap();
@@ -693,7 +713,21 @@ mod tests {
         assert_eq!(op.phase_notified.as_deref(), Some("pause"));
         assert_eq!((op.voice_channel_id, op.voice_opened_at), (None, Some(at(10, 18))));
         assert_eq!((op.message_id.as_deref(), op.thread_id.as_deref()), (Some("777"), Some("888")));
-        assert_eq!(open_everywhere(&db).await.unwrap().len(), 1);
+        assert_eq!(watched_everywhere(&db).await.unwrap().len(), 1);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[tokio::test]
+    async fn a_voice_opened_after_the_closing_is_not_recorded_and_a_kept_voice_stays_watched() {
+        let (db, dir) = temp_db().await;
+        let op = create(&db, new_op("g1", at(10, 19)), at(9, 12)).await.unwrap();
+        assert!(record_voice(&db, "g1", &op.id, Some("555"), at(10, 18)).await.unwrap());
+        close(&db, "g1", &op.id, Outcome::Reussie, None, "lead", at(10, 20)).await.unwrap();
+        // Suppression du vocal impossible à la clôture : l'op reste suivie par la tâche.
+        assert_eq!(watched_everywhere(&db).await.unwrap().len(), 1);
+        assert!(!record_voice(&db, "g1", &op.id, Some("556"), at(10, 20)).await.unwrap(), "op déjà close");
+        set_voice(&db, "g1", &op.id, None, at(10, 21)).await.unwrap();
+        assert!(watched_everywhere(&db).await.unwrap().is_empty());
         std::fs::remove_dir_all(dir).ok();
     }
 }

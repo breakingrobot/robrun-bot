@@ -28,6 +28,14 @@ pub async fn get(db: &SqlitePool, guild: &str) -> Result<OpConfig> {
 pub struct Changes {
     pub channel_id: Option<String>,
     pub voice_category_id: Option<String>,
+    /// Retire la catégorie des vocaux : plus de vocal d'op.
+    pub clear_voice: bool,
+}
+
+impl Changes {
+    pub fn is_empty(&self) -> bool {
+        self.channel_id.is_none() && self.voice_category_id.is_none() && !self.clear_voice
+    }
 }
 
 /// Applique les changements. Un nouveau salon oublie l'ancien panneau.
@@ -38,13 +46,14 @@ pub async fn update(db: &SqlitePool, guild: &str, changes: &Changes, now: DbTime
                "panelMessageId" = CASE WHEN ?2 IS NOT NULL AND ?2 IS NOT "OpConfig"."channelId"
                                        THEN NULL ELSE "OpConfig"."panelMessageId" END,
                "channelId" = COALESCE(?2, "OpConfig"."channelId"),
-               "voiceCategoryId" = COALESCE(?3, "OpConfig"."voiceCategoryId"),
+               "voiceCategoryId" = CASE WHEN ?5 THEN NULL ELSE COALESCE(?3, "OpConfig"."voiceCategoryId") END,
                "updatedAt" = ?4"#,
     )
     .bind(guild)
     .bind(&changes.channel_id)
     .bind(&changes.voice_category_id)
     .bind(now)
+    .bind(changes.clear_voice)
     .execute(db)
     .await?;
     get(db, guild).await
@@ -71,6 +80,7 @@ mod tests {
         let set = |channel: Option<&str>, category: Option<&str>| Changes {
             channel_id: channel.map(str::to_owned),
             voice_category_id: category.map(str::to_owned),
+            clear_voice: false,
         };
         update(&db, "g1", &set(Some("10"), None), DbTime::now()).await.unwrap();
         set_panel_message(&db, "g1", "99").await.unwrap();
@@ -80,6 +90,24 @@ mod tests {
         let moved = update(&db, "g1", &set(Some("11"), None), DbTime::now()).await.unwrap();
         assert_eq!((moved.channel_id.as_deref(), moved.panel_message_id), (Some("11"), None));
         assert_eq!(get(&db, "g2").await.unwrap(), OpConfig::default());
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[tokio::test]
+    async fn the_voice_category_can_be_removed_without_touching_the_channel() {
+        let dir = std::env::temp_dir().join(format!("ops-config-test-{}", uuid::Uuid::new_v4()));
+        let db = crate::db::open_main(&dir.join("bot.db")).await.unwrap();
+        let both = Changes {
+            channel_id: Some("10".to_owned()),
+            voice_category_id: Some("20".to_owned()),
+            ..Changes::default()
+        };
+        update(&db, "g1", &both, DbTime::now()).await.unwrap();
+        set_panel_message(&db, "g1", "99").await.unwrap();
+        let cleared =
+            update(&db, "g1", &Changes { clear_voice: true, ..Changes::default() }, DbTime::now()).await.unwrap();
+        assert_eq!(cleared.voice_category_id, None);
+        assert_eq!((cleared.channel_id.as_deref(), cleared.panel_message_id.as_deref()), (Some("10"), Some("99")));
         std::fs::remove_dir_all(dir).ok();
     }
 }

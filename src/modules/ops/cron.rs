@@ -1,11 +1,12 @@
 //! Tâche de chaque minute des ops : rappels (1 h et 15 min avant, en message
 //! privé à qui vient ; mention du rôle membre dans le fil à 1 h), annonces de
-//! phase des conflits, ouverture et fermeture du vocal d'op.
+//! phase des conflits, ouverture et fermeture du vocal d'op. Une op close reste
+//! suivie tant que son vocal n'a pas pu être supprimé (1 h d'essais au plus).
 
 use super::{
-    PhaseKind, Reminder, Status, Step, phases, plan, publish,
+    Kind, PhaseKind, Reminder, Status, Step, phases, plan, publish,
     service::{self, Op},
-    views,
+    views, voice_removal_given_up,
 };
 use crate::{
     context::{Context, Ctx},
@@ -34,36 +35,51 @@ pub fn spawn(ctx: Context) {
 }
 
 async fn tick(ctx: &Ctx, now: DbTime) -> Result<()> {
-    for op in service::open_everywhere(&ctx.db).await? {
-        let steps = plan(&op, now);
-        if steps.is_empty() {
-            continue;
-        }
-        for step in &steps {
-            if let Err(error) = run(ctx, &op, *step, now).await {
-                tracing::warn!(guild = %op.guild_id, op_id = %op.id, ?step, ?error, "op : étape impossible");
+    for op in service::watched_everywhere(&ctx.db).await? {
+        let mut changed = false;
+        for step in plan(&op, now) {
+            match run(ctx, &op, step, now).await {
+                Ok(done) => changed |= done,
+                Err(error) => {
+                    tracing::warn!(guild = %op.guild_id, op_id = %op.id, ?step, ?error, "op : étape impossible");
+                }
             }
         }
-        // Phase en cours et vocal se lisent sur le message de l'op.
-        publish::refresh(ctx, &op.guild_id, &op.id).await;
+        // Phase en cours et vocal se lisent sur le message de l'op : mis à jour
+        // seulement si quelque chose a changé (un échec ne réédite pas chaque minute).
+        if changed && op.is_open() {
+            publish::refresh(ctx, &op.guild_id, &op.id).await;
+        }
     }
     Ok(())
 }
 
-async fn run(ctx: &Ctx, op: &Op, step: Step, now: DbTime) -> Result<()> {
+/// Fait une étape ; `true` si l'op a changé.
+async fn run(ctx: &Ctx, op: &Op, step: Step, now: DbTime) -> Result<bool> {
     let guild = &op.guild_id;
     match step {
         Step::OpenVoice => {
-            let channel = publish::open_voice(ctx, op).await?;
-            // Sans catégorie, l'ouverture est notée quand même : pas de nouvel essai.
-            service::set_voice(&ctx.db, guild, &op.id, channel.as_deref(), now).await?;
+            // Ouverture impossible (catégorie supprimée, droits) : notée quand même, pas de nouvel essai.
+            let channel = publish::open_voice(ctx, op).await.unwrap_or_else(|error| {
+                tracing::warn!(%guild, op_id = %op.id, ?error, "vocal d'op : création impossible");
+                None
+            });
+            if !service::record_voice(&ctx.db, guild, &op.id, channel.as_deref(), now).await?
+                && let Some(channel) = &channel
+            {
+                // Op close pendant la création : le salon ne doit pas rester.
+                publish::drop_voice(ctx, channel).await;
+            }
         }
         Step::RemoveVoice => {
-            if let Some(channel) = &op.voice_channel_id
-                && publish::drop_voice(ctx, channel).await
-            {
-                service::set_voice(&ctx.db, guild, &op.id, None, now).await?;
+            let Some(channel) = &op.voice_channel_id else { return Ok(false) };
+            if !publish::drop_voice(ctx, channel).await {
+                if !voice_removal_given_up(op.starts_at, op.closed_at, now) {
+                    return Ok(false);
+                }
+                tracing::warn!(%guild, op_id = %op.id, %channel, "vocal d'op : suppression abandonnée");
             }
+            service::set_voice(&ctx.db, guild, &op.id, None, now).await?;
         }
         Step::Remind(reminder) => {
             // Noté d'abord : un envoi qui échoue n'est pas répété chaque minute.
@@ -75,7 +91,7 @@ async fn run(ctx: &Ctx, op: &Op, step: Step, now: DbTime) -> Result<()> {
             publish::post_in_thread(ctx, op, &Outgoing::text(phase_text(op, kind))).await?;
         }
     }
-    Ok(())
+    Ok(true)
 }
 
 /// Texte d'un rappel : l'op, quand, et le vocal s'il est ouvert.
@@ -130,12 +146,19 @@ pub fn phase_text(op: &Op, kind: PhaseKind) -> String {
     let phase = phases.iter().find(|p| p.kind == kind);
     let ends = phase.map_or(op.starts_at.unix(), |p| p.ends.unix());
     let combat = op.starts_at.unix();
+    let claims = op.kind() == Kind::District;
     match kind {
         PhaseKind::Encheres => {
-            format!("🔨 **Enchères ouvertes** jusqu'à <t:{ends}:t> (<t:{ends}:R>). Combat <t:{combat}:t>.")
+            let what = if claims { "Revendications ouvertes" } else { "Enchères ouvertes" };
+            format!("🔨 **{what}** jusqu'à <t:{ends}:t> (<t:{ends}:R>). Combat <t:{combat}:t>.")
         }
         PhaseKind::Pause => {
-            format!("⏸️ **Fin des enchères** : combat <t:{combat}:t> (<t:{combat}:R>). Rejoignez le vocal.")
+            let what = if claims { "Fin des revendications" } else { "Fin des enchères" };
+            let mut text = format!("⏸️ **{what}** : combat <t:{combat}:t> (<t:{combat}:R>).");
+            if let Some(voice) = &op.voice_channel_id {
+                text.push_str(&format!(" Rejoins le vocal d'op : <#{voice}>."));
+            }
+            text
         }
         PhaseKind::Combat => format!("⚔️ **Combat !** Fin prévue <t:{ends}:t>."),
     }
@@ -144,7 +167,6 @@ pub fn phase_text(op: &Op, kind: PhaseKind) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::modules::ops::Kind;
     use chrono::TimeZone as _;
 
     fn utc(day: u32, hour: u32, minute: u32) -> DbTime {
@@ -175,5 +197,15 @@ mod tests {
         assert!(phase_text(&op, PhaseKind::Encheres).contains(&format!("jusqu'à <t:{end_auction}:t>")));
         assert!(phase_text(&op, PhaseKind::Pause).contains(&format!("combat <t:{combat}:t>")));
         assert!(phase_text(&op, PhaseKind::Combat).contains(&format!("Fin prévue <t:{end}:t>")));
+    }
+
+    #[test]
+    fn a_district_announces_claims_and_the_voice_channel_only_when_open() {
+        let mut op = Op::sample("op1", Kind::District, "Docks", Some(12), utc(5, 18, 0));
+        assert!(phase_text(&op, PhaseKind::Encheres).starts_with("🔨 **Revendications ouvertes**"));
+        let pause = phase_text(&op, PhaseKind::Pause);
+        assert!(pause.starts_with("⏸️ **Fin des revendications**") && !pause.contains("vocal"), "{pause}");
+        op.voice_channel_id = Some("555".to_owned());
+        assert!(phase_text(&op, PhaseKind::Pause).ends_with("Rejoins le vocal d'op : <#555>."));
     }
 }

@@ -3,7 +3,7 @@
 //! faire échouer l'action qui a précédé.
 
 use super::{
-    Status,
+    Publication, Status,
     compose::{Composition, compose},
     config,
     service::{self, Op, Response},
@@ -72,11 +72,11 @@ pub async fn render(ctx: &Ctx, op: &Op) -> Result<Vec<twilight_model::channel::m
 }
 
 /// Publie une op toute neuve dans le salon des ops, avec son fil de discussion.
-/// `false` si aucun salon n'est réglé.
-pub async fn publish_new(ctx: &Ctx, op: &Op) -> Result<bool> {
+/// `NoChannel` si aucun salon n'est réglé ; une erreur si Discord refuse.
+pub async fn publish_new(ctx: &Ctx, op: &Op) -> Result<Publication> {
     let settings = config::get(&ctx.db, &op.guild_id).await?;
     let Some(channel_id) = settings.channel_id.as_deref().and_then(parse_id::<ChannelMarker>) else {
-        return Ok(false);
+        return Ok(Publication::NoChannel);
     };
     let message = messages::send(ctx, channel_id, &Outgoing::components_v2(render(ctx, op).await?)).await?;
     let name = truncate(&views::op_title(op), 100);
@@ -88,7 +88,7 @@ pub async fn publish_new(ctx: &Ctx, op: &Op) -> Result<bool> {
         }
     };
     service::set_message(&ctx.db, &op.guild_id, &op.id, &message.id.to_string(), thread.as_deref()).await?;
-    Ok(true)
+    Ok(Publication::Done)
 }
 
 /// Remet à jour le message d'une op, le panneau et le site.

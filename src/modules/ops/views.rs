@@ -2,7 +2,7 @@
 //! (Components V2), menus et réponses éphémères.
 
 use super::{
-    Kind, Outcome, Phase, Status,
+    Kind, Outcome, Phase, Publication, Status,
     compose::Composition,
     current_phase, phases,
     service::{Absence, Op, Response},
@@ -74,13 +74,15 @@ fn schedule_lines(op: &Op, now: DbTime) -> Vec<String> {
     let phases = phases(kind, op.starts_at);
     if !phases.is_empty() {
         let current = op.is_open().then(|| current_phase(&phases, now)).flatten();
-        lines.push(phases.iter().map(|phase| phase_label(phase, current.as_ref())).collect::<Vec<_>>().join(" · "));
+        lines.push(
+            phases.iter().map(|phase| phase_label(kind, phase, current.as_ref())).collect::<Vec<_>>().join(" · "),
+        );
     }
     lines
 }
 
-fn phase_label(phase: &Phase, current: Option<&Phase>) -> String {
-    let text = format!("{} <t:{}:t>–<t:{}:t>", phase.kind.label(), phase.starts.unix(), phase.ends.unix());
+fn phase_label(kind: Kind, phase: &Phase, current: Option<&Phase>) -> String {
+    let text = format!("{} <t:{}:t>–<t:{}:t>", phase.kind.label(kind), phase.starts.unix(), phase.ends.unix());
     if current.is_some_and(|c| c.kind == phase.kind) { format!("▶ **{text}**") } else { text }
 }
 
@@ -224,6 +226,21 @@ pub fn journal_closed(op: &Op, outcome: Outcome) -> String {
         details.push_str(&format!(" — {note}"));
     }
     details
+}
+
+/// Fin du message de création : lien vers l'op, ou ce qu'il faut faire pour qu'elle paraisse sur Discord.
+pub fn publication_note(publication: Publication, link: Option<&str>) -> String {
+    match publication {
+        Publication::Done => link.map(|link| format!("\n{link}")).unwrap_or_default(),
+        Publication::NoChannel => {
+            "\nAucun salon des ops n'est réglé : elle n'est visible que sur le site. Un admin le \
+                                   règle avec `/config ops salon:#…`."
+                .to_owned()
+        }
+        Publication::Failed => "\nLe bot n'a pas pu la publier dans le salon des ops : elle n'est visible que sur le \
+                                site. Un admin vérifie le salon et les droits du bot avec `/config etat`."
+            .to_owned(),
+    }
 }
 
 /// Lien vers le message d'une op publiée.
@@ -494,5 +511,17 @@ mod tests {
         let (text, rows) = absences(&[]);
         assert!(text.contains("Aucune absence déclarée"));
         assert_eq!(rows.len(), 1);
+    }
+
+    #[test]
+    fn the_creation_note_tells_a_missing_channel_from_a_failed_publication() {
+        let link = "https://discord.com/channels/1/2/3";
+        assert_eq!(publication_note(Publication::Done, Some(link)), format!("\n{link}"));
+        assert!(publication_note(Publication::NoChannel, None).contains("/config ops salon:#…"));
+        let failed = publication_note(Publication::Failed, None);
+        assert!(failed.contains("n'a pas pu la publier"), "{failed}");
+        assert!(failed.contains("/config etat"), "{failed}");
+        // Publiée, mais lien introuvable : rien à ajouter plutôt qu'un faux diagnostic.
+        assert_eq!(publication_note(Publication::Done, None), "");
     }
 }

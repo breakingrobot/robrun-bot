@@ -1,7 +1,8 @@
-//! Export des ops au format iCalendar (RFC 5545), pour les abonner dans un
-//! agenda : une op = un événement, de son début (combat pour un conflit) à sa
-//! fin prévue ; une op annulée reste avec le statut « annulé » pour que
-//! l'agenda la retire.
+//! Export des ops au format iCalendar (RFC 5545), téléchargé depuis le site
+//! (cookie de session : pas d'abonnement par lien) puis importé dans un
+//! agenda. Une op = un événement, de son début (combat pour un conflit) à sa
+//! fin prévue ; une op annulée reste avec le statut « annulé » pour qu'un
+//! nouvel import la retire (même `UID`).
 
 use super::{Outcome, phases, service::Op, views};
 use crate::util::time::DbTime;
