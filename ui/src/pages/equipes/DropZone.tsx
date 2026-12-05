@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import type { Spot } from '@/lib/board-move'
 import { cn } from '@/lib/utils'
 import { useBoard } from '@/pages/equipes/board-context'
-import { dragData } from '@/pages/equipes/use-board-move'
+import { dragData, fullTeam } from '@/pages/equipes/use-board-move'
 
 export type DropZoneProps = { spot: Spot; label: string; children: ReactNode; className?: string }
 
@@ -21,7 +21,13 @@ export const DropZone = ({ spot, label, children, className }: DropZoneProps) =>
       aria-label={label}
       className={cn('rounded-lg transition-colors', over && 'bg-brand-soft ring-2 ring-brand/40', className)}
       onDragOver={(event) => {
-        if (!dragData.accepts(event.dataTransfer)) return
+        // Le contenu glissé n'est lisible qu'au dépôt : seul un trio complet est refusé dès le survol.
+        if (
+          !dragData.accepts(event.dataTransfer) ||
+          (spot.kind === 'team' && spot.role === 'titulaire' && fullTeam(board, spot.teamId))
+        ) {
+          return
+        }
         event.preventDefault()
         event.dataTransfer.dropEffect = 'move'
         setOver(true)

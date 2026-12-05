@@ -191,7 +191,8 @@ const BOARD_MESSAGES: Record<BoardAction['kind'], string> = {
   autofill: 'Équipes complétées avec la réserve.',
 }
 
-const refreshAround = (client: QueryClient, guildId: string) =>
+/** Ce qu'une écriture sur les équipes touche autour du tableau. */
+export const refreshAround = (client: QueryClient, guildId: string) =>
   Promise.all(
     [['accueil'], ['membres'], ['cycles', 'detail']].map((domain) =>
       client.invalidateQueries({ queryKey: ['guild', guildId, ...domain] }),

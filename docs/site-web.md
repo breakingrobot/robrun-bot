@@ -51,7 +51,7 @@ s'affichent en cartes, les boutons font au moins 44 px au doigt.
 [mise à jour en direct](#mise-à-jour-en-direct).
 
 - **Cycles en cours** : serveur de jeu, jour du cycle (J1 à J7), compte à rebours jusqu'au wipe et origine de la date
-  (calculée, estimée, saisie), objectif du jour.
+  (calculée, estimée, saisie). Les objectifs du jour sont sur la page [Cycles](#cycles).
 - **Équipes en jeu** : les équipes dont au moins un membre joue, avec le badge **Trio en jeu** quand trois membres
   de l'équipe (remplaçants compris) sont en jeu.
 - **Qui est en jeu** : membre, nom Steam, équipe, salon vocal (seulement s'il est visible du compte connecté sur
@@ -127,11 +127,13 @@ Steam pour s'inscrire : un bandeau propose de le faire.
   n'est titulaire que d'une équipe par cycle, remplaçant d'autant qu'on veut.
 - Avec `equipe.rejoindre` : **Fonder une équipe** (nom de 32 caractères, couleur facultative), **Prendre la place**
   dans un trio incomplet, **Rejoindre comme remplaçant**, **M'inscrire à la réserve**, quitter.
-- Le capitaine modifie, supprime ou **reconduit** son équipe dans un autre cycle en cours, et nomme un autre
-  capitaine parmi les membres de l'équipe.
-- Avec `equipe.gerer` (Leads) : toutes ces actions pour n'importe quelle équipe, **glisser-déposer** d'un membre
-  d'une place à l'autre (trio, remplaçants, réserve) et **Compléter avec la réserve** (les membres de la réserve, le
-  plus ancien d'abord, rejoignent les trios incomplets). Au clavier ou au doigt, le menu **⋯** d'un membre propose
+- Le capitaine modifie ou **reconduit** son équipe dans un autre cycle en cours, et nomme un autre capitaine parmi
+  les membres de l'équipe.
+- Avec `equipe.gerer` (Leads) : toutes ces actions pour n'importe quelle équipe, **supprimer** une équipe,
+  **glisser-déposer** un membre d'une place à l'autre (trio, remplaçants, réserve ; un trio complet refuse le dépôt)
+  et **Compléter avec la réserve** (les membres de la réserve, le plus ancien d'abord, rejoignent les trios
+  incomplets, le plus près d'être complet d'abord). Un remplaçant reste inscrit à la réserve : il peut encore
+  compléter un trio. Au clavier ou au doigt, le menu **⋯** d'un membre propose
   **Déplacer vers…**.
 
 ### Membres

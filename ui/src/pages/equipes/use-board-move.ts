@@ -5,10 +5,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
 import { errorMessage } from '@/api/client'
-import { boardQuery, boardRequest } from '@/api/queries-clan'
+import { boardQuery, boardRequest, refreshAround } from '@/api/queries-clan'
 import type { BoardAction } from '@/api/queries-clan'
 import type { Board } from '@/api/types'
-import { moveActions } from '@/lib/board-move'
+import { moveActions, moveRefusal } from '@/lib/board-move'
 import type { Dragged, Spot } from '@/lib/board-move'
 
 /** L'une après l'autre : l'ordre compte (libérer une place avant d'en prendre une autre). */
@@ -27,13 +27,17 @@ const runInOrder = async (
 export const useBoardMove = (guildId: string, cycleId: string) => {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({ dragged, to }: { dragged: Dragged; to: Spot }) =>
-      runInOrder(guildId, cycleId, moveActions(dragged, to)),
+    mutationFn: async ({ dragged, to }: { dragged: Dragged; to: Spot }) => {
+      const board = client.getQueryData(boardQuery(guildId, cycleId).queryKey)
+      const refusal = moveRefusal(dragged, to, (teamId) => fullTeam(board, teamId))
+      if (refusal) throw new Error(refusal)
+      return await runInOrder(guildId, cycleId, moveActions(dragged, to))
+    },
     onSuccess: async (board) => {
       if (!board) return
       client.setQueryData(boardQuery(guildId, cycleId).queryKey, board)
       toast.success('Membre déplacé.')
-      await client.invalidateQueries({ queryKey: ['guild', guildId, 'accueil'] })
+      await refreshAround(client, guildId)
     },
     onError: async (error) => {
       toast.error(errorMessage(error))
@@ -42,6 +46,10 @@ export const useBoardMove = (guildId: string, cycleId: string) => {
     },
   })
 }
+
+/** Trio complet d'après le tableau en cache. */
+export const fullTeam = (board: Board | undefined, teamId: string) =>
+  board?.teams.some((team) => team.id === teamId && team.full) ?? false
 
 const DRAG_TYPE = 'application/x-equipe-membre'
 

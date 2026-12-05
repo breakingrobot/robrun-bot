@@ -1,4 +1,4 @@
-// Menu d'une équipe (capitaine ou staff) : modifier, reconduire dans un autre cycle, supprimer.
+// Menu d'une équipe (capitaine ou staff) : modifier, reconduire dans un autre cycle ; supprimer (staff seulement).
 
 import { Settings2 } from 'lucide-react'
 import { useState } from 'react'
@@ -31,7 +31,7 @@ import { TeamDialog } from '@/pages/equipes/TeamDialog'
 export type TeamMenuProps = { team: TeamView }
 
 export const TeamMenu = ({ team }: TeamMenuProps) => {
-  const { guildId, otherCycles, act, pending } = useBoard()
+  const { guildId, board, otherCycles, act, pending } = useBoard()
   const renew = useRenewTeam(guildId)
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -56,10 +56,15 @@ export const TeamMenu = ({ team }: TeamMenuProps) => {
               ))}
             </>
           )}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem className="text-danger" onSelect={() => setDeleting(true)}>
-            Supprimer l’équipe
-          </DropdownMenuItem>
+          {/* Comme sur Discord : supprimer une équipe est réservé à `equipe.gerer`, pas au capitaine. */}
+          {board.canManageAll && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="text-danger" onSelect={() => setDeleting(true)}>
+                Supprimer l’équipe
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       <TeamDialog mode="edit" team={team} open={editing} onOpenChange={setEditing} />

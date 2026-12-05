@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { moveActions } from '@/lib/board-move'
+import { moveActions, moveRefusal } from '@/lib/board-move'
 
 const user = '42'
+/** Seule l'équipe `b` a son trio complet. */
+const full = (teamId: string) => teamId === 'b'
 
 describe('glisser-déposer des équipes (staff)', () => {
   it('de la réserve vers une équipe : inscription à la place visée', () => {
@@ -57,5 +59,29 @@ describe('glisser-déposer des équipes (staff)', () => {
       { kind: 'reserve-join', userId: user },
       { kind: 'leave', teamId: 'a', userId: user },
     ])
+  })
+
+  it('de la réserve vers les remplaçants : inscrit, et toujours dans la réserve (règle du bot)', () => {
+    expect(
+      moveActions({ userId: user, from: { kind: 'reserve' } }, { kind: 'team', teamId: 'a', role: 'remplacant' }),
+    ).toStrictEqual([{ kind: 'join', teamId: 'a', body: { role: 'remplacant', userId: user } }])
+  })
+
+  it('trio complet : refusé avant toute requête (sinon le titulaire perdrait sa place)', () => {
+    const toB = { kind: 'team', teamId: 'b', role: 'titulaire' } as const
+    expect(moveRefusal({ userId: user, from: { kind: 'team', teamId: 'a', role: 'titulaire' } }, toB, full)).toBe(
+      'Le trio de cette équipe est complet.',
+    )
+    expect(
+      moveRefusal({ userId: user, from: { kind: 'team', teamId: 'b', role: 'remplacant' } }, toB, full),
+    ).not.toBeNull()
+    expect(moveRefusal({ userId: user, from: { kind: 'reserve' } }, toB, full)).not.toBeNull()
+  })
+
+  it('trio complet : les remplaçants et un trio incomplet restent ouverts', () => {
+    const from = { kind: 'team', teamId: 'a', role: 'titulaire' } as const
+    expect(moveRefusal({ userId: user, from }, { kind: 'team', teamId: 'b', role: 'remplacant' }, full)).toBeNull()
+    expect(moveRefusal({ userId: user, from }, { kind: 'team', teamId: 'c', role: 'titulaire' }, full)).toBeNull()
+    expect(moveRefusal({ userId: user, from }, { kind: 'reserve' }, full)).toBeNull()
   })
 })

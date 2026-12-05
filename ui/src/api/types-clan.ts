@@ -121,7 +121,7 @@ export type CycleOpen = {
 // DELETE /api/guilds/:g/cycles/:cycle/reserve/:user
 // POST   /api/guilds/:g/cycles/:cycle/completion                (`equipe.gerer`)
 // PATCH  /api/guilds/:g/equipes/:team  { name, color }          (capitaine ou `equipe.gerer`)
-// DELETE /api/guilds/:g/equipes/:team                           (capitaine ou `equipe.gerer`)
+// DELETE /api/guilds/:g/equipes/:team                           (`equipe.gerer` seulement)
 // POST   /api/guilds/:g/equipes/:team/membres  { role, userId? } (soi-même ; un autre : capitaine ou `equipe.gerer`)
 // DELETE /api/guilds/:g/equipes/:team/membres/:user
 // PUT    /api/guilds/:g/equipes/:team/capitaine  { userId }
@@ -148,6 +148,7 @@ export type TeamView = {
   titulaires: TeamMemberView[]
   remplacants: TeamMemberView[]
   full: boolean
+  /** Trois membres de l'équipe en jeu, remplaçants compris. */
   trioInGame: boolean
   /** Capitaine, ou `equipe.gerer`. */
   canManage: boolean

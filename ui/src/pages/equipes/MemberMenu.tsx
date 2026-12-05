@@ -31,6 +31,10 @@ export const MemberMenu = ({ item, spot, team }: MemberMenuProps) => {
   const target = self ? null : id
   const actions: Item[] = []
   const run = (action: BoardAction) => () => act(action)
+  // Titulaire d'une autre équipe du cycle : le bot refuserait un second trio.
+  const titulaireElsewhere = board.teams.some(
+    (other) => other.id !== team?.id && other.titulaires.some((seat) => seat.member.id === id),
+  )
 
   if (team && spot.kind === 'team') {
     if (self || team.canManage) {
@@ -40,7 +44,7 @@ export const MemberMenu = ({ item, spot, team }: MemberMenuProps) => {
           label: 'Passer remplaçant',
           run: run({ kind: 'join', teamId: team.id, body: { role: 'remplacant', userId: target } }),
         })
-      } else if (!team.full) {
+      } else if (!team.full && !titulaireElsewhere) {
         actions.push({
           key: 'titu',
           label: 'Passer titulaire',

@@ -38,8 +38,9 @@ export const ProfileView = ({ sheet }: ProfileViewProps) => {
       />
       <div className="grid gap-8">
         <div className="grid gap-4 lg:grid-cols-2">
-          <SteamCard sheet={sheet} />
-          <SlotCard sheet={sheet} />
+          {/* Clés : un autre membre, ou un créneau changé ailleurs, repart de champs neufs. */}
+          <SteamCard key={sheet.member.id} sheet={sheet} />
+          <SlotCard key={`${sheet.member.id}:${sheet.slot ?? ''}`} sheet={sheet} />
         </div>
         <Section title="Équipes en cours">
           {sheet.teams.length === 0 ? (

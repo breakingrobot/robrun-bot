@@ -4,6 +4,7 @@ import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import { cyclesQuery } from '@/api/queries-clan'
 import { ToggleGroup, ToggleGroupItem } from '@/atoms/ToggleGroup'
 import { cycleTitle } from '@/lib/clan'
+import { seesClan } from '@/lib/guild'
 import { useGuild } from '@/lib/guild-context'
 import { EmptyState } from '@/molecules/EmptyState'
 import { Forbidden } from '@/molecules/Forbidden'
@@ -18,8 +19,8 @@ export const EquipesPage = () => {
   const { guild } = useGuild()
   const search = route.useSearch()
   const navigate = useNavigate({ from: '/serveurs/$guildId/equipes' })
-  const cycles = useQuery({ ...cyclesQuery(guild.id, 1), enabled: guild.inGroup })
-  if (!guild.inGroup) return <Forbidden>Les équipes sont réservées aux membres du clan.</Forbidden>
+  const cycles = useQuery({ ...cyclesQuery(guild.id, 1), enabled: seesClan(guild) })
+  if (!seesClan(guild)) return <Forbidden>Les équipes sont réservées aux membres du clan.</Forbidden>
   if (cycles.isPending) return <PageSkeleton stats={0} rows={6} />
   if (cycles.isError) return <QueryError error={cycles.error} retry={() => void cycles.refetch()} />
   const { active } = cycles.data

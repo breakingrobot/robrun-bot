@@ -107,4 +107,21 @@ describe('carte d’une équipe', () => {
     expect(within(card).queryByText('Place libre')).not.toBeInTheDocument()
     expect(within(card).queryByRole('button', { name: /Rejoindre/u })).not.toBeInTheDocument()
   })
+
+  it('capitaine : modifier oui, supprimer non (réservé au staff, comme sur Discord)', async () => {
+    const user = userEvent.setup()
+    const view = team({ canManage: true })
+    const { card } = renderCard(view)
+    await user.click(within(card).getByRole('button', { name: 'Gérer l’équipe Les Rapaces' }))
+    expect(await screen.findByRole('menuitem', { name: 'Modifier le nom et la couleur' })).toBeVisible()
+    expect(screen.queryByRole('menuitem', { name: 'Supprimer l’équipe' })).not.toBeInTheDocument()
+  })
+
+  it('staff : la suppression est proposée', async () => {
+    const user = userEvent.setup()
+    const view = team({ canManage: true })
+    const { card } = renderCard(view, { board: { ...board([view]), canManageAll: true } })
+    await user.click(within(card).getByRole('button', { name: 'Gérer l’équipe Les Rapaces' }))
+    expect(await screen.findByRole('menuitem', { name: 'Supprimer l’équipe' })).toBeVisible()
+  })
 })

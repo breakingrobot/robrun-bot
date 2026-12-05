@@ -310,7 +310,8 @@ const teamView = (guild: GuildAccess, team: TeamState): TeamView => {
       .filter((item) => item.role === 'remplacant')
       .map((item) => memberView(guild, item.userId)),
     full: titulaires.length >= 3,
-    trioInGame: titulaires.length === 3 && titulaires.every((item) => item.inGame === true),
+    // Comme le bot : trois membres de l'équipe en jeu, remplaçants compris.
+    trioInGame: team.members.filter((item) => memberView(guild, item.userId).inGame === true).length >= 3,
     canManage: team.captain === ME.id || guild.perms.includes('equipe.gerer'),
   }
 }
@@ -343,8 +344,8 @@ const board = (guild: GuildAccess, cycleId: string, fail: ClanDeps['fail']): Boa
 /** Paramètre `index` d’une route, décodé. */
 const at = (match: string[], index: number) => decodeURIComponent(match[index] ?? '')
 
-const removeEverywhere = (cycleId: string, userId: string) => {
-  for (const team of teamsOf(cycleId)) team.members = team.members.filter((item) => item.userId !== userId)
+/** Comme le bot : une place de titulaire sort de la réserve (un remplaçant y reste disponible). */
+const leaveReserve = (cycleId: string, userId: string) => {
   RESERVE.set(
     cycleId,
     (RESERVE.get(cycleId) ?? []).filter((id) => id !== userId),
@@ -414,9 +415,10 @@ export const registerClanRoutes = ({ route, requireGuild, fail, paginate, member
     const players = MEMBERS.flatMap((person, index) => {
       const steam = visibleSteam(guild, person.id)
       if (!steam || presenceOf(index).state !== 'ingame') return []
-      const team = TEAMS.find((item) =>
-        item.members.some((place) => place.userId === person.id && place.role === 'titulaire'),
-      )
+      // Comme le bot : l'équipe où il est titulaire, sinon remplaçant.
+      const placeIn = (role: TeamRole) =>
+        TEAMS.find((item) => item.members.some((place) => place.userId === person.id && place.role === role))
+      const team = placeIn('titulaire') ?? placeIn('remplacant')
       return [
         {
           member: person,
@@ -456,7 +458,7 @@ export const registerClanRoutes = ({ route, requireGuild, fail, paginate, member
     return {
       now: iso(NOW),
       active: active().map((cycle) => summary(cycle)),
-      archive: paginate(archive, Number(p.get('page') ?? 1), 10),
+      archive: paginate(archive, Number(p.get('page') ?? 1), 20),
       goals: goals(),
       vote: vote(),
     }
@@ -571,7 +573,7 @@ export const registerClanRoutes = ({ route, requireGuild, fail, paginate, member
     ) {
       throw fail(409, 'Tu es déjà titulaire dans une équipe de ce cycle.')
     }
-    removeEverywhere(cycle.id, ME.id)
+    leaveReserve(cycle.id, ME.id)
     TEAMS.push({
       id: `team-${nextId()}`,
       cycleId: cycle.id,
@@ -590,8 +592,15 @@ export const registerClanRoutes = ({ route, requireGuild, fail, paginate, member
       throw fail(403, 'Inscrire un autre membre : réservé au staff.')
     }
     if (!STEAM.has(memberById(userId).id)) throw fail(422, "Compte Steam non lié : l'inscription attend la liaison.")
-    removeEverywhere(cycle.id, userId)
-    RESERVE.set(cycle.id, [...(RESERVE.get(cycle.id) ?? []), userId])
+    if (
+      teamsOf(cycle.id).some((team) => team.members.some((item) => item.userId === userId && item.role === 'titulaire'))
+    ) {
+      throw fail(409, 'Déjà titulaire dans une équipe de ce cycle : la réserve est pour les membres sans trio.')
+    }
+    const waiting = RESERVE.get(cycle.id) ?? []
+    if (!waiting.includes(userId)) {
+      RESERVE.set(cycle.id, [...waiting, userId])
+    }
     return board(guild, cycle.id, fail)
   })
   route('DELETE', `${G}/cycles/:c/reserve/:u`, (m) => {
@@ -628,9 +637,9 @@ export const registerClanRoutes = ({ route, requireGuild, fail, paginate, member
     return board(guild, team.cycleId, fail)
   })
   route('DELETE', `${G}/equipes/:t`, (m) => {
-    const guild = clan(at(m, 1), 'equipe.rejoindre')
+    // Comme le bot : supprimer une équipe est réservé au staff, pas au capitaine.
+    const guild = clan(at(m, 1), 'equipe.gerer')
     const team = findTeam(at(m, 2))
-    manage(guild, team)
     TEAMS.splice(TEAMS.indexOf(team), 1)
     return board(guild, team.cycleId, fail)
   })
@@ -650,10 +659,7 @@ export const registerClanRoutes = ({ route, requireGuild, fail, paginate, member
       }
     }
     team.members = [...team.members.filter((item) => item.userId !== userId), { userId, role: input.role }]
-    RESERVE.set(
-      team.cycleId,
-      (RESERVE.get(team.cycleId) ?? []).filter((id) => id !== userId),
-    )
+    if (input.role === 'titulaire') leaveReserve(team.cycleId, userId)
     return board(guild, team.cycleId, fail)
   })
   route('DELETE', `${G}/equipes/:t/membres/:u`, (m) => {

@@ -76,6 +76,9 @@ export const GUILD_PAGES: GuildPage[] = [
 
 export const hasPerm = (guild: GuildAccess | undefined, perm: Perm): boolean => guild?.perms.includes(perm) ?? false
 
+/** Données du clan (cycles, équipes) : rang Soldat et plus, ou « Gérer le serveur », comme l'API. */
+export const seesClan = (guild: GuildAccess) => guild.inGroup || guild.isAdmin
+
 export const canSeePage = (guild: GuildAccess, key: GuildPageKey): boolean => {
   switch (key) {
     case 'accueil':
@@ -84,9 +87,11 @@ export const canSeePage = (guild: GuildAccess, key: GuildPageKey): boolean => {
       return hasPerm(guild, 'steam.voir')
     }
     case 'cycles':
-    case 'equipes':
+    case 'equipes': {
+      return seesClan(guild)
+    }
     case 'fiche': {
-      // Réservé au clan (rôle Soldat, Lieutenant ou Lead), comme sur Discord.
+      // Sa propre fiche suppose un rang : rien n'est enregistré au nom de quelqu'un hors du clan.
       return guild.inGroup
     }
     case 'journal': {

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 
 import { cyclesQuery } from '@/api/queries-clan'
-import { hasPerm } from '@/lib/guild'
+import { hasPerm, seesClan } from '@/lib/guild'
 import { useGuild } from '@/lib/guild-context'
 import { Forbidden } from '@/molecules/Forbidden'
 import { PageHeader } from '@/molecules/PageHeader'
@@ -16,8 +16,8 @@ const route = getRouteApi('/serveurs/$guildId/cycles/')
 export const CyclesPage = () => {
   const { guild } = useGuild()
   const search = route.useSearch()
-  const query = useQuery({ ...cyclesQuery(guild.id, search.page ?? 1), enabled: guild.inGroup })
-  if (!guild.inGroup) return <Forbidden>Les cycles sont réservés aux membres du clan.</Forbidden>
+  const query = useQuery({ ...cyclesQuery(guild.id, search.page ?? 1), enabled: seesClan(guild) })
+  if (!seesClan(guild)) return <Forbidden>Les cycles sont réservés aux membres du clan.</Forbidden>
   return (
     <>
       <PageHeader

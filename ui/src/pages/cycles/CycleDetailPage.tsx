@@ -6,6 +6,7 @@ import { cycleQuery } from '@/api/queries-clan'
 import { Button } from '@/atoms/Button'
 import { cycleTitle } from '@/lib/clan'
 import { formatDate } from '@/lib/format'
+import { seesClan } from '@/lib/guild'
 import { useGuild } from '@/lib/guild-context'
 import { Forbidden } from '@/molecules/Forbidden'
 import { PageHeader } from '@/molecules/PageHeader'
@@ -18,8 +19,8 @@ const route = getRouteApi('/serveurs/$guildId/cycles/$cycleId')
 export const CycleDetailPage = () => {
   const { guild } = useGuild()
   const { cycleId } = route.useParams()
-  const query = useQuery({ ...cycleQuery(guild.id, cycleId), enabled: guild.inGroup })
-  if (!guild.inGroup) return <Forbidden>Les cycles sont réservés aux membres du clan.</Forbidden>
+  const query = useQuery({ ...cycleQuery(guild.id, cycleId), enabled: seesClan(guild) })
+  if (!seesClan(guild)) return <Forbidden>Les cycles sont réservés aux membres du clan.</Forbidden>
   if (query.isPending) return <PageSkeleton stats={3} rows={6} />
   if (query.isError) return <QueryError error={query.error} retry={() => void query.refetch()} />
   const { cycle } = query.data
