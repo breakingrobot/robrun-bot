@@ -318,7 +318,8 @@ personne seule. Aucun réglage `/config` : le module est prêt dès le premier c
 ## Minuteurs de production
 
 Culture, labo, congélateur, ouverture de cargo ou de coffre, blanchiment : chacun lance ses minuteurs, le bot
-envoie un **message privé** à l'échéance avec un bouton **Relancer**. `/config minuteurs salon:#…` publie le
+envoie un **message privé** à l'échéance avec un bouton **Relancer** (ou rien, selon les
+[notifications](#notifications-personnelles) de chacun). `/config minuteurs salon:#…` publie le
 **tableau du clan** (minuteurs en cours de tous, le plus proche d'abord) avec les boutons **Lancer un minuteur**,
 **Mes minuteurs** et **Mes améliorations**.
 
@@ -374,8 +375,10 @@ cours, avec les boutons **Chercher des mates** et **Mes abonnements**, et chaque
   quitte le serveur. Le groupe formé reste au tableau 3 h, puis en sort seul.
 - **Fin d'office** : une recherche qui ne se remplit pas en **1 h** se clôt seule.
 - **Anti-abus** : 3 recherches lancées par heure et par personne au plus (chacune appelle les abonnés).
-- **Abonnements** : chaque nouvelle recherche mentionne, dans le salon, les membres du clan abonnés à son activité
-  (sauf qui y est déjà), par messages de 50 mentions au plus. Sans salon réglé, personne n'est appelé.
+- **Abonnements** : chaque nouvelle recherche prévient les membres du clan abonnés à son activité (sauf qui y est
+  déjà), selon leurs [notifications](#notifications-personnelles) : mention dans le salon (par défaut, 40 mentions
+  par message au plus), message privé avec le lien de la recherche, ou rien. Sans salon réglé, la mention devient
+  un message privé. Le groupe complet est toujours mentionné dans le salon (sans salon, personne n'est appelé).
 - **Joueurs seuls en jeu** : membres vus en jeu (compte Steam lié et visible, comme « Qui est en jeu ») dont aucun
   coéquipier d'une équipe du cycle ne joue, hors recherches en cours. Ils sont montrés, jamais appelés.
 
@@ -390,10 +393,8 @@ module, ou **rien**. Sans choix, le défaut du serveur s'applique (fixé par le 
 | Mon équipe se connecte (`equipe_en_jeu`) | Un coéquipier lance le jeu (abonnement `/steam alerte`) | Fil de l'équipe | Message privé |
 | Rappels du wipe (`rappel_wipe`) | 24 h et 1 h avant le wipe, en plus de l'annonce du salon | Salon d'annonce du cycle | Rien |
 | Rappels d'op (`rappel_op`) | Op où l'on a répondu Présent ou Retard | — | Message privé, **imposé** |
-| Minuteur de production (`minuteur`) | Un minuteur arrive à échéance (module Minuteurs, **à venir**) | — | Message privé |
-| Recherche de mates (`mates`) | Un groupe se cherche pour une activité suivie (module Recherche de mates, **à venir**) | Salon des mates | Mention |
-
-Les types **à venir** n'apparaissent ni dans `/notifications` ni sur le site tant que leur module n'est pas branché.
+| Minuteur de production (`minuteur`) | Un de ses [minuteurs](#minuteurs-de-production) arrive à échéance | — (message privé) | Message privé |
+| Recherche de mates (`mates`) | Un groupe se cherche pour une activité suivie ([Recherche de mates](#recherche-de-mates)) | Salon des recherches | Mention |
 
 | Commande | Pour qui | Contenu |
 |---|---|---|

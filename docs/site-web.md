@@ -217,7 +217,8 @@ Les clans adverses, filtrables par statut (allié, trêve, neutre, hostile) et p
 ### Minuteurs
 
 Mêmes règles et mêmes effets que sur Discord ([Minuteurs](modules.md#minuteurs-de-production)) : le tableau du
-clan sur Discord suit chaque geste fait ici, et le message privé d'échéance part pareil.
+clan sur Discord suit chaque geste fait ici, et le message privé d'échéance part pareil (selon les
+[notifications](modules.md#notifications-personnelles) de chacun).
 
 - **Lancer un minuteur** : un bouton par type, avec la durée calculée pour vous ; nom et durée à la main
   facultatifs (vérifiés avant l'envoi).
@@ -242,7 +243,8 @@ abonnés et le vocal de groupe suivent chaque geste fait ici.
   du groupe formé et le lien vers le message sur Discord. **Rejoindre** prend une place, **Quitter** la rend ;
   **Clore** (après confirmation) apparaît pour qui l'a lancée et pour `mates.gerer`. Journalisé.
 - **En jeu sans équipe connectée** : de quoi compléter un groupe (comptes Steam masqués exclus).
-- **Mes abonnements** : une case par activité ; cochée, vous êtes appelé sur Discord à chaque nouvelle recherche.
+- **Mes abonnements** : une case par activité ; cochée, vous êtes appelé sur Discord à chaque nouvelle recherche,
+  selon vos [notifications](#mes-notifications) (mention, message privé ou rien).
 
 ### Mes notifications
 

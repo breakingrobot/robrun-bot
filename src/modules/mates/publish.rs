@@ -15,7 +15,11 @@ use crate::{
         site,
     },
     events::Topic,
-    modules::{permissions::service as permissions, steam, vocaux},
+    modules::{
+        notifications::{self, Kind, send::Notice},
+        permissions::service as permissions,
+        steam, vocaux,
+    },
 };
 use anyhow::Result;
 use std::collections::HashSet;
@@ -57,29 +61,54 @@ pub fn link(channel: Option<&str>, search: &Search) -> Option<String> {
     }
 }
 
-/// Type d'envoi personnel : le module « Notifications personnelles » y
-/// accrochera le choix de chacun (message privé, mention ou rien).
+/// Type d'envoi aux personnes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NoticeKind {
-    /// Nouvelle recherche pour une activité suivie.
-    NewSearch,
+pub enum NoticeKind<'a> {
+    /// Nouvelle recherche pour une activité suivie ; `dm` : le message privé
+    /// de qui préfère être prévenu ainsi.
+    NewSearch { dm: &'a str },
     /// Le groupe de la personne est complet.
     GroupFormed,
 }
 
+impl NoticeKind<'_> {
+    /// Type de notification personnelle dont l'envoi suit le réglage de chacun.
+    /// L'appel du groupe formé n'en est pas un : il répond au geste de la
+    /// personne (elle a pris une place), elle est toujours mentionnée.
+    pub fn personal(self) -> Option<Kind> {
+        match self {
+            Self::NewSearch { .. } => Some(Kind::MatesSearch),
+            Self::GroupFormed => None,
+        }
+    }
+}
+
 /// Point unique de tout envoi aux personnes (abonnés, groupe formé) : seuls
-/// les membres du clan sont appelés. Aujourd'hui, une mention dans le salon
-/// des recherches ; sans salon réglé, rien.
-pub async fn notify(ctx: &Ctx, guild: &str, kind: NoticeKind, users: &[String], text: impl Fn(&[String]) -> String) {
-    if let Err(error) = try_notify(ctx, guild, users, text).await {
+/// les membres du clan sont appelés. Les abonnés sont prévenus selon leurs
+/// notifications personnelles (type « mates » : message privé, mention dans le
+/// salon des recherches, ou rien ; sans salon réglé, la mention devient un
+/// message privé). Le groupe formé est mentionné dans le salon ; sans salon, rien.
+pub async fn notify(
+    ctx: &Ctx,
+    guild: &str,
+    kind: NoticeKind<'_>,
+    users: &[String],
+    text: impl Fn(&[String]) -> String + Sync,
+) {
+    if let Err(error) = try_notify(ctx, guild, kind, users, text).await {
         tracing::warn!(%guild, ?kind, ?error, "recherche de mates : appel impossible");
     }
 }
 
-async fn try_notify(ctx: &Ctx, guild: &str, users: &[String], text: impl Fn(&[String]) -> String) -> Result<()> {
-    let (Some(guild_id), Some(channel_id)) = (parse_id::<GuildMarker>(guild), channel(ctx, guild).await?) else {
-        return Ok(());
-    };
+async fn try_notify(
+    ctx: &Ctx,
+    guild: &str,
+    kind: NoticeKind<'_>,
+    users: &[String],
+    text: impl Fn(&[String]) -> String + Sync,
+) -> Result<()> {
+    let Some(guild_id) = parse_id::<GuildMarker>(guild) else { return Ok(()) };
+    let channel_id = channel(ctx, guild).await?;
     let roles = permissions::roles(&ctx.db, guild).await?;
     // Seuls les membres du clan sont appelés, et nommés dans le texte.
     let users: Vec<String> = users
@@ -92,6 +121,12 @@ async fn try_notify(ctx: &Ctx, guild: &str, users: &[String], text: impl Fn(&[St
         })
         .cloned()
         .collect();
+    if let (Some(personal), NoticeKind::NewSearch { dm }) = (kind.personal(), kind) {
+        let notice = Notice { dm: Outgoing::text(dm), channel: channel_id, mention: &text };
+        notifications::send::deliver(ctx, guild, personal, &users, &notice).await?;
+        return Ok(());
+    }
+    let Some(channel_id) = channel_id else { return Ok(()) };
     for batch in users.chunks(views::MENTION_BATCH) {
         let ids: Vec<Id<UserMarker>> = batch.iter().filter_map(|user| parse_id(user)).collect();
         let mentions = Mentions::Explicit { users: ids, roles: Vec::new(), everyone: false };
@@ -205,4 +240,17 @@ pub async fn open_voice(ctx: &Ctx, search: &Search, members: &[String]) -> Resul
         }
     }
     Ok(Some(channel.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_subscriber_calls_follow_the_personal_notification_settings() {
+        // Appel des abonnés : le réglage « mates » de chacun (message privé, mention, rien).
+        assert_eq!(NoticeKind::NewSearch { dm: "" }.personal(), Some(Kind::MatesSearch));
+        // Groupe formé : réponse au geste de la personne (elle a pris la dernière place), toujours mentionnée.
+        assert_eq!(NoticeKind::GroupFormed.personal(), None);
+    }
 }

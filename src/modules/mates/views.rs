@@ -101,6 +101,21 @@ pub fn subscribers_call(search: &Search, users: &[String], link: Option<&str>) -
     text
 }
 
+/// Message privé d'un abonné qui préfère être prévenu ainsi (notifications
+/// personnelles) : la recherche et le lien vers son message.
+pub fn subscriber_dm(search: &Search, link: Option<&str>) -> String {
+    let mut text = format!(
+        "🎮 <@{}> cherche des mates pour **{}** ({} joueurs), une activité que tu suis.",
+        search.host_id,
+        search_title(search),
+        search.size
+    );
+    if let Some(link) = link {
+        text.push_str(&format!("\n{link}"));
+    }
+    text
+}
+
 /// Appel du groupe quand il est complet.
 pub fn formed_call(search: &Search, members: &[String], voice: Option<&str>) -> String {
     let mut text = format!("✅ {} : groupe complet pour **{}** !", mentions(members, " "), search_title(search));
@@ -302,6 +317,15 @@ mod tests {
         let formed = formed_call(&search, &people(&["host", "u2", "u3"]), Some("555"));
         assert!(formed.contains("<@host> <@u2> <@u3>") && formed.contains("<#555>"), "{formed}");
         assert!(!formed_call(&search, &people(&["host"]), None).contains("<#"));
+    }
+
+    #[test]
+    fn a_subscriber_who_prefers_a_private_message_gets_the_search_and_its_link() {
+        let search = Search::sample("s1", at(20, 0));
+        let dm = subscriber_dm(&search, Some("https://x/1"));
+        assert!(dm.starts_with("🎮 <@host> cherche des mates pour **💰 Braquage"), "{dm}");
+        assert!(dm.contains("3 joueurs") && dm.contains("activité que tu suis") && dm.ends_with("https://x/1"), "{dm}");
+        assert!(!subscriber_dm(&search, None).contains("https://"));
     }
 
     #[test]

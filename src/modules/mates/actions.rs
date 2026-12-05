@@ -54,7 +54,8 @@ pub async fn launch(
         let channel = super::config::get(&ctx.db, guild).await?.channel_id;
         let link = publish::link(channel.as_deref(), &search);
         let text = |batch: &[String]| views::subscribers_call(&search, batch, link.as_deref());
-        publish::notify(ctx, guild, NoticeKind::NewSearch, &called, text).await;
+        let dm = views::subscriber_dm(&search, link.as_deref());
+        publish::notify(ctx, guild, NoticeKind::NewSearch { dm: &dm }, &called, text).await;
     }
     publish::refresh_panel(ctx, guild).await;
     Ok(Ok(search))

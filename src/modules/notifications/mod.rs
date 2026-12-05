@@ -85,7 +85,9 @@ impl Kind {
                 "Rappels avant le wipe, en plus de l'annonce du salon. Mention : salon d'annonce du cycle."
             }
             Self::OpReminder => "Rappels d'une op avec la réponse Présent ou Retard : toujours en message privé.",
-            Self::ProductionTimer => "Un minuteur de production arrive à échéance.",
+            Self::ProductionTimer => {
+                "Un minuteur de production arrive à échéance. Pas de salon : la mention devient un message privé."
+            }
             Self::MatesSearch => "Un groupe se cherche pour une activité suivie. Mention : salon des mates.",
         }
     }
@@ -105,12 +107,16 @@ impl Kind {
         }
     }
 
-    /// Branché : un module envoie déjà ce type. Minuteurs et Recherche de mates
-    /// se branchent à la fusion de leur module : passer leur ligne à `true`.
+    /// Branché : un module envoie déjà ce type. Un type ajouté avant son module
+    /// reste à `false` (masqué de `/notifications` et du site) jusqu'au branchement.
     pub fn branched(self) -> bool {
         match self {
-            Self::ProductionTimer | Self::MatesSearch => false,
-            Self::RaidAlert | Self::TeamOnline | Self::CycleReminder | Self::OpReminder => true,
+            Self::RaidAlert
+            | Self::TeamOnline
+            | Self::CycleReminder
+            | Self::OpReminder
+            | Self::ProductionTimer
+            | Self::MatesSearch => true,
         }
     }
 
@@ -397,6 +403,30 @@ mod tests {
     }
 
     #[test]
+    fn timer_and_mates_notifications_follow_each_member_preference() {
+        let users = ["dm", "off", "mention", "quiet", "neutre"].map(str::to_owned);
+        let rules = Rules {
+            default: None,
+            choices: HashMap::from([
+                ("dm".to_owned(), Delivery::Dm),
+                ("off".to_owned(), Delivery::Off),
+                ("mention".to_owned(), Delivery::Mention),
+            ]),
+            quiet: HashMap::from([("quiet".to_owned(), QuietHours::parse("12:00", "18:00").unwrap())]),
+        };
+        // Minuteur : pas de salon, la mention devient un message privé ; défaut d'usine : message privé.
+        let timer = plan(Kind::ProductionTimer, &users, &rules, at(15, 0), false);
+        assert_eq!(timer, Plan { dm: vec!["dm".into(), "mention".into(), "neutre".into()], mention: vec![] });
+        // Mates : salon des recherches ; défaut d'usine : mention.
+        let mates = plan(Kind::MatesSearch, &users, &rules, at(15, 0), true);
+        assert_eq!(mates, Plan { dm: vec!["dm".into()], mention: vec!["mention".into(), "neutre".into()] });
+        // Le défaut du staff passe avant le défaut d'usine, après le choix du membre.
+        let staff = Rules { default: Some(Delivery::Off), ..rules };
+        let mates = plan(Kind::MatesSearch, &users, &staff, at(19, 0), true);
+        assert_eq!(mates, Plan { dm: vec!["dm".into()], mention: vec!["mention".into()] });
+    }
+
+    #[test]
     fn kinds_and_deliveries_have_stable_codes_and_fit_discord_choices() {
         let codes: Vec<&str> = Kind::ALL.iter().map(|k| k.code()).collect();
         assert_eq!(codes, ["raid", "equipe_en_jeu", "rappel_wipe", "rappel_op", "minuteur", "mates"]);
@@ -404,11 +434,16 @@ mod tests {
             assert_eq!(Kind::from_code(kind.code()), Some(kind));
             assert!(kind.label().chars().count() <= 100);
         }
-        // Rappels d'op imposés ; minuteurs et mates en attente de leur module.
+        // Rappels d'op imposés ; tous les types sont branchés (minuteurs et mates compris).
         let adjustable: Vec<Kind> = Kind::adjustable().collect();
-        assert_eq!(adjustable, [Kind::RaidAlert, Kind::TeamOnline, Kind::CycleReminder]);
-        assert_eq!(Kind::shown().count(), 4);
-        assert_eq!(adjustable_kind("minuteur"), Err(UNKNOWN_KIND.to_owned()));
+        assert_eq!(
+            adjustable,
+            [Kind::RaidAlert, Kind::TeamOnline, Kind::CycleReminder, Kind::ProductionTimer, Kind::MatesSearch]
+        );
+        assert_eq!(Kind::shown().count(), Kind::ALL.len());
+        assert_eq!(adjustable_kind("minuteur"), Ok(Kind::ProductionTimer));
+        assert_eq!(adjustable_kind("mates"), Ok(Kind::MatesSearch));
+        assert_eq!(adjustable_kind("sms"), Err(UNKNOWN_KIND.to_owned()));
         for delivery in Delivery::ALL {
             assert_eq!(Delivery::from_code(delivery.code()), Some(delivery));
         }

@@ -193,6 +193,24 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn timer_and_mates_choices_are_read_back_for_their_kind_only() {
+        let (db, dir) = temp_db().await;
+        set_choice(&db, "g1", "u1", Kind::ProductionTimer, Some(Delivery::Off), now()).await.unwrap();
+        set_choice(&db, "g1", "u2", Kind::MatesSearch, Some(Delivery::Dm), now()).await.unwrap();
+        set_default(&db, "g1", Kind::MatesSearch, Some(Delivery::Off), "lead", now()).await.unwrap();
+        let users = ["u1", "u2", "u3"].map(str::to_owned);
+
+        let timers = rules(&db, "g1", Kind::ProductionTimer).await.unwrap();
+        let timer = crate::modules::notifications::plan(Kind::ProductionTimer, &users, &timers, now(), false);
+        assert_eq!(timer.dm, ["u2", "u3"], "u1 a coupé les minuteurs");
+
+        let searches = rules(&db, "g1", Kind::MatesSearch).await.unwrap();
+        let mates = crate::modules::notifications::plan(Kind::MatesSearch, &users, &searches, now(), true);
+        assert_eq!((mates.dm, mates.mention), (vec!["u2".to_owned()], Vec::<String>::new()), "défaut du staff : rien");
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[tokio::test]
     async fn defaults_choices_and_quiet_hours_are_kept_per_guild() {
         let (db, dir) = temp_db().await;
         set_default(&db, "g1", Kind::RaidAlert, Some(Delivery::Mention), "lead", now()).await.unwrap();

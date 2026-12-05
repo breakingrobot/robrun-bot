@@ -10,9 +10,10 @@ use crate::{
         site,
     },
     events::Topic,
+    modules::notifications::{self, Kind, send::Notice},
 };
 use anyhow::Result;
-use twilight_model::id::marker::{ChannelMarker, GuildMarker, UserMarker};
+use twilight_model::id::marker::{ChannelMarker, GuildMarker};
 
 /// Met à jour le tableau du clan (republié s'il a disparu) et le site.
 pub async fn refresh_panel(ctx: &Ctx, guild: &str) {
@@ -36,17 +37,19 @@ async fn try_refresh_panel(ctx: &Ctx, guild: &str) -> Result<()> {
     Ok(())
 }
 
-/// Message privé d'échéance avec « Relancer ». C'est le seul envoi de message
-/// privé du module : le réglage des notifications personnelles s'y branchera.
-/// Messages privés fermés ou erreur Discord : tracé, sans relance.
+/// Message privé d'échéance avec « Relancer ». C'est le seul envoi aux
+/// personnes du module : il passe par les notifications personnelles (type
+/// « minuteur »), qui appliquent le réglage du propriétaire (message privé ou
+/// rien, heures de silence). Le type n'a pas de salon : une mention devient un
+/// message privé. Messages privés fermés ou erreur Discord : tracé, sans relance.
 pub async fn notify_due(ctx: &Ctx, timer: &Timer) {
-    let Some(user_id) = parse_id::<UserMarker>(&timer.user_id) else { return };
     let guild_name =
         parse_id::<GuildMarker>(&timer.guild_id).and_then(|id| ctx.cache.guild(id)).map(|g| g.name().to_owned());
     let message = Outgoing::components_v2(views::due_message(timer, guild_name.as_deref()));
-    match crate::modules::steam::dm::send(ctx, user_id, &message).await {
-        Ok(true) => {}
-        Ok(false) => tracing::debug!(%user_id, "minuteur : messages privés fermés"),
-        Err(error) => tracing::warn!(%user_id, ?error, "minuteur : message privé impossible"),
+    let owner = std::slice::from_ref(&timer.user_id);
+    let notice = Notice::dm_only(message);
+    if let Err(error) = notifications::send::deliver(ctx, &timer.guild_id, Kind::ProductionTimer, owner, &notice).await
+    {
+        tracing::warn!(user_id = %timer.user_id, ?error, "minuteur : notification impossible");
     }
 }
