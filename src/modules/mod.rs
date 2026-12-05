@@ -4,6 +4,7 @@ pub mod candidature;
 pub mod cycle;
 pub mod depart;
 pub mod equipes;
+pub mod guerre;
 pub mod installation;
 pub mod ops;
 pub mod panneaux;

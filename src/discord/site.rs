@@ -39,6 +39,10 @@ pub enum Page<'a> {
     Journal,
     Permissions,
     Configuration,
+    /// Écran de guerre (second moniteur) ; `op` : identifiant de l'op suivie.
+    Guerre {
+        op: Option<&'a str>,
+    },
 }
 
 /// Encode une valeur de paramètre (tout sauf les caractères non réservés).
@@ -75,6 +79,7 @@ pub fn path(guild_id: Id<GuildMarker>, page: Page) -> String {
         Page::Journal => format!("{base}/journal"),
         Page::Permissions => format!("{base}/permissions"),
         Page::Configuration => format!("{base}/configuration"),
+        Page::Guerre { op } => format!("{base}/guerre{}", query(&[("op", owned(op))])),
     }
 }
 
@@ -113,10 +118,16 @@ pub fn row_for(ctx: &Ctx, guild_id: Id<GuildMarker>, page: Page) -> Vec<Componen
 /// Ajoute un bouton en bas d'un message Components V2, dans son encadré (ou
 /// à la suite s'il n'en a pas). Rien sans bouton.
 pub fn attach(components: &mut Vec<Component>, button: Option<Component>) {
-    let Some(button) = button else {
+    attach_row(components, button.into_iter().collect());
+}
+
+/// Ajoute une ligne de boutons en bas d'un message Components V2, comme
+/// [`attach`]. Rien sans bouton.
+pub fn attach_row(components: &mut Vec<Component>, buttons: Vec<Component>) {
+    if buttons.is_empty() {
         return;
-    };
-    let link = row(vec![button]);
+    }
+    let link = row(buttons);
     match components.last_mut() {
         Some(Component::Container(container)) => container.components.push(link),
         _ => components.push(link),
@@ -147,6 +158,13 @@ mod tests {
         );
         assert_eq!(path(guild, Page::Equipes { equipe: Some("") }), "/serveurs/42/equipes");
         assert_eq!(path(guild, Page::Cycles), "/serveurs/42/cycles");
+    }
+
+    #[test]
+    fn the_war_screen_opens_on_an_op() {
+        let guild = Id::new(42);
+        assert_eq!(path(guild, Page::Guerre { op: Some("op 1") }), "/serveurs/42/guerre?op=op%201");
+        assert_eq!(path(guild, Page::Guerre { op: None }), "/serveurs/42/guerre");
     }
 
     #[test]

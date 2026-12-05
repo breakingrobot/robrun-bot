@@ -22,6 +22,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/permissions` | [Permissions](#permissions) de chaque action | « Gérer le serveur » |
 | `/serveurs/<serveur>/configuration` | [État de la configuration](#configuration) | « Gérer le serveur » |
 | `/serveurs/<serveur>/sante` | [Santé](#santé) : bot, dernières erreurs | « Gérer le serveur » |
+| `/serveurs/<serveur>/guerre?op=<op>` | [Écran de guerre](#écran-de-guerre) : vue plein écran d'une op pour un second moniteur | `op.repondre` (alertes : `raid.alerter` ; en jeu : `steam.voir`, membres du clan) |
 | `/tickets`, `/tickets/staff` | Liste et recherche des tickets, statistiques du staff sur 30 jours | Staff des tickets |
 | `/logs/<id>` | [Log d'un ticket](#log-dun-ticket) (`?raw=1` : texte brut au format modmailbot) | Staff des tickets (ou lien seul, voir plus bas) |
 | `/healthz` | Répond `ok` (health check de la plateforme) | Tout le monde |
@@ -170,6 +171,28 @@ d'alerte et les appels suivent chaque geste fait ici.
 - **Clore** apparaît pour qui a lancé l'alerte, pour qui a répondu « J'arrive » et pour `raid.gerer` : issue
   (repoussé, base raidée, fausse alerte) et clan attaquant. Journalisé.
 - L'interrupteur **Rôle Défense**, en haut de la page, pose ou retire son rôle Défense (s'il est réglé).
+
+### Écran de guerre
+
+Une vue plein écran, lisible de loin, pour un second moniteur pendant une op. Elle s'ouvre depuis le bouton 🖥️
+**Écran de guerre** du message de l'op sur Discord (sur cette op) ou depuis la page [Ops](#ops), et couvre toute la
+fenêtre ; **Plein écran** passe le navigateur en plein écran, **Fermer** revient aux ops.
+
+- **En tête** : l'op suivie, sa phase en cours (enchères ou revendications, pause, combat), le compte à rebours à la
+  seconde jusqu'à la prochaine échéance (ouverture ou fin de phase pour un conflit, début puis fin prévue sinon) et
+  les **places manquantes** sur l'effectif visé (présents et retards comptés).
+- **Trios** : pour une op qui suit un cycle en cours, qui vient dans chaque trio (retards marqués), les places
+  libres et les membres proposés pour les combler ; sinon, la liste des présents.
+- **Alertes raid** (`raid.alerter`) : les alertes ouvertes, la plus récente d'abord, avec les défenseurs qui
+  arrivent. L'encadré passe au rouge dès qu'une alerte est ouverte.
+- **En jeu** (`steam.voir`, membres du clan) : qui est en jeu avec son équipe, et **Pas encore en jeu** : ceux qui
+  ont répondu Présent ou Retard sans être en jeu.
+
+L'écran suit l'op de l'adresse (`?op=`) ; sans elle, ou une fois cette op close, il suit l'op en cours (dès
+l'ouverture des enchères d'un conflit, ou 30 minutes avant le début d'une autre op), sinon la prochaine. Les autres
+ops ouvertes s'affichent en boutons pour basculer. Il suit la [mise à jour en direct](#mise-à-jour-en-direct) des
+ops, du raid et de Steam. Sur grand écran, rien ne défile : les listes trop longues sont coupées (« … et 3 de
+plus ») ; sur téléphone, la page défile en hauteur.
 
 ### Membres
 

@@ -20,6 +20,7 @@ import { Route as ServeursGuildIdIndexRouteImport } from './routes/serveurs.$gui
 import { Route as ServeursGuildIdActiviteRouteImport } from './routes/serveurs.$guildId.activite'
 import { Route as ServeursGuildIdConfigurationRouteImport } from './routes/serveurs.$guildId.configuration'
 import { Route as ServeursGuildIdEquipesRouteImport } from './routes/serveurs.$guildId.equipes'
+import { Route as ServeursGuildIdGuerreRouteImport } from './routes/serveurs.$guildId.guerre'
 import { Route as ServeursGuildIdJournalRouteImport } from './routes/serveurs.$guildId.journal'
 import { Route as ServeursGuildIdOpsRouteImport } from './routes/serveurs.$guildId.ops'
 import { Route as ServeursGuildIdPermissionsRouteImport } from './routes/serveurs.$guildId.permissions'
@@ -86,6 +87,11 @@ const ServeursGuildIdEquipesRoute = ServeursGuildIdEquipesRouteImport.update({
   path: '/equipes',
   getParentRoute: () => ServeursGuildIdRoute,
 } as any)
+const ServeursGuildIdGuerreRoute = ServeursGuildIdGuerreRouteImport.update({
+  id: '/guerre',
+  path: '/guerre',
+  getParentRoute: () => ServeursGuildIdRoute,
+} as any)
 const ServeursGuildIdJournalRoute = ServeursGuildIdJournalRouteImport.update({
   id: '/journal',
   path: '/journal',
@@ -148,6 +154,7 @@ export interface FileRoutesByFullPath {
   '/serveurs/$guildId/activite': typeof ServeursGuildIdActiviteRoute
   '/serveurs/$guildId/configuration': typeof ServeursGuildIdConfigurationRoute
   '/serveurs/$guildId/equipes': typeof ServeursGuildIdEquipesRoute
+  '/serveurs/$guildId/guerre': typeof ServeursGuildIdGuerreRoute
   '/serveurs/$guildId/journal': typeof ServeursGuildIdJournalRoute
   '/serveurs/$guildId/ops': typeof ServeursGuildIdOpsRoute
   '/serveurs/$guildId/permissions': typeof ServeursGuildIdPermissionsRoute
@@ -169,6 +176,7 @@ export interface FileRoutesByTo {
   '/serveurs/$guildId/activite': typeof ServeursGuildIdActiviteRoute
   '/serveurs/$guildId/configuration': typeof ServeursGuildIdConfigurationRoute
   '/serveurs/$guildId/equipes': typeof ServeursGuildIdEquipesRoute
+  '/serveurs/$guildId/guerre': typeof ServeursGuildIdGuerreRoute
   '/serveurs/$guildId/journal': typeof ServeursGuildIdJournalRoute
   '/serveurs/$guildId/ops': typeof ServeursGuildIdOpsRoute
   '/serveurs/$guildId/permissions': typeof ServeursGuildIdPermissionsRoute
@@ -192,6 +200,7 @@ export interface FileRoutesById {
   '/serveurs/$guildId/activite': typeof ServeursGuildIdActiviteRoute
   '/serveurs/$guildId/configuration': typeof ServeursGuildIdConfigurationRoute
   '/serveurs/$guildId/equipes': typeof ServeursGuildIdEquipesRoute
+  '/serveurs/$guildId/guerre': typeof ServeursGuildIdGuerreRoute
   '/serveurs/$guildId/journal': typeof ServeursGuildIdJournalRoute
   '/serveurs/$guildId/ops': typeof ServeursGuildIdOpsRoute
   '/serveurs/$guildId/permissions': typeof ServeursGuildIdPermissionsRoute
@@ -216,6 +225,7 @@ export interface FileRouteTypes {
     | '/serveurs/$guildId/activite'
     | '/serveurs/$guildId/configuration'
     | '/serveurs/$guildId/equipes'
+    | '/serveurs/$guildId/guerre'
     | '/serveurs/$guildId/journal'
     | '/serveurs/$guildId/ops'
     | '/serveurs/$guildId/permissions'
@@ -237,6 +247,7 @@ export interface FileRouteTypes {
     | '/serveurs/$guildId/activite'
     | '/serveurs/$guildId/configuration'
     | '/serveurs/$guildId/equipes'
+    | '/serveurs/$guildId/guerre'
     | '/serveurs/$guildId/journal'
     | '/serveurs/$guildId/ops'
     | '/serveurs/$guildId/permissions'
@@ -259,6 +270,7 @@ export interface FileRouteTypes {
     | '/serveurs/$guildId/activite'
     | '/serveurs/$guildId/configuration'
     | '/serveurs/$guildId/equipes'
+    | '/serveurs/$guildId/guerre'
     | '/serveurs/$guildId/journal'
     | '/serveurs/$guildId/ops'
     | '/serveurs/$guildId/permissions'
@@ -360,6 +372,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ServeursGuildIdEquipesRouteImport
       parentRoute: typeof ServeursGuildIdRoute
     }
+    '/serveurs/$guildId/guerre': {
+      id: '/serveurs/$guildId/guerre'
+      path: '/guerre'
+      fullPath: '/serveurs/$guildId/guerre'
+      preLoaderRoute: typeof ServeursGuildIdGuerreRouteImport
+      parentRoute: typeof ServeursGuildIdRoute
+    }
     '/serveurs/$guildId/journal': {
       id: '/serveurs/$guildId/journal'
       path: '/journal'
@@ -430,6 +449,7 @@ interface ServeursGuildIdRouteChildren {
   ServeursGuildIdActiviteRoute: typeof ServeursGuildIdActiviteRoute
   ServeursGuildIdConfigurationRoute: typeof ServeursGuildIdConfigurationRoute
   ServeursGuildIdEquipesRoute: typeof ServeursGuildIdEquipesRoute
+  ServeursGuildIdGuerreRoute: typeof ServeursGuildIdGuerreRoute
   ServeursGuildIdJournalRoute: typeof ServeursGuildIdJournalRoute
   ServeursGuildIdOpsRoute: typeof ServeursGuildIdOpsRoute
   ServeursGuildIdPermissionsRoute: typeof ServeursGuildIdPermissionsRoute
@@ -446,6 +466,7 @@ const ServeursGuildIdRouteChildren: ServeursGuildIdRouteChildren = {
   ServeursGuildIdActiviteRoute: ServeursGuildIdActiviteRoute,
   ServeursGuildIdConfigurationRoute: ServeursGuildIdConfigurationRoute,
   ServeursGuildIdEquipesRoute: ServeursGuildIdEquipesRoute,
+  ServeursGuildIdGuerreRoute: ServeursGuildIdGuerreRoute,
   ServeursGuildIdJournalRoute: ServeursGuildIdJournalRoute,
   ServeursGuildIdOpsRoute: ServeursGuildIdOpsRoute,
   ServeursGuildIdPermissionsRoute: ServeursGuildIdPermissionsRoute,
