@@ -74,7 +74,7 @@ async fn try_post_card(
             Attachment::from_bytes(name, data.clone(), position)
         })
         .collect();
-    let title = thread_title(cible.status(), &cible.name, cible.district, cible.colony, false);
+    let title = thread_title(&cible.name, cible.district, cible.colony, false);
     // Nom, clan et notes sont saisis par les membres : aucune mention (ni « @everyone », ni l'auteur).
     let silent = Mentions::None.to_allowed();
     let post = ctx
@@ -113,25 +113,37 @@ pub async fn refresh_many(ctx: &Ctx, guild: &str, ids: &[String]) {
     refresh_panel(ctx, guild).await;
 }
 
-/// Désarchive un fil (et le renomme) : un fil inactif une semaine s'archive seul, et un message d'un fil archivé ne
-/// se modifie pas. `false` si le fil n'existe plus. Rien n'est envoyé si le cache voit le fil ouvert et déjà bien
-/// nommé (Discord limite les renommages d'un salon).
-async fn reopen(ctx: &Ctx, thread: Id<ChannelMarker>, title: Option<&str>) -> Result<bool> {
-    let settled = ctx.cache.channel(thread).is_some_and(|cached| {
-        let archived = cached.thread_metadata.as_ref().is_some_and(|meta| meta.archived);
-        !archived && title.is_none_or(|title| cached.name.as_deref() == Some(title))
-    });
-    if settled {
+/// Désarchive un fil : un fil inactif une semaine s'archive seul, et un message d'un fil archivé ne se modifie
+/// pas. `false` si le fil n'existe plus. Rien n'est envoyé si le cache voit le fil ouvert.
+async fn reopen(ctx: &Ctx, thread: Id<ChannelMarker>) -> Result<bool> {
+    let open = ctx
+        .cache
+        .channel(thread)
+        .is_some_and(|cached| !cached.thread_metadata.as_ref().is_some_and(|meta| meta.archived));
+    if open {
         return Ok(true);
     }
-    let mut update = ctx.http.update_thread(thread).archived(false);
-    if let Some(title) = title {
-        update = update.name(title);
-    }
-    match update.await {
+    match ctx.http.update_thread(thread).archived(false).await {
         Ok(_) => Ok(true),
         Err(error) if is_not_found(&error) => Ok(false),
         Err(error) => Err(error.into()),
+    }
+}
+
+/// Attente au-delà de laquelle un renommage est abandonné : après un refus (deux renommages par dix minutes),
+/// twilight attendrait la fin de la limite avant de réessayer, et la réponse avec lui.
+const RENAME_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Renomme le fil s'il le faut (le cache dit son nom actuel). Un échec est tracé sans rien bloquer : le prochain
+/// rafraîchissement réessaie.
+async fn rename(ctx: &Ctx, thread: Id<ChannelMarker>, title: &str) {
+    if ctx.cache.channel(thread).is_some_and(|cached| cached.name.as_deref() == Some(title)) {
+        return;
+    }
+    match tokio::time::timeout(RENAME_WAIT, ctx.http.update_thread(thread).name(title).into_future()).await {
+        Ok(Ok(_)) => {}
+        Ok(Err(error)) => tracing::warn!(%thread, %error, "fiche de cible : renommage impossible"),
+        Err(_) => tracing::info!(%thread, "fiche de cible : renommage reporté (limite de Discord)"),
     }
 }
 
@@ -139,8 +151,7 @@ async fn try_refresh_card(ctx: &Ctx, guild: &str, id: &str) -> Result<()> {
     let Some(cible) = service::get(&ctx.db, guild, id).await? else { return Ok(()) };
     let Some(thread) = cible.thread_id.as_deref().and_then(parse_id::<ChannelMarker>) else { return Ok(()) };
     let (text, components) = render(ctx, &cible).await?;
-    let title = thread_title(cible.status(), &cible.name, cible.district, cible.colony, !cible.is_open());
-    if !reopen(ctx, thread, Some(&title)).await? {
+    if !reopen(ctx, thread).await? {
         // Fiche supprimée à la main : la cible reste sur le site.
         return Ok(());
     }
@@ -152,6 +163,8 @@ async fn try_refresh_card(ctx: &Ctx, guild: &str, id: &str) -> Result<()> {
         }
         return Err(error);
     }
+    // Après le contenu : un renommage refusé n'empêche pas la fiche d'être à jour.
+    rename(ctx, thread, &thread_title(&cible.name, cible.district, cible.colony, !cible.is_open())).await;
     if !cible.is_open() {
         // Close au wipe : fil archivé et verrouillé, l'historique reste lisible.
         ctx.http.update_thread(thread).archived(true).locked(true).await?;
@@ -180,7 +193,7 @@ async fn try_refresh_panel(ctx: &Ctx, guild: &str) -> Result<()> {
     site::attach_page(ctx, guild, site::Page::Cibles { cible: None }, &mut components);
     let outgoing = Outgoing::components_v2(components);
     if let Some(thread) = settings.panel_thread_id.as_deref().and_then(parse_id::<ChannelMarker>)
-        && reopen(ctx, thread, None).await?
+        && reopen(ctx, thread).await?
     {
         match messages::edit(ctx, thread, thread.cast(), &outgoing).await {
             Ok(_) => return Ok(()),

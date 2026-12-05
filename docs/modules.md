@@ -234,14 +234,15 @@ forum:#cibles` règle le forum ; le bot y publie un panneau « 🎯 Cibles de ra
 - **Formulaire guidé** : le bouton **Nouvelle cible** du panneau ouvre un formulaire avec l'envoi des captures, le
   nom et l'emplacement (le serveur de jeu se choisit d'abord s'il y a plusieurs cycles). Clan et notes se
   complètent ensuite par le bouton **Clan et notes** de la fiche.
-- **Fiche** : titre « <emoji du statut> nom · D<district> C<colonie> », captures, emplacement, clan, notes, intéressés, op
-  liée. Menu de statut et boutons **Intéressé**, **Modifier**, **Clan et notes**, **Lancer en op** et 🌐 (la fiche
-  sur le site). Elle se met à jour à chaque geste, depuis Discord comme depuis le site.
-- **Données sensibles** : les cibles sont visibles des Soldats (`cible.voir`), jamais hors du clan : les deux actions
-  sont strictes, « Gérer le serveur » sans rang du clan n'ouvre ni la galerie, ni les captures, ni l'export ; les captures
-  sont gardées par le bot (les liens Discord expirent) et servies au site aux seuls membres. Créations,
-  corrections, statuts, conversions en op et exports sont journalisés ; les votes ne le sont pas et s'effacent
-  au départ d'un membre.
+- **Fiche** : titre « nom · D<district> C<colonie> » (le statut est dans la fiche : Discord limite les renommages
+  d'un fil), captures, emplacement, clan, notes, intéressés, op liée. Menu de statut et boutons **Intéressé**,
+  **Modifier**, **Clan et notes**, **Lancer en op** et 🌐 (la fiche sur le site). Elle se met à jour à chaque geste,
+  depuis Discord comme depuis le site.
+- **Données sensibles** : les cibles sont visibles des Soldats (`cible.voir`), jamais hors du clan : les deux
+  actions sont strictes, « Gérer le serveur » sans rang du clan n'ouvre ni la galerie, ni les captures, ni l'export.
+  Les captures sont gardées par le bot (les liens Discord expirent) et servies au site aux seuls membres. Créations,
+  corrections, statuts, conversions en op et exports sont journalisés ; les votes ne le sont pas et s'effacent au
+  départ d'un membre (ses fiches soutenues et le panneau se mettent à jour).
 - **Clôture au wipe** : quand un cycle se clôt, ses cibles passent en lecture seule (plus de vote, de statut ni
   d'op) ; la fiche est renommée « 🔒 … », archivée et verrouillée. Elles restent consultables dans les archives
   du site.
