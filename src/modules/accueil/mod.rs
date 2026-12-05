@@ -5,10 +5,12 @@
 //! Ce fichier tient les règles pures (mise en forme, saisie) ; la base,
 //! Discord et le site sont dans les sous-modules.
 
+pub mod burst;
 pub mod commands;
 pub mod events;
 pub mod service;
 
+use crate::discord::messages::{Mentions, Outgoing};
 use crate::modules::{
     status::{ModuleStatus, module, optional, optional_ref, required_ref},
     status_lot1::Probe,
@@ -20,7 +22,7 @@ use crate::{
         time::{DbTime, format_date_label},
     },
 };
-use twilight_model::channel::message::Embed;
+use twilight_model::channel::message::{Embed, MessageFlags};
 use twilight_util::builder::embed::ImageSource;
 
 /// Limites Discord d'un embed (unités UTF-16).
@@ -70,6 +72,8 @@ impl Default for Settings {
 #[derive(Clone, Debug)]
 pub struct Newcomer {
     pub user_id: String,
+    /// Compte de bot : ni accueilli ni salué au départ.
+    pub bot: bool,
     pub name: String,
     pub avatar_url: String,
 }
@@ -128,10 +132,19 @@ fn channel(raw: &str) -> Result<Option<String>, String> {
     }
 }
 
+/// Lien `https://` lisible, avec un hôte, sans caractère qui casserait le message.
+/// L'hôte doit être écrit : l'analyseur d'URL tolère `https:///a.png` (hôte `a.png`).
+fn https_url(raw: &str) -> bool {
+    crate::modules::page_publique::url_with_prefix(raw, &["https://"])
+        && !raw["https://".len()..].starts_with(['/', '\\', '?', '#'])
+        && reqwest::Url::parse(raw)
+            .is_ok_and(|url| url.scheme() == "https" && url.host_str().is_some_and(|h| !h.is_empty()))
+}
+
 impl Draft {
     /// Vérifie la saisie ; erreur : message affichable tel quel.
     pub fn check(&self) -> Result<Settings, String> {
-        use crate::modules::page_publique::{hidden_char, url_with_prefix};
+        use crate::modules::page_publique::hidden_char;
         if self.text.chars().any(|c| hidden_char(c, true)) {
             return Err(
                 "Retire les caractères invisibles ou de contrôle du texte (copiés avec lui, par exemple).".into()
@@ -142,7 +155,7 @@ impl Draft {
             return Err(format!("Le texte d'accueil tient en {TEXT_MAX} caractères au plus."));
         }
         let image_url = trimmed(&self.image_url);
-        if image_url.as_ref().is_some_and(|u| u.chars().count() > URL_MAX || !url_with_prefix(u, &["https://"])) {
+        if image_url.as_ref().is_some_and(|u| u.chars().count() > URL_MAX || !https_url(u)) {
             return Err(format!("L'image doit être un lien https://… vers une image ({URL_MAX} caractères au plus)."));
         }
         Ok(Settings {
@@ -197,9 +210,9 @@ impl Patch {
             (Clear::Welcome, &self.channel, &mut draft.channel_id, "salon"),
             (Clear::Text, &self.text, &mut draft.text, "texte"),
             (Clear::Image, &self.image, &mut draft.image_url, "image"),
-            (Clear::Rules, &self.rules, &mut draft.rules_channel_id, "salon_reglement"),
-            (Clear::Apply, &self.apply, &mut draft.apply_channel_id, "salon_candidatures"),
-            (Clear::General, &self.general, &mut draft.general_channel_id, "salon_general"),
+            (Clear::Rules, &self.rules, &mut draft.rules_channel_id, "reglement"),
+            (Clear::Apply, &self.apply, &mut draft.apply_channel_id, "candidatures"),
+            (Clear::General, &self.general, &mut draft.general_channel_id, "general"),
             (Clear::Leave, &self.leave_channel, &mut draft.leave_channel_id, "salon_depart"),
         ];
         for (clear, value, slot, option) in targets {
@@ -247,16 +260,18 @@ pub fn status(settings: &Settings, channel: Probe) -> ModuleStatus {
             &format!("/config accueil {option}:#…"),
         )
     };
+    let welcome = channel(settings.channel_id.as_deref());
+    let leave_only = settings.channel_id.is_none() && goodbye_channel(settings).is_some();
     let mut checks = vec![
-        required_ref(
-            "Salon d'accueil",
-            channel(settings.channel_id.as_deref()),
-            "Aucun message de bienvenue.",
-            "/config accueil salon:#…",
-        ),
-        cited("Salon du règlement", &settings.rules_channel_id, "salon_reglement"),
-        cited("Salon des candidatures", &settings.apply_channel_id, "salon_candidatures"),
-        cited("Salon de discussion", &settings.general_channel_id, "salon_general"),
+        // Départs seuls : le message de bienvenue devient facultatif.
+        if leave_only {
+            optional_ref("Salon d'accueil", welcome, "Aucun message de bienvenue.", "/config accueil salon:#…")
+        } else {
+            required_ref("Salon d'accueil", welcome, "Aucun message de bienvenue.", "/config accueil salon:#…")
+        },
+        cited("Salon du règlement", &settings.rules_channel_id, "reglement"),
+        cited("Salon des candidatures", &settings.apply_channel_id, "candidatures"),
+        cited("Salon de discussion", &settings.general_channel_id, "general"),
     ];
     checks.push(if settings.leave_enabled {
         optional_ref(
@@ -266,16 +281,18 @@ pub fn status(settings: &Settings, channel: Probe) -> ModuleStatus {
             "/config accueil salon_depart:#…",
         )
     } else {
-        optional("Messages de départ", false, "Désactivés.", "/config accueil depart:actif")
+        optional("Messages de départ", false, "Désactivés.", "/config accueil depart:true")
     });
-    module("accueil", "Accueil", settings.channel_id.is_some(), checks)
+    let used = settings.channel_id.is_some() || goodbye_channel(settings).is_some();
+    module("accueil", "Accueil", used, checks)
 }
 
-/// Pseudo cité tel quel : le formatage Markdown qu'il contient est neutralisé.
+/// Pseudo cité tel quel : formatage Markdown et syntaxe des mentions (`<@…>`,
+/// `@everyone`) neutralisés, caractères invisibles ou qui retournent le texte retirés.
 pub fn escape(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
-    for c in name.chars() {
-        if matches!(c, '\\' | '*' | '_' | '`' | '~' | '|' | '[' | ']') {
+    for c in name.chars().filter(|&c| !crate::modules::page_publique::hidden_char(c, false)) {
+        if matches!(c, '\\' | '*' | '_' | '`' | '~' | '|' | '[' | ']' | '<' | '@') {
             out.push('\\');
         }
         out.push(c);
@@ -326,6 +343,26 @@ pub fn goodbye_text(name: &str) -> String {
     truncate(&format!("👋 **{}** a quitté le serveur.", escape(name)), crate::util::format::MESSAGE_LIMIT)
 }
 
+/// Message de bienvenue complet : la mention de l'arrivant (seul ping permis)
+/// et l'embed ; `None` pour un bot.
+pub fn welcome_message(settings: &Settings, newcomer: &Newcomer, place: &Place) -> Option<Outgoing> {
+    if newcomer.bot {
+        return None;
+    }
+    let user_id = newcomer.user_id.parse().ok()?;
+    let message = Outgoing {
+        content: Some(mention(&newcomer.user_id)),
+        embeds: vec![welcome_embed(settings, newcomer, place)],
+        ..Outgoing::default()
+    };
+    Some(message.with_mentions(Mentions::Explicit { users: vec![user_id], roles: Vec::new(), everyone: false }))
+}
+
+/// Message de départ complet, sans aucune mention ni aperçu de lien ; `None` pour un bot.
+pub fn goodbye_message(name: &str, bot: bool) -> Option<Outgoing> {
+    (!bot).then(|| Outgoing { flags: Some(MessageFlags::SUPPRESS_EMBEDS), ..Outgoing::text(goodbye_text(name)) })
+}
+
 /// Salon du message de départ : le sien, à défaut celui de bienvenue ; `None` : pas de message.
 pub fn goodbye_channel(settings: &Settings) -> Option<&str> {
     if !settings.leave_enabled {
@@ -363,6 +400,7 @@ mod tests {
     fn newcomer() -> Newcomer {
         Newcomer {
             user_id: "42".into(),
+            bot: false,
             name: "Elodie".into(),
             avatar_url: "https://cdn.discordapp.com/avatars/42/abc.png".into(),
         }
@@ -511,7 +549,7 @@ mod tests {
         assert_eq!(status(&deleted, &probe).status, Status::Incomplete, "salon cité puis supprimé");
         let quiet = Settings { leave_enabled: false, ..ready };
         let leave = status(&quiet, &probe).checks.into_iter().last().unwrap();
-        assert_eq!((leave.ok, leave.fix.as_deref()), (true, Some("/config accueil depart:actif")));
+        assert_eq!((leave.ok, leave.fix.as_deref()), (true, Some("/config accueil depart:true")));
     }
 
     #[test]
@@ -533,5 +571,53 @@ mod tests {
             "{}",
             summary(&general_only)
         );
+    }
+
+    #[test]
+    fn a_departing_name_cannot_ping_link_or_reverse_the_text() {
+        assert_eq!(
+            goodbye_text("<@&1> @everyone https://x.y\u{202E}"),
+            "👋 **\\<\\@&1> \\@everyone https://x.y** a quitté le serveur."
+        );
+    }
+
+    #[test]
+    fn only_the_newcomer_may_be_pinged_and_bots_get_no_message() {
+        let message = welcome_message(&Settings::default(), &newcomer(), &place()).expect("message de bienvenue");
+        assert_eq!(message.content.as_deref(), Some("<@42>"));
+        assert_eq!(message.embeds.len(), 1);
+        let allowed = message.mentions.to_allowed();
+        assert_eq!(allowed.users, [twilight_model::id::Id::new(42)]);
+        assert!(allowed.parse.is_empty() && allowed.roles.is_empty() && !allowed.replied_user);
+
+        let goodbye = goodbye_message("Bruno", false).expect("message de départ");
+        let allowed = goodbye.mentions.to_allowed();
+        assert!(allowed.parse.is_empty() && allowed.users.is_empty() && allowed.roles.is_empty());
+        assert_eq!(goodbye.flags, Some(MessageFlags::SUPPRESS_EMBEDS));
+        assert_eq!(goodbye.content.as_deref(), Some("👋 **Bruno** a quitté le serveur."));
+
+        let robot = Newcomer { bot: true, ..newcomer() };
+        assert!(welcome_message(&Settings::default(), &robot, &place()).is_none());
+        assert!(goodbye_message("Robot", true).is_none());
+    }
+
+    #[test]
+    fn the_module_is_in_use_with_departures_only() {
+        let probe = |id: Option<&str>| id.map(|_| Ok(()));
+        let leave_only = Settings { leave_channel_id: Some("5".into()), ..Settings::default() };
+        let state = status(&leave_only, &probe);
+        assert_eq!(state.status, Status::Ok, "départs sans message de bienvenue : en service");
+        assert!(state.checks[0].ok && state.checks[0].fix.is_some(), "bienvenue facultative, commande indiquée");
+        let muted = Settings { leave_enabled: false, ..leave_only };
+        assert_eq!(status(&muted, &probe).status, Status::Off);
+    }
+
+    #[test]
+    fn the_image_link_must_parse_with_an_https_host() {
+        for bad in ["https:///a.png", "https://:443/a.png", "https://exemple.fr:99999/a.png", "https://[::1/a.png"] {
+            assert!(Draft { image_url: bad.into(), ..draft() }.check().is_err(), "{bad}");
+        }
+        let good = Draft { image_url: "https://i.exemple.fr/bannière.png?v=2".into(), ..draft() };
+        assert!(good.check().is_ok());
     }
 }

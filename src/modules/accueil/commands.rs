@@ -18,17 +18,18 @@ use crate::{
 };
 use anyhow::Result;
 use twilight_model::channel::ChannelType;
-use twilight_util::builder::command::{ChannelBuilder, StringBuilder, SubCommandBuilder};
+use twilight_util::builder::command::{BooleanBuilder, ChannelBuilder, StringBuilder, SubCommandBuilder};
 
-/// Valeurs de `retirer:`. Libellés courts : `/config` entier tient en 4000 caractères.
+/// Choix de `retirer:` : libellé, valeur d'une lettre. Tout est court : `/config`
+/// entier doit tenir sous 4000 octets, avec de la marge (`config_keeps_room_under_the_discord_limit`).
 const CLEARS: [(&str, &str, Clear); 7] = [
-    ("Bienvenue (arrête)", "bienvenue", Clear::Welcome),
-    ("Texte", "texte", Clear::Text),
-    ("Image", "image", Clear::Image),
-    ("Règlement", "reglement", Clear::Rules),
-    ("Candidatures", "candidatures", Clear::Apply),
-    ("Discussion", "general", Clear::General),
-    ("Salon départ", "depart", Clear::Leave),
+    ("bienvenue", "b", Clear::Welcome),
+    ("texte", "t", Clear::Text),
+    ("image", "i", Clear::Image),
+    ("règlement", "r", Clear::Rules),
+    ("candidatures", "c", Clear::Apply),
+    ("discussion", "g", Clear::General),
+    ("départs", "d", Clear::Leave),
 ];
 
 fn text_channel(name: &str, description: &str) -> ChannelBuilder {
@@ -37,19 +38,17 @@ fn text_channel(name: &str, description: &str) -> ChannelBuilder {
 
 /// `/config accueil`. Descriptions brèves pour la même raison.
 pub fn config_subcommand() -> SubCommandBuilder {
-    SubCommandBuilder::new("accueil", "Bienvenue et départs (sans option : affiche)")
-        .option(text_channel("salon", "Salon de bienvenue"))
-        .option(StringBuilder::new("texte", "Texte d'introduction").max_length(super::TEXT_MAX as u16))
-        .option(StringBuilder::new("image", "Image en grand (https://…)").max_length(super::URL_MAX as u16))
-        .option(text_channel("salon_reglement", "Règlement cité"))
-        .option(text_channel("salon_candidatures", "Candidatures citées"))
-        .option(text_channel("salon_general", "Discussion citée"))
-        .option(text_channel("salon_depart", "Salon des départs (défaut : bienvenue)"))
+    SubCommandBuilder::new("accueil", "Arrivées et départs")
+        .option(text_channel("salon", "Bienvenue"))
+        .option(StringBuilder::new("texte", "Texte d'accueil").max_length(super::TEXT_MAX as u16))
+        .option(StringBuilder::new("image", "Image (https)").max_length(super::URL_MAX as u16))
+        .option(text_channel("reglement", "Règlement"))
+        .option(text_channel("candidatures", "Candidatures"))
+        .option(text_channel("general", "Discussion"))
+        .option(text_channel("salon_depart", "Départs"))
+        .option(BooleanBuilder::new("depart", "Départs actifs"))
         .option(
-            StringBuilder::new("depart", "Messages de départ").choices([("Actif", "actif"), ("Inactif", "inactif")]),
-        )
-        .option(
-            StringBuilder::new("retirer", "Réglage à effacer")
+            StringBuilder::new("retirer", "Effacer")
                 .choices(CLEARS.iter().map(|(label, value, _)| (*label, *value)).collect::<Vec<_>>()),
         )
 }
@@ -61,11 +60,11 @@ fn patch(options: &Options) -> Patch {
         channel: channel("salon"),
         text: options.string("texte"),
         image: options.string("image"),
-        rules: channel("salon_reglement"),
-        apply: channel("salon_candidatures"),
-        general: channel("salon_general"),
+        rules: channel("reglement"),
+        apply: channel("candidatures"),
+        general: channel("general"),
         leave_channel: channel("salon_depart"),
-        leave_enabled: options.string("depart").map(|value| value == "actif"),
+        leave_enabled: options.boolean("depart"),
         clear: options
             .string("retirer")
             .and_then(|value| CLEARS.iter().find(|(_, code, _)| *code == value).map(|(.., clear)| *clear)),
@@ -80,7 +79,7 @@ fn describe(settings: &Settings) -> String {
         None => "aucun (`/config accueil salon:#…`) : pas de message de bienvenue".to_owned(),
     };
     let leave = match (settings.leave_enabled, super::goodbye_channel(settings)) {
-        (false, _) => "désactivés (`/config accueil depart:actif`)".to_owned(),
+        (false, _) => "désactivés (`/config accueil depart:true`)".to_owned(),
         (true, Some(id)) => format!("actifs, dans <#{id}>"),
         (true, None) => "actifs, mais aucun salon réglé".to_owned(),
     };

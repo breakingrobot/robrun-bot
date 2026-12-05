@@ -223,10 +223,12 @@ pub const CATALOGUE: &[Entry] = &[
     ),
     entry("🏆 Classements", "/stats prison", "Déclarer tes années de prison du cycle", P(Perm::StatsDeclarer)),
     entry("🏆 Classements", "/stats prison membre:", "Corriger la déclaration d'un membre", P(Perm::StatsGerer)),
+    // `/config` n'est visible sur Discord qu'avec « Gérer le serveur » ; le site suit `accueil.regler`.
+    entry("👋 Accueil", "/config accueil", "Messages de bienvenue et de départ, salons cités", Admin),
     entry(
         "👋 Accueil",
-        "/config accueil",
-        "Messages de bienvenue et de départ du serveur, salons cités",
+        "Site · Configuration",
+        "Régler l'accueil depuis le site, avec l'aperçu",
         P(Perm::AccueilRegler),
     ),
 ];
@@ -324,5 +326,14 @@ mod tests {
         assert!(sections.len() <= 25);
         let defs = definition();
         assert!(defs.description.chars().count() <= 100);
+    }
+
+    #[test]
+    fn config_accueil_shows_only_to_those_who_see_config() {
+        // Niveau de `accueil.regler` abaissé : le site, pas `/config` (masquée sur Discord).
+        let welcome = commands(&visible(&|perm| perm == Perm::AccueilRegler, false));
+        assert!(welcome.contains("Site · Configuration") && !welcome.contains("/config"), "{welcome}");
+        let admin = commands(&visible(&|_| true, true));
+        assert!(admin.contains("/config accueil"));
     }
 }

@@ -90,13 +90,18 @@ pub async fn run_shard(ctx: Context, mut shard: Shard, mut shutdown: watch::Rece
                 };
 
                 ctx.cache.update(&event);
-                tokio::spawn(handle(Arc::clone(&ctx), event, previous_roles));
+                // Rang de l'arrivant (accueil) : compte lu dès l'arrivée appliquée, avant toute autre.
+                let member_count = match &event {
+                    Event::MemberAdd(added) => ctx.cache.guild(added.guild_id).and_then(|g| g.member_count()),
+                    _ => None,
+                };
+                tokio::spawn(handle(Arc::clone(&ctx), event, previous_roles, member_count));
             }
         }
     }
 }
 
-async fn handle(ctx: Context, event: Event, previous_roles: Option<Vec<Id<RoleMarker>>>) {
+async fn handle(ctx: Context, event: Event, previous_roles: Option<Vec<Id<RoleMarker>>>, member_count: Option<u64>) {
     match event {
         Event::Ready(ready) => {
             tracing::info!(user = %ready.user.name, guilds = ready.guilds.len(), "connecté à Discord");
@@ -136,20 +141,21 @@ async fn handle(ctx: Context, event: Event, previous_roles: Option<Vec<Id<RoleMa
             }
         }
         Event::MemberAdd(added) => {
-            // Arrivée sur le serveur : message de bienvenue (tout le monde, clan ou non).
-            crate::modules::accueil::events::on_member_add(&ctx, &added).await;
+            // Le modmail d'abord : il n'attend pas la file du salon d'accueil.
             if let Some(modmail) = &ctx.modmail {
-                modmail.on_event(&ctx, &Event::MemberAdd(added)).await;
+                modmail.on_event(&ctx, &Event::MemberAdd(added.clone())).await;
             }
+            // Arrivée sur le serveur : message de bienvenue (tout le monde, clan ou non).
+            crate::modules::accueil::events::on_member_add(&ctx, &added, member_count).await;
         }
         Event::MemberRemove(removed) => {
             // Départ du serveur : données personnelles effacées (la perte du seul rôle Soldat n'efface rien).
             crate::modules::depart::on_member_remove(&ctx, removed.guild_id, removed.user.id).await;
+            if let Some(modmail) = &ctx.modmail {
+                modmail.on_event(&ctx, &Event::MemberRemove(removed.clone())).await;
+            }
             // Puis le message de départ, s'il est actif.
             crate::modules::accueil::events::on_member_remove(&ctx, removed.guild_id, &removed.user).await;
-            if let Some(modmail) = &ctx.modmail {
-                modmail.on_event(&ctx, &Event::MemberRemove(removed)).await;
-            }
         }
         other => {
             if let Some(modmail) = &ctx.modmail {

@@ -78,3 +78,20 @@ pub async fn handle_config(ix: &Ix, options: &Options) -> Result<()> {
     }
     result
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Discord refuse une commande de plus de 4000 caractères (noms, descriptions et choix
+    /// compris) : `/config` garde de la marge pour les modules à venir.
+    #[test]
+    fn config_keeps_room_under_the_discord_limit() {
+        let total = twilight_validate::command::command_characters(&config_definition());
+        assert!(
+            total <= 3600,
+            "/config compte {total} caractères (limite Discord : 4000, marge exigée : 3600) : raccourcis les \
+             descriptions et les choix des sous-commandes"
+        );
+    }
+}
