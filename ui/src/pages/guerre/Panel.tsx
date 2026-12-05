@@ -18,3 +18,19 @@ export const Panel = ({ title, label, className, children }: PanelProps) => (
 /** « … et 3 de plus » sous une liste coupée. */
 export const More = ({ count }: { count: number }) =>
   count > 0 ? <p className="text-base text-ink-muted">… et {count} de plus</p> : null
+
+/** Chargement ou erreur d'un encadré : une alerte invisible ne doit pas passer pour une absence d'alerte. */
+export const PanelStatus = ({ state, error }: { state: 'loading' | 'error'; error: string }) =>
+  state === 'loading' ? (
+    <p className="text-xl text-ink-muted">Chargement…</p>
+  ) : (
+    <p role="alert" className="text-xl font-semibold text-danger">
+      {error} : nouvel essai dans un instant.
+    </p>
+  )
+
+/** Noms à la suite, coupés au-delà de `max` (« Ana, Bob et 4 de plus »). */
+export const names = (list: readonly { name: string }[], max: number): string => {
+  const shown = list.slice(0, max).map((m) => m.name)
+  return list.length > max ? `${shown.join(', ')} et ${list.length - max} de plus` : shown.join(', ')
+}

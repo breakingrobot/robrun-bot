@@ -6,15 +6,16 @@ import { EmptyState } from '@/molecules/EmptyState'
 import { InGamePanel } from '@/pages/guerre/InGamePanel'
 import { OpHeadline } from '@/pages/guerre/OpHeadline'
 import { OpSwitcher } from '@/pages/guerre/OpSwitcher'
+import type { PanelState } from '@/pages/guerre/panel-state'
 import { RaidPanel } from '@/pages/guerre/RaidPanel'
 import { TrioBoard } from '@/pages/guerre/TrioBoard'
 
 export type GuerreViewProps = {
   board: OpsBoard
-  /** Alertes raid ouvertes ; `null` sans `raid.alerter` (panneau masqué). */
-  raid: RaidAlertView[] | null
-  /** Accueil en direct ; `null` sans `steam.voir` (panneau masqué). */
-  home: Home | null
+  /** Alertes raid ouvertes ; `null` sans `raid.alerter` (encadré masqué). */
+  raid: PanelState<RaidAlertView[]>
+  /** Accueil en direct ; `null` sans `steam.voir` ou hors du clan (encadré masqué). */
+  home: PanelState<Home>
   now: number
   /** Op demandée dans l'adresse. */
   wanted?: string | undefined
@@ -39,13 +40,13 @@ export const GuerreView = ({ board, raid, home, now, wanted, onPick }: GuerreVie
       ) : (
         <>
           <OpHeadline op={op} now={now} />
-          <OpSwitcher ops={board.upcoming} current={op.id} onPick={onPick} />
+          <OpSwitcher ops={board.upcoming} current={op.id} now={now} onPick={onPick} />
         </>
       )}
       <div
         className={
           side
-            ? 'grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[2fr_1fr] lg:grid-rows-2'
+            ? 'grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[2fr_1fr] lg:grid-rows-[auto_1fr]'
             : 'grid gap-4 lg:min-h-0 lg:flex-1'
         }
       >
@@ -53,8 +54,10 @@ export const GuerreView = ({ board, raid, home, now, wanted, onPick }: GuerreVie
         {raid !== null && <RaidPanel alerts={raid} now={now} />}
         {home !== null && (
           <InGamePanel
-            players={home.inGame}
-            missing={op === null ? [] : notInGame(op, new Set(home.inGame.map((p) => p.member.id)))}
+            players={typeof home === 'string' ? home : home.inGame}
+            missing={
+              op === null || typeof home === 'string' ? [] : notInGame(op, new Set(home.inGame.map((p) => p.member.id)))
+            }
           />
         )}
       </div>

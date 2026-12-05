@@ -1,14 +1,21 @@
 import type { RaidAlertView } from '@/api/types'
 import { formatRelative } from '@/lib/format'
-import { More, Panel } from '@/pages/guerre/Panel'
+import { More, names, Panel, PanelStatus } from '@/pages/guerre/Panel'
 
 /** Alertes montrées au plus : la suite reste sur la page Alerte raid. */
 const MAX_ALERTS = 3
 
-export type RaidPanelProps = { alerts: RaidAlertView[]; now: number }
+export type RaidPanelProps = { alerts: RaidAlertView[] | 'loading' | 'error'; now: number }
 
 /** Alertes raid ouvertes, la plus récente d'abord, avec leurs défenseurs. */
 export const RaidPanel = ({ alerts, now }: RaidPanelProps) => {
+  if (typeof alerts === 'string') {
+    return (
+      <Panel title="Alertes raid">
+        <PanelStatus state={alerts} error="Alertes indisponibles" />
+      </Panel>
+    )
+  }
   const sorted = alerts.toSorted((a, b) => Date.parse(b.raisedAt) - Date.parse(a.raisedAt))
   return (
     <Panel title="Alertes raid" className={alerts.length > 0 ? 'border-danger bg-danger-soft' : undefined}>
@@ -24,7 +31,7 @@ export const RaidPanel = ({ alerts, now }: RaidPanelProps) => {
                 {formatRelative(alert.raisedAt, now)} ·{' '}
                 {alert.responders.length === 0
                   ? 'personne n’arrive encore'
-                  : `arrivent : ${alert.responders.map((m) => m.name).join(', ')}`}
+                  : `arrivent : ${names(alert.responders, 6)}`}
               </p>
             </li>
           ))}

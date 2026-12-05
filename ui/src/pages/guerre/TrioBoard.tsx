@@ -1,16 +1,21 @@
 import type { OpView } from '@/api/types'
-import { trioRows } from '@/lib/guerre'
+import { extraComing, trioRows } from '@/lib/guerre'
 import { cn } from '@/lib/utils'
-import { More, Panel } from '@/pages/guerre/Panel'
+import { More, names, Panel } from '@/pages/guerre/Panel'
 
 /** Membres listés au plus dans le panneau d'une op sans composition. */
 const MAX_COMING = 18
+/** Trios montrés au plus (trois rangées de trois sur grand écran). */
+const MAX_TRIOS = 9
+/** Noms de « Viennent aussi » au plus. */
+const MAX_EXTRA = 10
 
 export type TrioBoardProps = { op: OpView }
 
 /** Présents par trio et places libres ; liste simple des présents pour une op hors cycle. */
 export const TrioBoard = ({ op }: TrioBoardProps) => {
-  const rows = trioRows(op.composition)
+  const rows = trioRows(op)
+  const extra = extraComing(op)
   if (rows.length === 0) {
     const coming = op.responses.filter((r) => r.status !== 'absent')
     return (
@@ -39,7 +44,7 @@ export const TrioBoard = ({ op }: TrioBoardProps) => {
       className="lg:row-span-2"
     >
       <div className="grid auto-rows-min gap-3 sm:grid-cols-2 lg:min-h-0 lg:overflow-hidden xl:grid-cols-3">
-        {rows.map((row) => (
+        {rows.slice(0, MAX_TRIOS).map((row) => (
           <section
             key={row.teamId}
             aria-label={`Trio ${row.name}`}
@@ -70,6 +75,16 @@ export const TrioBoard = ({ op }: TrioBoardProps) => {
           </section>
         ))}
       </div>
+      <More count={rows.length - MAX_TRIOS} />
+      {extra.length > 0 && (
+        <p className="text-lg text-ink">
+          Viennent aussi, sans place dans un trio :{' '}
+          {names(
+            extra.map(({ member, late }) => ({ name: late ? `${member.name} (retard)` : member.name })),
+            MAX_EXTRA,
+          )}
+        </p>
+      )}
     </Panel>
   )
 }

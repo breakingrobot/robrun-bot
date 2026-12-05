@@ -2,12 +2,24 @@ import { describe, expect, it } from 'vitest'
 
 import type { OpView } from '@/api/types'
 
-import { clock, countdownTarget, missingPlaces, notInGame, phaseAt, pickOp, trioRows } from './guerre'
+import { formatTime } from './format'
+import {
+  clock,
+  countdownTarget,
+  extraComing,
+  missingPlaces,
+  notInGame,
+  opWhen,
+  phaseAt,
+  pickOp,
+  trioRows,
+} from './guerre'
 
 const bruno = { id: '43', name: 'Bruno', avatarUrl: null }
 const elodie = { id: '42', name: 'Elodie', avatarUrl: null }
 const chloe = { id: '44', name: 'Chloé', avatarUrl: null }
 const remi = { id: '45', name: 'Rémi', avatarUrl: null }
+const zoe2 = { id: '46', name: 'Inès', avatarUrl: null }
 
 const at = (iso: string) => Date.parse(iso)
 
@@ -72,6 +84,12 @@ describe('pickOp', () => {
     expect(pickOp([], at('2026-12-05T19:00:00Z'))).toStrictEqual({ op: null, wantedGone: false })
   })
 
+  it('garde l’op qui déborde, pas close, tant que la suivante n’a pas commencé (6 heures au plus)', () => {
+    const raid = op({ id: 'raid' })
+    expect(pickOp([raid, later], at('2026-12-05T22:30:00Z')).op?.id).toBe('raid')
+    expect(pickOp([raid, later], at('2026-12-06T04:30:00Z')).op?.id).toBe('later')
+  })
+
   it('signale une op demandée close ou inconnue et passe à la suivante', () => {
     expect(pickOp([later], at('2026-12-05T14:00:00Z'), 'port')).toStrictEqual({ op: later, wantedGone: true })
   })
@@ -132,13 +150,14 @@ describe('trioRows et places manquantes', () => {
       { member: bruno, status: 'present', fromAbsence: false, respondedAt: '2026-12-05T10:00:00Z' },
       { member: elodie, status: 'retard', fromAbsence: false, respondedAt: '2026-12-05T10:01:00Z' },
       { member: chloe, status: 'absent', fromAbsence: false, respondedAt: '2026-12-05T10:02:00Z' },
-      { member: remi, status: 'present', fromAbsence: false, respondedAt: '2026-12-05T10:03:00Z' },
+      { member: remi, status: 'retard', fromAbsence: false, respondedAt: '2026-12-05T10:03:00Z' },
+      { member: zoe2, status: 'present', fromAbsence: false, respondedAt: '2026-12-05T10:04:00Z' },
     ],
-    counts: { present: 2, retard: 1, absent: 1 },
+    counts: { present: 2, retard: 2, absent: 1 },
     composition: {
       neededTrios: 2,
       completeTrios: 0,
-      free: [],
+      free: [zoe2],
       teams: [
         {
           teamId: 't1',
@@ -166,15 +185,15 @@ describe('trioRows et places manquantes', () => {
     },
   })
 
-  it('liste qui vient dans chaque trio, retards marqués, et ses places libres', () => {
-    expect(trioRows(composed.composition)).toStrictEqual([
+  it('liste qui vient dans chaque trio, retards des remplaçants compris, et ses places libres', () => {
+    expect(trioRows(composed)).toStrictEqual([
       {
         teamId: 't1',
         name: 'Alpha',
         coming: [
           { member: bruno, late: false },
           { member: elodie, late: true },
-          { member: remi, late: false },
+          { member: remi, late: true },
         ],
         missing: 0,
         suggested: [],
@@ -182,16 +201,30 @@ describe('trioRows et places manquantes', () => {
       },
       { teamId: 't2', name: 'Bravo', coming: [], missing: 3, suggested: [], absent: true },
     ])
-    expect(trioRows(null)).toStrictEqual([])
+    expect(trioRows({ ...composed, composition: null })).toStrictEqual([])
+  })
+
+  it('garde ceux qui viennent sans place dans un trio', () => {
+    expect(extraComing(composed)).toStrictEqual([{ member: zoe2, late: false }])
+    expect(extraComing({ ...composed, composition: null })).toStrictEqual([])
   })
 
   it('compte les places manquantes sur l’effectif visé', () => {
-    expect(missingPlaces(composed)).toBe(3)
+    expect(missingPlaces(composed)).toBe(2)
     expect(missingPlaces({ ...composed, size: 2 })).toBe(0)
     expect(missingPlaces({ ...composed, size: null })).toBeNull()
   })
 
   it('repère qui vient sans être en jeu', () => {
-    expect(notInGame(composed, new Set(['43']))).toStrictEqual([elodie, remi])
+    expect(notInGame(composed, new Set(['43']))).toStrictEqual([elodie, remi, zoe2])
+  })
+})
+
+describe('opWhen', () => {
+  it('donne l’heure seule le jour même, sinon le jour aussi (fuseau du navigateur, comme le reste du site)', () => {
+    expect(opWhen('2026-12-05T12:00:00Z', at('2026-12-05T11:00:00Z'))).toBe(formatTime('2026-12-05T12:00:00Z'))
+    expect(opWhen('2026-12-08T12:00:00Z', at('2026-12-05T11:00:00Z'))).toBe(
+      `mar. 8 déc. · ${formatTime('2026-12-08T12:00:00Z')}`,
+    )
   })
 })

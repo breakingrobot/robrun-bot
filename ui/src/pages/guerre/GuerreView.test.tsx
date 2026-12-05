@@ -148,9 +148,9 @@ describe('GuerreView', () => {
     const raid = screen.getByRole('region', { name: 'Alertes raid' })
     expect(within(raid).getByText(/Bravo/u)).toBeInTheDocument()
     const inGame = screen.getByRole('region', { name: 'En jeu' })
-    // Bruno est en jeu ; Elodie vient mais n’y est pas encore.
+    // Bruno est en jeu ; Elodie vient mais n’y est pas vue (compte masqué possible : « vus »).
     expect(within(inGame).getByRole('list')).toHaveTextContent('Bruno')
-    expect(within(inGame).getByText(/Pas encore en jeu/u)).toHaveTextContent('Elodie')
+    expect(within(inGame).getByText(/Pas vus en jeu/u)).toHaveTextContent('Elodie')
   })
 
   it('suit une autre op ouverte d’un clic', async () => {
@@ -187,5 +187,55 @@ describe('GuerreView', () => {
       />,
     )
     expect(screen.getByText('Aucune op ouverte')).toBeInTheDocument()
+  })
+
+  it('montre qui vient sans place dans un trio et les retards des remplaçants', () => {
+    const remi = { id: '45', name: 'Rémi', avatarUrl: null }
+    const ines = { id: '46', name: 'Inès', avatarUrl: null }
+    const composition = PORT.composition && {
+      ...PORT.composition,
+      free: [ines],
+      teams: PORT.composition.teams.map((team) => ({ ...team, fill: [remi] })),
+    }
+    const port: OpView = {
+      ...PORT,
+      composition,
+      responses: [
+        ...PORT.responses,
+        { member: remi, status: 'retard', fromAbsence: false, respondedAt: '2026-12-05T10:02:00Z' },
+        { member: ines, status: 'present', fromAbsence: false, respondedAt: '2026-12-05T10:03:00Z' },
+      ],
+    }
+    renderInGuild(
+      <GuerreView
+        board={{ ...BOARD, upcoming: [port] }}
+        raid={null}
+        home={null}
+        now={NOW}
+        onPick={vi.fn<(opId: string) => void>()}
+      />,
+    )
+    expect(
+      within(screen.getByRole('region', { name: 'Trio Alpha' })).getByText('Rémi').parentElement,
+    ).toHaveTextContent('Rémi · retard')
+    expect(screen.getByText(/Viennent aussi/u)).toHaveTextContent('Inès')
+  })
+
+  it('date une op d’un autre jour et signale un encadré en erreur', () => {
+    const later: OpView = { ...RAID, startsAt: '2026-12-08T21:00:00Z', endsAt: '2026-12-08T22:00:00Z' }
+    renderInGuild(
+      <GuerreView
+        board={{ ...BOARD, upcoming: [later] }}
+        raid="error"
+        home="loading"
+        now={NOW}
+        onPick={vi.fn<(opId: string) => void>()}
+      />,
+    )
+    expect(screen.getByText(/Début mar\. 8 déc\./u)).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Alertes raid' })).getByRole('alert')).toHaveTextContent(
+      'Alertes indisponibles',
+    )
+    expect(within(screen.getByRole('region', { name: 'En jeu' })).getByText('Chargement…')).toBeInTheDocument()
   })
 })

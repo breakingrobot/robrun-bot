@@ -182,14 +182,18 @@ fenêtre ; **Plein écran** passe le navigateur en plein écran, **Fermer** revi
   seconde jusqu'à la prochaine échéance (ouverture ou fin de phase pour un conflit, début puis fin prévue sinon) et
   les **places manquantes** sur l'effectif visé (présents et retards comptés).
 - **Trios** : pour une op qui suit un cycle en cours, qui vient dans chaque trio (retards marqués), les places
-  libres et les membres proposés pour les combler ; sinon, la liste des présents.
+  libres et les membres proposés pour les combler, puis ceux qui viennent sans place dans un trio ; sinon, la liste
+  des présents. Une op d'un autre jour affiche sa date avec l'heure.
 - **Alertes raid** (`raid.alerter`) : les alertes ouvertes, la plus récente d'abord, avec les défenseurs qui
   arrivent. L'encadré passe au rouge dès qu'une alerte est ouverte.
-- **En jeu** (`steam.voir`, membres du clan) : qui est en jeu avec son équipe, et **Pas encore en jeu** : ceux qui
-  ont répondu Présent ou Retard sans être en jeu.
+- **En jeu** (`steam.voir`, membres du clan) : qui est en jeu avec son équipe, et **Pas vus en jeu** : ceux qui
+  ont répondu Présent ou Retard sans y être vus (un compte Steam masqué n'apparaît qu'au staff).
+- Un encadré qui ne se charge pas l'affiche en rouge (« Alertes indisponibles ») au lieu de disparaître.
 
 L'écran suit l'op de l'adresse (`?op=`) ; sans elle, ou une fois cette op close, il suit l'op en cours (dès
-l'ouverture des enchères d'un conflit, ou 30 minutes avant le début d'une autre op), sinon la prochaine. Les autres
+l'ouverture des enchères d'un conflit, ou 30 minutes avant le début d'une autre op). Une op qui déborde sa fin
+prévue sans être close reste suivie jusqu'à 6 heures après, tant que la suivante n'a pas commencé ; ensuite, l'écran
+passe à la prochaine. Les autres
 ops ouvertes s'affichent en boutons pour basculer. Il suit la [mise à jour en direct](#mise-à-jour-en-direct) des
 ops, du raid et de Steam. Sur grand écran, rien ne défile : les listes trop longues sont coupées (« … et 3 de
 plus ») ; sur téléphone, la page défile en hauteur.
