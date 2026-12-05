@@ -50,6 +50,31 @@ impl Cible {
         self.closed_at.is_none()
     }
 
+    /// Cible du serveur `g1` fabriquée pour les tests de rendu ; close au wipe si `closed`.
+    #[cfg(test)]
+    pub fn sample(id: &str, name: &str, status: Status, closed: bool) -> Self {
+        let at = crate::util::time::utc(2026, 12, 2, 10, 0, 0);
+        Self {
+            id: id.to_owned(),
+            guild_id: "g1".to_owned(),
+            cycle_id: Some("c1".to_owned()),
+            name: name.to_owned(),
+            district: 3,
+            colony: 12,
+            plot: Some("7B".to_owned()),
+            clan: None,
+            notes: None,
+            status: status.code().to_owned(),
+            op_id: None,
+            thread_id: None,
+            created_by: "42".to_owned(),
+            created_at: at,
+            updated_by: "42".to_owned(),
+            updated_at: at,
+            closed_at: closed.then_some(at),
+        }
+    }
+
     #[cfg(test)]
     pub fn details(&self) -> Details {
         Details {

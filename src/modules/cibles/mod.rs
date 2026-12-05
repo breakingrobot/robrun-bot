@@ -235,6 +235,17 @@ pub fn pick_cycle(cycles: &[Cycle], raw: Option<&str>) -> Result<String, String>
     }
 }
 
+/// Sort de la fiche d'une nouvelle cible dans le forum.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Posted {
+    /// Fiche ouverte : lien vers son fil.
+    Card(String),
+    /// Aucun forum de cibles réglé.
+    NoForum,
+    /// Le forum est réglé mais Discord a refusé la fiche (droits du bot, forum supprimé…).
+    Failed { forum: String },
+}
+
 pub const NOT_EDITOR: &str =
     "Seuls l'auteur de la fiche et le staff (`cible.gerer`) la modifient : propose tes infos dans le fil.";
 pub const CLOSED: &str = "Cette cible est close (wipe) : elle reste consultable dans la galerie du site.";

@@ -1,7 +1,7 @@
 //! Rendu des cibles de raid, sans Discord ni base : fiche du forum (texte,
 //! statut, boutons), panneau du forum, journal.
 
-use super::{Status, service::Cible};
+use super::{Posted, Status, service::Cible};
 use crate::{
     discord::components::{
         self, ButtonExt as _, container, row, select_option, separator, string_select, text_display,
@@ -120,6 +120,23 @@ pub fn cycle_menu(cycles: &[(String, String)]) -> Vec<Component> {
     vec![row(vec![Component::SelectMenu(string_select(cid("new-cycle", "panel"), "Serveur de jeu", options))])]
 }
 
+/// Réponse à l'auteur d'une nouvelle cible : où est sa fiche, ou pourquoi elle manque.
+pub fn creation_reply(cible: &Cible, posted: &Posted) -> String {
+    let mut text = format!("🎯 Cible repérée : **{}** ({}).", cible.name, cible.place());
+    text.push('\n');
+    text.push_str(&match posted {
+        Posted::Card(link) => format!("Fiche : {link} — ajoute le clan et tes notes depuis la fiche."),
+        Posted::NoForum => {
+            "Aucun forum de cibles n'est réglé : un admin le règle avec `/config cibles forum:#…`.".to_owned()
+        }
+        Posted::Failed { forum } => format!(
+            "La fiche n'a pas pu être publiée dans <#{forum}> : vérifie les permissions du bot (`/config etat`). \
+             La cible est enregistrée et visible sur le site."
+        ),
+    });
+    text
+}
+
 /// Détail du journal : nom et emplacement.
 pub fn journal(cible: &Cible) -> String {
     format!("**{}** · {}", cible.name, cible.place())
@@ -129,4 +146,28 @@ pub fn journal(cible: &Cible) -> String {
 pub fn journal_status(cible: &Cible) -> String {
     let status = cible.status();
     format!("**{}** · {} {}", cible.name, status.emoji(), status.label())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_author_learns_where_the_card_went_or_why_it_did_not() {
+        let cible = Cible::sample("c1", "Entrepôt", Status::Reperee, false);
+        let link = "https://discord.com/channels/g1/7".to_owned();
+        assert_eq!(
+            creation_reply(&cible, &Posted::Card(link)),
+            "🎯 Cible repérée : **Entrepôt** (District 3 · colonie 12 · terrain 7B).\n\
+             Fiche : https://discord.com/channels/g1/7 — ajoute le clan et tes notes depuis la fiche."
+        );
+        assert!(
+            creation_reply(&cible, &Posted::NoForum)
+                .ends_with("\nAucun forum de cibles n'est réglé : un admin le règle avec `/config cibles forum:#…`.")
+        );
+        assert!(creation_reply(&cible, &Posted::Failed { forum: "99".to_owned() }).ends_with(
+            "\nLa fiche n'a pas pu être publiée dans <#99> : vérifie les permissions du bot (`/config etat`). \
+             La cible est enregistrée et visible sur le site."
+        ));
+    }
 }

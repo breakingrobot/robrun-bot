@@ -5,7 +5,7 @@
 //! l'appelant (interaction ou requête).
 
 use super::{
-    Details, Status, may_edit, pick_cycle, publish,
+    Details, Posted, Status, may_edit, pick_cycle, publish,
     service::{self, Cible, NewCible, Voted},
 };
 use crate::{
@@ -20,7 +20,7 @@ pub const OP_OPEN: &str = "Une op est déjà prévue sur cette cible : clos-la o
 
 /// Repère une cible : enregistre saisie et captures, ouvre sa fiche dans le
 /// forum, rafraîchit le panneau. `cycle` : serveur de jeu choisi s'il y en a
-/// plusieurs. Renvoie aussi si la fiche a pu être publiée.
+/// plusieurs. Renvoie aussi le sort de la fiche.
 pub async fn create(
     ctx: &Ctx,
     guild: &str,
@@ -28,7 +28,7 @@ pub async fn create(
     details: &Details,
     captures: &[(&str, Vec<u8>)],
     by: &str,
-) -> Result<Result<(Cible, bool), String>> {
+) -> Result<Result<(Cible, Posted), String>> {
     let cycles = crate::modules::cycle::service::active(&ctx.db, guild).await?;
     let cycle_id = match pick_cycle(&cycles, cycle) {
         Ok(id) => id,
@@ -36,13 +36,7 @@ pub async fn create(
     };
     let new = NewCible { guild, cycle_id: &cycle_id, details, captures, by };
     let cible = service::create(&ctx.db, new, DbTime::now()).await?;
-    let posted = match publish::post_card(ctx, &cible, captures).await {
-        Ok(posted) => posted,
-        Err(error) => {
-            tracing::warn!(%guild, cible = %cible.id, ?error, "fiche de cible : publication impossible");
-            false
-        }
-    };
+    let posted = publish::post_card(ctx, &cible, captures).await?;
     publish::refresh_panel(ctx, guild).await;
     let cible = service::get(&ctx.db, guild, &cible.id).await?.unwrap_or(cible);
     Ok(Ok((cible, posted)))

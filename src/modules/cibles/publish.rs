@@ -4,7 +4,7 @@
 //! échouer l'action qui a précédé.
 
 use super::{
-    MAX_CAPTURE_BYTES, capture_name, config,
+    MAX_CAPTURE_BYTES, Posted, capture_name, config,
     service::{self, Cible},
     thread_title,
     views::{self, Listed},
@@ -45,11 +45,27 @@ async fn render(ctx: &Ctx, cible: &Cible) -> Result<(String, Vec<twilight_model:
     Ok((text, views::card_components(cible, votes, button)))
 }
 
-/// Ouvre la fiche d'une nouvelle cible dans le forum, captures jointes. `false` sans forum réglé.
-pub async fn post_card(ctx: &Ctx, cible: &Cible, captures: &[(&str, Vec<u8>)]) -> Result<bool> {
+/// Ouvre la fiche d'une nouvelle cible dans le forum, captures jointes. Un refus de Discord est tracé et
+/// rendu comme [`Posted::Failed`] : la cible reste enregistrée.
+pub async fn post_card(ctx: &Ctx, cible: &Cible, captures: &[(&str, Vec<u8>)]) -> Result<Posted> {
     let Some(forum) = config::get(&ctx.db, &cible.guild_id).await?.forum_id.as_deref().and_then(parse_id) else {
-        return Ok(false);
+        return Ok(Posted::NoForum);
     };
+    match try_post_card(ctx, cible, captures, forum).await {
+        Ok(link) => Ok(Posted::Card(link)),
+        Err(error) => {
+            tracing::warn!(guild = %cible.guild_id, cible = %cible.id, ?error, "fiche de cible : publication impossible");
+            Ok(Posted::Failed { forum: forum.to_string() })
+        }
+    }
+}
+
+async fn try_post_card(
+    ctx: &Ctx,
+    cible: &Cible,
+    captures: &[(&str, Vec<u8>)],
+    forum: Id<ChannelMarker>,
+) -> Result<String> {
     let (text, components) = render(ctx, cible).await?;
     let files: Vec<Attachment> = (1_u64..)
         .zip(captures)
@@ -73,8 +89,9 @@ pub async fn post_card(ctx: &Ctx, cible: &Cible, captures: &[(&str, Vec<u8>)]) -
         .await?
         .model()
         .await?;
-    service::set_thread(&ctx.db, &cible.guild_id, &cible.id, &post.channel.id.to_string()).await?;
-    Ok(true)
+    let thread = post.channel.id.to_string();
+    service::set_thread(&ctx.db, &cible.guild_id, &cible.id, &thread).await?;
+    Ok(format!("https://discord.com/channels/{}/{thread}", cible.guild_id))
 }
 
 /// Remet à jour la fiche, son titre, le panneau et le site.

@@ -268,14 +268,7 @@ pub async fn create(ix: &Ix, cycle: Option<&str>, form: &Form<'_>, uploads: Vec<
         Err(message) => return say(ix, message).await,
     };
     audit::record(ix, Entry::new(Action::CibleCreate, None, views::journal(&cible))).await;
-    let mut text = format!("🎯 Cible repérée : **{}** ({}).", cible.name, cible.place());
-    match (posted, publish::link(&cible)) {
-        (true, Some(link)) => {
-            text.push_str(&format!("\nFiche : {link} — ajoute le clan et tes notes depuis la fiche."))
-        }
-        _ => text.push_str("\nAucun forum de cibles n'est réglé : un admin le règle avec `/config cibles forum:#…`."),
-    }
-    say(ix, text).await
+    say(ix, views::creation_reply(&cible, &posted)).await
 }
 
 /// Cibles ouvertes, les plus soutenues d'abord.
