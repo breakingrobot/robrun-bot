@@ -100,7 +100,7 @@ async fn base_modal(ix: &Ix, team_id: &str) -> Result<()> {
                     "district",
                     "Fall Rock T2",
                     known.as_ref().and_then(|b| b.spot().district).map(|d| d.label()),
-                    districts::NAME_MAX as u16 + 3,
+                    districts::TYPED_MAX,
                     true,
                 ),
             ),

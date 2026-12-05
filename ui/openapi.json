@@ -1728,6 +1728,10 @@
       "DistrictCorrection": {
         "description": "District après correction.",
         "properties": {
+          "changed": {
+            "description": "Faux si rien ne changeait (ni écriture ni journal).",
+            "type": "boolean"
+          },
           "district": {
             "$ref": "#/components/schemas/DistrictView"
           },
@@ -1738,7 +1742,8 @@
         },
         "required": [
           "district",
-          "merged"
+          "merged",
+          "changed"
         ],
         "type": "object"
       },
@@ -1751,9 +1756,23 @@
             "type": "integer"
           },
           "cibles": {
-            "description": "Cibles placées dans ce district.",
+            "description": "Cibles placées dans ce district ; `null` sans `cible.voir`.",
             "format": "int64",
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "createdBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MemberRef",
+                "description": "Premier déclarant, qui a fixé le niveau ; pour le staff (`raid.districts`) seulement."
+              }
+            ]
           },
           "id": {
             "type": "string"
@@ -1775,7 +1794,8 @@
           "tier",
           "label",
           "bases",
-          "cibles"
+          "cibles",
+          "createdBy"
         ],
         "type": "object"
       },
@@ -1783,18 +1803,20 @@
         "description": "Correction d'un district.",
         "properties": {
           "name": {
-            "description": "Nom tel qu'affiché en jeu, 40 caractères au plus ; celui d'un autre district les fusionne.",
+            "description": "Nom tel qu'affiché en jeu (40 caractères au plus, niveau en fin de nom possible) ; celui d'un autre\ndistrict les fusionne.",
             "type": "string"
           },
           "tier": {
-            "description": "1 à 3 (T1 à T3).",
+            "description": "1 à 3 (T1 à T3). Absent : le niveau ne change pas (en fusion, celui du district gardé).",
             "format": "int64",
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
-          "name",
-          "tier"
+          "name"
         ],
         "type": "object"
       },

@@ -31,11 +31,11 @@ use twilight_model::{
     },
 };
 
-/// Champ texte, avec une valeur de départ.
 /// Champ du district : nom et niveau (« Fall Rock T2 »).
 const DISTRICT_HINT: &str = "Nom et niveau tels qu'affichés en jeu (niveau inutile si le district est connu)";
-const DISTRICT_MAX: u16 = crate::modules::raid::districts::NAME_MAX as u16 + 3;
+const DISTRICT_MAX: u16 = crate::modules::raid::districts::TYPED_MAX;
 
+/// Champ texte, avec une valeur de départ.
 fn field(id: &str, placeholder: &str, value: Option<String>, max: u16, required: bool) -> Component {
     let style = if max > 100 { TextInputStyle::Paragraph } else { TextInputStyle::Short };
     let mut input = text_input(id, style);

@@ -192,7 +192,7 @@ pub fn history_line(alert: &Alert) -> String {
     line
 }
 
-/// Détail du journal pour une base déclarée ou corrigée.
+/// Refus de retirer un district encore utilisé.
 pub fn district_in_use(listed: &districts::service::Listed) -> String {
     format!(
         "{} sert encore ({} base(s), {} cible(s)) : corrige plutôt son nom ; celui d'un autre district les fusionne.",
@@ -202,6 +202,11 @@ pub fn district_in_use(listed: &districts::service::Listed) -> String {
     )
 }
 
+/// Correction qui ne change rien (ni journal ni renommage).
+pub fn district_unchanged(district: &districts::Named) -> String {
+    format!("Rien à changer : **{}** est déjà ainsi.", district.label())
+}
+
 /// Journal d'une correction : « Fall Rok T3 → Fall Rock T2 (fusion) ».
 pub fn journal_district(corrected: &districts::service::Corrected, before: &str) -> String {
     match corrected {
@@ -209,10 +214,11 @@ pub fn journal_district(corrected: &districts::service::Corrected, before: &str)
         districts::service::Corrected::Merged { into, .. } => {
             format!("{before} → **{}** (fusion : bases et cibles y passent)", into.label())
         }
-        districts::service::Corrected::NotFound => before.to_owned(),
+        districts::service::Corrected::Unchanged(_) | districts::service::Corrected::NotFound => before.to_owned(),
     }
 }
 
+/// Détail du journal pour une base déclarée ou corrigée.
 pub fn journal_base(team: &str, spot: &Spot) -> String {
     format!("**{team}** · {}", spot.label())
 }
@@ -366,7 +372,7 @@ mod tests {
             journal_district(&merged, "Fall Rok T3"),
             "Fall Rok T3 → **Fall Rock T2** (fusion : bases et cibles y passent)"
         );
-        let listed = districts::service::Listed { district: rock, bases: 1, cibles: 2 };
+        let listed = districts::service::Listed { district: rock, bases: 1, cibles: 2, created_by: "u1".to_owned() };
         assert!(district_in_use(&listed).starts_with("Fall Rock T2 sert encore (1 base(s), 2 cible(s))"));
         let spot = Spot { district: None, legacy_district: 1, colony: 2 };
         assert_eq!(journal_base("Alpha", &spot), "**Alpha** · District 1 · colonie 2");

@@ -188,6 +188,21 @@ pub async fn save_base(
     .await?)
 }
 
+/// Équipe d'un cycle en cours : `None` si elle n'existe pas (ou plus) ici, sinon le district de sa base
+/// actuelle (`Some(None)` : pas de base, ou une base d'avant les districts nommés).
+pub async fn open_team_district(db: &SqlitePool, guild: &str, team_id: &str) -> Result<Option<Option<String>>> {
+    Ok(sqlx::query_scalar(
+        r#"SELECT b."districtId" FROM "Team" t
+           JOIN "Cycle" c ON c."id" = t."cycleId" AND c."closedAt" IS NULL
+           LEFT JOIN "RaidBase" b ON b."teamId" = t."id" AND b."guildId" = t."guildId"
+           WHERE t."guildId" = ? AND t."id" = ?"#,
+    )
+    .bind(guild)
+    .bind(team_id)
+    .fetch_optional(db)
+    .await?)
+}
+
 /// Bases des équipes des cycles en cours, dans l'ordre des équipes.
 pub async fn bases(db: &SqlitePool, guild: &str) -> Result<Vec<Base>> {
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(

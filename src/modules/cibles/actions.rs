@@ -67,9 +67,10 @@ pub async fn update(
     by: &str,
     manager: bool,
 ) -> Result<Result<Cible, String>> {
-    if let Err(message) = editable(ctx, guild, id, by, manager).await? {
-        return Ok(Err(message));
-    }
+    let before = match editable(ctx, guild, id, by, manager).await? {
+        Ok(cible) => cible,
+        Err(message) => return Ok(Err(message)),
+    };
     let now = DbTime::now();
     let district = match &details.district {
         Some(input) => match districts::service::resolve(&ctx.db, guild, input, by, now).await? {
@@ -79,8 +80,16 @@ pub async fn update(
         None => None,
     };
     let Some(cible) = service::update_details(&ctx.db, guild, id, (details, district.as_ref()), by, now).await? else {
+        // Close entre-temps : un district tout juste ajouté pour elle ne reste pas.
+        if let Some(district) = &district {
+            districts::service::prune(&ctx.db, guild, &district.id).await?;
+        }
         return Ok(Err(super::CLOSED.to_owned()));
     };
+    // La cible quitte un district : il disparaît si plus rien ne s'en sert.
+    if let Some(left) = before.district_id.filter(|left| cible.district_id.as_ref() != Some(left)) {
+        districts::service::prune(&ctx.db, guild, &left).await?;
+    }
     publish::refresh(ctx, guild, id).await;
     Ok(Ok(cible))
 }

@@ -11,6 +11,8 @@ pub mod service;
 
 /// Nom d'un district : 40 caractères au plus.
 pub const NAME_MAX: usize = 40;
+/// Saisie d'un district : le nom, suivi au besoin de son niveau (« Fall Rock T2 »).
+pub const TYPED_MAX: u16 = NAME_MAX as u16 + 3;
 /// Niveaux d'un district : T1 à T3.
 pub const TIER_MAX: i64 = 3;
 
@@ -46,10 +48,18 @@ pub fn label(name: &str, tier: i64) -> String {
     format!("{name} {}", tier_label(tier))
 }
 
-/// Niveau écrit « T2 », « t2 » ou « 2 ».
+/// Niveau écrit en fin de nom : « T2 » ou « t2 », rien d'autre (comme sur le site).
 fn read_tier(raw: &str) -> Option<i64> {
-    let digits = raw.strip_prefix(['T', 't']).unwrap_or(raw);
-    digits.parse::<i64>().ok().filter(|tier| (1..=TIER_MAX).contains(tier))
+    match raw.strip_prefix(['T', 't'])?.as_bytes() {
+        [digit @ b'1'..=b'3'] => Some(i64::from(digit - b'0')),
+        _ => None,
+    }
+}
+
+/// Caractère permis dans un nom : lettre, chiffre, espace, tiret, apostrophe. Rien qui
+/// se lise comme du Markdown ou une mention sur Discord.
+fn name_char(c: char) -> bool {
+    c.is_alphanumeric() || matches!(c, ' ' | '-' | '\'' | '’')
 }
 
 /// Clé de recherche d'un nom : minuscules, espaces réduits (« fall rock »).
@@ -58,6 +68,8 @@ pub fn key(name: &str) -> String {
 }
 
 pub const TIER_RANGE: &str = "Le niveau d'un district va de T1 à T3.";
+pub const NAME_CHARS: &str =
+    "Le nom d'un district ne contient que des lettres, des chiffres, des espaces, des tirets et des apostrophes.";
 
 /// District absent ou trop long.
 pub fn missing() -> String {
@@ -74,14 +86,15 @@ pub fn parse(raw: &str, tier: Option<i64>) -> Result<Input, String> {
     }
     let words: Vec<&str> = raw.split_whitespace().collect();
     let (words, written) = match words.split_last() {
-        Some((last, rest)) if !rest.is_empty() && last.len() == 2 && read_tier(last).is_some() => {
-            (rest.to_vec(), read_tier(last))
-        }
+        Some((last, rest)) if !rest.is_empty() && read_tier(last).is_some() => (rest.to_vec(), read_tier(last)),
         _ => (words, None),
     };
     let name = words.join(" ");
     if name.is_empty() || name.chars().count() > NAME_MAX {
         return Err(missing());
+    }
+    if !name.chars().all(name_char) {
+        return Err(NAME_CHARS.to_owned());
     }
     if let (Some(written), Some(tier)) = (written, tier)
         && written != tier
@@ -153,6 +166,19 @@ mod tests {
         // Un nom d'un seul mot n'est pas pris pour un niveau.
         assert_eq!(parse("T2", None), Ok(Input { name: "T2".to_owned(), tier: None }));
         assert_eq!(parse("Fall Rock T4", None).unwrap().name, "Fall Rock T4", "T4 n'est pas un niveau");
+        // Comme sur le site : seul « T » suivi de 1 à 3 est un niveau.
+        assert_eq!(parse("Fall Rock 2", None).unwrap(), Input { name: "Fall Rock 2".to_owned(), tier: None });
+        assert_eq!(parse("Fall Rock 02", None).unwrap().name, "Fall Rock 02");
+        assert_eq!(parse("Fall Rock T02", None).unwrap().name, "Fall Rock T02");
+    }
+
+    #[test]
+    fn a_district_name_keeps_to_letters_digits_spaces_dashes_and_apostrophes() {
+        assert_eq!(parse("Saint-Ouen d'Été T1", None).unwrap().name, "Saint-Ouen d'Été");
+        assert_eq!(parse("Rock’s End 7", Some(3)).unwrap().name, "Rock’s End 7");
+        for raw in ["Fall *Rock*", "Fall_Rock", "@everyone", "Fall `Rock`", "[Fall](https://x.y)", "Fall|Rock"] {
+            assert_eq!(parse(raw, Some(2)), Err(NAME_CHARS.to_owned()), "{raw}");
+        }
     }
 
     #[test]

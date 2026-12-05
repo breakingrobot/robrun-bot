@@ -67,18 +67,28 @@ pub async fn save_base(
     if !manager && !service::titular_teams(&ctx.db, guild, by).await?.iter().any(|(id, _)| id == team_id) {
         return Ok(Err(NOT_TITULAR.to_owned()));
     }
+    // Les gardes passent avant le référentiel : un refus n'y laisse pas de district orphelin.
+    let Some(left) = service::open_team_district(&ctx.db, guild, team_id).await? else {
+        return Ok(Err(NO_TEAM.to_owned()));
+    };
     let now = DbTime::now();
     let district = match districts::service::resolve(&ctx.db, guild, &spot.district, by, now).await? {
         Ok(district) => district,
         Err(message) => return Ok(Err(message)),
     };
     let Some(base) = service::save_base(&ctx.db, guild, team_id, (&district, spot.colony), by, now).await? else {
-        return Ok(Err("Cette équipe n'existe pas (ou plus) sur ce serveur.".to_owned()));
+        districts::service::prune(&ctx.db, guild, &district.id).await?;
+        return Ok(Err(NO_TEAM.to_owned()));
     };
+    // La base quitte un district : il disparaît si plus rien ne s'en sert.
+    if let Some(left) = left.filter(|left| *left != district.id) {
+        districts::service::prune(&ctx.db, guild, &left).await?;
+    }
     publish::refresh_panel(ctx, guild).await;
     Ok(Ok(base))
 }
 
+pub const NO_TEAM: &str = "Cette équipe n'existe pas (ou plus) sur ce serveur.";
 pub const NO_DISTRICT: &str = "Ce district n'existe pas (ou plus) sur ce serveur : choisis-le dans la liste proposée.";
 
 /// Corrige un district (nom, niveau) ; le nom d'un autre district fusionne les
@@ -102,6 +112,7 @@ pub async fn correct_district(
     let target = match &corrected {
         districts::service::Corrected::Updated(district)
         | districts::service::Corrected::Merged { into: district, .. } => district.id.clone(),
+        districts::service::Corrected::Unchanged(_) => return Ok(Ok(corrected)),
         districts::service::Corrected::NotFound => return Ok(Err(NO_DISTRICT.to_owned())),
     };
     publish::refresh_panel(ctx, guild).await;
@@ -113,7 +124,11 @@ pub async fn correct_district(
 /// Retire un district que plus aucune base ni cible n'utilise.
 pub async fn remove_district(ctx: &Ctx, guild: &str, id: &str) -> Result<Result<districts::Named, String>> {
     Ok(match districts::service::remove(&ctx.db, guild, id).await? {
-        districts::service::Removed::Done(district) => Ok(district),
+        districts::service::Removed::Done(district) => {
+            // Rien d'autre à remettre à jour : la liste du site suffit.
+            ctx.events.publish(guild, crate::events::Topic::Raid);
+            Ok(district)
+        }
         districts::service::Removed::NotFound => Err(NO_DISTRICT.to_owned()),
         districts::service::Removed::InUse(listed) => Err(views::district_in_use(&listed)),
     })

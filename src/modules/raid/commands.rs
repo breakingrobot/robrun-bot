@@ -68,7 +68,7 @@ pub fn definition() -> Command {
                 .option(district_option("District à corriger").required(true))
                 .option(
                     StringBuilder::new("nom", "Nom corrigé ; celui d'un autre district les fusionne")
-                        .max_length(districts::NAME_MAX as u16),
+                        .max_length(districts::TYPED_MAX),
                 )
                 .option(tier_option("Niveau corrigé"))
                 .option(BooleanBuilder::new("supprimer", "Oui : retire le district (s'il ne sert plus)")),
@@ -85,7 +85,7 @@ pub fn definition() -> Command {
 
 /// Option du district, avec l'autocomplétion des districts connus du serveur.
 pub fn district_option(description: &str) -> StringBuilder {
-    StringBuilder::new("district", description).autocomplete(true).max_length(districts::NAME_MAX as u16 + 3)
+    StringBuilder::new("district", description).autocomplete(true).max_length(districts::TYPED_MAX)
 }
 
 /// Districts connus du serveur pour l'autocomplétion : libellé, et valeur
@@ -331,7 +331,8 @@ pub async fn correct_district(ix: &Ix, fix: &DistrictFix) -> Result<()> {
         return say(
             ix,
             format!(
-                "🗺️ **{before}**. Pour le corriger : `/raid district district:{} nom:… niveau:…` ; pour le retirer : `supprimer:Oui`.",
+                "🗺️ **{before}**. Pour le corriger : `/raid district district:{} nom:… niveau:…` ; pour le retirer, \
+                 ajoute l'option `supprimer`.",
                 district.name
             ),
         )
@@ -340,6 +341,7 @@ pub async fn correct_district(ix: &Ix, fix: &DistrictFix) -> Result<()> {
     ix.defer(true).await?;
     let me = ix.user_id().to_string();
     match actions::correct_district(&ix.ctx, &guild, &district.id, (fix.name.as_deref(), fix.tier), &me).await? {
+        Ok(districts::service::Corrected::Unchanged(district)) => say(ix, views::district_unchanged(&district)).await,
         Ok(corrected) => {
             let journal = views::journal_district(&corrected, &before);
             audit::record(ix, Entry::new(Action::RaidDistrict, None, journal.clone())).await;

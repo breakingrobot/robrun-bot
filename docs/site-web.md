@@ -182,10 +182,12 @@ d'alerte et les appels suivent chaque geste fait ici.
   bases. Journalisé. Le district se choisit dans la liste des districts connus du serveur ou se saisit librement ;
   le niveau (T1 à T3) n'est demandé que pour un district nouveau. Plus de numéro de terrain : il n'est pas visible
   en jeu ([Districts](modules.md#districts)).
-- La section **Districts** liste les districts du serveur, avec le nombre de bases et de cibles de chacun. Avec
-  `raid.districts` (Leads), **Corriger** change le nom ou le niveau (le nom d'un autre district fusionne les deux)
-  et **Retirer** supprime un district qui ne sert plus. Journalisé. La liste est visible avec `raid.alerter` ou
-  `cible.voir`.
+- La section **Districts** liste les districts du serveur, avec le nombre de bases et de cibles de chacun (le
+  nombre de cibles seulement avec `cible.voir`). La liste est visible avec `raid.alerter` ou `cible.voir`. Avec
+  `raid.districts` (Leads, stricte), chaque district montre aussi qui l'a ajouté (c'est lui qui a fixé le niveau) ;
+  **Corriger** change le nom ou le niveau (le nom d'un autre district fusionne les deux : celui qui existait garde
+  son nom), et **Retirer** supprime un district qui ne sert plus. Journalisé ; une correction qui ne change rien
+  n'écrit rien (« Rien à changer »).
 - **Clore** apparaît pour qui a lancé l'alerte, pour qui a répondu « J'arrive » et pour `raid.gerer` : issue
   (repoussé, base raidée, fausse alerte) et clan attaquant. Journalisé.
 - L'interrupteur **Rôle Défense**, en haut de la page, pose ou retire son rôle Défense (s'il est réglé).

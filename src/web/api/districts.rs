@@ -5,7 +5,9 @@
 //! correction remet à jour le panneau d'alerte et les fiches des cibles, et se
 //! journalise.
 
-use super::{ApiError, ApiResult, JsonBody, Session, clan::record, json, no_content, require_member};
+use super::{
+    ApiError, ApiResult, JsonBody, MemberRef, Members, Session, clan::record, json, no_content, require_member,
+};
 use crate::{
     context::Context,
     modules::{
@@ -13,7 +15,7 @@ use crate::{
         permissions::Perm,
         raid::{
             actions,
-            districts::{self, Named, service},
+            districts::{Named, service},
             views,
         },
     },
@@ -60,8 +62,12 @@ pub struct DistrictEntry {
     pub label: String,
     /// Bases d'équipe (tous cycles) placées dans ce district.
     pub bases: i64,
-    /// Cibles placées dans ce district.
-    pub cibles: i64,
+    /// Cibles placées dans ce district ; `null` sans `cible.voir`.
+    #[schema(required = true)]
+    pub cibles: Option<i64>,
+    /// Premier déclarant, qui a fixé le niveau ; pour le staff (`raid.districts`) seulement.
+    #[schema(required = true)]
+    pub created_by: Option<MemberRef>,
 }
 
 /// Référentiel des districts du serveur.
@@ -86,6 +92,9 @@ pub struct DistrictList {
 )]
 pub async fn list(State(ctx): State<Context>, session: Session, Path(guild): Path<String>) -> ApiResult {
     let guild_id = session.require(&guild, Perm::RaidAlerter).or_else(|_| session.require(&guild, Perm::CibleVoir))?;
+    let (sees_cibles, can_manage) =
+        (session.can(guild_id, Perm::CibleVoir), session.can(guild_id, Perm::RaidDistricts));
+    let members = Members::new(&ctx, guild_id);
     let districts = service::list(&ctx.db, &guild_id.to_string())
         .await?
         .into_iter()
@@ -95,20 +104,23 @@ pub async fn list(State(ctx): State<Context>, session: Session, Path(guild): Pat
             name: entry.district.name,
             tier: entry.district.tier,
             bases: entry.bases,
-            cibles: entry.cibles,
+            cibles: sees_cibles.then_some(entry.cibles),
+            created_by: can_manage.then(|| members.get(&entry.created_by)),
         })
         .collect();
-    Ok(json(&DistrictList { districts, can_manage: session.can(guild_id, Perm::RaidDistricts) }))
+    Ok(json(&DistrictList { districts, can_manage }))
 }
 
 /// Correction d'un district.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DistrictInput {
-    /// Nom tel qu'affiché en jeu, 40 caractères au plus ; celui d'un autre district les fusionne.
+    /// Nom tel qu'affiché en jeu (40 caractères au plus, niveau en fin de nom possible) ; celui d'un autre
+    /// district les fusionne.
     pub name: String,
-    /// 1 à 3 (T1 à T3).
-    pub tier: i64,
+    /// 1 à 3 (T1 à T3). Absent : le niveau ne change pas (en fusion, celui du district gardé).
+    #[serde(default)]
+    pub tier: Option<i64>,
 }
 
 /// District après correction.
@@ -118,6 +130,8 @@ pub struct DistrictCorrection {
     pub district: DistrictView,
     /// Le nom était celui d'un autre district : bases et cibles y sont passées, le doublon a disparu.
     pub merged: bool,
+    /// Faux si rien ne changeait (ni écriture ni journal).
+    pub changed: bool,
 }
 
 /// Corrige le nom et le niveau d'un district (`raid.districts`).
@@ -147,21 +161,21 @@ pub async fn correct(
     let Some(before) = service::get(&ctx.db, &gid, district.trim()).await? else {
         return Err(ApiError::not_found(actions::NO_DISTRICT));
     };
-    if !(1..=districts::TIER_MAX).contains(&body.tier) {
-        return Err(ApiError::invalid(districts::TIER_RANGE));
-    }
     let me = session.viewer.id.to_string();
-    let corrected = actions::correct_district(&ctx, &gid, &before.id, (Some(&body.name), Some(body.tier)), &me)
+    let corrected = actions::correct_district(&ctx, &gid, &before.id, (Some(&body.name), body.tier), &me)
         .await?
         .map_err(ApiError::invalid)?;
-    let journal = views::journal_district(&corrected, &before.label());
-    record(&ctx, &session, guild_id, Entry::new(Action::RaidDistrict, None, journal)).await;
     let (district, merged) = match &corrected {
+        service::Corrected::Unchanged(district) => {
+            return Ok(json(&DistrictCorrection { district: district.into(), merged: false, changed: false }));
+        }
         service::Corrected::Updated(district) => (district, false),
         service::Corrected::Merged { into, .. } => (into, true),
         service::Corrected::NotFound => return Err(ApiError::not_found(actions::NO_DISTRICT)),
     };
-    Ok(json(&DistrictCorrection { district: district.into(), merged }))
+    let journal = views::journal_district(&corrected, &before.label());
+    record(&ctx, &session, guild_id, Entry::new(Action::RaidDistrict, None, journal)).await;
+    Ok(json(&DistrictCorrection { district: district.into(), merged, changed: true }))
 }
 
 /// Retire un district que plus aucune base ni cible n'utilise (`raid.districts`).

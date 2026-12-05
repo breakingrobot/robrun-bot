@@ -82,6 +82,7 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `op.assiduite` | Ops | Voir l'assiduité et les absences de tous les membres (site) | Lieutenants |
 | `raid.alerter` | Alerte raid | Voir les bases, déclarer celle de son équipe, alerter, répondre « J'arrive » | Soldats |
 | `raid.gerer` | Alerte raid | Corriger toute base, clore toute alerte, alerter sans délai anti-abus | Lieutenants |
+| `raid.districts` | Alerte raid | Corriger le nom ou le niveau d'un district, fusionner un doublon, le retirer ([Districts](#districts)) (stricte) | Leads |
 | `membre.fiche` | Membres | Fiche d'un autre membre sur le site ; voir les comptes Steam masqués | Lieutenants |
 | `site.journal` | Site | Journal du staff sur le site | « Gérer le serveur » |
 | `site.stats` | Site | Réservée aux statistiques du serveur (aucune page ne l'utilise pour l'instant) | « Gérer le serveur » |
@@ -108,7 +109,6 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `stats.voir` | Stats | Voir les classements, les distinctions et les résultats du clan | Soldats |
 | `stats.declarer` | Stats | Déclarer ses années de prison du cycle | Soldats |
 | `stats.gerer` | Stats | Corriger les années de prison déclarées par un autre membre, même hors délai | Lieutenants |
-| `raid.districts` | Alerte raid | Corriger le nom ou le niveau d'un district, fusionner un doublon, le retirer ([Districts](#districts)) | Leads |
 | `site.page_publique` | Site | Activer et rédiger la [page publique](#page-publique) du clan (site) ; il faut aussi le rôle membre du clan pour enregistrer | « Gérer le serveur » |
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
@@ -233,7 +233,7 @@ et les alertes en cours, avec les boutons **Alerte raid**, **Base de mon équipe
 | Commande | Pour qui | Contenu |
 |---|---|---|
 | `/raid base district: colonie: [niveau:] [equipe:]` | `raid.alerter` (titulaire de l'équipe) | Déclare ou corrige la base de son équipe : district nommé avec son niveau (voir [Districts](#districts)), colonie (1 à 51). Une base par équipe et par cycle ; deux équipes peuvent partager une colonie. Avec `raid.gerer`, `equipe:` vise n'importe quelle équipe. Journalisé. |
-| `/raid district district: [nom:] [niveau:] [supprimer:]` | `raid.districts` | Corrige le nom ou le niveau d'un district ; le nom d'un autre district fusionne les deux (ses bases et cibles passent dans celui qui existait). `supprimer:true` retire un district qui ne sert plus. Journalisé. |
+| `/raid district district: [nom:] [niveau:] [supprimer:]` | `raid.districts` | Corrige le nom ou le niveau d'un district ; le nom d'un autre district fusionne les deux (ses bases et cibles passent dans celui qui existait, qui garde son nom et son niveau sauf `niveau:` donné). L'option `supprimer` retire un district qui ne sert plus. Une correction qui ne change rien n'écrit rien. Journalisé. |
 | `/raid alerte [base:]` | `raid.alerter` | Lance l'alerte sur une base (par défaut celle de son équipe). N'importe quel membre peut alerter sur n'importe quelle base. Journalisé. |
 | `/raid bases` | `raid.alerter` | Bases du cycle, alertes en cours et les cinq dernières alertes closes. |
 | `/raid defense` | `raid.alerter` | Active ou coupe son rôle Défense. |
@@ -266,12 +266,18 @@ s'affichent « Fall Rock T2 · colonie 12 ».
 
 - **Liste du serveur** : chaque serveur Discord a sa liste de districts, alimentée par les déclarations (bases et
   cibles, depuis Discord ou le site). Un nom nouveau s'ajoute avec son niveau : `district:Fall Rock T2`, ou
-  `district:Fall Rock` et `niveau:T2`. L'option `district:` propose les districts connus (autocomplétion).
+  `district:Fall Rock` et `niveau:T2` (seul « T1 » à « T3 » en fin de nom compte comme niveau).
+  L'option `district:` propose les districts connus (autocomplétion). Un nom tient en 40 caractères : lettres,
+  chiffres, espaces, tirets et apostrophes.
+- **Plafond et ménage** : 50 districts par serveur au plus (« Liste des districts pleine » : le staff retire les
+  doublons). Un district que plus aucune base ni cible n'utilise (une base déménage, une cible est corrigée)
+  disparaît de lui-même ; une déclaration refusée (équipe inconnue, fiche close) n'en ajoute pas.
 - **Niveau fixe** : le niveau d'un district connu ne se redemande pas ; un niveau différent est refusé, avec la
-  commande à demander au staff (`/raid district`).
+  commande à demander au staff (`/raid district`). Le premier déclarant fixe le niveau : la liste du site le
+  montre au staff, pour le retrouver en cas d'erreur.
 - **Correction** : `/raid district` (ou la section **Districts** du site) corrige une faute de frappe, fusionne un
-  doublon et retire un district inutilisé (`raid.districts`, Leads par défaut). Les fiches de cibles ouvertes et le
-  panneau du raid se mettent à jour.
+  doublon et retire un district inutilisé (`raid.districts`, Leads par défaut, stricte : « Gérer le serveur » sans
+  rang du clan n'y a pas accès). Les fiches de cibles ouvertes et le panneau du raid se mettent à jour.
 - **Anciennes données** : une base ou une cible enregistrée avant les districts nommés reste lisible sous la forme
   « District 3 · colonie 12 » ; une nouvelle déclaration la passe au district nommé.
 

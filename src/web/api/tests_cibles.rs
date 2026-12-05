@@ -144,6 +144,9 @@ async fn the_author_or_a_lieutenant_corrects_a_target_and_the_journal_keeps_it()
     let (status, saved) = app.write(42, Method::PUT, &path, fixed).await;
     assert_eq!(status, StatusCode::OK, "{saved}");
     assert_eq!(saved["label"].as_str(), Some("Iron Gate T1 · colonie 2"));
+    let left: Vec<_> = districts::list(app.db(), &GUILD.to_string()).await.unwrap();
+    let left: Vec<_> = left.into_iter().map(|l| l.district.label()).collect();
+    assert_eq!(left, ["Iron Gate T1"], "Fall Rock ne sert plus : il quitte la liste");
     assert_eq!(saved["updatedBy"]["id"], "42");
     // District vide : celui de la fiche reste.
     let kept = json!({ "name": "Entrepôt rouge", "district": "", "colony": 5, "clan": "", "notes": "" });
