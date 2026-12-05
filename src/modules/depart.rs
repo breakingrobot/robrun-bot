@@ -146,6 +146,8 @@ pub async fn on_member_remove(ctx: &Ctx, guild_id: Id<GuildMarker>, user_id: Id<
     crate::modules::mates::publish::refresh_all(ctx, &guild).await;
     // Ses votes partent : classement du panneau et site à jour.
     crate::modules::bonsplans::publish::refresh(ctx, &guild).await;
+    // Son acceptation du règlement part : liste du site à jour.
+    ctx.events.publish(&guild, crate::events::Topic::Infos);
 }
 
 /// Membres qui ont des données personnelles sur `guild` (liaison, vote,
