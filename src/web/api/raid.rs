@@ -34,7 +34,7 @@ const HISTORY_LIMIT: i64 = 30;
 
 /// Message d'erreur du bot pour le site : un horodatage Discord `<t:…:R>` (que
 /// le navigateur n'affiche pas) devient « à HH:MM », heure de Paris.
-fn plain_times(message: &str) -> String {
+pub(super) fn plain_times(message: &str) -> String {
     let mut out = String::with_capacity(message.len());
     let mut rest = message;
     while let Some(start) = rest.find("<t:") {

@@ -31,12 +31,36 @@ pub enum Topic {
     Config,
     Ops,
     Raid,
+    Cibles,
+    Clans,
+    Minuteurs,
+    Mates,
+    Sanctions,
+    Encyclopedie,
+    BonsPlans,
+    Annonces,
 }
 
 impl Topic {
     #[cfg(test)]
-    pub const ALL: [Self; 8] =
-        [Self::Equipes, Self::Vocaux, Self::Cycles, Self::Steam, Self::Journal, Self::Config, Self::Ops, Self::Raid];
+    pub const ALL: [Self; 16] = [
+        Self::Equipes,
+        Self::Vocaux,
+        Self::Cycles,
+        Self::Steam,
+        Self::Journal,
+        Self::Config,
+        Self::Ops,
+        Self::Raid,
+        Self::Cibles,
+        Self::Clans,
+        Self::Minuteurs,
+        Self::Mates,
+        Self::Sanctions,
+        Self::Encyclopedie,
+        Self::BonsPlans,
+        Self::Annonces,
+    ];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -48,6 +72,14 @@ impl Topic {
             Self::Config => "config",
             Self::Ops => "ops",
             Self::Raid => "raid",
+            Self::Cibles => "cibles",
+            Self::Clans => "clans",
+            Self::Minuteurs => "minuteurs",
+            Self::Mates => "mates",
+            Self::Sanctions => "sanctions",
+            Self::Encyclopedie => "encyclopedie",
+            Self::BonsPlans => "bonsplans",
+            Self::Annonces => "annonces",
         }
     }
 }
@@ -156,6 +188,26 @@ mod tests {
     #[test]
     fn topics_have_stable_names() {
         let names: Vec<&str> = Topic::ALL.iter().map(|t| t.as_str()).collect();
-        assert_eq!(names, ["equipes", "vocaux", "cycles", "steam", "journal", "config", "ops", "raid"]);
+        assert_eq!(
+            names,
+            [
+                "equipes",
+                "vocaux",
+                "cycles",
+                "steam",
+                "journal",
+                "config",
+                "ops",
+                "raid",
+                "cibles",
+                "clans",
+                "minuteurs",
+                "mates",
+                "sanctions",
+                "encyclopedie",
+                "bonsplans",
+                "annonces"
+            ]
+        );
     }
 }

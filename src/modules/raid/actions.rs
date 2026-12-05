@@ -11,8 +11,15 @@ use super::{
 };
 use crate::{
     context::Ctx,
-    discord::messages::parse_id,
-    modules::{permissions::service as permissions, steam},
+    discord::messages::{Outgoing, parse_id},
+    modules::{
+        notifications::{
+            Kind,
+            send::{self, Notice},
+        },
+        permissions::service as permissions,
+        steam,
+    },
     util::time::DbTime,
 };
 use anyhow::Result;
@@ -59,8 +66,8 @@ pub async fn save_base(
     Ok(Ok(base))
 }
 
-/// Lance une alerte : anti-abus, message, vocal, premiers prévenus ; personne
-/// en jeu dans la Défense : appel au rôle tout de suite.
+/// Lance une alerte : anti-abus, message, vocal, premiers prévenus (selon leurs
+/// notifications) ; personne de prévenu : appel au rôle tout de suite.
 pub async fn raise(ctx: &Ctx, guild: &str, base_id: &str, by: &str, manager: bool) -> Result<Result<Alert, String>> {
     let now = DbTime::now();
     let Some(base) = service::bases(&ctx.db, guild).await?.into_iter().find(|b| b.id == base_id) else {
@@ -85,20 +92,21 @@ pub async fn raise(ctx: &Ctx, guild: &str, base_id: &str, by: &str, manager: boo
     let link = publish::link(ctx, &alert).await?;
     let defenders = defenders(ctx, guild, settings.defense_role_id.as_deref()).await?;
     let wave = first_wave(&defenders, &in_game(ctx, guild).await?, by);
-    if wave.is_empty() {
-        service::set_warned(&ctx.db, guild, &alert.id, 0, None).await?;
+    // Chacun est prévenu selon ses notifications : message privé, mention dans le salon d'alerte, ou rien.
+    let call = |users: &[String]| views::first_wave_call(&alert, users);
+    let notice = Notice {
+        dm: Outgoing::text(views::first_wave_dm(&alert, link.as_deref())),
+        channel: settings.channel_id.as_deref().and_then(parse_id),
+        mention: &call,
+    };
+    let warned = send::deliver(ctx, guild, Kind::RaidAlert, &wave, &notice).await?.reached();
+    service::set_warned(&ctx.db, guild, &alert.id, warned.len(), None).await?;
+    // Personne de prévenu (aucun défenseur en jeu, ou tous en « Rien » ou en silence) : appel au rôle tout de
+    // suite. L'appel au rôle est collectif et passe outre les réglages personnels.
+    if warned.is_empty() {
         // L'alerte existe déjà : un appel refusé est tracé (la tâche de fond le retente), pas remonté.
         if let Err(error) = escalate(ctx, &alert).await {
             tracing::warn!(%guild, alert_id = %alert.id, ?error, "alerte raid : appel au rôle impossible");
-        }
-    } else {
-        service::set_warned(&ctx.db, guild, &alert.id, wave.len(), None).await?;
-        let dm = views::first_wave_dm(&alert, link.as_deref());
-        for user in &wave {
-            publish::dm(ctx, user, &dm).await;
-        }
-        if let Err(error) = publish::call_users(ctx, guild, &views::first_wave_call(&alert, &wave), &wave).await {
-            tracing::warn!(%guild, alert_id = %alert.id, ?error, "alerte raid : mention des défenseurs impossible");
         }
     }
     publish::refresh(ctx, guild, &alert.id).await;

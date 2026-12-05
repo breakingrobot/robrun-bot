@@ -11,32 +11,65 @@
 mod absences;
 mod accueil;
 mod activite;
+mod annonces;
+mod bonsplans;
+mod cibles;
 mod clan;
+mod clans;
 mod cycles;
 mod donnees;
+mod encyclopedie;
 mod equipes;
 mod journal;
 mod live;
 mod lot1;
 mod lot2;
+mod mates;
 mod me;
 mod membres;
+mod minuteurs;
+mod notifications;
 pub mod openapi;
 mod ops;
+mod page_publique;
 mod permissions;
 mod raid;
 mod reglages;
+mod sanctions;
 mod sante;
+mod stats;
 pub(crate) mod tickets;
 
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_annonces;
+#[cfg(test)]
+mod tests_bonsplans;
+#[cfg(test)]
+mod tests_cibles;
+#[cfg(test)]
+mod tests_clans;
+#[cfg(test)]
+mod tests_encyclopedie;
+#[cfg(test)]
 mod tests_lot1;
+#[cfg(test)]
+mod tests_mates;
+#[cfg(test)]
+mod tests_minuteurs;
+#[cfg(test)]
+mod tests_notifications;
 #[cfg(test)]
 mod tests_ops;
 #[cfg(test)]
+mod tests_page_publique;
+#[cfg(test)]
 mod tests_raid;
+#[cfg(test)]
+mod tests_sanctions;
+#[cfg(test)]
+mod tests_stats;
 
 use super::{Access, MaybeViewer, Viewer, auth};
 use crate::{
@@ -77,6 +110,12 @@ pub fn router() -> Router<Context> {
         .merge(lot1::routes())
         // Lot 2 : ops et présences.
         .merge(lot2::routes())
+        // Lot 3 : encyclopédie.
+        .merge(encyclopedie::routes())
+        // Lot 3 : annonces Steam.
+        .merge(annonces::routes())
+        // Page publique du clan : lecture sans connexion, réglages des admins.
+        .merge(page_publique::routes())
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)
         .layer(middleware::from_fn(csrf))

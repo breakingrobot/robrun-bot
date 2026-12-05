@@ -20,10 +20,23 @@ describe('mise à jour en direct', () => {
     expect(queryKeysFor('42', 'equipes')).toContainEqual(['guild', '42', 'equipes'])
   })
 
+  it('une alerte raid ou une op close peut entrer dans l’historique d’un clan', () => {
+    expect(queryKeysFor('42', 'raid')).toContainEqual(['guild', '42', 'clans'])
+    expect(queryKeysFor('42', 'ops')).toContainEqual(['guild', '42', 'clans'])
+    expect(queryKeysFor('42', 'clans')).toStrictEqual([['guild', '42', 'clans']])
+  })
+
   it('la configuration recharge aussi les droits ; `*` recharge tout', () => {
     expect(queryKeysFor('42', 'config')).toContainEqual(['me'])
     expect(queryKeysFor('42', 'journal')).not.toContainEqual(['me'])
     expect(queryKeysFor('42', '*')).toStrictEqual([['guild', '42'], ['me']])
+  })
+
+  it('les classements suivent les cycles, les ops et les alertes', () => {
+    for (const topic of ['cycles', 'ops', 'raid'] as const) {
+      expect(queryKeysFor('42', topic)).toContainEqual(['guild', '42', 'stats'])
+    }
+    expect(queryKeysFor('42', 'steam')).not.toContainEqual(['guild', '42', 'stats'])
   })
 
   it('reconnexion : attente croissante, plafonnée', () => {

@@ -3,6 +3,7 @@
 
 use super::status::{ModuleStatus, module, optional_ref, required_ref};
 use super::status_lot1::Probe;
+use crate::modules::minuteurs::config::TimerConfig;
 use crate::modules::ops::config::OpConfig;
 use crate::modules::raid::config::RaidConfig;
 
@@ -57,6 +58,20 @@ pub fn raid(config: &RaidConfig, channel: Probe, role: Probe) -> ModuleStatus {
     )
 }
 
+pub fn minuteurs(config: &TimerConfig, channel: Probe) -> ModuleStatus {
+    module(
+        "minuteurs",
+        "Minuteurs",
+        true,
+        vec![optional_ref(
+            "Salon du tableau",
+            channel(config.channel_id.as_deref()),
+            "Pas de tableau du clan sur Discord : les minuteurs marchent quand même (commande, site, messages privés).",
+            "/config minuteurs salon:#…",
+        )],
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -85,5 +100,14 @@ mod tests {
         let ready =
             RaidConfig { channel_id: Some("1".into()), defense_role_id: Some("2".into()), ..RaidConfig::default() };
         assert_eq!(raid(&ready, &probe, &probe).status, Status::Ok, "les vocaux de défense sont facultatifs");
+    }
+
+    #[test]
+    fn timers_work_without_their_board_channel() {
+        let fresh = minuteurs(&TimerConfig::default(), &probe);
+        assert_eq!(fresh.status, Status::Ok);
+        assert_eq!(fresh.checks[0].fix.as_deref(), Some("/config minuteurs salon:#…"));
+        let deleted = TimerConfig { channel_id: Some("9".into()), ..TimerConfig::default() };
+        assert_eq!(minuteurs(&deleted, &probe).status, Status::Incomplete, "salon réglé puis supprimé");
     }
 }

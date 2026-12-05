@@ -2,16 +2,28 @@
 
 import type { LucideIcon } from 'lucide-react'
 import {
+  BookOpen,
   CalendarClock,
   Crosshair,
+  Flag,
   Flame,
+  Gamepad2,
+  Gavel,
+  Globe,
   HeartPulse,
   LayoutDashboard,
+  Lightbulb,
+  Newspaper,
+  MonitorPlay,
   ScrollText,
   Settings2,
+  Bell,
   ShieldCheck,
   Siren,
+  Timer,
   Swords,
+  Target,
+  Trophy,
   UserRound,
   Users,
 } from 'lucide-react'
@@ -24,6 +36,8 @@ export type GuildPageKey =
   | 'equipes'
   | 'ops'
   | 'raid'
+  | 'minuteurs'
+  | 'sanctions'
   | 'membres'
   | 'activite'
   | 'fiche'
@@ -31,6 +45,16 @@ export type GuildPageKey =
   | 'permissions'
   | 'configuration'
   | 'sante'
+  | 'cibles'
+  | 'clans'
+  | 'mates'
+  | 'notifications'
+  | 'encyclopedie'
+  | 'bonsplans'
+  | 'annonces'
+  | 'classements'
+  | 'guerre'
+  | 'page-publique'
 
 /** Routes d'un serveur sans autre paramètre que `guildId` (la fiche est traitée à part). */
 export type GuildPagePath =
@@ -39,12 +63,24 @@ export type GuildPagePath =
   | '/serveurs/$guildId/equipes'
   | '/serveurs/$guildId/ops'
   | '/serveurs/$guildId/raid'
+  | '/serveurs/$guildId/minuteurs'
+  | '/serveurs/$guildId/sanctions'
   | '/serveurs/$guildId/membres'
   | '/serveurs/$guildId/activite'
   | '/serveurs/$guildId/journal'
   | '/serveurs/$guildId/permissions'
   | '/serveurs/$guildId/configuration'
   | '/serveurs/$guildId/sante'
+  | '/serveurs/$guildId/cibles'
+  | '/serveurs/$guildId/clans'
+  | '/serveurs/$guildId/mates'
+  | '/serveurs/$guildId/notifications'
+  | '/serveurs/$guildId/encyclopedie'
+  | '/serveurs/$guildId/bons-plans'
+  | '/serveurs/$guildId/annonces'
+  | '/serveurs/$guildId/classements'
+  | '/serveurs/$guildId/guerre'
+  | '/serveurs/$guildId/page-publique'
 
 export type GuildPage = {
   key: GuildPageKey
@@ -61,6 +97,29 @@ export const GUILD_PAGES: GuildPage[] = [
   { key: 'equipes', label: 'Équipes', to: '/serveurs/$guildId/equipes', icon: Swords, section: 'serveur' },
   { key: 'ops', label: 'Ops', to: '/serveurs/$guildId/ops', icon: Crosshair, section: 'serveur' },
   { key: 'raid', label: 'Alerte raid', to: '/serveurs/$guildId/raid', icon: Siren, section: 'serveur' },
+  { key: 'cibles', label: 'Cibles de raid', to: '/serveurs/$guildId/cibles', icon: Target, section: 'serveur' },
+  { key: 'clans', label: 'Clans', to: '/serveurs/$guildId/clans', icon: Flag, section: 'serveur' },
+  { key: 'minuteurs', label: 'Minuteurs', to: '/serveurs/$guildId/minuteurs', icon: Timer, section: 'serveur' },
+  { key: 'mates', label: 'Recherche de mates', to: '/serveurs/$guildId/mates', icon: Gamepad2, section: 'serveur' },
+  {
+    key: 'notifications',
+    label: 'Mes notifications',
+    to: '/serveurs/$guildId/notifications',
+    icon: Bell,
+    section: 'serveur',
+  },
+  { key: 'sanctions', label: 'Sanctions', to: '/serveurs/$guildId/sanctions', icon: Gavel, section: 'serveur' },
+  {
+    key: 'encyclopedie',
+    label: 'Encyclopédie',
+    to: '/serveurs/$guildId/encyclopedie',
+    icon: BookOpen,
+    section: 'serveur',
+  },
+  { key: 'bonsplans', label: 'Bons plans', to: '/serveurs/$guildId/bons-plans', icon: Lightbulb, section: 'serveur' },
+  { key: 'annonces', label: 'Annonces', to: '/serveurs/$guildId/annonces', icon: Newspaper, section: 'serveur' },
+  { key: 'classements', label: 'Classements', to: '/serveurs/$guildId/classements', icon: Trophy, section: 'serveur' },
+  { key: 'guerre', label: 'Écran de guerre', to: '/serveurs/$guildId/guerre', icon: MonitorPlay, section: 'serveur' },
   { key: 'membres', label: 'Membres', to: '/serveurs/$guildId/membres', icon: Users, section: 'serveur' },
   { key: 'activite', label: 'Heures de jeu', to: '/serveurs/$guildId/activite', icon: Flame, section: 'serveur' },
   { key: 'fiche', label: 'Ma fiche', to: null, icon: UserRound, section: 'serveur' },
@@ -80,6 +139,13 @@ export const GUILD_PAGES: GuildPage[] = [
     section: 'reglages',
   },
   { key: 'sante', label: 'Santé', to: '/serveurs/$guildId/sante', icon: HeartPulse, section: 'reglages' },
+  {
+    key: 'page-publique',
+    label: 'Page publique',
+    to: '/serveurs/$guildId/page-publique',
+    icon: Globe,
+    section: 'reglages',
+  },
 ]
 
 export const hasPerm = (guild: GuildAccess | undefined, perm: Perm): boolean => guild?.perms.includes(perm) ?? false
@@ -104,6 +170,12 @@ export const canSeePage = (guild: GuildAccess, key: GuildPageKey): boolean => {
     case 'raid': {
       return hasPerm(guild, 'raid.alerter')
     }
+    case 'clans': {
+      return hasPerm(guild, 'clan.voir')
+    }
+    case 'minuteurs': {
+      return hasPerm(guild, 'minuteur.utiliser')
+    }
     case 'fiche': {
       // Sa propre fiche suppose un rang : rien n'est enregistré au nom de quelqu'un hors du clan.
       return guild.inGroup
@@ -111,10 +183,41 @@ export const canSeePage = (guild: GuildAccess, key: GuildPageKey): boolean => {
     case 'journal': {
       return hasPerm(guild, 'site.journal')
     }
+    case 'sanctions': {
+      // Le rôle Modo compte : l'API le range dans `perms`.
+      return hasPerm(guild, 'sanction.voir')
+    }
     case 'permissions':
     case 'configuration':
     case 'sante': {
       return guild.isAdmin
+    }
+    case 'cibles': {
+      return hasPerm(guild, 'cible.voir')
+    }
+    case 'mates': {
+      return hasPerm(guild, 'mates.chercher')
+    }
+    case 'notifications': {
+      return hasPerm(guild, 'notifications.regler')
+    }
+    case 'encyclopedie': {
+      return hasPerm(guild, 'encyclopedie.consulter')
+    }
+    case 'bonsplans': {
+      return hasPerm(guild, 'bonplan.proposer')
+    }
+    case 'annonces': {
+      return hasPerm(guild, 'annonces.voir')
+    }
+    case 'classements': {
+      return hasPerm(guild, 'stats.voir')
+    }
+    case 'guerre': {
+      return hasPerm(guild, 'op.repondre')
+    }
+    case 'page-publique': {
+      return hasPerm(guild, 'site.page_publique')
     }
   }
 }

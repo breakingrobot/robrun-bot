@@ -18,7 +18,12 @@ import type {
 } from '@/api/types'
 import type { GuildHealth } from '@/api/types-site'
 
+import { registerAnnoncesRoutes } from './annonces'
+import { registerBonsPlansRoutes } from './bonsplans'
+import { registerCiblesRoutes } from './cibles'
 import { registerClanRoutes } from './clan'
+import { registerClansRoutes } from './clans'
+import { registerEncyclopedieRoutes } from './encyclopedie'
 import {
   ACTIONS,
   GUILDS,
@@ -33,8 +38,14 @@ import {
   TICKETS,
   ticketLogEntries,
 } from './fixtures'
+import { registerMatesRoutes } from './mates'
+import { registerMinuteursRoutes } from './minuteurs'
+import { registerNotificationsRoutes } from './notifications'
 import { registerOpsRoutes } from './ops'
+import { registerPublicPageRoutes } from './page-publique'
 import { registerRaidRoutes } from './raid'
+import { registerSanctionRoutes } from './sanctions'
+import { registerStatsRoutes } from './stats'
 
 class HttpError extends Error {
   readonly status: number
@@ -291,6 +302,28 @@ registerClanRoutes({
 registerOpsRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 // Alerte raid : raid.ts.
 registerRaidRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Cibles de raid : cibles.ts.
+registerCiblesRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Clans adverses : clans.ts.
+registerClansRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Minuteurs : minuteurs.ts.
+registerMinuteursRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Recherche de mates : mates.ts.
+registerMatesRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Notifications personnelles : notifications.ts.
+registerNotificationsRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Sanctions : sanctions.ts.
+registerSanctionRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Encyclopédie : encyclopedie.ts.
+registerEncyclopedieRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Bons plans : bonsplans.ts.
+registerBonsPlansRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Annonces Steam : annonces.ts.
+registerAnnoncesRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Classements : stats.ts.
+registerStatsRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Page publique du clan : page-publique.ts.
+registerPublicPageRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 
 const delay = (ms: number) =>
   // oxlint-disable-next-line promise/avoid-new -- seule façon d'attendre un minuteur

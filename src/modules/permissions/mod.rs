@@ -133,6 +133,29 @@ perms! {
     RaidAlerter => "raid.alerter", "Alerte raid", "Voir les bases, déclarer celle de son équipe, alerter, répondre « J'arrive »", Membre, false;
     RaidGerer => "raid.gerer", "Alerte raid", "Corriger toute base, clore toute alerte, passer outre le délai anti-abus", Grade, false;
     TicketCandidature => "ticket.candidature", "Tickets", "Accepter ou refuser une candidature", Lead, false;
+    CibleVoir => "cible.voir", "Cibles de raid", "Voir les cibles et la galerie, en proposer, voter, modifier les siennes", Membre, true;
+    CibleGerer => "cible.gerer", "Cibles de raid", "Modifier toute cible et son statut, exporter les cibles", Grade, true;
+    ClanVoir => "clan.voir", "Clans adverses", "Voir les clans adverses, les notes du staff et l'historique des affrontements", Membre, false;
+    ClanGerer => "clan.gerer", "Clans adverses", "Ajouter ou modifier un clan, écrire ou retirer une note, noter un affrontement", Grade, false;
+    ClanStatut => "clan.statut", "Clans adverses", "Changer le statut d'un clan (allié, trêve, neutre, hostile), supprimer sa fiche", Lead, false;
+    MinuteurUtiliser => "minuteur.utiliser", "Minuteurs", "Lancer ses minuteurs, mémoriser ses améliorations, voir le tableau du clan", Membre, false;
+    MinuteurRegler => "minuteur.regler", "Minuteurs", "Modifier les durées de référence des minuteurs du serveur", Lead, false;
+    MatesChercher => "mates.chercher", "Recherche de mates", "Chercher des mates, rejoindre un groupe, s'abonner aux activités", Membre, false;
+    MatesGerer => "mates.gerer", "Recherche de mates", "Clore toute recherche de mates", Grade, false;
+    NotificationsRegler => "notifications.regler", "Notifications", "Régler ses notifications personnelles et ses heures de silence", Membre, false;
+    NotificationsDefauts => "notifications.defauts", "Notifications", "Fixer les notifications par défaut du serveur", Lead, false;
+    SanctionVoir => "sanction.voir", "Sanctions", "Voir l'historique des sanctions (le rôle Modo y donne aussi accès)", Lead, false;
+    SanctionGerer => "sanction.gerer", "Sanctions", "Avertir un membre, noter un fait, lever une sanction (rôle Modo aussi)", Lead, false;
+    EncyclopedieConsulter => "encyclopedie.consulter", "Encyclopédie", "Consulter l'encyclopédie et ses calculateurs", Membre, false;
+    EncyclopedieModifier => "encyclopedie.modifier", "Encyclopédie", "Corriger les fiches et le barème de l'encyclopédie", Grade, false;
+    BonPlanProposer => "bonplan.proposer", "Bons plans", "Voir les bons plans, en proposer, voter pour les plus utiles", Membre, false;
+    BonPlanValider => "bonplan.valider", "Bons plans", "Valider, refuser ou retirer un bon plan", Grade, false;
+    AnnoncesVoir => "annonces.voir", "Annonces", "Voir les annonces Steam du jeu et leur historique", Membre, false;
+    AnnoncesGerer => "annonces.gerer", "Annonces", "Rédiger le résumé d'une annonce, vérifier Steam sans attendre", Lead, false;
+    StatsVoir => "stats.voir", "Stats", "Voir les classements, les distinctions et les résultats du clan", Membre, false;
+    StatsDeclarer => "stats.declarer", "Stats", "Déclarer ses années de prison du cycle", Membre, false;
+    StatsGerer => "stats.gerer", "Stats", "Corriger les années de prison déclarées par un autre membre", Grade, false;
+    PagePublique => "site.page_publique", "Site", "Activer et rédiger la page publique du clan", Admin, false;
 }
 
 impl Perm {
@@ -194,18 +217,31 @@ pub struct Grants {
     roles: Roles,
     levels: std::collections::HashMap<String, Level>,
     holder: Holder,
+    /// Rôle Modo (rôle à part : sanctions seulement, voir `modules::sanctions`).
+    modo: Option<String>,
 }
 
 impl Grants {
     pub async fn load(db: &sqlx::SqlitePool, guild_id: Id<GuildMarker>, holder: Holder) -> Result<Self> {
         let guild = guild_id.to_string();
-        Ok(Self { roles: service::roles(db, &guild).await?, levels: service::levels(db, &guild).await?, holder })
+        Ok(Self {
+            roles: service::roles(db, &guild).await?,
+            levels: service::levels(db, &guild).await?,
+            holder,
+            modo: crate::modules::sanctions::service::modo_role(db, &guild).await?,
+        })
     }
 
     /// Droits déjà connus (tests).
     #[cfg(test)]
     pub fn from_parts(roles: Roles, levels: std::collections::HashMap<String, Level>, holder: Holder) -> Self {
-        Self { roles, levels, holder }
+        Self { roles, levels, holder, modo: None }
+    }
+
+    /// Avec un rôle Modo (tests).
+    #[cfg(test)]
+    pub fn with_modo(self, modo: Option<&str>) -> Self {
+        Self { modo: modo.map(str::to_owned), ..self }
     }
 
     pub fn level(&self, perm: Perm) -> Level {
@@ -214,6 +250,12 @@ impl Grants {
 
     pub fn can(&self, perm: Perm) -> bool {
         self.roles.allows(&self.holder, self.level(perm), perm.strict())
+            || (crate::modules::sanctions::opened_by_modo(perm) && self.is_modo())
+    }
+
+    /// Porte le rôle Modo et fait partie du clan (le rôle membre reste le passage obligé).
+    pub fn is_modo(&self) -> bool {
+        crate::modules::sanctions::holds_modo(self.in_group(), self.modo.as_deref(), &self.holder.roles)
     }
 
     /// Fait partie du clan (rôle membre, lieutenant ou lead), sans compter « Gérer le serveur ».
@@ -454,6 +496,17 @@ mod tests {
         let grants = Grants::from_parts(roles(), levels, with(&["2"]));
         let refusal = grants.refusal(Perm::MembreFiche);
         assert_eq!((refusal.required, refusal.held, refusal.member_role_set), (Level::Lead, Some(Level::Grade), true));
+    }
+
+    #[test]
+    fn the_modo_role_opens_sanctions_only_and_within_the_clan() {
+        let modo = |held: &[&str]| Grants::from_parts(roles(), Default::default(), with(held)).with_modo(Some("8"));
+        let soldier = modo(&["1", "8"]);
+        assert!(soldier.is_modo() && soldier.can(Perm::SanctionVoir) && soldier.can(Perm::SanctionGerer));
+        assert!(!soldier.can(Perm::OpCreer), "rien d'autre que les sanctions");
+        let outsider = modo(&["8"]);
+        assert!(!outsider.is_modo() && !outsider.can(Perm::SanctionVoir), "hors du clan : rien");
+        assert!(!modo(&["1"]).can(Perm::SanctionVoir), "sans le rôle Modo");
     }
 
     #[test]

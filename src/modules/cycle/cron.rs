@@ -1,15 +1,17 @@
-//! Tâche de chaque minute : rappels de wipe dus, clôture des cycles passés au
+//! Tâche de chaque minute : rappels de wipe dus (salon d'annonce, puis
+//! notifications personnelles), clôture des cycles passés au
 //! wipe avec leur bilan, et panneaux « Serveur du clan » tenus à jour.
 
 use super::{config, notice, panel, service, summary};
 use crate::{
     context::{Context, Ctx},
     discord::messages::{self, Mentions, Outgoing, parse_id},
+    modules::notifications,
     util::time::DbTime,
 };
 use anyhow::{Context as _, Result};
 use sqlx::SqlitePool;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::Duration;
 
 const INTERVAL: Duration = Duration::from_secs(60);
@@ -17,6 +19,12 @@ const INTERVAL: Duration = Duration::from_secs(60);
 /// Publication d'un message dans un salon (Discord en vrai, un relevé en test).
 trait Announcer {
     async fn post(&self, channel_id: &str, message: Outgoing) -> Result<()>;
+
+    /// Rappel personnel aux membres du clan, selon leurs notifications ; la
+    /// mention tombe dans `channel_id` (salon d'annonce).
+    async fn notify(&self, guild: &str, text: &str, channel_id: Option<&str>) -> Result<()>;
+    /// Membres actuels du clan : seuls eux reçoivent une distinction.
+    async fn clan(&self, guild: &str) -> Result<HashSet<String>>;
 }
 
 struct Discord<'a>(&'a Ctx);
@@ -26,6 +34,24 @@ impl Announcer for Discord<'_> {
         let channel_id = parse_id(channel_id).context("salon d'annonce du cycle invalide")?;
         messages::send(self.0, channel_id, &message).await?;
         Ok(())
+    }
+
+    async fn notify(&self, guild: &str, text: &str, channel_id: Option<&str>) -> Result<()> {
+        let guild_id = parse_id(guild).context("serveur du cycle invalide")?;
+        let members = notifications::send::clan_members(self.0, guild_id).await?;
+        let call = |users: &[String]| notifications::send::mention_line(users, "rappel du wipe ci-dessus.");
+        let notice = notifications::send::Notice {
+            dm: Outgoing::text(text),
+            channel: channel_id.and_then(parse_id),
+            mention: &call,
+        };
+        notifications::send::deliver(self.0, guild, notifications::Kind::CycleReminder, &members, &notice).await?;
+        Ok(())
+    }
+
+    async fn clan(&self, guild: &str) -> Result<HashSet<String>> {
+        let guild_id = parse_id(guild).context("serveur invalide")?;
+        crate::modules::stats::service::clan_of(self.0, guild_id).await
     }
 }
 
@@ -76,6 +102,11 @@ async fn remind(db: &SqlitePool, now: DbTime, out: &impl Announcer, due: &servic
             .with_mentions(Mentions::Explicit { users: Vec::new(), roles, everyone: false });
         out.post(channel, message).await?;
     }
+    // Rappel personnel (message privé ou mention, selon chacun) : un échec est tracé, pas retenté.
+    let text = notice::reminder(&due.cycle, due.reminder, now, None);
+    if let Err(error) = out.notify(&due.guild_id, &text, settings.announce_channel_id.as_deref()).await {
+        tracing::warn!(guild = %due.guild_id, cycle = %due.cycle.id, ?error, "rappel de wipe personnel non envoyé");
+    }
     service::mark_reminded(db, &due.guild_id, &due.cycle.id, due.reminder, now).await
 }
 
@@ -91,7 +122,12 @@ async fn close(
     if !service::close(db, guild, &cycle.id, now).await? {
         return Ok(false);
     }
-    let bilan = summary::build(db, guild, cycle).await?;
+    // Sans liste du clan lisible, le bilan part quand même, sans distinction.
+    let clan = out.clan(guild).await.unwrap_or_else(|error| {
+        tracing::warn!(%guild, ?error, "membres du clan illisibles : bilan sans distinction");
+        HashSet::new()
+    });
+    let bilan = summary::build(db, guild, cycle, &clan, now).await?;
     summary::archive_goals(db, guild, &cycle.id, &bilan.goals, now).await?;
     if let Some(channel) = config::get(db, guild).await?.announce_channel_id {
         // Le bilan ne part qu'une fois : un envoi refusé est tracé, pas retenté.
@@ -161,13 +197,20 @@ mod tests {
     use super::*;
     use crate::discord::components::v2_text;
     use crate::modules::cycle::service::{NewCycle, Opened, WipeSource};
+    use std::collections::HashSet;
     use std::sync::Mutex;
 
     /// Relève les messages au lieu de les envoyer.
     #[derive(Default)]
     struct Recorder {
         sent: Mutex<Vec<(String, String)>>,
+        /// Notifications personnelles demandées : serveur, texte, salon de mention.
+        notified: Mutex<Vec<(String, String, Option<String>)>>,
         fail: bool,
+        /// Membres actuels du clan.
+        clan: HashSet<String>,
+        /// La liste du clan ne se lit pas.
+        clan_fails: bool,
     }
 
     impl Recorder {
@@ -184,6 +227,19 @@ mod tests {
             let text = message.content.clone().unwrap_or_else(|| v2_text(&message.components));
             self.sent.lock().unwrap().push((channel_id.to_owned(), text));
             Ok(())
+        }
+
+        async fn notify(&self, guild: &str, text: &str, channel_id: Option<&str>) -> Result<()> {
+            let entry = (guild.to_owned(), text.to_owned(), channel_id.map(str::to_owned));
+            self.notified.lock().unwrap().push(entry);
+            Ok(())
+        }
+
+        async fn clan(&self, _guild: &str) -> Result<HashSet<String>> {
+            if self.clan_fails {
+                anyhow::bail!("cache illisible");
+            }
+            Ok(self.clan.clone())
         }
     }
 
@@ -239,7 +295,14 @@ mod tests {
         assert_eq!(sent[0].0, "20");
         assert!(sent[0].1.contains("<@&30>") && sent[0].1.contains("dans 23 h 00 min"), "{}", sent[0].1);
         assert!(sent[0].1.contains("Convertis ton argent"));
+        // Chacun est aussi prévenu selon ses notifications, sans l'appel au rôle.
+        let notified = std::mem::take(&mut *out.notified.lock().unwrap());
+        assert_eq!(notified.len(), 1);
+        let (guild, text, channel) = &notified[0];
+        assert_eq!((guild.as_str(), channel.as_deref()), ("g1", Some("20")));
+        assert!(text.contains("dans 23 h 00 min") && !text.contains("<@&"), "{text}");
         assert!(tick(&db, at(7, 19), &out).await.unwrap().guilds.is_empty());
+        assert!(out.notified.lock().unwrap().is_empty(), "une seule fois");
         assert!(out.take().is_empty());
 
         // Dernière heure : le second rappel.
@@ -262,8 +325,10 @@ mod tests {
         // Discord refuse : rien n'est noté pour g1, le rappel repartira.
         let failing = Recorder { fail: true, ..Default::default() };
         let report = tick(&db, at(7, 18), &failing).await.unwrap();
-        // g2 n'a pas de salon d'annonce : rappel noté sans message.
+        // g2 n'a pas de salon d'annonce : rappel noté sans message, notifications personnelles quand même.
         assert_eq!(report.guilds, BTreeSet::from(["g2".to_owned()]));
+        let notified = failing.notified.lock().unwrap().clone();
+        assert_eq!(notified.iter().map(|(g, _, c)| (g.as_str(), c.clone())).collect::<Vec<_>>(), [("g2", None)]);
 
         let out = Recorder::default();
         let report = tick(&db, at(7, 19), &out).await.unwrap();
@@ -305,7 +370,18 @@ mod tests {
             .await
             .unwrap();
         }
-        let out = Recorder::default();
+        // u1 est du clan ; u2, qui a quitté le rang, a joué plus mais n'apparaît pas.
+        sqlx::query(
+            r#"INSERT INTO "PlaySession" ("guildId", "userId", "startedAt", "lastSeenAt", "endedAt")
+               VALUES ('g1', 'u2', ?, ?, ?)"#,
+        )
+        .bind(at(3, 10))
+        .bind(at(3, 20))
+        .bind(at(3, 20))
+        .execute(&db)
+        .await
+        .unwrap();
+        let out = Recorder { clan: HashSet::from(["u1".to_owned()]), ..Default::default() };
 
         // Avant le wipe : rien à clore (seul le rappel de l'heure part).
         assert!(tick(&db, at(8, 16), &out).await.unwrap().closed.is_empty());
@@ -319,6 +395,9 @@ mod tests {
         assert!(bilan.contains("Bilan du cycle — EU-0 1810 · Burning Peak"));
         assert!(bilan.contains("1. <@u1> — 2 h 00 min"), "seul le temps du cycle compte : {bilan}");
         assert!(bilan.contains("J1 — Base posée"));
+        assert!(bilan.contains("🏅 Distinctions"), "{bilan}");
+        assert!(bilan.contains("⏱️ **Pilier du serveur** — <@u1> (2 h 00 min)"), "{bilan}");
+        assert!(!bilan.contains("**Pilier du serveur** — <@u2>"), "seuls les membres du clan : {bilan}");
 
         // Le vote est vidé, le cycle archivé avec ses objectifs, et rien ne repart.
         assert!(service::tally(&db, "g1").await.unwrap().is_empty());
@@ -331,6 +410,19 @@ mod tests {
         assert_eq!(tick(&db, at(8, 18), &out).await.unwrap(), Report::default());
         assert!(out.take().is_empty());
 
+        db.close().await;
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn the_summary_goes_out_even_when_the_clan_cannot_be_read() {
+        let (db, dir) = temp_db().await;
+        open(&db, "g1").await;
+        announce_in(&db, "g1", "20", None).await;
+        let out = Recorder { clan_fails: true, ..Default::default() };
+        assert_eq!(tick(&db, at(8, 17), &out).await.unwrap().closed.len(), 1);
+        let sent = out.take();
+        assert!(sent.iter().any(|(_, text)| text.contains("Aucune distinction ce cycle.")), "{sent:?}");
         db.close().await;
         let _ = std::fs::remove_dir_all(dir);
     }

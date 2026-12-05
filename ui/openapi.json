@@ -93,6 +93,134 @@
         ],
         "type": "object"
       },
+      "AnnonceStatus": {
+        "description": "Où en est une annonce.",
+        "enum": [
+          "a_publier",
+          "publiee",
+          "historique"
+        ],
+        "type": "string"
+      },
+      "AnnonceSummaryInput": {
+        "description": "Résumé saisi ; vide : retire le résumé.",
+        "properties": {
+          "summary": {
+            "description": "1000 caractères au plus.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "summary"
+        ],
+        "type": "object"
+      },
+      "AnnonceView": {
+        "description": "Une annonce Steam du jeu.",
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "bodyHtml": {
+            "description": "Patch note convertie, en HTML sûr (texte échappé).",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "description": "Première image de l'annonce.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "messageUrl": {
+            "description": "Message publié sur Discord.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publishedAt": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AnnonceStatus"
+          },
+          "summary": {
+            "description": "Résumé d'un Lead.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summaryAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summaryBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MemberRef"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "description": "Annonce sur Steam.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "url",
+          "author",
+          "publishedAt",
+          "status",
+          "messageUrl",
+          "bodyHtml",
+          "imageUrl",
+          "summary",
+          "summaryBy",
+          "summaryAt"
+        ],
+        "type": "object"
+      },
+      "AnnoncesBoard": {
+        "description": "Page des annonces.",
+        "properties": {
+          "canManage": {
+            "description": "`annonces.gerer` et du clan : rédiger les résumés.",
+            "type": "boolean"
+          },
+          "channelConfigured": {
+            "description": "Un salon de publication est réglé (sinon rien n'est relevé).",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "La plus récente d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/AnnonceView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "canManage",
+          "channelConfigured"
+        ],
+        "type": "object"
+      },
       "ApiError": {
         "description": "Erreur : message lisible en français, lien de connexion pour un 401.",
         "properties": {
@@ -199,6 +327,140 @@
         ],
         "type": "object"
       },
+      "BaremeInput": {
+        "description": "Barème saisi : listes de 5 (notoriété) ou de 3 (décodeurs, fusibles) valeurs.",
+        "properties": {
+          "cargoPercent": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "decoderSeconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "decoders": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "fuses": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "launderingPerHour": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stolenPercent": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "stolenPercent",
+          "cargoPercent",
+          "launderingPerHour",
+          "decoders",
+          "fuses",
+          "decoderSeconds"
+        ],
+        "type": "object"
+      },
+      "BaremeView": {
+        "description": "Barème des calculateurs, et règle de prison (celle du cycle, non modifiable ici).",
+        "properties": {
+          "cargoPercent": {
+            "description": "Multiplicateurs du cargo, notoriété 1 à 5, en %.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "checkedOn": {
+            "type": "string"
+          },
+          "decoderSeconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "decoders": {
+            "description": "Défense retirée par un décodeur I, II, III.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "fuses": {
+            "description": "Défense ajoutée par un fusible I, II, III.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "jailYearCost": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "jailYearsMax": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "launderingPerHour": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stolenPercent": {
+            "description": "Multiplicateurs de revente des objets volés, notoriété 1 à 5, en %.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MemberRef"
+              }
+            ]
+          }
+        },
+        "required": [
+          "stolenPercent",
+          "cargoPercent",
+          "launderingPerHour",
+          "decoders",
+          "fuses",
+          "decoderSeconds",
+          "jailYearCost",
+          "jailYearsMax",
+          "checkedOn",
+          "updatedBy",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
       "Board": {
         "description": "Tableau des équipes d'un cycle.",
         "properties": {
@@ -236,6 +498,253 @@
         ],
         "type": "object"
       },
+      "BonPlanBoard": {
+        "description": "Page des bons plans.",
+        "properties": {
+          "canManage": {
+            "description": "`bonplan.valider`.",
+            "type": "boolean"
+          },
+          "canPropose": {
+            "description": "Du clan : seul un membre propose ou vote (un admin hors du clan regarde).",
+            "type": "boolean"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/BonPlanCategoryInfo"
+            },
+            "type": "array"
+          },
+          "mine": {
+            "description": "Propositions de la personne connectée, tous statuts.",
+            "items": {
+              "$ref": "#/components/schemas/BonPlanView"
+            },
+            "type": "array"
+          },
+          "pending": {
+            "description": "Propositions à relire, la plus ancienne d'abord (vide sans `bonplan.valider`).",
+            "items": {
+              "$ref": "#/components/schemas/BonPlanView"
+            },
+            "type": "array"
+          },
+          "plans": {
+            "description": "Bons plans validés, les plus utiles d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/BonPlanView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "plans",
+          "mine",
+          "pending",
+          "categories",
+          "canManage",
+          "canPropose"
+        ],
+        "type": "object"
+      },
+      "BonPlanCategory": {
+        "description": "Catégorie d'un bon plan.",
+        "enum": [
+          "argent",
+          "braquage",
+          "base",
+          "combat",
+          "astuce"
+        ],
+        "type": "string"
+      },
+      "BonPlanCategoryInfo": {
+        "description": "Une catégorie avec son libellé.",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/BonPlanCategory"
+          },
+          "emoji": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "emoji"
+        ],
+        "type": "object"
+      },
+      "BonPlanCreate": {
+        "description": "Proposition d'un bon plan.",
+        "properties": {
+          "body": {
+            "description": "10 à 1000 caractères.",
+            "type": "string"
+          },
+          "category": {
+            "$ref": "#/components/schemas/BonPlanCategory"
+          },
+          "link": {
+            "description": "Lien https, 300 caractères au plus.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "3 à 80 caractères.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "body",
+          "category"
+        ],
+        "type": "object"
+      },
+      "BonPlanDecision": {
+        "description": "Validation ou refus d'une proposition.",
+        "properties": {
+          "reason": {
+            "description": "Motif d'un refus, 200 caractères au plus.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/BonPlanVerdict"
+          }
+        },
+        "required": [
+          "verdict"
+        ],
+        "type": "object"
+      },
+      "BonPlanStatus": {
+        "description": "Statut d'un bon plan.",
+        "enum": [
+          "en_attente",
+          "valide",
+          "refuse",
+          "retire"
+        ],
+        "type": "string"
+      },
+      "BonPlanVerdict": {
+        "description": "Décision du staff.",
+        "enum": [
+          "valider",
+          "refuser"
+        ],
+        "type": "string"
+      },
+      "BonPlanView": {
+        "description": "Un bon plan, tel que la personne connectée le voit.",
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "body": {
+            "type": "string"
+          },
+          "canReview": {
+            "description": "Peut valider ou refuser : `bonplan.valider`, du clan, en attente, pas le sien.",
+            "type": "boolean"
+          },
+          "canVote": {
+            "description": "Peut voter : du clan, bon plan validé, pas le sien.",
+            "type": "boolean"
+          },
+          "canWithdraw": {
+            "description": "Peut retirer : l'auteur (en attente) ou `bonplan.valider` (validé), du clan.",
+            "type": "boolean"
+          },
+          "category": {
+            "$ref": "#/components/schemas/BonPlanCategory"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "link": {
+            "description": "Illustration ou source (https).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mine": {
+            "description": "La personne connectée en est l'auteur.",
+            "type": "boolean"
+          },
+          "reviewNote": {
+            "description": "Motif d'un refus.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MemberRef",
+                "description": "Dernière décision du staff."
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/BonPlanStatus"
+          },
+          "title": {
+            "type": "string"
+          },
+          "voted": {
+            "description": "La personne connectée a voté 👍.",
+            "type": "boolean"
+          },
+          "votes": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "body",
+          "category",
+          "link",
+          "status",
+          "author",
+          "createdAt",
+          "reviewedBy",
+          "reviewedAt",
+          "reviewNote",
+          "votes",
+          "voted",
+          "mine",
+          "canVote",
+          "canReview",
+          "canWithdraw"
+        ],
+        "type": "object"
+      },
       "CaptainUpdate": {
         "description": "Nouveau capitaine, membre de l'équipe.",
         "properties": {
@@ -245,6 +754,644 @@
         },
         "required": [
           "userId"
+        ],
+        "type": "object"
+      },
+      "CibleInput": {
+        "description": "Saisie d'une cible (champs facultatifs vides : effacés).",
+        "properties": {
+          "clan": {
+            "description": "60 caractères au plus.",
+            "type": "string"
+          },
+          "colony": {
+            "description": "1 à 51.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "district": {
+            "description": "1 à 10.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "description": "60 caractères au plus.",
+            "type": "string"
+          },
+          "notes": {
+            "description": "1000 caractères au plus.",
+            "type": "string"
+          },
+          "plot": {
+            "description": "20 caractères au plus.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "district",
+          "colony"
+        ],
+        "type": "object"
+      },
+      "CibleInterest": {
+        "description": "Intérêt voulu.",
+        "properties": {
+          "interested": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "interested"
+        ],
+        "type": "object"
+      },
+      "CibleOpInput": {
+        "description": "Date et heure de l'op de raid.",
+        "properties": {
+          "date": {
+            "description": "`AAAA-MM-JJ` ; absent : aujourd'hui (heure de Paris).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time": {
+            "description": "`HH:MM`, heure de Paris.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time"
+        ],
+        "type": "object"
+      },
+      "CibleStatus": {
+        "description": "Statut d'une cible.",
+        "enum": [
+          "reperee",
+          "planifiee",
+          "raidee",
+          "vide"
+        ],
+        "type": "string"
+      },
+      "CibleStatusInput": {
+        "description": "Statut voulu.",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/CibleStatus"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "CibleView": {
+        "description": "Une cible de la galerie.",
+        "properties": {
+          "canEdit": {
+            "description": "La personne connectée peut corriger la fiche et son statut : du clan, et auteur ou `cible.gerer`.",
+            "type": "boolean"
+          },
+          "captures": {
+            "description": "Positions des captures (1 à 4), à lire sur `…/captures/{position}`.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "clan": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "closedAt": {
+            "description": "Close au wipe : lecture seule.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "colony": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "district": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "description": "« District 3 · colonie 12 · terrain 7B ».",
+            "type": "string"
+          },
+          "mine": {
+            "description": "La personne connectée est intéressée.",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "opId": {
+            "description": "Op née de la cible.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plot": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "serverId": {
+            "description": "Serveur de jeu du cycle où la base a été repérée.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/CibleStatus"
+          },
+          "threadUrl": {
+            "description": "Fiche dans le forum Discord.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "votes": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "district",
+          "colony",
+          "plot",
+          "clan",
+          "notes",
+          "label",
+          "status",
+          "serverId",
+          "captures",
+          "votes",
+          "mine",
+          "opId",
+          "threadUrl",
+          "createdBy",
+          "createdAt",
+          "updatedBy",
+          "updatedAt",
+          "closedAt",
+          "canEdit"
+        ],
+        "type": "object"
+      },
+      "CiblesBoard": {
+        "description": "Galerie des cibles d'un serveur.",
+        "properties": {
+          "canCreateOp": {
+            "description": "`op.creer` (et du clan) : convertir une cible en op.",
+            "type": "boolean"
+          },
+          "canManage": {
+            "description": "`cible.gerer` : toute cible, export.",
+            "type": "boolean"
+          },
+          "cibles": {
+            "description": "Ouvertes d'abord, puis les plus soutenues, la plus récente d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/CibleView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "cibles",
+          "canManage",
+          "canCreateOp"
+        ],
+        "type": "object"
+      },
+      "ClanBoard": {
+        "description": "Liste des clans.",
+        "properties": {
+          "canManage": {
+            "description": "`clan.gerer` : ajouter, modifier, noter (membre du clan).",
+            "type": "boolean"
+          },
+          "canSetStatus": {
+            "description": "`clan.statut` : statut et suppression.",
+            "type": "boolean"
+          },
+          "clans": {
+            "description": "Par nom.",
+            "items": {
+              "$ref": "#/components/schemas/ClanSummaryView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "clans",
+          "canManage",
+          "canSetStatus"
+        ],
+        "type": "object"
+      },
+      "ClanClashInput": {
+        "description": "Affrontement à noter.",
+        "properties": {
+          "date": {
+            "description": "Jour `YYYY-MM-DD` (heure de Paris) ; absent : maintenant.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "description": "Précision, 200 caractères au plus.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/ClanOutcome"
+          },
+          "time": {
+            "description": "`HH:MM` ; absent : midi si la date est donnée.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "ClanClashSource": {
+        "description": "D'où vient un affrontement : saisi par le staff, alerte raid ou op close.",
+        "enum": [
+          "manuel",
+          "alerte",
+          "op"
+        ],
+        "type": "string"
+      },
+      "ClanClashView": {
+        "description": "Affrontement de l'historique.",
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "note": {
+            "description": "Précision : clan attaquant, résultat de l'op, précision saisie.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ClanOutcome"
+              }
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/ClanClashSource"
+          },
+          "sourceId": {
+            "description": "Saisie (retirable), alerte ou op d'origine.",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "sourceId",
+          "at",
+          "outcome",
+          "title",
+          "note"
+        ],
+        "type": "object"
+      },
+      "ClanDetailView": {
+        "description": "Fiche complète d'un clan.",
+        "properties": {
+          "canManage": {
+            "type": "boolean"
+          },
+          "canSetStatus": {
+            "type": "boolean"
+          },
+          "clan": {
+            "$ref": "#/components/schemas/ClanView"
+          },
+          "clashes": {
+            "description": "Le plus récent d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/ClanClashView"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "description": "La plus récente d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/ClanNoteView"
+            },
+            "type": "array"
+          },
+          "tally": {
+            "$ref": "#/components/schemas/ClanTally"
+          }
+        },
+        "required": [
+          "clan",
+          "notes",
+          "clashes",
+          "tally",
+          "canManage",
+          "canSetStatus"
+        ],
+        "type": "object"
+      },
+      "ClanEdit": {
+        "description": "Nom et tag d'un clan.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "tag": {
+            "description": "Absent, `null` ou vide : tag retiré.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "ClanInput": {
+        "description": "Clan à ajouter.",
+        "properties": {
+          "name": {
+            "description": "40 caractères au plus.",
+            "type": "string"
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ClanStatus",
+                "description": "Absent : neutre. Un autre statut demande `clan.statut`."
+              }
+            ]
+          },
+          "tag": {
+            "description": "2 à 8 lettres ou chiffres, crochets facultatifs ; absent ou vide : pas de tag.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "ClanNoteInput": {
+        "description": "Note à écrire.",
+        "properties": {
+          "body": {
+            "description": "1000 caractères au plus.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "type": "object"
+      },
+      "ClanNoteView": {
+        "description": "Note du staff.",
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "body": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "body",
+          "author",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "ClanOutcome": {
+        "description": "Issue d'un affrontement, pour nous.",
+        "enum": [
+          "victoire",
+          "defaite",
+          "nul"
+        ],
+        "type": "string"
+      },
+      "ClanStatus": {
+        "description": "Statut diplomatique d'un clan.",
+        "enum": [
+          "allie",
+          "treve",
+          "neutre",
+          "hostile"
+        ],
+        "type": "string"
+      },
+      "ClanStatusInput": {
+        "description": "Statut voulu.",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/ClanStatus"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "ClanSummaryView": {
+        "description": "Un clan dans la liste, avec son bilan.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "lastClashAt": {
+            "description": "Dernier affrontement connu.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "notes": {
+            "description": "Notes du staff.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ClanStatus"
+          },
+          "statusChangedAt": {
+            "type": "string"
+          },
+          "tag": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tally": {
+            "$ref": "#/components/schemas/ClanTally"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tag",
+          "status",
+          "statusChangedAt",
+          "tally",
+          "lastClashAt",
+          "notes"
+        ],
+        "type": "object"
+      },
+      "ClanTally": {
+        "description": "Bilan : victoires, défaites, nuls.",
+        "properties": {
+          "defeats": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "draws": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "victories": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "victories",
+          "defeats",
+          "draws"
+        ],
+        "type": "object"
+      },
+      "ClanView": {
+        "description": "Fiche d'un clan.",
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ClanStatus"
+          },
+          "statusChangedAt": {
+            "type": "string"
+          },
+          "tag": {
+            "description": "Sans crochets ; `null` : pas de tag connu.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "$ref": "#/components/schemas/MemberRef"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tag",
+          "status",
+          "statusChangedAt",
+          "createdBy",
+          "createdAt",
+          "updatedBy",
+          "updatedAt"
         ],
         "type": "object"
       },
@@ -576,6 +1723,205 @@
         ],
         "type": "object"
       },
+      "EncyclopediePage": {
+        "properties": {
+          "bareme": {
+            "$ref": "#/components/schemas/BaremeView"
+          },
+          "canEdit": {
+            "description": "`encyclopedie.modifier`.",
+            "type": "boolean"
+          },
+          "canLaunchOp": {
+            "description": "`op.creer` : bouton « Lancer en op » des braquages.",
+            "type": "boolean"
+          },
+          "fiches": {
+            "items": {
+              "$ref": "#/components/schemas/FicheView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "fiches",
+          "bareme",
+          "canEdit",
+          "canLaunchOp"
+        ],
+        "type": "object"
+      },
+      "FicheInputBody": {
+        "description": "Fiche saisie sur le site. Seul le nom est obligatoire (et le lien d'une carte).",
+        "properties": {
+          "durationSeconds": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "gives": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FicheKind"
+          },
+          "material": {
+            "description": "10 objets au plus, 40 caractères chacun.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "60 caractères au plus.",
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "price": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "description": "`https://…`, obligatoire pour une carte.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "type": "object"
+      },
+      "FicheKind": {
+        "description": "Sorte de fiche.",
+        "enum": [
+          "objet",
+          "troc",
+          "braquage",
+          "cle",
+          "carte"
+        ],
+        "type": "string"
+      },
+      "FicheView": {
+        "description": "Une fiche. Ce qui n'est pas connu vaut `null`.",
+        "properties": {
+          "checkedOn": {
+            "description": "Jour de vérification, `AAAA-MM-JJ`.",
+            "type": "string"
+          },
+          "durationSeconds": {
+            "description": "Braquage : temps pour tout ouvrir.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "gives": {
+            "description": "Troc : ce que Lenny demande.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FicheKind"
+          },
+          "material": {
+            "description": "Braquage : matériel.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "price": {
+            "description": "Prix de revente de base (objet, notoriété 1) ou butin (braquage), en $.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MemberRef",
+                "description": "`null` : fiche de départ, jamais corrigée."
+              }
+            ]
+          },
+          "url": {
+            "description": "Carte : lien.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "price",
+          "durationSeconds",
+          "material",
+          "gives",
+          "url",
+          "notes",
+          "source",
+          "checkedOn",
+          "updatedBy",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
       "Goal": {
         "description": "Objectif d'un jour du cycle.",
         "properties": {
@@ -870,6 +2216,52 @@
         ],
         "type": "object"
       },
+      "JailDeclare": {
+        "description": "Déclaration d'années de prison.",
+        "properties": {
+          "cycleId": {
+            "type": "string"
+          },
+          "userId": {
+            "description": "Staff (`stats.gerer`) : membre dont on corrige la déclaration ; absent : soi.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "years": {
+            "description": "0 à 40 ; 0 efface la déclaration.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cycleId",
+          "years"
+        ],
+        "type": "object"
+      },
+      "JailDeclared": {
+        "description": "Déclaration enregistrée.",
+        "properties": {
+          "cycleId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "years": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cycleId",
+          "userId",
+          "years"
+        ],
+        "type": "object"
+      },
       "JournalAction": {
         "properties": {
           "key": {
@@ -1144,6 +2536,276 @@
           "danger"
         ],
         "type": "string"
+      },
+      "MatesActivity": {
+        "description": "Activité prédéfinie.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "emoji": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "size": {
+            "description": "Taille habituelle du groupe, lanceur compris.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "emoji",
+          "size"
+        ],
+        "type": "object"
+      },
+      "MatesBoard": {
+        "description": "Tableau de la recherche de mates.",
+        "properties": {
+          "active": {
+            "description": "Recherches en cours ou groupes formés, la plus récente d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/MatesSearchView"
+            },
+            "type": "array"
+          },
+          "activities": {
+            "items": {
+              "$ref": "#/components/schemas/MatesActivity"
+            },
+            "type": "array"
+          },
+          "canManage": {
+            "description": "`mates.gerer` : clore toute recherche.",
+            "type": "boolean"
+          },
+          "groupMax": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "groupMin": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "history": {
+            "description": "Dernières recherches closes.",
+            "items": {
+              "$ref": "#/components/schemas/MatesSearchView"
+            },
+            "type": "array"
+          },
+          "mySearchId": {
+            "description": "Recherche en cours de la personne connectée (une seule à la fois).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subscriptions": {
+            "description": "Codes des activités suivies par la personne connectée.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "suggestions": {
+            "description": "Joueurs en jeu sans équipe connectée (hors comptes masqués et recherches en cours).",
+            "items": {
+              "$ref": "#/components/schemas/MemberRef"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "activities",
+          "groupMin",
+          "groupMax",
+          "active",
+          "history",
+          "mySearchId",
+          "subscriptions",
+          "suggestions",
+          "canManage"
+        ],
+        "type": "object"
+      },
+      "MatesSearchCreate": {
+        "description": "Recherche à lancer.",
+        "properties": {
+          "activity": {
+            "description": "Code d'une activité prédéfinie.",
+            "type": "string"
+          },
+          "note": {
+            "description": "Précision, 100 caractères au plus.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size": {
+            "description": "Joueurs voulus, lanceur compris (2 ou 3) ; absent : la taille habituelle de l'activité.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "activity"
+        ],
+        "type": "object"
+      },
+      "MatesSearchView": {
+        "description": "Une recherche.",
+        "properties": {
+          "activity": {
+            "description": "Code de l'activité.",
+            "type": "string"
+          },
+          "canClose": {
+            "description": "La personne connectée peut clore : du clan, et lanceur ou `mates.gerer`.",
+            "type": "boolean"
+          },
+          "canJoin": {
+            "description": "La personne connectée peut prendre une place : du clan, places libres, pas dans une autre recherche.",
+            "type": "boolean"
+          },
+          "canLeave": {
+            "description": "La personne connectée peut rendre sa place (pas le lanceur, recherche encore ouverte).",
+            "type": "boolean"
+          },
+          "closedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "closedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MemberRef",
+                "description": "Absent avec `closedAt` : close d'office."
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "description": "Fin de la recherche si le groupe n'est pas complet d'ici là.",
+            "type": "string"
+          },
+          "filledAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "host": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "id": {
+            "type": "string"
+          },
+          "members": {
+            "description": "Lanceur d'abord, puis dans l'ordre d'arrivée.",
+            "items": {
+              "$ref": "#/components/schemas/MemberRef"
+            },
+            "type": "array"
+          },
+          "messageUrl": {
+            "description": "Message de la recherche sur Discord.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mine": {
+            "description": "La personne connectée est dans le groupe.",
+            "type": "boolean"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MatesStatus"
+          },
+          "title": {
+            "description": "« 💰 Braquage ».",
+            "type": "string"
+          },
+          "voiceChannelId": {
+            "description": "Vocal du groupe formé.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "activity",
+          "title",
+          "size",
+          "note",
+          "host",
+          "members",
+          "status",
+          "createdAt",
+          "expiresAt",
+          "filledAt",
+          "voiceChannelId",
+          "messageUrl",
+          "closedAt",
+          "closedBy",
+          "mine",
+          "canJoin",
+          "canLeave",
+          "canClose"
+        ],
+        "type": "object"
+      },
+      "MatesStatus": {
+        "description": "État d'une recherche.",
+        "enum": [
+          "ouverte",
+          "complete",
+          "close"
+        ],
+        "type": "string"
+      },
+      "MatesSubscriptions": {
+        "description": "Activités suivies.",
+        "properties": {
+          "activities": {
+            "description": "Codes d'activités.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "activities"
+        ],
+        "type": "object"
       },
       "Me": {
         "properties": {
@@ -1476,6 +3138,129 @@
           "remplacantOf",
           "inReserve",
           "slot"
+        ],
+        "type": "object"
+      },
+      "NotificationChoiceInput": {
+        "description": "Façon voulue ; `null` : revenir au défaut.",
+        "properties": {
+          "delivery": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NotificationDelivery"
+              }
+            ]
+          }
+        },
+        "required": [
+          "delivery"
+        ],
+        "type": "object"
+      },
+      "NotificationDelivery": {
+        "description": "Façon de prévenir.",
+        "enum": [
+          "dm",
+          "mention",
+          "off"
+        ],
+        "type": "string"
+      },
+      "NotificationKindView": {
+        "description": "Un type de notification et son réglage pour la personne connectée.",
+        "properties": {
+          "choice": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NotificationDelivery",
+                "description": "Choix de la personne ; `null` : elle suit le défaut du serveur."
+              }
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "effective": {
+            "$ref": "#/components/schemas/NotificationDelivery",
+            "description": "Ce qui s'applique hors heures de silence."
+          },
+          "factoryDefault": {
+            "$ref": "#/components/schemas/NotificationDelivery"
+          },
+          "imposed": {
+            "description": "Imposé : toujours en message privé, ne se règle pas.",
+            "type": "boolean"
+          },
+          "kind": {
+            "description": "Code stable (`raid`, `equipe_en_jeu`, `rappel_wipe`, `rappel_op` ; plus tard `minuteur`, `mates`).",
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "staffDefault": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NotificationDelivery",
+                "description": "Défaut fixé par le staff ; `null` : défaut d'usine."
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "description",
+          "imposed",
+          "choice",
+          "staffDefault",
+          "factoryDefault",
+          "effective"
+        ],
+        "type": "object"
+      },
+      "NotificationSettings": {
+        "description": "Réglages des notifications de la personne connectée sur un serveur.",
+        "properties": {
+          "canAdjust": {
+            "description": "Membre du clan : peut enregistrer ses réglages (un admin hors du clan regarde).",
+            "type": "boolean"
+          },
+          "canEditDefaults": {
+            "description": "`notifications.defauts`.",
+            "type": "boolean"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationKindView"
+            },
+            "type": "array"
+          },
+          "quiet": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/QuietHoursView"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kinds",
+          "quiet",
+          "canAdjust",
+          "canEditDefaults"
         ],
         "type": "object"
       },
@@ -1913,7 +3698,30 @@
           "op.assiduite",
           "raid.alerter",
           "raid.gerer",
-          "ticket.candidature"
+          "ticket.candidature",
+          "cible.voir",
+          "cible.gerer",
+          "clan.voir",
+          "clan.gerer",
+          "clan.statut",
+          "minuteur.utiliser",
+          "minuteur.regler",
+          "mates.chercher",
+          "mates.gerer",
+          "notifications.regler",
+          "notifications.defauts",
+          "sanction.voir",
+          "sanction.gerer",
+          "encyclopedie.consulter",
+          "encyclopedie.modifier",
+          "bonplan.proposer",
+          "bonplan.valider",
+          "annonces.voir",
+          "annonces.gerer",
+          "stats.voir",
+          "stats.declarer",
+          "stats.gerer",
+          "site.page_publique"
         ],
         "type": "string"
       },
@@ -2164,6 +3972,170 @@
         },
         "required": [
           "serverId"
+        ],
+        "type": "object"
+      },
+      "PublicPage": {
+        "description": "Page publique d'un clan, telle que tout le monde la voit.",
+        "properties": {
+          "applyUrl": {
+            "description": "Invitation Discord du bouton « Postuler » ; `null` : pas de bouton.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "headcount": {
+            "description": "Nombre de membres du clan (rang Soldat et plus) ; `null` : masqué.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "logoUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "logoUrl",
+          "text",
+          "headcount",
+          "applyUrl"
+        ],
+        "type": "object"
+      },
+      "PublicPageSettings": {
+        "description": "Réglages de la page publique, pour l'éditeur.",
+        "properties": {
+          "applyUrl": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "guildIconUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "guildName": {
+            "description": "Valeurs par défaut : nom et icône du serveur Discord.",
+            "type": "string"
+          },
+          "headcount": {
+            "description": "Effectif actuel du clan, affiché si `showHeadcount`.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "logoUrl": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "publicPath": {
+            "description": "Adresse de la page sur le site.",
+            "type": "string"
+          },
+          "showHeadcount": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MemberRef"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "name",
+          "logoUrl",
+          "text",
+          "showHeadcount",
+          "applyUrl",
+          "guildName",
+          "guildIconUrl",
+          "headcount",
+          "publicPath",
+          "updatedAt",
+          "updatedBy"
+        ],
+        "type": "object"
+      },
+      "PublicPageUpdate": {
+        "description": "Nouveaux réglages : remplacent tous les précédents (champ vide : valeur par défaut).",
+        "properties": {
+          "applyUrl": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "logoUrl": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "showHeadcount": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "name",
+          "logoUrl",
+          "text",
+          "showHeadcount",
+          "applyUrl"
+        ],
+        "type": "object"
+      },
+      "QuietHoursView": {
+        "description": "Heures de silence, heure de Paris (« 23:00 » → « 07:30 », fin exclue).",
+        "properties": {
+          "end": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
         ],
         "type": "object"
       },
@@ -2573,6 +4545,191 @@
         ],
         "type": "object"
       },
+      "SanctionBoard": {
+        "description": "Page des sanctions.",
+        "properties": {
+          "canManage": {
+            "description": "Avertir, noter, lever (`sanction.gerer` ou rôle Modo, membre du clan).",
+            "type": "boolean"
+          },
+          "candidates": {
+            "description": "Membres du clan qu'on peut sanctionner (soi-même exclu), par nom ; vide sans droit de gérer.",
+            "items": {
+              "$ref": "#/components/schemas/MemberRef"
+            },
+            "type": "array"
+          },
+          "members": {
+            "description": "Membres sanctionnés, du plus récemment sanctionné au plus ancien. Aucune exclusion automatique.",
+            "items": {
+              "$ref": "#/components/schemas/SanctionMemberView"
+            },
+            "type": "array"
+          },
+          "sanctions": {
+            "description": "Sanctions du membre demandé, sinon les plus récentes du serveur.",
+            "items": {
+              "$ref": "#/components/schemas/SanctionView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "canManage",
+          "members",
+          "sanctions",
+          "candidates"
+        ],
+        "type": "object"
+      },
+      "SanctionCreate": {
+        "description": "Sanction à enregistrer.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/SanctionKind"
+          },
+          "notify": {
+            "description": "Avertissement : prévenir le membre en message privé. Ignoré pour une note.",
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "Motif, 1 000 caractères au plus.",
+            "type": "string"
+          },
+          "userId": {
+            "description": "Identifiant Discord du membre (du clan).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "kind",
+          "reason",
+          "notify"
+        ],
+        "type": "object"
+      },
+      "SanctionKind": {
+        "description": "Nature d'une sanction.",
+        "enum": [
+          "avertissement",
+          "note"
+        ],
+        "type": "string"
+      },
+      "SanctionLift": {
+        "description": "Levée d'une sanction.",
+        "properties": {
+          "reason": {
+            "description": "Pourquoi, 500 caractères au plus (facultatif).",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "SanctionMemberView": {
+        "description": "Décompte d'un membre sanctionné.",
+        "properties": {
+          "activeWarnings": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lastAt": {
+            "type": "string"
+          },
+          "lifted": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "member": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "notes": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "member",
+          "activeWarnings",
+          "notes",
+          "lifted",
+          "lastAt"
+        ],
+        "type": "object"
+      },
+      "SanctionView": {
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "canLift": {
+            "description": "La personne connectée peut lever cette sanction.",
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SanctionKind"
+          },
+          "liftReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "liftedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "liftedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MemberRef"
+              }
+            ]
+          },
+          "member": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "notified": {
+            "description": "Avertissement : message privé remis (`true`), refusé (`false`), pas envoyé (`null`).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "member",
+          "kind",
+          "reason",
+          "author",
+          "createdAt",
+          "notified",
+          "liftedAt",
+          "liftedBy",
+          "liftReason",
+          "canLift"
+        ],
+        "type": "object"
+      },
       "SlotUpdate": {
         "description": "Créneau horaire habituel ; vide : le retirer.",
         "properties": {
@@ -2583,6 +4740,286 @@
         },
         "required": [
           "slot"
+        ],
+        "type": "object"
+      },
+      "StatsAward": {
+        "description": "Distinction du cycle : les premiers d'une catégorie.",
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/StatsCategory"
+          },
+          "display": {
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberRef"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "« Rempart », « Éclair »…",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "title",
+          "members",
+          "display"
+        ],
+        "type": "object"
+      },
+      "StatsBoardView": {
+        "description": "Classement d'une catégorie.",
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/StatsCategory"
+          },
+          "label": {
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/StatsLine"
+            },
+            "type": "array"
+          },
+          "lowerIsBetter": {
+            "description": "Le plus petit est le meilleur (temps de réponse).",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "category",
+          "label",
+          "lowerIsBetter",
+          "lines"
+        ],
+        "type": "object"
+      },
+      "StatsCategory": {
+        "description": "Catégorie de classement.",
+        "enum": [
+          "temps_de_jeu",
+          "assiduite",
+          "defenses",
+          "reactivite",
+          "prison"
+        ],
+        "type": "string"
+      },
+      "StatsCollective": {
+        "description": "Résultats du clan sur la période.",
+        "properties": {
+          "alertsRaided": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "alertsRepelled": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "falseAlarms": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "opsLost": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "opsWon": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "opsWon",
+          "opsLost",
+          "alertsRepelled",
+          "alertsRaided",
+          "falseAlarms"
+        ],
+        "type": "object"
+      },
+      "StatsCycle": {
+        "description": "Cycle au choix de la période.",
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "description": "« Cycle EU-0 1810 · Burning Peak ».",
+            "type": "string"
+          },
+          "openedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "openedAt",
+          "active"
+        ],
+        "type": "object"
+      },
+      "StatsJail": {
+        "description": "Déclaration de la personne connectée pour le cycle montré.",
+        "properties": {
+          "cycleId": {
+            "type": "string"
+          },
+          "open": {
+            "description": "Encore déclarable (cycle en cours ou clos depuis moins de 48 h).",
+            "type": "boolean"
+          },
+          "years": {
+            "description": "Années déclarées ; `null` : rien.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "cycleId",
+          "years",
+          "open"
+        ],
+        "type": "object"
+      },
+      "StatsLine": {
+        "description": "Ligne d'un classement.",
+        "properties": {
+          "display": {
+            "description": "Valeur lisible : « 12 h 05 min », « 4 ops », « 45 s ».",
+            "type": "string"
+          },
+          "member": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "rank": {
+            "description": "Rang, partagé par les ex æquo (1, 1, 3).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "value": {
+            "description": "Secondes (temps de jeu, temps de réponse), ops, défenses ou années.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rank",
+          "member",
+          "value",
+          "display"
+        ],
+        "type": "object"
+      },
+      "StatsResponse": {
+        "description": "Classements d'une période.",
+        "properties": {
+          "awards": {
+            "description": "Distinctions du cycle (provisoires tant qu'il est en cours) ; vide pour tous les temps.",
+            "items": {
+              "$ref": "#/components/schemas/StatsAward"
+            },
+            "type": "array"
+          },
+          "awardsFinal": {
+            "description": "Le cycle est clos : ses distinctions sont définitives.",
+            "type": "boolean"
+          },
+          "boards": {
+            "items": {
+              "$ref": "#/components/schemas/StatsBoardView"
+            },
+            "type": "array"
+          },
+          "canDeclare": {
+            "description": "`stats.declarer` et membre du clan.",
+            "type": "boolean"
+          },
+          "canManage": {
+            "description": "`stats.gerer` : corriger la déclaration d'un membre, hors délai.",
+            "type": "boolean"
+          },
+          "clanMembers": {
+            "description": "Membres actuels du clan, par nom, pour la correction par le staff ; vide sans `stats.gerer`.",
+            "items": {
+              "$ref": "#/components/schemas/MemberRef"
+            },
+            "type": "array"
+          },
+          "collective": {
+            "$ref": "#/components/schemas/StatsCollective"
+          },
+          "cycleId": {
+            "description": "Cycle montré ; `null` : tous les temps.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cycles": {
+            "description": "Cycles au choix : en cours, puis les derniers clos.",
+            "items": {
+              "$ref": "#/components/schemas/StatsCycle"
+            },
+            "type": "array"
+          },
+          "from": {
+            "description": "Début de la période ; `null` : depuis toujours.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "jail": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StatsJail",
+                "description": "Déclaration de prison pour le cycle montré ; `null` pour tous les temps."
+              }
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "minDefensesForSpeed": {
+            "description": "Défenses qu'il faut pour entrer au classement du temps de réponse.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cycleId",
+          "label",
+          "from",
+          "to",
+          "cycles",
+          "boards",
+          "awards",
+          "awardsFinal",
+          "collective",
+          "jail",
+          "canDeclare",
+          "canManage",
+          "clanMembers",
+          "minDefensesForSpeed"
         ],
         "type": "object"
       },
@@ -3168,6 +5605,268 @@
         ],
         "type": "object"
       },
+      "TimerBoard": {
+        "description": "Tableau des minuteurs.",
+        "properties": {
+          "canManage": {
+            "description": "`minuteur.regler` : changer les durées de référence.",
+            "type": "boolean"
+          },
+          "clan": {
+            "description": "Minuteurs en cours de tout le clan, le plus proche d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/TimerView"
+            },
+            "type": "array"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/TimerKindChoice"
+            },
+            "type": "array"
+          },
+          "maxActive": {
+            "description": "Minuteurs en cours par personne, au plus.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "mine": {
+            "description": "Minuteurs de la personne : en cours, puis terminés (gardés deux jours).",
+            "items": {
+              "$ref": "#/components/schemas/TimerView"
+            },
+            "type": "array"
+          },
+          "settings": {
+            "items": {
+              "$ref": "#/components/schemas/TimerSettingView"
+            },
+            "type": "array"
+          },
+          "upgrades": {
+            "$ref": "#/components/schemas/TimerUpgrades"
+          }
+        },
+        "required": [
+          "mine",
+          "clan",
+          "kinds",
+          "upgrades",
+          "settings",
+          "canManage",
+          "maxActive"
+        ],
+        "type": "object"
+      },
+      "TimerCreate": {
+        "description": "Minuteur à lancer.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TimerKind"
+          },
+          "minutes": {
+            "description": "Durée à la main, 1 à 1440 ; défaut : calculée (améliorations, réglages).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "40 caractères au plus ; défaut : le type.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "TimerKind": {
+        "description": "Ce qu'on minute.",
+        "enum": [
+          "culture",
+          "labo",
+          "congelateur",
+          "cargo",
+          "coffre",
+          "blanchiment"
+        ],
+        "type": "string"
+      },
+      "TimerKindChoice": {
+        "description": "Durée d'un type pour la personne connectée (ses améliorations, les réglages du serveur).",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TimerKind"
+          },
+          "label": {
+            "type": "string"
+          },
+          "seconds": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "seconds"
+        ],
+        "type": "object"
+      },
+      "TimerSettingInput": {
+        "description": "Nouvelle valeur d'un réglage.",
+        "properties": {
+          "value": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "type": "object"
+      },
+      "TimerSettingUnit": {
+        "description": "Unité d'un réglage.",
+        "enum": [
+          "minutes",
+          "percent"
+        ],
+        "type": "string"
+      },
+      "TimerSettingView": {
+        "description": "Durée de référence (ou gain d'amélioration) du serveur.",
+        "properties": {
+          "defaultValue": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "max": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "min": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/TimerSettingUnit"
+          },
+          "value": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "unit",
+          "value",
+          "defaultValue",
+          "min",
+          "max"
+        ],
+        "type": "object"
+      },
+      "TimerUpgrades": {
+        "description": "Améliorations mémorisées.",
+        "properties": {
+          "fan": {
+            "type": "boolean"
+          },
+          "pump": {
+            "type": "boolean"
+          },
+          "reactor": {
+            "description": "Réacteur du labo, 1 à 3.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "tools": {
+            "description": "Outils d'ouverture, 0 à 3.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "uvLamp": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "fan",
+          "pump",
+          "uvLamp",
+          "reactor",
+          "tools"
+        ],
+        "type": "object"
+      },
+      "TimerView": {
+        "description": "Un minuteur, en cours ou terminé.",
+        "properties": {
+          "custom": {
+            "description": "Durée saisie à la main (« Relancer » la garde).",
+            "type": "boolean"
+          },
+          "dueAt": {
+            "type": "string"
+          },
+          "finishedAt": {
+            "description": "Message privé d'échéance envoyé : terminé.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TimerKind"
+          },
+          "mine": {
+            "description": "Minuteur de la personne connectée.",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "seconds": {
+            "description": "Durée totale.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "startedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "owner",
+          "seconds",
+          "custom",
+          "startedAt",
+          "dueAt",
+          "finishedAt",
+          "mine"
+        ],
+        "type": "object"
+      },
       "TitulaireView": {
         "properties": {
           "member": {
@@ -3474,6 +6173,507 @@
         ]
       }
     },
+    "/api/guilds/{guild}/annonces": {
+      "get": {
+        "operationId": "getAnnonces",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnoncesBoard"
+                }
+              }
+            },
+            "description": "Annonces du serveur"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Historique des annonces Steam du jeu (`annonces.voir`).",
+        "tags": [
+          "annonces"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/annonces/{annonce}/resume": {
+      "put": {
+        "operationId": "summarizeAnnonce",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de l'annonce",
+            "in": "path",
+            "name": "annonce",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnonceSummaryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnonceView"
+                }
+              }
+            },
+            "description": "Annonce à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Annonce introuvable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Résumé trop long, ou hors du clan"
+          }
+        },
+        "summary": "Rédige, corrige ou retire le résumé d'une annonce (`annonces.gerer`, membre du clan).",
+        "tags": [
+          "annonces"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/bons-plans": {
+      "get": {
+        "operationId": "getBonsPlans",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BonPlanBoard"
+                }
+              }
+            },
+            "description": "Page des bons plans"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Bons plans validés, propositions de la personne et file de relecture (`bonplan.proposer`).",
+        "tags": [
+          "bonsplans"
+        ]
+      },
+      "post": {
+        "operationId": "proposeBonPlan",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BonPlanCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BonPlanView"
+                }
+              }
+            },
+            "description": "Proposition enregistrée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Trop de propositions en attente"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Saisie invalide, ou hors du clan"
+          }
+        },
+        "summary": "Propose un bon plan : il attend la relecture du staff (`bonplan.proposer`, membre du clan).",
+        "tags": [
+          "bonsplans"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/bons-plans/{plan}": {
+      "delete": {
+        "operationId": "withdrawBonPlan",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du bon plan",
+            "in": "path",
+            "name": "plan",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Bon plan retiré"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Ni l'auteur d'une proposition en attente, ni le staff"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bon plan introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Déjà refusé ou retiré"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Retire un bon plan : l'auteur sa proposition en attente (supprimée), `bonplan.valider` un bon plan validé\n(journalisé).",
+        "tags": [
+          "bonsplans"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/bons-plans/{plan}/decision": {
+      "post": {
+        "operationId": "reviewBonPlan",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du bon plan",
+            "in": "path",
+            "name": "plan",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BonPlanDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BonPlanView"
+                }
+              }
+            },
+            "description": "Bon plan à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant, ou sa propre proposition"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bon plan introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Plus en attente"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Motif trop long, ou hors du clan"
+          }
+        },
+        "summary": "Valide ou refuse une proposition en attente (`bonplan.valider`, pas la sienne). Journalisé.",
+        "tags": [
+          "bonsplans"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/bons-plans/{plan}/vote": {
+      "put": {
+        "operationId": "voteBonPlan",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du bon plan",
+            "in": "path",
+            "name": "plan",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BonPlanView"
+                }
+              }
+            },
+            "description": "Bon plan à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant, ou son propre bon plan"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bon plan introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bon plan pas validé"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Vote 👍 pour un bon plan validé, ou retire son vote (`bonplan.proposer`, membre du clan).",
+        "tags": [
+          "bonsplans"
+        ]
+      }
+    },
     "/api/guilds/{guild}/carte-chaleur": {
       "get": {
         "operationId": "getHeatmap",
@@ -3542,6 +6742,1273 @@
         "summary": "Carte de chaleur des heures de connexion du clan (`steam.voir`). Les comptes\nmasqués n'y comptent que pour le staff (`membre.fiche`) et pour eux-mêmes.",
         "tags": [
           "membres"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/cibles": {
+      "get": {
+        "operationId": "getCibles",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CiblesBoard"
+                }
+              }
+            },
+            "description": "Galerie des cibles"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Galerie des cibles : ouvertes et closes au wipe (`cible.voir`).",
+        "tags": [
+          "cibles"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/cibles.csv": {
+      "get": {
+        "operationId": "exportCibles",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Export CSV (séparateur `;`)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Toutes les cibles au format CSV (`cible.gerer`) ; l'export est journalisé.",
+        "tags": [
+          "cibles"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/cibles/{cible}": {
+      "put": {
+        "operationId": "updateCible",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la cible",
+            "in": "path",
+            "name": "cible",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CibleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CibleView"
+                }
+              }
+            },
+            "description": "Fiche à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant : ni auteur ni `cible.gerer`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cible introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cible close au wipe"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Saisie invalide, ou hors du clan"
+          }
+        },
+        "summary": "Corrige une fiche : son auteur, ou `cible.gerer`.",
+        "tags": [
+          "cibles"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/cibles/{cible}/captures/{position}": {
+      "get": {
+        "operationId": "getCibleCapture",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la cible",
+            "in": "path",
+            "name": "cible",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Position de la capture, 1 à 4",
+            "in": "path",
+            "name": "position",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {
+                "schema": {
+                  "items": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Image"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Capture introuvable"
+          }
+        },
+        "summary": "Capture d'une cible (`cible.voir`).",
+        "tags": [
+          "cibles"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/cibles/{cible}/interet": {
+      "put": {
+        "operationId": "setCibleInterest",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la cible",
+            "in": "path",
+            "name": "cible",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CibleInterest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CibleView"
+                }
+              }
+            },
+            "description": "Cible à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cible introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cible close au wipe"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Ajoute ou retire l'intérêt de la personne connectée (membre du clan).",
+        "tags": [
+          "cibles"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/cibles/{cible}/op": {
+      "post": {
+        "operationId": "convertCible",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la cible",
+            "in": "path",
+            "name": "cible",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CibleOpInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CibleView"
+                }
+              }
+            },
+            "description": "Op créée, cible planifiée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cible introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cible close, ou une op ouverte en est déjà née"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Date ou heure invalide, ou hors du clan"
+          }
+        },
+        "summary": "Convertit une cible en op de raid sur son serveur de jeu (`op.creer`) ; la cible passe « planifiée ».",
+        "tags": [
+          "cibles"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/cibles/{cible}/statut": {
+      "put": {
+        "operationId": "setCibleStatus",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la cible",
+            "in": "path",
+            "name": "cible",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CibleStatusInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CibleView"
+                }
+              }
+            },
+            "description": "Cible à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant : ni auteur ni `cible.gerer`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cible introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cible close au wipe"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Change le statut d'une cible : son auteur, ou `cible.gerer`.",
+        "tags": [
+          "cibles"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/clans": {
+      "get": {
+        "operationId": "getClans",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClanBoard"
+                }
+              }
+            },
+            "description": "Liste des clans"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Clans adverses du serveur avec leur bilan (`clan.voir`).",
+        "tags": [
+          "clans"
+        ]
+      },
+      "post": {
+        "operationId": "createClan",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClanInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClanView"
+                }
+              }
+            },
+            "description": "Clan ajouté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant (un statut autre que neutre demande `clan.statut`)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nom ou tag déjà pris"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nom ou tag invalide, ou hors du clan"
+          }
+        },
+        "summary": "Ajoute un clan (`clan.gerer`, membre du clan).",
+        "tags": [
+          "clans"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/clans/{clan}": {
+      "delete": {
+        "operationId": "deleteClan",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du clan",
+            "in": "path",
+            "name": "clan",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Fiche supprimée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Clan introuvable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Supprime la fiche d'un clan, ses notes et ses saisies (`clan.statut`, membre du clan).",
+        "tags": [
+          "clans"
+        ]
+      },
+      "get": {
+        "operationId": "getClan",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du clan",
+            "in": "path",
+            "name": "clan",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClanDetailView"
+                }
+              }
+            },
+            "description": "Fiche du clan"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Clan introuvable"
+          }
+        },
+        "summary": "Fiche d'un clan : notes du staff et historique des affrontements (`clan.voir`).",
+        "tags": [
+          "clans"
+        ]
+      },
+      "put": {
+        "operationId": "editClan",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du clan",
+            "in": "path",
+            "name": "clan",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClanEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClanView"
+                }
+              }
+            },
+            "description": "Fiche à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Clan introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nom ou tag déjà pris"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nom ou tag invalide, ou hors du clan"
+          }
+        },
+        "summary": "Renomme un clan ou change son tag (`clan.gerer`, membre du clan).",
+        "tags": [
+          "clans"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/clans/{clan}/affrontements": {
+      "post": {
+        "operationId": "addClanClash",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du clan",
+            "in": "path",
+            "name": "clan",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClanClashInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClanClashView"
+                }
+              }
+            },
+            "description": "Affrontement noté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Clan introuvable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Date invalide ou future, précision trop longue, ou hors du clan"
+          }
+        },
+        "summary": "Note un affrontement avec un clan (`clan.gerer`, membre du clan).",
+        "tags": [
+          "clans"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/clans/{clan}/affrontements/{clash}": {
+      "delete": {
+        "operationId": "deleteClanClash",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du clan",
+            "in": "path",
+            "name": "clan",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la saisie",
+            "in": "path",
+            "name": "clash",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Affrontement retiré"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Clan ou saisie introuvable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Retire un affrontement saisi (`clan.gerer`, membre du clan) ; ceux des alertes et des ops restent.",
+        "tags": [
+          "clans"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/clans/{clan}/notes": {
+      "post": {
+        "operationId": "addClanNote",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du clan",
+            "in": "path",
+            "name": "clan",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClanNoteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClanNoteView"
+                }
+              }
+            },
+            "description": "Note ajoutée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Clan introuvable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Note vide ou trop longue, ou hors du clan"
+          }
+        },
+        "summary": "Écrit une note du staff sur un clan (`clan.gerer`, membre du clan).",
+        "tags": [
+          "clans"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/clans/{clan}/notes/{note}": {
+      "delete": {
+        "operationId": "deleteClanNote",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du clan",
+            "in": "path",
+            "name": "clan",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la note",
+            "in": "path",
+            "name": "note",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Note retirée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Clan ou note introuvable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Retire une note (`clan.gerer`, membre du clan).",
+        "tags": [
+          "clans"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/clans/{clan}/statut": {
+      "put": {
+        "operationId": "setClanStatus",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du clan",
+            "in": "path",
+            "name": "clan",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClanStatusInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClanView"
+                }
+              }
+            },
+            "description": "Fiche à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Clan introuvable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Change le statut d'un clan (`clan.statut`, membre du clan).",
+        "tags": [
+          "clans"
         ]
       }
     },
@@ -4332,6 +8799,345 @@
         ]
       }
     },
+    "/api/guilds/{guild}/encyclopedie": {
+      "get": {
+        "operationId": "getEncyclopedie",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EncyclopediePage"
+                }
+              }
+            },
+            "description": "Fiches et barème"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Encyclopédie du serveur : fiches et barème (amorcés à la première lecture).",
+        "tags": [
+          "encyclopedie"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/encyclopedie/bareme": {
+      "put": {
+        "operationId": "saveBareme",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BaremeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BaremeView"
+                }
+              }
+            },
+            "description": "Barème corrigé"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Valeur hors bornes ou hors du clan"
+          }
+        },
+        "summary": "Corrige le barème des calculateurs ; il est daté du jour.",
+        "tags": [
+          "encyclopedie"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/encyclopedie/fiches": {
+      "post": {
+        "operationId": "createFiche",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FicheInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FicheView"
+                }
+              }
+            },
+            "description": "Fiche ajoutée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Même nom pour la même sorte"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Saisie invalide ou hors du clan"
+          }
+        },
+        "summary": "Ajoute une fiche.",
+        "tags": [
+          "encyclopedie"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/encyclopedie/fiches/{fiche}": {
+      "delete": {
+        "operationId": "deleteFiche",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la fiche",
+            "in": "path",
+            "name": "fiche",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Fiche supprimée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Fiche introuvable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Supprime une fiche (elle n'est pas recréée par l'amorçage).",
+        "tags": [
+          "encyclopedie"
+        ]
+      },
+      "put": {
+        "operationId": "updateFiche",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la fiche",
+            "in": "path",
+            "name": "fiche",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FicheInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FicheView"
+                }
+              }
+            },
+            "description": "Fiche corrigée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Fiche introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Même nom pour la même sorte"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Saisie invalide ou hors du clan"
+          }
+        },
+        "summary": "Corrige une fiche ; elle est datée du jour.",
+        "tags": [
+          "encyclopedie"
+        ]
+      }
+    },
     "/api/guilds/{guild}/equipes/{team}": {
       "delete": {
         "operationId": "deleteTeam",
@@ -4989,6 +9795,433 @@
         ]
       }
     },
+    "/api/guilds/{guild}/mates": {
+      "get": {
+        "operationId": "getMates",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatesBoard"
+                }
+              }
+            },
+            "description": "Tableau de la recherche de mates"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Recherches en cours, historique, abonnements et joueurs seuls en jeu (`mates.chercher`).",
+        "tags": [
+          "mates"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/mates/abonnements": {
+      "put": {
+        "operationId": "setMatesSubscriptions",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatesSubscriptions"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatesSubscriptions"
+                }
+              }
+            },
+            "description": "Abonnements à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Activité inconnue, ou hors du clan"
+          }
+        },
+        "summary": "Remplace les abonnements de la personne connectée : appelée à chaque nouvelle recherche de ces activités.",
+        "tags": [
+          "mates"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/mates/recherches": {
+      "post": {
+        "operationId": "launchMatesSearch",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatesSearchCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatesSearchView"
+                }
+              }
+            },
+            "description": "Recherche lancée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Déjà dans une recherche en cours, ou trois recherches lancées dans l'heure"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Activité, taille ou précision invalide, ou hors du clan"
+          }
+        },
+        "summary": "Lance une recherche : publiée sur Discord, abonnés de l'activité appelés.",
+        "tags": [
+          "mates"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/mates/recherches/{search}/cloture": {
+      "post": {
+        "operationId": "closeMatesSearch",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la recherche",
+            "in": "path",
+            "name": "search",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatesSearchView"
+                }
+              }
+            },
+            "description": "Recherche close"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant : ni lanceur, ni `mates.gerer`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Recherche introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Déjà close"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Clôt une recherche : son lanceur, ou `mates.gerer`.",
+        "tags": [
+          "mates"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/mates/recherches/{search}/place": {
+      "delete": {
+        "operationId": "leaveMatesSearch",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la recherche",
+            "in": "path",
+            "name": "search",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatesSearchView"
+                }
+              }
+            },
+            "description": "Recherche à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Recherche introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas dans le groupe, groupe formé, ou lanceur"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Rend sa place dans une recherche encore ouverte (le lanceur la clôt).",
+        "tags": [
+          "mates"
+        ]
+      },
+      "put": {
+        "operationId": "joinMatesSearch",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la recherche",
+            "in": "path",
+            "name": "search",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatesSearchView"
+                }
+              }
+            },
+            "description": "Recherche à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Recherche introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Close, complète, déjà dedans ou dans une autre recherche"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Prend une place ; la dernière forme le groupe (vocal temporaire, appel du groupe).",
+        "tags": [
+          "mates"
+        ]
+      }
+    },
     "/api/guilds/{guild}/membres": {
       "get": {
         "operationId": "getMembers",
@@ -5382,6 +10615,742 @@
         "summary": "Lie un compte Steam pour un membre, en secours (`steam.lier_autrui`, journal) :\nla liaison n'est pas prouvée. La voie normale est la connexion Steam du membre.",
         "tags": [
           "membres"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/minuteurs": {
+      "get": {
+        "operationId": "getTimers",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimerBoard"
+                }
+              }
+            },
+            "description": "Tableau des minuteurs"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Mes minuteurs, ceux du clan, durées et réglages (`minuteur.utiliser`).",
+        "tags": [
+          "minuteurs"
+        ]
+      },
+      "post": {
+        "operationId": "startTimer",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimerCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimerView"
+                }
+              }
+            },
+            "description": "Minuteur lancé"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Trop de minuteurs en cours"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nom ou durée invalide, ou hors du clan"
+          }
+        },
+        "summary": "Lance un minuteur ; message privé avec « Relancer » à l'échéance.",
+        "tags": [
+          "minuteurs"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/minuteurs/ameliorations": {
+      "put": {
+        "operationId": "saveTimerUpgrades",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimerUpgrades"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimerUpgrades"
+                }
+              }
+            },
+            "description": "Améliorations mémorisées"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Réacteur ou outils hors bornes, ou hors du clan"
+          }
+        },
+        "summary": "Mémorise ses améliorations (les minuteurs en cours gardent leur échéance).",
+        "tags": [
+          "minuteurs"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/minuteurs/reglages/{key}": {
+      "put": {
+        "operationId": "saveTimerSetting",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Clé du réglage (`culture`, `labo.reacteur2`…)",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimerSettingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimerSettingView"
+                }
+              }
+            },
+            "description": "Réglage changé"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Réglage inconnu"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Valeur hors bornes, ou hors du clan"
+          }
+        },
+        "summary": "Change une durée de référence du serveur (`minuteur.regler`), journalisé.",
+        "tags": [
+          "minuteurs"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/minuteurs/{timer}": {
+      "delete": {
+        "operationId": "stopTimer",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du minuteur",
+            "in": "path",
+            "name": "timer",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Minuteur arrêté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas membre du serveur"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Minuteur introuvable ou pas à soi"
+          }
+        },
+        "summary": "Arrête un de ses minuteurs (en cours ou terminé).",
+        "tags": [
+          "minuteurs"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/minuteurs/{timer}/relance": {
+      "post": {
+        "operationId": "relaunchTimer",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du minuteur",
+            "in": "path",
+            "name": "timer",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimerView"
+                }
+              }
+            },
+            "description": "Minuteur relancé"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Minuteur introuvable ou pas à soi"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Trop de minuteurs en cours"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Relance un de ses minuteurs à partir de maintenant.",
+        "tags": [
+          "minuteurs"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/notifications": {
+      "get": {
+        "operationId": "getNotifications",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            },
+            "description": "Réglages des notifications"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Réglages de la personne connectée (`notifications.regler`).",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/notifications/defauts/{kind}": {
+      "put": {
+        "operationId": "setNotificationDefault",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Code du type de notification",
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationChoiceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            },
+            "description": "Réglages à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Type inconnu"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Type imposé"
+          }
+        },
+        "summary": "Fixe le défaut du serveur pour un type (`notifications.defauts`), journalisé.",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/notifications/silence": {
+      "delete": {
+        "operationId": "clearQuietHours",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            },
+            "description": "Réglages à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Retire les heures de silence de la personne connectée (membre du clan).",
+        "tags": [
+          "notifications"
+        ]
+      },
+      "put": {
+        "operationId": "setQuietHours",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuietHoursView"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            },
+            "description": "Réglages à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Heures invalides, ou hors du clan"
+          }
+        },
+        "summary": "Règle les heures de silence de la personne connectée (membre du clan).",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/notifications/types/{kind}": {
+      "put": {
+        "operationId": "setNotificationChoice",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Code du type de notification",
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationChoiceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            },
+            "description": "Réglages à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Type inconnu"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Type imposé"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Règle un type pour la personne connectée (membre du clan).",
+        "tags": [
+          "notifications"
         ]
       }
     },
@@ -5875,6 +11844,138 @@
         "summary": "Répond à une op : présent, en retard ou absent (`op.repondre`, membre du clan).",
         "tags": [
           "ops"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/page-publique": {
+      "get": {
+        "operationId": "getPublicPageSettings",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPageSettings"
+                }
+              }
+            },
+            "description": "Réglages"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Réglages de la page publique (`site.page_publique`).",
+        "tags": [
+          "public"
+        ]
+      },
+      "put": {
+        "operationId": "updatePublicPage",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicPageUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPageSettings"
+                }
+              }
+            },
+            "description": "Réglages à jour"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Requête invalide"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Saisie refusée"
+          }
+        },
+        "summary": "Active, désactive ou rédige la page publique (`site.page_publique`), journalisé.",
+        "tags": [
+          "public"
         ]
       }
     },
@@ -6582,6 +12683,371 @@
         ]
       }
     },
+    "/api/guilds/{guild}/sanctions": {
+      "get": {
+        "operationId": "getSanctions",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant Discord d'un membre : tout son historique.",
+            "in": "query",
+            "name": "membre",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SanctionBoard"
+                }
+              }
+            },
+            "description": "Sanctions"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Historique des sanctions (`sanction.voir` ou rôle Modo).",
+        "tags": [
+          "sanctions"
+        ]
+      },
+      "post": {
+        "operationId": "createSanction",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SanctionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SanctionView"
+                }
+              }
+            },
+            "description": "Sanction enregistrée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Motif invalide, soi-même, ou hors du clan"
+          }
+        },
+        "summary": "Avertit ou note un membre du clan (`sanction.gerer` ou rôle Modo).",
+        "tags": [
+          "sanctions"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/sanctions/{sanction}/levee": {
+      "post": {
+        "operationId": "liftSanction",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la sanction",
+            "in": "path",
+            "name": "sanction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SanctionLift"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SanctionView"
+                }
+              }
+            },
+            "description": "Sanction levée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant, ou sanction qui te vise"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Sanction introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Déjà levée"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Motif trop long, ou hors du clan"
+          }
+        },
+        "summary": "Lève une sanction active (`sanction.gerer` ou rôle Modo) ; jamais celle qui vise la personne connectée.",
+        "tags": [
+          "sanctions"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/stats": {
+      "get": {
+        "operationId": "getStats",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du cycle, ou `tout` pour tous les temps (défaut : cycle en cours, sinon le dernier clos).",
+            "in": "query",
+            "name": "cycle",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsResponse"
+                }
+              }
+            },
+            "description": "Classements"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cycle inconnu sur ce serveur"
+          }
+        },
+        "summary": "Classements d'un cycle ou de tous les temps (`stats.voir`).",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/stats/prison": {
+      "put": {
+        "operationId": "declareJailYears",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JailDeclare"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JailDeclared"
+                }
+              }
+            },
+            "description": "Déclaration enregistrée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant (pour un autre : `stats.gerer`)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cycle inconnu sur ce serveur"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cycle clos depuis plus de 48 h"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Années hors bornes, ou membre hors du clan"
+          }
+        },
+        "summary": "Déclare ses années de prison d'un cycle (`stats.declarer`), ou corrige\ncelles d'un membre (`stats.gerer`).",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
     "/api/logs/{thread}": {
       "get": {
         "operationId": "getTicketLog",
@@ -6671,6 +13137,48 @@
         "summary": "Session et droits (toujours 200, même sans connexion).",
         "tags": [
           "session"
+        ]
+      }
+    },
+    "/api/public/{guild}": {
+      "get": {
+        "operationId": "getPublicPage",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPage"
+                }
+              }
+            },
+            "description": "Page publique"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Page absente ou désactivée"
+          }
+        },
+        "summary": "Page publique d'un clan, sans connexion. Désactivée : 404.",
+        "tags": [
+          "public"
         ]
       }
     },
@@ -6846,6 +13354,50 @@
     {
       "description": "Alerte raid : bases des équipes, alertes, défenseurs",
       "name": "raid"
+    },
+    {
+      "description": "Cibles de raid : galerie, statut, intérêt, conversion en op, export",
+      "name": "cibles"
+    },
+    {
+      "description": "Clans adverses : statut, tag, notes du staff, affrontements",
+      "name": "clans"
+    },
+    {
+      "description": "Minuteurs de production, améliorations et durées de référence",
+      "name": "minuteurs"
+    },
+    {
+      "description": "Recherche de mates : recherches de groupe, abonnements, joueurs seuls en jeu",
+      "name": "mates"
+    },
+    {
+      "description": "Notifications personnelles, heures de silence, défauts du staff",
+      "name": "notifications"
+    },
+    {
+      "description": "Sanctions : avertissements, notes, levées",
+      "name": "sanctions"
+    },
+    {
+      "description": "Encyclopédie : fiches du jeu et barème des calculateurs",
+      "name": "encyclopedie"
+    },
+    {
+      "description": "Bons plans : propositions, relecture du staff, votes",
+      "name": "bonsplans"
+    },
+    {
+      "description": "Annonces Steam du jeu et résumés du staff",
+      "name": "annonces"
+    },
+    {
+      "description": "Classements, distinctions de fin de cycle, années de prison déclarées",
+      "name": "stats"
+    },
+    {
+      "description": "Page publique du clan, lisible sans connexion",
+      "name": "public"
     }
   ]
 }

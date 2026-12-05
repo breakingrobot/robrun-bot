@@ -141,6 +141,29 @@ export const ALL_PERMS: Perm[] = [
   'raid.alerter',
   'raid.gerer',
   'ticket.candidature',
+  'cible.voir',
+  'cible.gerer',
+  'clan.voir',
+  'clan.gerer',
+  'clan.statut',
+  'minuteur.utiliser',
+  'minuteur.regler',
+  'mates.chercher',
+  'mates.gerer',
+  'notifications.regler',
+  'notifications.defauts',
+  'sanction.voir',
+  'sanction.gerer',
+  'encyclopedie.consulter',
+  'encyclopedie.modifier',
+  'bonplan.proposer',
+  'bonplan.valider',
+  'annonces.voir',
+  'annonces.gerer',
+  'stats.voir',
+  'stats.declarer',
+  'stats.gerer',
+  'site.page_publique',
 ]
 
 export const GUILDS: GuildAccess[] = [
@@ -167,6 +190,9 @@ const action = (key: Perm, module: string, label: string, defaultLevel: Level): 
   defaultLevel,
   strict: false,
 })
+
+/** Action stricte : seuls les rôles comptent, « Gérer le serveur » n'y donne pas accès. */
+const strict = (def: ActionDef): ActionDef => ({ ...def, strict: true })
 
 export const ACTIONS: ActionDef[] = [
   action('membre.fiche', 'Membres', "Fiche d'un autre membre", 'grade'),
@@ -196,6 +222,71 @@ export const ACTIONS: ActionDef[] = [
     'grade',
   ),
   action('ticket.candidature', 'Tickets', 'Accepter ou refuser une candidature', 'lead'),
+  strict(
+    action(
+      'cible.voir',
+      'Cibles de raid',
+      'Voir les cibles et la galerie, en proposer, voter, modifier les siennes',
+      'membre',
+    ),
+  ),
+  strict(action('cible.gerer', 'Cibles de raid', 'Modifier toute cible et son statut, exporter les cibles', 'grade')),
+  action(
+    'clan.voir',
+    'Clans adverses',
+    "Voir les clans adverses, les notes du staff et l'historique des affrontements",
+    'membre',
+  ),
+  action(
+    'clan.gerer',
+    'Clans adverses',
+    'Ajouter ou modifier un clan, écrire ou retirer une note, noter un affrontement',
+    'grade',
+  ),
+  action(
+    'clan.statut',
+    'Clans adverses',
+    "Changer le statut d'un clan (allié, trêve, neutre, hostile), supprimer sa fiche",
+    'lead',
+  ),
+  action(
+    'minuteur.utiliser',
+    'Minuteurs',
+    'Lancer ses minuteurs, mémoriser ses améliorations, voir le tableau du clan',
+    'membre',
+  ),
+  action('minuteur.regler', 'Minuteurs', 'Modifier les durées de référence des minuteurs du serveur', 'lead'),
+  action(
+    'mates.chercher',
+    'Recherche de mates',
+    "Chercher des mates, rejoindre un groupe, s'abonner aux activités",
+    'membre',
+  ),
+  action('mates.gerer', 'Recherche de mates', 'Clore toute recherche de mates', 'grade'),
+  action(
+    'notifications.regler',
+    'Notifications',
+    'Régler ses notifications personnelles et ses heures de silence',
+    'membre',
+  ),
+  action('notifications.defauts', 'Notifications', 'Fixer les notifications par défaut du serveur', 'lead'),
+  action('sanction.voir', 'Sanctions', "Voir l'historique des sanctions (le rôle Modo y donne aussi accès)", 'lead'),
+  action(
+    'sanction.gerer',
+    'Sanctions',
+    'Avertir un membre, noter un fait, lever une sanction (rôle Modo aussi)',
+    'lead',
+  ),
+  action('encyclopedie.consulter', 'Encyclopédie', "Consulter l'encyclopédie et ses calculateurs", 'membre'),
+  action('encyclopedie.modifier', 'Encyclopédie', "Corriger les fiches et le barème de l'encyclopédie", 'grade'),
+  action('bonplan.proposer', 'Bons plans', 'Voir les bons plans, en proposer, voter pour les plus utiles', 'membre'),
+  action('bonplan.valider', 'Bons plans', 'Valider, refuser ou retirer un bon plan', 'grade'),
+  action('annonces.voir', 'Annonces', 'Voir les annonces Steam du jeu et leur historique', 'membre'),
+  action('annonces.gerer', 'Annonces', "Rédiger le résumé d'une annonce, vérifier Steam sans attendre", 'lead'),
+  action('stats.voir', 'Stats', 'Voir les classements, les distinctions et les résultats du clan', 'membre'),
+  action('stats.declarer', 'Stats', 'Déclarer ses années de prison du cycle', 'membre'),
+  action('stats.gerer', 'Stats', 'Corriger les années de prison déclarées par un autre membre', 'grade'),
+  action('site.page_publique', 'Site', 'Activer et rédiger la page publique du clan', 'admin'),
 ]
 
 export const permissionLevels = new Map<Perm, Level>([['site.stats', 'lead']])

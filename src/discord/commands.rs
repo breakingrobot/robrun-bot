@@ -22,7 +22,17 @@ pub fn definitions(with_tickets: bool) -> Vec<Command> {
     commands.push(crate::modules::equipes::commands::definition());
     commands.push(crate::modules::ops::commands::definition());
     commands.push(crate::modules::raid::commands::definition());
+    commands.push(crate::modules::minuteurs::commands::definition());
+    commands.push(crate::modules::mates::commands::definition());
+    commands.push(crate::modules::notifications::commands::definition());
+    commands.push(crate::modules::sanctions::commands::definition());
+    commands.push(crate::modules::encyclopedie::commands::definition());
     commands.push(crate::modules::aide::definition());
+    commands.push(crate::modules::cibles::commands::definition());
+    commands.push(crate::modules::clans::commands::definition());
+    commands.push(crate::modules::bonsplans::commands::definition());
+    commands.push(crate::modules::annonces::commands::definition());
+    commands.push(crate::modules::stats::commands::definition());
     commands
 }
 
@@ -89,7 +99,17 @@ async fn route(ix: &Ix) -> Result<()> {
                 "equipe" => crate::modules::equipes::commands::handle(ix, &options).await,
                 "op" => crate::modules::ops::commands::handle(ix, &options).await,
                 "raid" => crate::modules::raid::commands::handle(ix, &options).await,
+                "minuteur" => crate::modules::minuteurs::commands::handle(ix, &options).await,
+                "mates" => crate::modules::mates::commands::handle(ix, &options).await,
+                "notifications" => crate::modules::notifications::commands::handle(ix, &options).await,
+                "sanction" => crate::modules::sanctions::commands::handle(ix, &options).await,
+                "encyclopedie" => crate::modules::encyclopedie::commands::handle(ix, &options).await,
                 "aide" => crate::modules::aide::handle(ix).await,
+                "cible" => crate::modules::cibles::commands::handle(ix, &options).await,
+                "clan" => crate::modules::clans::commands::handle(ix, &options).await,
+                "bonplan" => crate::modules::bonsplans::commands::handle(ix, &options).await,
+                "annonces" => crate::modules::annonces::commands::handle(ix, &options).await,
+                "stats" => crate::modules::stats::commands::handle(ix, &options).await,
                 _ => Ok(()),
             }
         }
@@ -103,6 +123,15 @@ async fn route(ix: &Ix) -> Result<()> {
                 "equipe" => crate::modules::equipes::commands::autocomplete(ix, &options).await,
                 "op" => crate::modules::ops::commands::autocomplete(ix, &options).await,
                 "raid" => crate::modules::raid::commands::autocomplete(ix, &options).await,
+                "cible" => crate::modules::cibles::commands::autocomplete(ix, &options).await,
+                "clan" => crate::modules::clans::commands::autocomplete(ix, &options).await,
+                "minuteur" => crate::modules::minuteurs::commands::autocomplete(ix, &options).await,
+                "mates" => crate::modules::mates::commands::autocomplete(ix, &options).await,
+                "sanction" => crate::modules::sanctions::commands::autocomplete(ix, &options).await,
+                "encyclopedie" => crate::modules::encyclopedie::commands::autocomplete(ix, &options).await,
+                "bonplan" => crate::modules::bonsplans::commands::autocomplete(ix, &options).await,
+                "annonces" => crate::modules::annonces::commands::autocomplete(ix, &options).await,
+                "stats" => crate::modules::stats::commands::autocomplete(ix, &options).await,
                 _ => ix.autocomplete(Vec::new()).await,
             }
         }
@@ -130,6 +159,21 @@ async fn route(ix: &Ix) -> Result<()> {
                 crate::modules::raid::views::NAMESPACE => {
                     crate::modules::raid::interactions::component(ix, &custom_id, component).await
                 }
+                crate::modules::cibles::views::NAMESPACE => {
+                    crate::modules::cibles::interactions::component(ix, &custom_id, component).await
+                }
+                crate::modules::minuteurs::views::NAMESPACE => {
+                    crate::modules::minuteurs::interactions::component(ix, &custom_id, component).await
+                }
+                crate::modules::mates::views::NAMESPACE => {
+                    crate::modules::mates::interactions::component(ix, &custom_id, component).await
+                }
+                crate::modules::encyclopedie::views::NAMESPACE => {
+                    crate::modules::encyclopedie::interactions::component(ix, &custom_id).await
+                }
+                crate::modules::bonsplans::views::NAMESPACE => {
+                    crate::modules::bonsplans::interactions::component(ix, &custom_id, component).await
+                }
                 _ => Ok(()),
             }
         }
@@ -152,6 +196,21 @@ async fn route(ix: &Ix) -> Result<()> {
                 }
                 (crate::modules::raid::views::NAMESPACE, _) => {
                     crate::modules::raid::interactions::modal(ix, &custom_id, modal).await
+                }
+                (crate::modules::cibles::views::NAMESPACE, _) => {
+                    crate::modules::cibles::interactions::modal(ix, &custom_id, modal).await
+                }
+                (crate::modules::minuteurs::views::NAMESPACE, _) => {
+                    crate::modules::minuteurs::interactions::modal(ix, &custom_id, modal).await
+                }
+                (crate::modules::mates::views::NAMESPACE, _) => {
+                    crate::modules::mates::interactions::modal(ix, &custom_id, modal).await
+                }
+                (crate::modules::bonsplans::views::NAMESPACE, _) => {
+                    crate::modules::bonsplans::interactions::modal(ix, &custom_id, modal).await
+                }
+                (crate::modules::annonces::views::NAMESPACE, _) => {
+                    crate::modules::annonces::interactions::modal(ix, &custom_id, modal).await
                 }
                 _ => Ok(()),
             }

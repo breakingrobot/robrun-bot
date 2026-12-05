@@ -2,8 +2,9 @@
 //! serveur sont effacées.
 //!
 //! Liaison Steam, présence, sessions de jeu, accueil, alertes, vote, créneau,
-//! réponses aux ops, absences, places en équipe et en réserve des cycles en
-//! cours partent ensemble, en une transaction. Le journal du staff reste tel
+//! réponses aux ops, absences, années de prison déclarées, réglages de notifications, places en équipe et en
+//! réserve des cycles en cours, places et abonnements de la recherche de mates partent ensemble, en
+//! une transaction ; ses recherches de mates ouvertes sont closes d'office. Le journal du staff reste tel
 //! quel, ainsi que la composition des cycles archivés. La simple perte du rôle Soldat n'efface rien.
 
 use crate::context::Ctx;
@@ -31,6 +32,15 @@ const PERSONAL: &[&str] = &[
     "OpResponse",
     "OpAbsence",
     "RaidResponder",
+    "CibleVote",
+    "Timer",
+    "TimerUpgrade",
+    "MatesMember",
+    "MatesSubscription",
+    "NotificationChoice",
+    "NotificationQuiet",
+    "BonPlanVote",
+    "JailDeclaration",
 ];
 
 /// Équipes touchées par un effacement : leurs salons et les panneaux suivent.
@@ -40,6 +50,8 @@ pub struct Erased {
     pub teams: Vec<String>,
     /// Équipes dont il était le dernier membre, supprimées : salons à retirer.
     pub disbanded: Vec<Team>,
+    /// Cibles qui perdent son vote d'intérêt : fiches, panneau et site à rafraîchir.
+    pub cibles: Vec<String>,
 }
 
 /// Efface en une transaction les données personnelles de `user` sur `guild`.
@@ -73,6 +85,13 @@ pub async fn erase(db: &SqlitePool, guild: &str, user: &str) -> Result<Erased> {
     .bind(guild)
     .execute(&mut *tx)
     .await?;
+    let cibles: Vec<(String,)> =
+        sqlx::query_as(r#"SELECT "cibleId" FROM "CibleVote" WHERE "guildId" = ? AND "userId" = ? ORDER BY "cibleId""#)
+            .bind(guild)
+            .bind(user)
+            .fetch_all(&mut *tx)
+            .await?;
+    erased.cibles = cibles.into_iter().map(|(id,)| id).collect();
     for table in PERSONAL {
         sqlx::query(sqlx::AssertSqlSafe(format!(r#"DELETE FROM "{table}" WHERE "guildId" = ? AND "userId" = ?"#)))
             .bind(guild)
@@ -80,6 +99,15 @@ pub async fn erase(db: &SqlitePool, guild: &str, user: &str) -> Result<Erased> {
             .execute(&mut *tx)
             .await?;
     }
+    // Ses recherches de mates encore ouvertes sont closes d'office : les autres membres sont libérés.
+    sqlx::query(
+        r#"UPDATE "MatesSearch" SET "closedAt" = ? WHERE "guildId" = ? AND "hostId" = ? AND "closedAt" IS NULL"#,
+    )
+    .bind(crate::util::time::DbTime::now())
+    .bind(guild)
+    .bind(user)
+    .execute(&mut *tx)
+    .await?;
     sqlx::query(r#"DELETE FROM "SteamWatchNotice" WHERE "guildId" = ? AND ("watcherId" = ? OR "userId" = ?)"#)
         .bind(guild)
         .bind(user)
@@ -110,13 +138,19 @@ pub async fn on_member_remove(ctx: &Ctx, guild_id: Id<GuildMarker>, user_id: Id<
     for team in &erased.disbanded {
         salons::drop_channels(ctx, team).await;
     }
+    if !erased.cibles.is_empty() {
+        crate::modules::cibles::publish::refresh_many(ctx, &guild, &erased.cibles).await;
+    }
     crate::modules::panneaux::clan_changed(ctx, &guild).await;
+    crate::modules::mates::publish::refresh_all(ctx, &guild).await;
+    // Ses votes partent : classement du panneau et site à jour.
+    crate::modules::bonsplans::publish::refresh(ctx, &guild).await;
 }
 
 /// Membres qui ont des données personnelles sur `guild` (liaison, vote,
 /// créneau, abonnement, réponse à une op, absence, « J'arrive » sur une
-/// alerte raid, place en équipe ou en
-/// réserve d'un cycle en cours).
+/// alerte raid, place ou abonnement de la recherche de mates, place en équipe ou en
+/// réserve d'un cycle en cours, vote d'intérêt sur une cible, années de prison déclarées).
 pub async fn traced_users(db: &SqlitePool, guild: &str) -> Result<Vec<String>> {
     let rows: Vec<(String,)> = sqlx::query_as(
         r#"SELECT "userId" FROM "SteamLink" WHERE "guildId" = ?1
@@ -126,10 +160,19 @@ pub async fn traced_users(db: &SqlitePool, guild: &str) -> Result<Vec<String>> {
            UNION SELECT "userId" FROM "OpResponse" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "OpAbsence" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "RaidResponder" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "Timer" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "TimerUpgrade" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "MatesMember" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "MatesSubscription" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "NotificationChoice" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "NotificationQuiet" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "BonPlanVote" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "JailDeclaration" WHERE "guildId" = ?1
            UNION SELECT m."userId" FROM "TeamMember" m JOIN "Cycle" c ON c."id" = m."cycleId"
                  WHERE c."guildId" = ?1 AND c."closedAt" IS NULL
            UNION SELECT r."userId" FROM "TeamReserve" r JOIN "Cycle" c ON c."id" = r."cycleId"
                  WHERE c."guildId" = ?1 AND c."closedAt" IS NULL
+           UNION SELECT "userId" FROM "CibleVote" WHERE "guildId" = ?1
            ORDER BY 1"#,
     )
     .bind(guild)
@@ -190,10 +233,14 @@ async fn catch_up(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::modules::bonsplans::service as bonsplans;
+    use crate::modules::cibles::service as cibles;
     use crate::modules::cycle::service::{self as cycles, NewCycle, Opened, WipeSource};
     use crate::modules::equipes::service::{NewTeam, Role};
+    use crate::modules::notifications::service as notifications;
     use crate::modules::ops::service as ops;
     use crate::modules::raid::service as raid;
+    use crate::modules::stats::service as stats;
     use crate::modules::steam::{State, service as steam, store};
     use crate::util::time::DbTime;
 
@@ -277,6 +324,62 @@ mod tests {
         ops::respond(db, guild, &op.id, user, crate::modules::ops::Status::Present, at(2, 12)).await.unwrap();
         let day = jiff::civil::date(2026, 12, 20);
         ops::add_absence(db, guild, user, day, day, None, at(2, 12)).await.unwrap();
+        let cycle_id = cycle(db, guild, "EU-0 1810").await;
+        let details = crate::modules::cibles::Details {
+            name: "Entrepôt".to_owned(),
+            district: 3,
+            colony: 12,
+            plot: None,
+            clan: None,
+            notes: None,
+        };
+        let new = cibles::NewCible { guild, cycle_id: &cycle_id, details: &details, captures: &[], by: "lead" };
+        let cible = cibles::create(db, new, at(2, 13)).await.unwrap();
+        cibles::vote(db, guild, &cible.id, user, at(2, 13)).await.unwrap();
+        // Minuteur et améliorations mémorisées.
+        use crate::modules::minuteurs::{Kind, Upgrades, service as minuteurs};
+        let timer = minuteurs::NewTimer {
+            kind: Kind::Labo,
+            name: "Labo".to_owned(),
+            duration: jiff::SignedDuration::from_mins(60),
+            custom: false,
+        };
+        minuteurs::insert(db, guild, user, &timer, at(2, 13)).await.unwrap();
+        minuteurs::save_upgrades(db, guild, user, &Upgrades { fan: true, ..Upgrades::default() }, at(2, 13))
+            .await
+            .unwrap();
+        // Recherche de mates lancée (place prise) et abonnement à une activité.
+        let search = crate::modules::mates::parse_search("braquage", None, None).unwrap();
+        crate::modules::mates::service::launch(db, guild, &search, user, at(2, 13)).await.unwrap();
+        crate::modules::mates::service::toggle_subscription(db, guild, user, "cargo", at(2, 13)).await.unwrap();
+        let (raid, quiet) =
+            (crate::modules::notifications::Kind::RaidAlert, crate::modules::notifications::QuietHours::new(0, 60));
+        notifications::set_choice(db, guild, user, raid, Some(crate::modules::notifications::Delivery::Off), at(2, 12))
+            .await
+            .unwrap();
+        notifications::set_quiet(db, guild, user, quiet, at(2, 12)).await.unwrap();
+        let draft = crate::modules::bonsplans::parse_draft("Revente", "Le port rachète plus cher.", "argent", None);
+        let plan = bonsplans::create(db, guild, &draft.unwrap(), "autre", at(2, 13)).await.unwrap();
+        assert!(bonsplans::toggle_vote(db, guild, &plan.id, user, at(2, 14)).await.unwrap());
+        let cycle_id = cycle(db, guild, "EU-0 3000").await;
+        let declaration = stats::Declaration { guild, cycle_id: &cycle_id, user, years: 12, by: user };
+        stats::declare(db, declaration, at(8, 18)).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn the_searches_of_a_departing_host_are_closed() {
+        use crate::modules::mates::{parse_search, service as mates};
+        let (db, dir) = temp_db().await;
+        let new = parse_search("braquage", None, None).unwrap();
+        let mates::Launched::New(search) = mates::launch(&db, "g1", &new, "host", at(2, 13)).await.unwrap() else {
+            panic!("recherche")
+        };
+        mates::join(&db, "g1", &search.id, "u2", at(2, 14)).await.unwrap();
+        erase(&db, "g1", "host").await.unwrap();
+        let closed = mates::get(&db, "g1", &search.id).await.unwrap().unwrap();
+        assert!(closed.closed_at.is_some() && closed.closed_by.is_none(), "close d'office");
+        assert_eq!(mates::open_search_of(&db, "g1", "u2").await.unwrap(), None, "u2 est libre");
+        std::fs::remove_dir_all(dir).ok();
     }
 
     #[tokio::test]
@@ -288,12 +391,47 @@ mod tests {
         assert!(traces(&db, "g1", "u1").await > PERSONAL.len() as i64);
         let (elsewhere, neighbour) = (traces(&db, "g2", "u1").await, traces(&db, "g1", "u2").await);
 
-        assert_eq!(erase(&db, "g1", "u1").await.unwrap(), Erased::default());
+        let erased = erase(&db, "g1", "u1").await.unwrap();
+        assert_eq!((erased.teams.len(), erased.disbanded.len(), erased.cibles.len()), (0, 0, 1));
 
         assert_eq!(traces(&db, "g1", "u1").await, 0);
+        let jail = r#"SELECT COUNT(*) FROM "JailDeclaration" WHERE "guildId" = ? AND "userId" = ?"#;
+        assert_eq!(count(&db, jail, "g1", "u1").await, 0, "années de prison déclarées");
         // Le même membre ailleurs et les autres membres d'ici gardent tout.
         assert_eq!(traces(&db, "g2", "u1").await, elsewhere);
         assert_eq!(traces(&db, "g1", "u2").await, neighbour);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[tokio::test]
+    async fn a_departure_names_the_targets_that_lose_an_interest() {
+        let (db, dir) = temp_db().await;
+        let cycle_id = cycle(&db, "g1", "EU-0 1810").await;
+        let mut spotted = Vec::new();
+        for name in ["Entrepôt", "Silo", "Tour"] {
+            let details = crate::modules::cibles::Details {
+                name: name.to_owned(),
+                district: 3,
+                colony: 12,
+                plot: None,
+                clan: None,
+                notes: None,
+            };
+            let new =
+                cibles::NewCible { guild: "g1", cycle_id: &cycle_id, details: &details, captures: &[], by: "lead" };
+            spotted.push(cibles::create(&db, new, at(2, 13)).await.unwrap().id);
+        }
+        cibles::vote(&db, "g1", &spotted[0], "u1", at(2, 14)).await.unwrap();
+        cibles::vote(&db, "g1", &spotted[2], "u1", at(2, 14)).await.unwrap();
+        cibles::vote(&db, "g1", &spotted[1], "u2", at(2, 14)).await.unwrap();
+
+        let erased = erase(&db, "g1", "u1").await.unwrap();
+
+        let mut expected = vec![spotted[0].clone(), spotted[2].clone()];
+        expected.sort();
+        assert_eq!(erased.cibles, expected, "fiches et panneau à rafraîchir");
+        assert_eq!(cibles::voters(&db, "g1", &spotted[0]).await.unwrap(), Vec::<String>::new());
+        assert_eq!(cibles::voters(&db, "g1", &spotted[1]).await.unwrap(), ["u2"]);
         std::fs::remove_dir_all(dir).ok();
     }
 
@@ -355,6 +493,10 @@ mod tests {
             panic!("alerte")
         };
         raid::respond(&db, "g1", &alert.id, "u7", at(2, 10)).await.unwrap();
+        // Un vote pour un bon plan aussi.
+        let draft = crate::modules::bonsplans::parse_draft("Revente", "Le port rachète plus cher.", "argent", None);
+        let plan = bonsplans::create(&db, "g1", &draft.unwrap(), "u3", at(2, 10)).await.unwrap();
+        bonsplans::toggle_vote(&db, "g1", &plan.id, "u8", at(2, 10)).await.unwrap();
         // Une réponse à une op ou une absence suffit à être suivi.
         let op = ops::create(
             &db,
@@ -375,10 +517,10 @@ mod tests {
         let day = jiff::civil::date(2026, 12, 20);
         ops::add_absence(&db, "g1", "u6", day, day, None, at(2, 12)).await.unwrap();
         let traced = traced_users(&db, "g1").await.unwrap();
-        assert_eq!(traced, ["u1", "u2", "u3", "u5", "u6", "u7"]);
+        assert_eq!(traced, ["u1", "u2", "u3", "u5", "u6", "u7", "u8"]);
 
         let present = HashSet::from(["u2".to_owned()]);
-        assert_eq!(missed_departures(traced.clone(), &present, true), ["u1", "u3", "u5", "u6", "u7"]);
+        assert_eq!(missed_departures(traced.clone(), &present, true), ["u1", "u3", "u5", "u6", "u7", "u8"]);
         // Liste des membres encore en chargement : personne n'est effacé.
         assert!(missed_departures(traced, &present, false).is_empty());
         std::fs::remove_dir_all(dir).ok();

@@ -19,7 +19,6 @@ use tokio::sync::watch;
 use tracing_subscriber::{layer::SubscriberExt as _, util::SubscriberInitExt as _};
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_gateway::Config as GatewayConfig;
-use twilight_http::Client as HttpClient;
 use twilight_model::oauth::ApplicationFlags;
 
 /// Un bot Discord attend surtout le réseau : deux threads de travail suffisent,
@@ -63,7 +62,7 @@ async fn run(errors: Arc<health::ErrorLog>) -> Result<()> {
 
     let modmail = modmail::Modmail::load().await?;
 
-    let http = HttpClient::new(config.token.clone());
+    let http = discord::messages::http_client(config.token.clone());
     const DISCORD_UNREACHABLE: &str =
         "connexion à l'API Discord impossible : token DISCORD_TOKEN refusé, ou Discord injoignable";
     let application = http
@@ -136,9 +135,13 @@ async fn run(errors: Arc<health::ErrorLog>) -> Result<()> {
     modules::cycle::cron::spawn(Arc::clone(&ctx));
     modules::ops::cron::spawn(Arc::clone(&ctx));
     modules::raid::cron::spawn(Arc::clone(&ctx));
+    modules::minuteurs::cron::spawn(Arc::clone(&ctx));
+    modules::mates::cron::spawn(Arc::clone(&ctx));
     modules::steam::spawn(Arc::clone(&ctx));
     modules::vocaux::spawn_sweeper(Arc::clone(&ctx));
     modules::depart::spawn_catch_up(Arc::clone(&ctx));
+    modules::cibles::cron::spawn(Arc::clone(&ctx));
+    modules::annonces::cron::spawn(Arc::clone(&ctx));
 
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
     let tasks: Vec<_> = shards

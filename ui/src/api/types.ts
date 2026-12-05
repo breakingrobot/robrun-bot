@@ -45,6 +45,17 @@ export type Perm =
   | 'op.repondre' | 'op.creer' | 'op.assiduite'
   | 'raid.alerter' | 'raid.gerer'
   | 'ticket.candidature'
+  | 'cible.voir' | 'cible.gerer'
+  | 'clan.voir' | 'clan.gerer' | 'clan.statut'
+  | 'minuteur.utiliser' | 'minuteur.regler'
+  | 'mates.chercher' | 'mates.gerer'
+  | 'notifications.regler' | 'notifications.defauts'
+  | 'sanction.voir' | 'sanction.gerer'
+  | 'encyclopedie.consulter' | 'encyclopedie.modifier'
+  | 'bonplan.proposer' | 'bonplan.valider'
+  | 'annonces.voir' | 'annonces.gerer'
+  | 'stats.voir' | 'stats.declarer' | 'stats.gerer'
+  | 'site.page_publique'
 
 // ---------------------------------------------------------------------------
 // Session — GET /api/me (toujours 200, même sans connexion)
@@ -203,3 +214,27 @@ export type * from './types-clan'
 export type * from './types-ops'
 // Alerte raid : types-raid.ts.
 export type * from './types-raid'
+// Cibles de raid : types-cibles.ts.
+export type * from './types-cibles'
+// Clans adverses : types-clans.ts.
+export type * from './types-clans'
+// Minuteurs de production : types-minuteurs.ts.
+export type * from './types-minuteurs'
+// Recherche de mates : types-mates.ts.
+export type * from './types-mates'
+
+// Notifications personnelles : types-notifications.ts.
+export type * from './types-notifications'
+// Sanctions : types-sanctions.ts.
+export type * from './types-sanctions'
+// Encyclopédie : types-encyclopedie.ts.
+export type * from './types-encyclopedie'
+// Bons plans : types-bonsplans.ts.
+export type * from './types-bonsplans'
+// Annonces Steam du jeu : types-annonces.ts.
+export type * from './types-annonces'
+// Classements : types-stats.ts.
+export type * from './types-stats'
+
+// Page publique du clan : types-page-publique.ts.
+export type * from './types-page-publique'

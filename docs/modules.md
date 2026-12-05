@@ -11,6 +11,16 @@
 | `/equipe …` | Selon l'action, voir [Équipes](#équipes) | Rejoindre, quitter, créer, gérer une équipe ; réserve ; créneau habituel. |
 | `/op …` | Selon l'action, voir [Ops](#ops) | Créer, clore ou annuler une op ; ops prévues ; absences. |
 | `/raid …` | Selon l'action, voir [Alerte raid](#alerte-raid) | Base de son équipe, alerte, rôle Défense, clôture. |
+| `/cible …` | Selon l'action, voir [Cibles de raid](#cibles-de-raid) | Repérer une base adverse, statut, intérêt, op de raid. |
+| `/clan …` | Selon l'action, voir [Clans adverses](#clans-adverses) | Statut, tag, notes du staff et affrontements des clans adverses. |
+| `/minuteur …` | Selon l'action, voir [Minuteurs](#minuteurs-de-production) | Minuteurs de production, améliorations, tableau du clan, durées de référence. |
+| `/mates …` | Selon l'action, voir [Recherche de mates](#recherche-de-mates) | Chercher des mates, rejoindre, quitter, clore, abonnements. |
+| `/notifications …` | Selon l'action, voir [Notifications personnelles](#notifications-personnelles) | Message privé, mention ou rien pour chaque type ; heures de silence ; défauts du serveur. |
+| `/sanction …` | Staff et rôle Modo, voir [Sanctions](#sanctions) | Avertir, noter, lever, historique d'un membre. |
+| `/encyclopedie …` | `encyclopedie.consulter`, voir [Encyclopédie](#encyclopédie) | Braquages (et « Lancer en op »), fiches, revente, calculateurs. |
+| `/bonplan …` | Selon l'action, voir [Bons plans](#bons-plans) | Proposer, parcourir, voter ; relire pour le staff. |
+| `/annonces …` | Selon l'action, voir [Annonces](#annonces) | Dernières annonces Steam du jeu, résumé du staff, relevé immédiat. |
+| `/stats …` | Selon l'action, voir [Stats et classements](#stats-et-classements) | Classements, fiche d'un membre, années de prison. |
 | Clic droit → *Applications* | Voir [plus bas](#actions-au-clic-droit) | Raccourcis des tickets sur un membre ou un message. |
 
 L'usage courant passe par les **panneaux** permanents (boutons et menus) ; les commandes en sont le doublon, avec
@@ -46,7 +56,7 @@ s'emboîtent : un Lead peut tout ce que peut un Lieutenant, qui peut tout ce que
 | Soldats | Rôle membre de `/config permission` (ou rôle Lieutenant ou Lead). |
 | Lieutenants | Rôle lieutenant de `/config permission`, ou un membre qui a « Gérer les messages » sur le serveur (accordée dans un seul salon, elle ne compte pas). |
 | Leads | Rôle lead de `/config permission`. |
-| « Gérer le serveur » | Permission Discord. Elle ouvre **toutes** les actions. |
+| « Gérer le serveur » | Permission Discord. Elle ouvre toutes les actions, sauf les actions **strictes** (marquées « stricte » ci-dessous), où seuls les rôles comptent. |
 
 ```
 /config permission                                          ← affiche tous les niveaux (✏️ = modifié)
@@ -76,8 +86,35 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `site.journal` | Site | Journal du staff sur le site | « Gérer le serveur » |
 | `site.stats` | Site | Réservée aux statistiques du serveur (aucune page ne l'utilise pour l'instant) | « Gérer le serveur » |
 | `ticket.candidature` | Tickets | Accepter ou refuser une candidature depuis le ticket ([Tickets](tickets.md#candidatures)) | Leads |
+| `cible.voir` | Cibles de raid | Voir les cibles et leurs captures, en repérer, voter, corriger ses propres fiches (stricte) | Soldats |
+| `cible.gerer` | Cibles de raid | Corriger toute fiche et son statut, exporter les cibles (CSV) (stricte) | Lieutenants |
+| `clan.voir` | Clans adverses | Voir les clans adverses, les notes du staff et l'historique des affrontements | Soldats |
+| `clan.gerer` | Clans adverses | Ajouter ou modifier un clan, écrire ou retirer une note, noter un affrontement | Lieutenants |
+| `clan.statut` | Clans adverses | Changer le statut d'un clan (allié, trêve, neutre, hostile), supprimer sa fiche | Leads |
+| `minuteur.utiliser` | Minuteurs | Lancer ses minuteurs, mémoriser ses améliorations, voir le tableau du clan | Soldats |
+| `minuteur.regler` | Minuteurs | Modifier les durées de référence des minuteurs du serveur (journalisé) | Leads |
+| `mates.chercher` | Recherche de mates | Chercher des mates, rejoindre un groupe, s'abonner aux activités | Soldats |
+| `mates.gerer` | Recherche de mates | Clore toute recherche de mates | Lieutenants |
+| `notifications.regler` | Notifications | Régler ses notifications personnelles et ses heures de silence | Soldats |
+| `notifications.defauts` | Notifications | Fixer les notifications par défaut du serveur (journalisé) | Leads |
+| `sanction.voir` | Sanctions | Voir l'historique des sanctions ([Sanctions](#sanctions)) ; le rôle Modo y donne aussi accès | Leads |
+| `sanction.gerer` | Sanctions | Avertir un membre, noter un fait, lever une sanction ; le rôle Modo y donne aussi accès | Leads |
+| `encyclopedie.consulter` | Encyclopédie | Consulter l'encyclopédie et ses calculateurs | Soldats |
+| `encyclopedie.modifier` | Encyclopédie | Corriger les fiches et le barème de l'encyclopédie (site) | Lieutenants |
+| `bonplan.proposer` | Bons plans | Voir les bons plans, en proposer, voter pour les plus utiles | Soldats |
+| `bonplan.valider` | Bons plans | Valider, refuser ou retirer un bon plan | Lieutenants |
+| `annonces.voir` | Annonces | Voir les annonces Steam du jeu et leur historique | Soldats |
+| `annonces.gerer` | Annonces | Rédiger le résumé d'une annonce, vérifier Steam sans attendre | Leads |
+| `stats.voir` | Stats | Voir les classements, les distinctions et les résultats du clan | Soldats |
+| `stats.declarer` | Stats | Déclarer ses années de prison du cycle | Soldats |
+| `stats.gerer` | Stats | Corriger les années de prison déclarées par un autre membre, même hors délai | Lieutenants |
+| `site.page_publique` | Site | Activer et rédiger la [page publique](#page-publique) du clan (site) ; il faut aussi le rôle membre du clan pour enregistrer | « Gérer le serveur » |
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
+
+Le **rôle Modo** est un rôle à part, hors des rangs : réglé avec `/config sanctions role_modo:@…`, il ouvre
+`sanction.voir` et `sanction.gerer` à ses porteurs **du clan**, quel que soit leur rang, et rien d'autre
+([Sanctions](#sanctions)). L'accès aux tickets se règle dans le module ticket (`inboxServerPermission`).
 
 ## Cycle
 
@@ -95,8 +132,9 @@ peuvent être suivis à la fois.
 | `/config cycle` | « Gérer le serveur » | Salon du panneau « Serveur du clan », salon des rappels et du bilan, rôle mentionné. |
 
 Panneau « Serveur du clan » : compte à rebours jusqu'au wipe, frise J1 à J7 avec les objectifs, vote du prochain
-serveur. Rappels 24 h et 1 h avant le wipe (avec « convertis ton argent »), bilan publié au wipe, puis le cycle passe
-à l'archive, consultable sur le site.
+serveur. Rappels 24 h et 1 h avant le wipe (avec « convertis ton argent ») dans le salon d'annonce, et en plus, pour
+qui l'a choisi, en message privé ou par mention ([notifications](#notifications-personnelles), rien de plus par
+défaut) ; bilan publié au wipe, puis le cycle passe à l'archive, consultable sur le site.
 
 ## Steam
 
@@ -109,7 +147,7 @@ Liaison du compte Steam, panneau « Qui est en jeu » et temps de jeu. La relèv
 | `/steam delier [membre]` | Chacun le sien ; `steam.lier_autrui` pour les autres (journalisé) | Efface la liaison, la présence et le temps de jeu. |
 | `/steam profil [membre]` | `steam.voir` | Compte, état, temps de jeu sur 7 jours et sur le cycle en cours. Un compte masqué n'est montré qu'à son titulaire et à `membre.fiche`. |
 | `/steam visible actif:` | Soldats | Masque ou montre son compte aux autres membres (absent du panneau une fois masqué). |
-| `/steam alerte actif:` | Soldats | Message privé quand un coéquipier (équipe d'un cycle en cours) lance ROB RUN ; une fois par coéquipier, pas de second message dans l'heure. |
+| `/steam alerte actif:` | Soldats | Prévenu quand un coéquipier (équipe d'un cycle en cours) lance ROB RUN : message privé par défaut, ou mention dans le fil de l'équipe selon ses [notifications](#notifications-personnelles) ; une fois par coéquipier, pas de second message dans l'heure. |
 | `/config steam` | « Gérer le serveur » | Salons des panneaux « Qui est en jeu » et « Lier ton compte Steam », accueil en message privé. |
 
 Messages privés : marche à suivre (avec « Revérifier ») quand un profil lié passe en privé, une fois par passage ;
@@ -120,8 +158,9 @@ Panneau « Qui est en jeu » : membres liés regroupés par équipe des cycles e
 n'y figurent pas.
 
 **Départ du serveur** : quand un membre quitte le serveur Discord, ses données de ce serveur sont effacées d'un coup
-(liaison Steam, présence, sessions et temps de jeu, accueil, alertes, vote du prochain serveur, créneau, places en
-équipe et en réserve des cycles en cours). Un capitaine qui part laisse sa place comme s'il quittait l'équipe (plus
+(liaison Steam, présence, sessions et temps de jeu, accueil, alertes, vote du prochain serveur, créneau, années de prison déclarées, places en
+équipe et en réserve des cycles en cours, places et abonnements de la recherche de mates ; ses recherches encore ouvertes sont closes, les autres membres
+libérés). L'historique des recherches garde le nom de qui les a lancées, comme le journal. Un capitaine qui part laisse sa place comme s'il quittait l'équipe (plus
 ancien titulaire, à défaut plus ancien remplaçant) ; une équipe vidée est dissoute avec son vocal et son fil. Le
 journal du staff et la composition des cycles archivés restent. Perdre le rôle Soldat sans quitter le serveur
 n'efface rien. Un départ survenu pendant un arrêt du bot est rattrapé dans les 10 minutes, une fois la liste des
@@ -174,12 +213,15 @@ porte **Présent**, **Retard** et **Absent**, et se met à jour à chaque répon
   dans la réserve puis parmi les membres qui viennent sans équipe. Elle suit les réponses et les changements
   d'équipe.
 - **Rappels** : message privé 1 h puis 15 min avant le début (le combat pour un conflit) à ceux qui ont répondu
-  Présent ou Retard ; à 1 h, le rôle membre est mentionné dans le fil.
+  Présent ou Retard, **imposé** (ni réglage ni heures de silence ne le coupent) ; à 1 h, le rôle membre est mentionné
+  dans le fil.
 - **Vocal d'op** : avec `categorie_vocaux:`, un vocal est créé 30 min avant le début. Il est supprimé à la clôture
   ou à l'annulation, et au plus tard 6 h après le début. Si Discord refuse de le supprimer, le bot réessaie chaque
   minute pendant 1 h, puis l'oublie (à supprimer à la main).
 - **Assiduité** (site, `op.assiduite`) : pour chaque membre, ses réponses aux ops closes de la période (annulées
   exclues), les ops sans réponse et la part des ops où il est venu.
+- **Écran de guerre** : si le site est configuré, le message d'une op ouverte porte, à côté de 🌐 **Ouvrir sur le
+  site**, un bouton 🖥️ **Écran de guerre** qui ouvre l'[écran de guerre](#écran-de-guerre) sur cette op.
 
 ## Alerte raid
 
@@ -198,9 +240,11 @@ et les alertes en cours, avec les boutons **Alerte raid**, **Base de mon équipe
 
 - **Message de l'alerte** : publié dans le salon d'alerte avec la base visée, qui l'a lancée, les défenseurs qui
   arrivent, et les boutons **J'arrive** et **Clore**. Il se met à jour à chaque réponse et à la clôture.
-- **Escalade** : les porteurs du rôle Défense **du clan** et **vus en jeu** (compte Steam lié) reçoivent un message privé et sont
-  mentionnés dans le salon. Au bout d'**une minute** sans « J'arrive », tout le rôle Défense est mentionné. Si
-  personne n'est en jeu, le rôle est appelé tout de suite ; sans rôle Défense réglé, c'est le rôle membre qui
+- **Escalade** : les porteurs du rôle Défense **du clan** et **vus en jeu** (compte Steam lié) sont prévenus selon
+  leurs [notifications](#notifications-personnelles) : message privé (par défaut), mention dans le salon d'alerte, ou
+  rien (pendant leurs heures de silence aussi). Au bout d'**une minute** sans « J'arrive », tout le rôle Défense est
+  mentionné. Si personne n'a été prévenu (aucun défenseur en jeu, ou tous en « Rien » ou en silence), le rôle est
+  appelé tout de suite ; sans rôle Défense réglé, c'est le rôle membre qui
   est appelé. Celui qui lance l'alerte n'est pas prévenu de la sienne.
 - **Anti-abus** : pas de nouvelle alerte sur une base tant qu'une y est ouverte, ni dans les 5 minutes qui suivent
   sa clôture (`delai_base:`, 0 à 60) ; 3 alertes par heure et par personne au plus (`alertes_par_heure:`, 1 à 20).
@@ -211,6 +255,310 @@ et les alertes en cours, avec les boutons **Alerte raid**, **Base de mon équipe
 - **Rôle Défense** : le bot le pose et le retire lui-même ; il lui faut « Gérer les rôles » et un rôle placé
   au-dessus du rôle Défense (@everyone est refusé). Quelqu'un qui n'est plus du clan n'est plus prévenu, et peut
   toujours couper son rôle (bouton, `/raid defense`, site) ; seul l'activer demande d'être du clan.
+
+## Cibles de raid
+
+Les bases adverses repérées pendant le cycle, une **fiche par cible** dans un salon forum. `/config cibles
+forum:#cibles` règle le forum ; le bot y publie un panneau « 🎯 Cibles de raid : mode d'emploi » avec le bouton
+**Nouvelle cible**. Sans forum, les cibles restent sur le [site](site-web.md).
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/cible nouvelle capture: nom: district: colonie: [terrain:] [clan:] [notes:] [serveur:] [capture2:] [capture3:] [capture4:]` | `cible.voir` | Repère une cible à partir de 1 à 4 captures (PNG, JPEG, WebP ou GIF, 5 Mo chacune) : nom (60 caractères), district (1 à 10), colonie (1 à 51), terrain (20 caractères), clan supposé (60), notes (1 000). `serveur:` choisit le cycle quand plusieurs sont en cours. Ouvre sa fiche dans le forum. Journalisé. |
+| `/cible liste` | `cible.voir` | Les 20 cibles ouvertes les plus soutenues. |
+| `/cible statut cible: statut:` | Auteur de la fiche, ou `cible.gerer` | **Repérée**, **Planifiée**, **Raidée** ou **Vide**. Journalisé. |
+| `/cible interet cible:` | `cible.voir` | Ajoute ou retire son intérêt (un vote par membre). |
+| `/cible modifier cible: [nom:] [district:] [colonie:] [terrain:] [clan:] [notes:]` | Auteur de la fiche, ou `cible.gerer` | Seules les options données changent ; pour vider un champ, bouton **Modifier** ou **Clan et notes** de la fiche. Journalisé. |
+| `/cible op cible: heure: [date:]` | `op.creer` | Crée une op de **raid** « Raid · <nom> » sur le serveur de jeu de la cible (voir [Ops](#ops)) ; la cible passe **Planifiée**. Refusé tant qu'une op née de la cible est ouverte. Journalisé (création de l'op et conversion). |
+| `/config cibles [forum:]` | « Gérer le serveur » | Salon forum des fiches (sans option : affiche le réglage). |
+
+- **Formulaire guidé** : le bouton **Nouvelle cible** du panneau ouvre un formulaire avec l'envoi des captures, le
+  nom et l'emplacement (le serveur de jeu se choisit d'abord s'il y a plusieurs cycles). Clan et notes se
+  complètent ensuite par le bouton **Clan et notes** de la fiche.
+- **Fiche** : titre « nom · D<district> C<colonie> » (le statut est dans la fiche : Discord limite les renommages
+  d'un fil), captures, emplacement, clan, notes, intéressés, op liée. Menu de statut et boutons **Intéressé**,
+  **Modifier**, **Clan et notes**, **Lancer en op** et 🌐 (la fiche sur le site). Elle se met à jour à chaque geste,
+  depuis Discord comme depuis le site.
+- **Données sensibles** : les cibles sont visibles des Soldats (`cible.voir`), jamais hors du clan : les deux
+  actions sont strictes, « Gérer le serveur » sans rang du clan n'ouvre ni la galerie, ni les captures, ni l'export.
+  Les captures sont gardées par le bot (les liens Discord expirent) et servies au site aux seuls membres. Créations,
+  corrections, statuts, conversions en op et exports sont journalisés ; les votes ne le sont pas et s'effacent au
+  départ d'un membre (ses fiches soutenues et le panneau se mettent à jour).
+- **Clôture au wipe** : quand un cycle se clôt, ses cibles passent en lecture seule (plus de vote, de statut ni
+  d'op) ; la fiche est renommée « 🔒 … », archivée et verrouillée. Elles restent dans les archives du site (la
+  galerie montre 200 cibles au plus, ouvertes d'abord ; l'export CSV les contient toutes).
+
+## Clans adverses
+
+Une fiche par clan croisé en jeu : nom, tag, statut (**allié**, **trêve**, **neutre**, **hostile**), notes du staff
+et historique des affrontements. Les notes sont des données sensibles : visibles à partir de Soldat (`clan.voir`),
+sur Discord comme sur le [site](site-web.md#clans) ; toute écriture est journalisée. Les réponses sont visibles de la
+personne seule. Aucun réglage `/config` : le module est prêt dès le premier clan ajouté.
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/clan liste [statut:]` | `clan.voir` | Clans par statut (hostiles d'abord), avec leur bilan. |
+| `/clan voir clan:` | `clan.voir` | Fiche : statut et depuis quand, bilan, cinq dernières notes, cinq derniers affrontements. |
+| `/clan ajouter nom: [tag:] [statut:]` | `clan.gerer` | Ajoute un clan, neutre par défaut ; un autre statut demande `clan.statut`. Nom (40 caractères) et tag (2 à 8 lettres ou chiffres, crochets facultatifs) uniques sur le serveur, sans tenir compte de la casse. Journalisé. |
+| `/clan modifier clan: [nom:] [tag:] [sans_tag:]` | `clan.gerer` | Renomme le clan ou change son tag ; `sans_tag:Oui` le retire. Journalisé. |
+| `/clan statut clan: statut:` | `clan.statut` | Change le statut. Journalisé (ancien et nouveau statut). |
+| `/clan note clan: texte:` | `clan.gerer` | Écrit une note du staff (1 000 caractères). Journalisé, avec un extrait. |
+| `/clan affrontement clan: issue: [date:] [heure:] [precision:]` | `clan.gerer` | Note un affrontement : **victoire**, **défaite** ou **match nul** pour nous. Sans date : maintenant ; date sans heure : midi (maintenant si c'est le jour même avant midi) ; heure sans date : aujourd'hui. Jamais dans le futur. Journalisé. |
+| `/clan supprimer clan: confirmer:` | `clan.statut` | Supprime la fiche, ses notes et ses saisies (les alertes et les ops restent) ; rien sans `confirmer:Oui`. Journalisé. |
+
+- **Historique** : les affrontements notés par le staff, plus ceux que le bot retrouve seul : les **alertes raid
+  closes** (repoussée : victoire, base raidée : défaite ; une fausse alerte ne compte pas) dont le clan attaquant
+  nomme le clan, et les **ops closes** (réussie : victoire, échouée : défaite ; une op annulée ne compte pas) dont le
+  titre ou le résultat le nomment. « Nommer » : le tag en mot entier (`[KRAK]`, `krak` ; entre crochets seulement pour un tag de 3 caractères au plus, `[KRA]`, trop souvent un mot ordinaire sinon) ou le nom complet, mots entiers
+  et dans l'ordre ; un mot du nom seul ne suffit pas. Les 500 dernières alertes et ops closes sont parcourues.
+- Retirer une note ou un affrontement saisi se fait sur le site (journalisé) ; ceux des alertes et des ops ne se
+  retirent pas : corrigez le clan attaquant ou le résultat à la source, ou le tag du clan.
+- Un admin hors du clan (« Gérer le serveur » sans rang) lit les fiches mais n'écrit rien en son nom.
+
+## Minuteurs de production
+
+Culture, labo, congélateur, ouverture de cargo ou de coffre, blanchiment : chacun lance ses minuteurs, le bot
+envoie un **message privé** à l'échéance avec un bouton **Relancer** (ou rien, selon les
+[notifications](#notifications-personnelles) de chacun). `/config minuteurs salon:#…` publie le
+**tableau du clan** (minuteurs en cours de tous, le plus proche d'abord) avec les boutons **Lancer un minuteur**,
+**Mes minuteurs** et **Mes améliorations**.
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/minuteur lancer type: [nom:] [minutes:]` | `minuteur.utiliser` | Lance un minuteur. Durée calculée avec ses améliorations et les durées de référence du serveur, ou saisie à la main (1 à 1440 minutes). Nom libre (40 caractères, par défaut le type) ; un nom déjà pris reçoit un numéro (« Culture 2 »). Dix minuteurs en cours au plus. |
+| `/minuteur liste` | `minuteur.utiliser` | Ses minuteurs (en cours, puis terminés) et ses améliorations, avec de quoi en arrêter ou en relancer un. |
+| `/minuteur arreter minuteur:` | `minuteur.utiliser` | Arrête (supprime) un de ses minuteurs. Possible même après avoir perdu le rôle membre. |
+| `/minuteur relancer minuteur:` | `minuteur.utiliser` | Relance un de ses minuteurs à partir de maintenant (comme le bouton du message privé). |
+| `/minuteur ameliorations [ventilateur:] [pompe:] [lampe_uv:] [reacteur:] [outils:]` | `minuteur.utiliser` | Mémorise ses améliorations ; sans option, les affiche avec la durée de chaque type. |
+| `/minuteur clan` | `minuteur.utiliser` | Minuteurs en cours de tout le clan. |
+| `/minuteur reglage [cle:] [valeur:]` | `minuteur.regler` | Durées de référence du serveur ; sans option, les affiche. Journalisé. |
+| `/config minuteurs [salon:]` | « Gérer le serveur » | Salon du tableau du clan. |
+
+- **Durées de référence** (réglables par serveur, sans redéploiement) : culture 60 min, labo 60 / 54 / 48 min
+  selon le réacteur (I à III, cycles cumulés), congélateur 6 min, cargo 30 min, coffre 60 min, blanchiment
+  60 min. Gains : ventilateur +12 %, pompe à eau +14 %, lampe UV +24 % de vitesse de culture (cumulés : 40 min
+  avec les trois) ; chaque outil retire 20 % du temps d'ouverture (90 % au plus). Valeurs tirées de
+  [la recherche](recherche-rob-run.md#économie).
+- Un changement d'amélioration ou de durée de référence vaut pour les **prochains** minuteurs : ceux en cours
+  gardent leur échéance. **Relancer** recalcule la durée, sauf pour un minuteur saisi à la main.
+- **Message privé** : envoyé une seule fois, à 15 secondes près ; messages privés fermés, rien n'est renvoyé. Le
+  minuteur passe alors « terminé » et reste deux jours pour être relancé, puis disparaît. Le bot revérifie le rôle
+  membre à l'échéance : sans lui (perdu depuis le lancement), aucun message privé ne part, le minuteur passe
+  « terminé » quand même.
+- Relancer depuis le message privé demande d'être encore du clan et d'avoir `minuteur.utiliser` sur ce serveur.
+- Minuteurs et améliorations sont des données personnelles : effacées au départ du serveur.
+
+## Recherche de mates
+
+Personne avec qui jouer ? Un membre lance une recherche pour une activité, d'autres prennent une place ; quand le
+groupe est complet, un vocal s'ouvre. `/config mates salon:#…` règle le salon : un panneau y liste les recherches en
+cours, avec les boutons **Chercher des mates** et **Mes abonnements**, et chaque recherche y est publiée.
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/mates chercher activite: [joueurs:] [precision:]` | `mates.chercher` | Lance une recherche : activité prédéfinie, joueurs voulus, lanceur compris (2 ou 3, par défaut la taille habituelle de l'activité), précision libre (100 caractères). Les abonnés de l'activité sont appelés ; la réponse liste les joueurs en jeu sans équipe connectée. Journalisé. |
+| `/mates rejoindre recherche:` | `mates.chercher` | Prend une place dans une recherche en cours. |
+| `/mates quitter` | `mates.chercher` | Rend sa place dans sa recherche en cours ; pour qui l'a lancée, l'annule (journalisé). |
+| `/mates clore recherche:` | Qui a lancé la recherche, ou `mates.gerer` | Retire la recherche du tableau. Journalisé. |
+| `/mates abonnement activite:` | `mates.chercher` | Active ou coupe l'appel pour une activité. |
+| `/mates liste` | `mates.chercher` | Recherches en cours, ses abonnements, joueurs en jeu sans équipe connectée. |
+| `/config mates [salon:]` | « Gérer le serveur » | Salon du panneau, des recherches et des appels (sans option : affiche). |
+
+- **Activités** : braquage, virée en ville et revente, raid de base, ouverture de cargo, culture et labo (2 joueurs
+  par défaut), jouer ensemble (3 joueurs par défaut, le plafond d'un groupe en jeu).
+- **Message de la recherche** : activité, places prises, précision, qui l'a lancée, boutons **Rejoindre**,
+  **Quitter** et **Clore** ; il se met à jour à chaque place prise ou rendue.
+- **Une recherche à la fois** : on ne lance ni ne rejoint une recherche tant qu'on est dans une autre qui n'est pas
+  complète. Un groupe complet libère ses membres.
+- **Groupe complet** : le groupe est mentionné dans le salon. Si au moins un de ses membres est déjà en vocal, un
+  vocal « 🎮 <activité> » s'ouvre dans la catégorie des vocaux à la demande (`/config vocal categorie:…`) et ceux
+  qui sont en vocal y sont déplacés ; sinon, pas de vocal (il serait supprimé vide avant l'arrivée du groupe). Comme
+  tout vocal à la demande, il disparaît quand il se vide. Un groupe formé n'accepte plus personne, même si un membre
+  quitte le serveur. Le groupe formé reste au tableau 3 h, puis en sort seul.
+- **Fin d'office** : une recherche qui ne se remplit pas en **1 h** se clôt seule.
+- **Anti-abus** : 3 recherches lancées par heure et par personne au plus (chacune appelle les abonnés).
+- **Abonnements** : chaque nouvelle recherche prévient les membres du clan abonnés à son activité (sauf qui y est
+  déjà), selon leurs [notifications](#notifications-personnelles) : mention dans le salon (par défaut, 40 mentions
+  par message au plus), message privé avec le lien de la recherche, ou rien. Sans salon réglé, la mention devient
+  un message privé. Le groupe complet est toujours mentionné dans le salon (sans salon, personne n'est appelé).
+- **Joueurs seuls en jeu** : membres vus en jeu (compte Steam lié et visible, comme « Qui est en jeu ») dont aucun
+  coéquipier d'une équipe du cycle ne joue, hors recherches en cours. Ils sont montrés, jamais appelés.
+
+## Notifications personnelles
+
+Chaque membre choisit comment le bot le prévient, type par type : **message privé**, **mention** dans le salon du
+module, ou **rien**. Sans choix, le défaut du serveur s'applique (fixé par le staff), sinon le défaut d'usine.
+
+| Type (code) | Ce qui déclenche | Mention dans | Défaut d'usine |
+|---|---|---|---|
+| Alerte raid (`raid`) | [Alerte raid](#alerte-raid) pendant qu'on est en jeu avec le rôle Défense | Salon d'alerte | Message privé |
+| Mon équipe se connecte (`equipe_en_jeu`) | Un coéquipier lance le jeu (abonnement `/steam alerte`) | Fil de l'équipe | Message privé |
+| Rappels du wipe (`rappel_wipe`) | 24 h et 1 h avant le wipe, en plus de l'annonce du salon | Salon d'annonce du cycle | Rien |
+| Rappels d'op (`rappel_op`) | Op où l'on a répondu Présent ou Retard | — | Message privé, **imposé** |
+| Minuteur de production (`minuteur`) | Un de ses [minuteurs](#minuteurs-de-production) arrive à échéance | — (message privé) | Message privé |
+| Recherche de mates (`mates`) | Un groupe se cherche pour une activité suivie ([Recherche de mates](#recherche-de-mates)) | Salon des recherches | Mention |
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/notifications voir` | `notifications.regler` | Ses réglages, type par type, avec leur origine (son choix, défaut du serveur, imposé), et ses heures de silence. |
+| `/notifications regler type: facon:` | `notifications.regler` | Message privé, Mention, Rien, ou « Défaut du serveur » pour revenir au défaut. |
+| `/notifications silence [debut:] [fin:]` | `notifications.regler` | Heures de silence, heure de Paris (`HH:MM`, la fin est exclue et peut passer minuit : `23:00` → `07:30`). Sans heure : retirées. |
+| `/notifications defaut type: facon:` | `notifications.defauts` | Défaut du serveur pour un type ; « Défaut d'usine » le retire. Journalisé. |
+
+- **Heures de silence** : pendant le créneau, rien n'arrive (ni message privé ni mention personnelle), sauf les types
+  imposés. Une notification tombée pendant le silence est perdue, pas différée. Les appels **collectifs** d'un rôle
+  (rôle Défense de l'alerte raid, rôle mentionné dans l'annonce du wipe) ne sont pas des notifications
+  personnelles : ils passent outre ces réglages.
+- **Mention sans salon** : si le salon du module n'est pas réglé (ou l'équipe n'a pas de fil), la mention devient
+  un message privé.
+- **Garde membre** : seuls les membres du clan enregistrent des réglages ; un membre qui quitte le serveur perd les
+  siens. Les réglages personnels ne sont pas journalisés, les défauts du serveur le sont.
+- **Pour un module** : `notifications::send::deliver(ctx, guild, Kind::…, &destinataires, &notice)` applique les
+  réglages de chacun (`notifications::decide`, pur et testé) ; le module ne fait plus ses envois lui-même.
+
+## Sanctions
+
+Avertir un membre, noter un fait à son sujet, lever une sanction. L'historique est réservé au staff
+(`sanction.voir`, Leads par défaut) et au **rôle Modo** (`/config sanctions role_modo:@…`), rôle à part qui ouvre les
+sanctions à ses porteurs du clan sans rien leur ouvrir d'autre. **Aucune exclusion automatique** : le bot compte les
+avertissements actifs, le staff décide.
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/sanction avertir membre: motif: [prevenir:]` | `sanction.gerer` ou rôle Modo | Avertit un membre du clan (motif de 1 000 caractères au plus). Le membre reçoit le motif en message privé, sans le nom de l'auteur ; `prevenir:false` ne lui envoie rien. Journalisé. |
+| `/sanction noter membre: texte:` | `sanction.gerer` ou rôle Modo | Note un fait sur un membre du clan. Une note n'est jamais montrée au membre. Journalisé. |
+| `/sanction lever sanction: [motif:]` | `sanction.gerer` ou rôle Modo | Lève un avertissement ou une note (autocomplétion parmi les sanctions actives, sauf celles qui te visent ; il faut aussi `sanction.voir`). Rien n'est effacé : la sanction reste dans l'historique, marquée levée, avec qui, quand et pourquoi. Journalisé. |
+| `/sanction historique membre:` | `sanction.voir` ou rôle Modo | Décompte (avertissements actifs, notes, levées) et les 25 dernières sanctions du membre ; tout l'historique sur le site. |
+| `/config sanctions [role_modo:] [sans_modo:]` | « Gérer le serveur » | Rôle Modo, un rôle à part : @everyone, un rôle géré par une intégration et les rôles des rangs sont refusés. `sans_modo:true` le retire (seuls les niveaux comptent alors). |
+
+- **Qui peut être sanctionné** : un membre du clan (rôle Soldat, Lieutenant ou Lead), jamais soi-même. L'auteur doit
+  lui aussi faire partie du clan : « Gérer le serveur » sans rang voit l'historique, sans rien enregistrer.
+- **Levée** : une seule fois, et jamais par la personne visée (un autre membre du staff s'en charge).
+- **Message privé** : si Discord le refuse (messages privés fermés), la réponse le dit et le site l'affiche ; à
+  prévenir autrement.
+- **Départ du serveur** : les sanctions restent, comme le journal du staff.
+
+## Encyclopédie
+
+Les fiches du jeu et ses calculateurs, propres à chaque serveur. À la première consultation, le bot amorce les seules
+données sûres du relevé communautaire du 4 décembre 2026 : les huit braquages dont on connaît butin, temps et
+matériel, les clés et outils qu'ils demandent (sans prix : inconnu), et le barème (notoriété, blanchiment,
+décodeurs). Aucun troc de Lenny ni aucune carte n'y figure : ces sections partent vides. Une donnée inconnue reste
+**vide** plutôt qu'inventée ; le staff la complète sur le [site](site-web.md#encyclopédie) (`encyclopedie.modifier`).
+Chaque fiche porte sa **date de vérification** (celle du relevé, puis celle de la dernière correction) et sa source.
+Une fiche supprimée ne revient pas.
+
+| Commande | Droit | Effet |
+|---|---|---|
+| `/encyclopedie braquage cible: [joueurs:]` | `encyclopedie.consulter` | Butin, temps pour tout ouvrir, matériel, rentabilité ($ par minute, part de chacun) ; bouton **Lancer en op**. |
+| `/encyclopedie fiche nom:` | `encyclopedie.consulter` | Fiche d'un objet, d'un troc, d'une clé (avec les braquages qui la demandent) ou d'une carte (lien). |
+| `/encyclopedie revente objet: [quantite:] [notoriete:] [cargo:]` | `encyclopedie.consulter` | Prix de revente au niveau de notoriété choisi, et à chaque niveau ; `cargo:true` applique le multiplicateur du cargo. Le site additionne tout un sac. |
+| `/encyclopedie prison argent:` | `encyclopedie.consulter` | Années de prison au wipe, avec la règle du [cycle](#cycle) (1 an par 500 000 $, 40 ans au plus), et ce qui manque pour l'année suivante. |
+| `/encyclopedie decodeurs defense: [fusibles_1..3:] [decodeurs_1..3:]` | `encyclopedie.consulter` | Défense totale (valeur nue + fusibles) et le moins de décodeurs à poser, parmi ceux qu'on a (vide : sans limite), avec le temps de pose. |
+| `/encyclopedie blanchiment montant:` | `encyclopedie.consulter` | Temps de blanchiment au bureau nu. |
+| `/encyclopedie rentabilite [joueurs:]` | `encyclopedie.consulter` | Braquages classés par dollars par minute. |
+
+- **Lancer en op** n'apparaît qu'avec `op.creer`. Il ouvre le formulaire de création d'op ([Ops](#ops)), type
+  braquage et titre pré-rempli : même droit, même publication et même journal que `/op creer`. Sur le site, le
+  formulaire demande titre, jour, heure et serveur de jeu (pas d'effectif).
+- **Décodeurs** : un palier laissé vide est sans limite. À nombre égal, le calcul garde les décodeurs les plus forts
+  (ils ne s'achètent pas). Au-delà d'une défense de 2 000, le calcul est refusé.
+- **Rentabilité** : butin ÷ temps pour tout ouvrir ; le coût du matériel n'est pas déduit (prix inconnus).
+
+## Bons plans
+
+Les astuces du clan, proposées par les membres et relues par le staff avant d'être visibles de tous.
+`/config bonsplans salon:#…` règle le salon du panneau : les cinq bons plans les plus utiles, le nombre de
+propositions en attente, et les boutons **Proposer** (formulaire), **Parcourir** (par catégorie) et **À relire**
+(staff).
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/bonplan proposer titre: categorie: texte: [lien:]` | `bonplan.proposer` | Propose un bon plan : titre (3 à 80 caractères), catégorie, texte (10 à 1000), lien `https://` facultatif vers une capture ou une source. Cinq propositions en attente au plus par membre. |
+| `/bonplan liste [categorie:]` | `bonplan.proposer` | Bons plans validés, les plus utiles d'abord, avec un menu pour changer de catégorie et ouvrir chacun. |
+| `/bonplan voir bonplan:` | `bonplan.proposer` | Ouvre un bon plan, avec ses boutons (voter, relire, retirer selon les droits). |
+| `/bonplan voter bonplan:` | `bonplan.proposer` | Vote 👍 pour un bon plan validé, ou retire son vote. Pas pour le sien. |
+| `/bonplan mes` | `bonplan.proposer` | Ses propositions et leur statut (en attente, validé, refusé avec le motif, retiré). |
+| `/bonplan attente` | `bonplan.valider` | Propositions à relire, la plus ancienne d'abord. |
+| `/bonplan valider bonplan:` · `/bonplan refuser bonplan: [motif:]` | `bonplan.valider` | Valide ou refuse une proposition (motif de 200 caractères, montré à l'auteur). Personne ne relit ses propres propositions. Journalisé. |
+| `/bonplan retirer bonplan:` | L'auteur (en attente) ou `bonplan.valider` (validé) | L'auteur supprime sa proposition encore en attente ; le staff retire un bon plan validé, qui reste visible de son auteur, marqué retiré. Le retrait par le staff est journalisé. |
+| `/config bonsplans [salon:]` | « Gérer le serveur » | Salon du panneau. |
+
+- **Catégories** : Argent et revente, Braquages, Base et construction, Combat et raids, Astuces diverses.
+- **Classement** : par votes 👍, puis du plus récemment validé au plus ancien.
+- **Visibilité** : un bon plan en attente ou refusé n'est visible que de son auteur et du staff.
+- Un membre qui quitte le serveur perd ses votes ; ses bons plans restent. Une proposition dont l'auteur n'est
+  plus du clan ne peut plus être validée (rien n'est publié en son nom) : le staff la refuse.
+
+## Annonces
+
+Les annonces Steam du jeu (patch notes) publiées dans un salon du serveur, au rendu propre, avec un résumé facultatif
+rédigé par un Lead. `/config annonces salon:#annonces` règle le salon ; le bot relève ensuite Steam toutes les
+**15 minutes** (API publique, sans clé : rien à configurer côté Steam).
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/annonces liste` | `annonces.voir` | Les dix dernières annonces, avec le lien vers leur message (📝 : résumée). |
+| `/annonces resume annonce:` | `annonces.gerer` (membre du clan) | Ouvre un formulaire prérempli : rédige, corrige ou retire (champ vide) le résumé. Le message de l'annonce se met à jour. Journalisé. |
+| `/annonces verifier` | `annonces.gerer` | Relève Steam tout de suite et publie les nouvelles annonces. |
+| `/config annonces [salon:] [arreter:]` | « Gérer le serveur » | Salon de publication (texte ou annonces) ; `arreter:true` arrête la publication, l'historique reste. |
+
+- **Message** : titre (lien vers Steam), date et auteur, le résumé du staff en tête (« 📝 En bref »), puis la patch
+  note convertie du BBCode de Steam (titres, gras, listes, liens) et sa première image. Une patch note trop longue
+  est coupée proprement, avec un lien « Lire la suite sur Steam ». Les annonces sont en anglais : **aucun résumé ni
+  traduction automatique**.
+- **Sans doublon** : chaque annonce Steam n'entre qu'une fois par serveur, même si deux relevés se croisent ou si
+  Steam la renvoie à chaque passage.
+- **Au réglage du salon**, seules les annonces des dernières 24 h sont publiées ; les plus anciennes vont
+  directement à l'historique du site, sans message. Changer de salon ne republie rien. Une annonce de plus de
+  7 jours n'est jamais publiée (bot arrêté longtemps, par exemple).
+- Si Discord refuse le message (droits du salon), l'annonce reste en attente et est retentée aux relevés suivants
+  (quand Steam répond), pendant 7 jours ; au-delà, elle passe à l'historique sans message.
+
+## Stats et classements
+
+Classements du clan **par cycle** et **de tous les temps**, calculés à partir de ce que le bot sait déjà. Seuls les
+**membres actuels du clan** (rôle membre, lieutenant ou lead) apparaissent ; les données d'un membre qui quitte le
+serveur sont effacées avec le reste ([départ du serveur](#steam)). Perdre le rang sans quitter le serveur retire
+des classements sans rien effacer.
+
+| Catégorie | Ce qui compte |
+|---|---|
+| Temps de jeu | Sessions de jeu (compte Steam lié) dans la période. |
+| Assiduité aux ops | Ops closes de la période (hors annulées) où le membre a répondu **Présent** ou **Retard**. |
+| Défenses rejointes | « J'arrive » sur les alertes raid de la période, **fausses alertes exclues**. |
+| Temps de réponse | **Médiane** des délais entre le lancement de l'alerte et « J'arrive » ; à partir de **2 défenses**. Le plus rapide en tête. |
+| Années de prison | Années déclarées pour le cycle (0 à 40, le maximum d'un wipe) ; leur somme pour tous les temps. |
+
+Les ex æquo partagent leur rang (1, 1, 3). Les **résultats du clan** accompagnent chaque classement : ops réussies ou
+échouées, raids repoussés, bases raidées, fausses alertes. Un cycle court de son ouverture à son wipe (ou à sa
+clôture par le staff).
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/stats classement [categorie:] [periode:]` | `stats.voir` | Les dix premiers d'une catégorie (temps de jeu par défaut), sa propre place, les résultats du clan. Période : cycle en cours (sinon le dernier clos) ou tous les temps. |
+| `/stats fiche [membre:]` | `stats.voir` | Chiffres d'un membre du clan sur le cycle et de tous les temps. |
+| `/stats prison annees: [membre:] [cycle:]` | `stats.declarer` (membre du clan) ; `membre:` : `stats.gerer` | Déclare ses années de prison d'un cycle en cours ou clos depuis moins de **48 h** ; 0 efface. S'il y en a plusieurs (le cycle vient de finir et le suivant est ouvert), `cycle:` dit lequel. Le staff corrige la déclaration d'un membre, même hors délai. Journalisé. |
+
+- **Distinctions de fin de cycle** : le premier de chaque catégorie (ex æquo compris) reçoit une distinction —
+  ⏱️ Pilier du serveur, 📋 Toujours présent, 🛡️ Rempart, ⚡ Éclair, ⛓️ Taulard. Elles paraissent dans le **bilan du
+  wipe** (module Cycle), calculées à ce moment-là. La page Classements du site les recalcule à chaque visite (clan
+  actuel, déclarations faites pendant les 48 h) : provisoires tant que le cycle est en cours, elles peuvent ensuite
+  différer du bilan publié.
+- Les années de prison se déclarent aussi sur le site ; même règle, même journal.
+
+## Écran de guerre
+
+Une page du site à laisser ouverte sur un second moniteur pendant une op ([Site web → Écran de
+guerre](site-web.md#écran-de-guerre)) : op en cours, phase et compte à rebours en grands chiffres, présents par trio,
+places manquantes, alertes raid ouvertes et qui est en jeu. Elle se met à jour toute seule et ne défile pas.
+
+Elle s'ouvre depuis le bouton 🖥️ **Écran de guerre** du message de chaque op ouverte sur Discord, ou depuis la page
+Ops du site. Aucune commande, aucun réglage, aucune écriture : rien n'est journalisé.
+
+Pas de permission propre : l'écran demande `op.repondre` (comme la page Ops), et chaque encadré suit le droit de la
+page d'où viennent ses données. Sans `raid.alerter`, pas d'encadré des alertes ; sans `steam.voir` ou hors du clan,
+pas d'encadré « En jeu ». Les comptes Steam masqués restent masqués comme sur la page En direct.
 
 ## Vocaux à la demande
 
@@ -225,11 +573,32 @@ Les candidatures passent par les [tickets](tickets.md#candidatures) : un ticket 
 le serveur sans rang porte « Accepter la candidature » et « Refuser » (`ticket.candidature`). Accepter pose le rôle
 Soldat et lance l'accueil Steam ; refuser note la décision. Les deux sont journalisés.
 
+## Page publique
+
+Vitrine facultative du clan sur le site, lisible **sans connexion** à l'adresse `/clan/<serveur>`. Elle est
+**désactivée** par défaut : tant qu'elle l'est, l'adresse répond « page introuvable », exactement comme pour un
+serveur inconnu.
+
+Un admin (`site.page_publique`, « Gérer le serveur » par défaut, et membre du clan) l'active et la rédige depuis le
+site, page **Page publique** des réglages ([Site web](site-web.md#page-publique)) :
+
+- **nom** (60 caractères ; vide : nom du serveur Discord) et **logo** (image hébergée par Discord ; vide : icône du
+  serveur) ;
+- **texte** de présentation (2 000 caractères, texte brut, paragraphes séparés par une ligne vide) ;
+- **effectif** : le nombre de personnes qui ont un rang (Soldat, Lieutenant ou Lead), affichable ou non, jamais
+  leurs noms ;
+- bouton **« Postuler »** : une invitation Discord (`https://discord.gg/…`). Le candidat rejoint le serveur et écrit
+  au bot en message privé : le ticket ouvert porte les boutons de [candidature](#candidatures).
+
+Chaque enregistrement est journalisé (« 🌐 Page publique modifiée »). La page ne montre **aucune donnée sensible** :
+ni bases, ni cibles, ni notes, ni serveur de jeu du cycle, ni identifiant de membre (un test de l'API le vérifie).
+
 ## Journal du staff
 
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`, assistant d'installation), compte Steam
 lié ou délié pour un autre membre, cycle ouvert, modifié ou clos, équipe modifiée, supprimée, reconduite ou complétée
-par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close. Même journal pour les gestes faits depuis Discord et depuis le site.
+par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close, notification par défaut changée, avertissement, note ou levée d'une sanction, fiche de l'encyclopédie ajoutée, corrigée ou supprimée, barème de l'encyclopédie corrigé, bon plan validé, refusé ou retiré, résumé d'annonce rédigé ou retiré, années de prison déclarées, page publique modifiée. Même journal pour les gestes faits depuis Discord et depuis le site.
+Minuteurs : durée de référence modifiée (`/minuteur reglage`, page Minuteurs).
 
 - Sur le site : `/serveurs/<serveur>/journal`, filtrable par action (`site.journal`, « Gérer le serveur » par
   défaut).
@@ -280,6 +649,11 @@ exemple :
 | Vocaux à la demande | Salon d'entrée, catégorie des vocaux |
 | Ops | Salon des ops, catégorie des vocaux d'op (facultative) |
 | Alerte raid | Salon d'alerte, rôle Défense, catégorie des vocaux de défense (facultative) |
+| Cibles de raid | Forum des fiches de cibles |
+| Minuteurs | Salon du tableau du clan (facultatif) |
+| Recherche de mates | Salon des recherches, catégorie des vocaux à la demande pour les vocaux de groupe (facultative) |
+| Bons plans | Salon du panneau |
+| Annonces | Salon des annonces |
 | Tickets | Serveur relié au module, salon des logs (si le module est configuré) |
 
 Un salon ou un rôle réglé puis supprimé est signalé. Les réglages facultatifs (▫️) n'empêchent pas un

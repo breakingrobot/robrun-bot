@@ -72,6 +72,35 @@ actions! {
     RaidBase => "raid.base", "🏠 Base d'équipe déclarée";
     RaidAlert => "raid.alert", "🚨 Alerte raid lancée";
     RaidClose => "raid.close", "🏁 Alerte raid close";
+    CibleCreate => "cible.create", "🎯 Cible de raid repérée";
+    CibleUpdate => "cible.update", "✏️ Cible de raid modifiée";
+    CibleStatus => "cible.status", "🔁 Statut de cible changé";
+    CibleOp => "cible.op", "📅 Cible convertie en op";
+    CibleExport => "cible.export", "📤 Cibles de raid exportées";
+    ClanCreate => "clan.create", "🏴 Clan adverse ajouté";
+    ClanEdit => "clan.edit", "🏴 Clan adverse modifié";
+    ClanStatus => "clan.status", "🤝 Statut d'un clan changé";
+    ClanDelete => "clan.delete", "🗑️ Clan adverse supprimé";
+    ClanNote => "clan.note", "📝 Note sur un clan ajoutée";
+    ClanNoteDelete => "clan.note_delete", "📝 Note sur un clan retirée";
+    ClanClash => "clan.clash", "⚔️ Affrontement noté";
+    ClanClashDelete => "clan.clash_delete", "⚔️ Affrontement retiré";
+    MinuteurReglage => "minuteur.reglage", "⏱️ Durée de minuteur modifiée";
+    MatesSearch => "mates.search", "🎮 Recherche de mates lancée";
+    MatesClose => "mates.close", "🏁 Recherche de mates close";
+    NotificationDefault => "notifications.default", "🔔 Notification par défaut changée";
+    SanctionWarn => "sanction.warn", "⚠️ Avertissement donné";
+    SanctionNote => "sanction.note", "📝 Note du staff";
+    SanctionLift => "sanction.lift", "↩️ Sanction levée";
+    EncyclopedieFiche => "encyclopedie.fiche", "📚 Fiche de l'encyclopédie enregistrée";
+    EncyclopedieSuppression => "encyclopedie.suppression", "🗑️ Fiche de l'encyclopédie supprimée";
+    EncyclopedieBareme => "encyclopedie.bareme", "📚 Barème de l'encyclopédie corrigé";
+    BonPlanValide => "bonplan.valider", "✅ Bon plan validé";
+    BonPlanRefuse => "bonplan.refuser", "❌ Bon plan refusé";
+    BonPlanRetire => "bonplan.retirer", "🗑️ Bon plan retiré";
+    AnnonceResume => "annonces.resume", "📝 Résumé d'annonce";
+    StatsPrison => "stats.prison", "⛓️ Années de prison déclarées";
+    PagePublique => "page.publique", "🌐 Page publique modifiée";
 }
 
 /// Une action à journaliser.
