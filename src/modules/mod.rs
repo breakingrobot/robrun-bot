@@ -4,6 +4,7 @@ pub mod candidature;
 pub mod cycle;
 pub mod depart;
 pub mod equipes;
+pub mod installation;
 pub mod panneaux;
 pub mod permissions;
 pub mod status;

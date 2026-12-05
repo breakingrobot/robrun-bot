@@ -544,6 +544,25 @@ Un match ouvert à la main (`/halamadrid match`) est aussi suivi s'il correspond
 près. `/golazo` et `/halamadrid resultat` restent là si l'API ne répond pas. Les rôles clown et Madridista
 demandent au bot « Gérer les rôles », avec ces rôles placés sous le sien.
 
+## Assistant d'installation
+
+`/config installer` (« Gérer le serveur ») propose, en privé, tout ce dont le clan a besoin :
+
+| Élément | Nom proposé | Ce qu'il règle |
+|---|---|---|
+| Rôles | Soldat, Lieutenant, Lead | Rôles des rangs (`/config permission`) |
+| Catégorie | ROB RUN | Range les salons des panneaux |
+| Salons | `serveur-du-clan`, `annonces-wipe` | Panneau « Serveur du clan », rappels du wipe et bilan (`/config cycle`) |
+| Salons | `qui-est-en-jeu`, `lier-steam` | Panneaux Steam (`/config steam`) |
+| Salon | `equipes` | Panneau des équipes et fils d'équipe (`/config equipes`) |
+| Catégories | Vocaux d'équipe, Vocaux | Vocaux privés des équipes, vocaux à la demande |
+| Vocal | ➕ Créer un vocal | Salon d'entrée des vocaux à la demande (`/config vocal`) |
+
+Ce qui est déjà réglé, ou qui existe déjà sous le même nom, est **rattaché** au lieu d'être recréé. Le premier menu
+décoche ce qu'on ne veut pas ; le second rattache un élément à un rôle ou salon existant de son choix. Rien n'est
+créé avant **Installer** : le bot crée alors ce qui manque, enregistre les réglages, publie les panneaux et note
+l'installation au journal du staff. Il lui faut « Gérer les rôles » et « Gérer les salons ».
+
 ## État de la configuration
 
 `/config etat` (« Gérer le serveur ») fait le point, en privé, sur chaque module : ✅ prêt, ⚠️ incomplet,

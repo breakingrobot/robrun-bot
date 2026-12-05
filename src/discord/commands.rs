@@ -112,6 +112,9 @@ async fn route(ix: &Ix) -> Result<()> {
                 crate::modules::steam::interactions::NAMESPACE => {
                     crate::modules::steam::interactions::button(ix, &custom_id).await
                 }
+                crate::modules::installation::NAMESPACE => {
+                    crate::modules::installation::component(ix, &custom_id, component).await
+                }
                 crate::modules::equipes::interactions::NAMESPACE => {
                     crate::modules::equipes::interactions::component(ix, &custom_id, component).await
                 }
