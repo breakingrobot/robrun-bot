@@ -141,6 +141,9 @@ export const ALL_PERMS: Perm[] = [
   'raid.alerter',
   'raid.gerer',
   'ticket.candidature',
+  'stats.voir',
+  'stats.declarer',
+  'stats.gerer',
 ]
 
 export const GUILDS: GuildAccess[] = [
@@ -196,6 +199,9 @@ export const ACTIONS: ActionDef[] = [
     'grade',
   ),
   action('ticket.candidature', 'Tickets', 'Accepter ou refuser une candidature', 'lead'),
+  action('stats.voir', 'Stats', 'Voir les classements, les distinctions et les résultats du clan', 'membre'),
+  action('stats.declarer', 'Stats', 'Déclarer ses années de prison du cycle', 'membre'),
+  action('stats.gerer', 'Stats', 'Corriger les années de prison déclarées par un autre membre', 'grade'),
 ]
 
 export const permissionLevels = new Map<Perm, Level>([['site.stats', 'lead']])

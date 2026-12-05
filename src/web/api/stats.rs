@@ -151,6 +151,8 @@ pub struct StatsResponse {
     pub can_declare: bool,
     /// `stats.gerer` : corriger la déclaration d'un membre, hors délai.
     pub can_manage: bool,
+    /// Membres actuels du clan, par nom, pour la correction par le staff ; vide sans `stats.gerer`.
+    pub clan_members: Vec<MemberRef>,
     /// Défenses qu'il faut pour entrer au classement du temps de réponse.
     pub min_defenses_for_speed: i64,
 }
@@ -241,6 +243,10 @@ pub async fn show(
         None => None,
     };
     let can_declare = session.can(guild_id, Perm::StatsDeclarer) && in_clan(&ctx, guild_id, session.viewer.id).await;
+    let can_manage = session.can(guild_id, Perm::StatsGerer);
+    let mut clan_members: Vec<MemberRef> =
+        if can_manage { clan.iter().map(|user| members.get(user)).collect() } else { Vec::new() };
+    clan_members.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then_with(|| a.id.cmp(&b.id)));
     Ok(json(&StatsResponse {
         cycle_id: cycle.as_ref().map(|c| c.id.clone()),
         label: service::period_label(cycle.as_ref()),
@@ -267,7 +273,8 @@ pub async fn show(
         },
         jail,
         can_declare,
-        can_manage: session.can(guild_id, Perm::StatsGerer),
+        can_manage,
+        clan_members,
         min_defenses_for_speed: MIN_DEFENSES_FOR_SPEED as i64,
     }))
 }

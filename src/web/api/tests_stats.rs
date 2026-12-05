@@ -52,7 +52,12 @@ async fn the_rankings_are_for_the_clan() {
     assert_eq!(stats["label"], "Tous les temps");
     assert_eq!(stats["jail"], Value::Null);
     assert_eq!(stats["canManage"], false);
-    assert_eq!(app.get(45, &uri("/stats")).await.1["canManage"], true);
+    assert_eq!(stats["clanMembers"], json!([]), "la liste du clan sert au staff seulement");
+    let (_, staff) = app.get(45, &uri("/stats")).await;
+    assert_eq!(staff["canManage"], true);
+    let names: Vec<&str> =
+        staff["clanMembers"].as_array().unwrap().iter().map(|m| m["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["Bruno", "Chloé", "Elodie", "Lina", "Marc"], "par nom, sans le visiteur");
     let categories: Vec<&str> =
         stats["boards"].as_array().unwrap().iter().map(|b| b["category"].as_str().unwrap()).collect();
     assert_eq!(categories, ["temps_de_jeu", "assiduite", "defenses", "reactivite", "prison"]);

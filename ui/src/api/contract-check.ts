@@ -72,4 +72,8 @@ export type ContractChecks = [
   Fits<T.RaidAlertCreate, G.RaidAlertCreate>,
   Fits<T.RaidAlertClose, G.RaidAlertClose>,
   Fits<T.RaidDefense, G.RaidDefense>,
+  // Classements.
+  Fits<G.GetStatsResponse, T.StatsResponse>,
+  Fits<G.DeclareJailYearsResponse, T.JailDeclared>,
+  Fits<T.JailDeclare, G.JailDeclare>,
 ]

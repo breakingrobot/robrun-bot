@@ -2843,6 +2843,13 @@
             "description": "`stats.gerer` : corriger la déclaration d'un membre, hors délai.",
             "type": "boolean"
           },
+          "clanMembers": {
+            "description": "Membres actuels du clan, par nom, pour la correction par le staff ; vide sans `stats.gerer`.",
+            "items": {
+              "$ref": "#/components/schemas/MemberRef"
+            },
+            "type": "array"
+          },
           "collective": {
             "$ref": "#/components/schemas/StatsCollective"
           },
@@ -2903,6 +2910,7 @@
           "jail",
           "canDeclare",
           "canManage",
+          "clanMembers",
           "minDefensesForSpeed"
         ],
         "type": "object"
