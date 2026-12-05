@@ -57,6 +57,7 @@ export type Perm =
   | 'stats.voir' | 'stats.declarer' | 'stats.gerer'
   | 'site.page_publique'
   | 'annonces.publier'
+  | 'infos.regler'
 
 // ---------------------------------------------------------------------------
 // Session — GET /api/me (toujours 200, même sans connexion)
@@ -239,3 +240,5 @@ export type * from './types-stats'
 
 // Page publique du clan : types-page-publique.ts.
 export type * from './types-page-publique'
+// Panneaux d'information : types-infos.ts.
+export type * from './types-infos'

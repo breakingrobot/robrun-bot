@@ -2261,6 +2261,203 @@
         ],
         "type": "object"
       },
+      "InfoAcceptance": {
+        "description": "Une acceptation du règlement.",
+        "properties": {
+          "acceptedAt": {
+            "type": "string"
+          },
+          "member": {
+            "$ref": "#/components/schemas/MemberRef"
+          }
+        },
+        "required": [
+          "member",
+          "acceptedAt"
+        ],
+        "type": "object"
+      },
+      "InfoAcceptances": {
+        "properties": {
+          "recent": {
+            "description": "Les plus récentes d'abord (50 au plus).",
+            "items": {
+              "$ref": "#/components/schemas/InfoAcceptance"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "recent"
+        ],
+        "type": "object"
+      },
+      "InfoKind": {
+        "description": "Panneau d'information.",
+        "enum": [
+          "reglement",
+          "aide",
+          "recrutement"
+        ],
+        "type": "string"
+      },
+      "InfoPanel": {
+        "description": "Un panneau : textes saisis (vide : texte par défaut), textes par défaut, salon.",
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "channelId": {
+            "description": "Salon du panneau (`/config infos`) ; `null` : pas publié.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channelName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "defaultBody": {
+            "type": "string"
+          },
+          "defaultFooter": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "defaultTitle": {
+            "type": "string"
+          },
+          "footer": {
+            "description": "Pied de page (règlement seulement).",
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/InfoKind"
+          },
+          "label": {
+            "type": "string"
+          },
+          "open": {
+            "description": "Recrutement ouvert (toujours vrai pour les autres panneaux).",
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MemberRef"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "channelId",
+          "channelName",
+          "title",
+          "body",
+          "imageUrl",
+          "footer",
+          "open",
+          "defaultTitle",
+          "defaultBody",
+          "defaultFooter",
+          "updatedAt",
+          "updatedBy"
+        ],
+        "type": "object"
+      },
+      "InfoPanelUpdate": {
+        "description": "Nouveaux textes d'un panneau : remplacent les précédents (champ vide : texte par défaut).",
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "footer": {
+            "description": "Ignoré hors du règlement.",
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": "string"
+          },
+          "open": {
+            "description": "Ignoré hors du recrutement.",
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "body",
+          "imageUrl",
+          "footer",
+          "open"
+        ],
+        "type": "object"
+      },
+      "InfoPanels": {
+        "description": "Les trois panneaux et l'état du règlement.",
+        "properties": {
+          "acceptRole": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Role",
+                "description": "Rôle posé par « J'accepte » ; `null` : aucun rôle posé."
+              }
+            ]
+          },
+          "acceptances": {
+            "$ref": "#/components/schemas/InfoAcceptances"
+          },
+          "panels": {
+            "items": {
+              "$ref": "#/components/schemas/InfoPanel"
+            },
+            "type": "array"
+          },
+          "ticketsEnabled": {
+            "description": "Module ticket configuré : un message privé au bot ouvre un ticket.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "panels",
+          "acceptRole",
+          "acceptances",
+          "ticketsEnabled"
+        ],
+        "type": "object"
+      },
       "JailDeclare": {
         "description": "Déclaration d'années de prison.",
         "properties": {
@@ -3767,7 +3964,8 @@
           "stats.declarer",
           "stats.gerer",
           "site.page_publique",
-          "annonces.publier"
+          "annonces.publier",
+          "infos.regler"
         ],
         "type": "string"
       },
@@ -9950,6 +10148,159 @@
         ]
       }
     },
+    "/api/guilds/{guild}/infos": {
+      "get": {
+        "operationId": "getInfoPanels",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfoPanels"
+                }
+              }
+            },
+            "description": "Panneaux"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Panneaux d'information et acceptations du règlement (`infos.regler`).",
+        "tags": [
+          "infos"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/infos/{kind}": {
+      "put": {
+        "operationId": "updateInfoPanel",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Panneau",
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/InfoKind"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InfoPanelUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfoPanels"
+                }
+              }
+            },
+            "description": "Panneaux à jour"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Requête invalide"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Panneau inconnu"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Saisie refusée"
+          }
+        },
+        "summary": "Remplace les textes d'un panneau (`infos.regler`, membre du clan), journalisé ; le panneau suit sur Discord.",
+        "tags": [
+          "infos"
+        ]
+      }
+    },
     "/api/guilds/{guild}/journal": {
       "get": {
         "operationId": "getJournal",
@@ -13623,6 +13974,10 @@
     {
       "description": "Page publique du clan, lisible sans connexion",
       "name": "public"
+    },
+    {
+      "description": "Panneaux d'information : règlement, aide, recrutement, acceptations",
+      "name": "infos"
     }
   ]
 }
