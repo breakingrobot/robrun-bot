@@ -85,7 +85,11 @@ pub fn definition() -> Command {
         )
         .option(
             SubCommandBuilder::new("supprimer", "Supprime la fiche d'un clan, ses notes et ses saisies (Leads)")
-                .option(clan_option("Clan à supprimer")),
+                .option(clan_option("Clan à supprimer"))
+                .option(
+                    BooleanBuilder::new("confirmer", "Oui : suppression définitive des notes et des saisies")
+                        .required(true),
+                ),
         )
         .build()
 }
@@ -115,7 +119,7 @@ pub async fn handle(ix: &Ix, options: &Options) -> Result<()> {
             let input = ClashInput { date: date.as_deref(), time: time.as_deref(), outcome, note: note.as_deref() };
             clash(ix, &clan(), input).await
         }
-        "supprimer" => delete(ix, &clan()).await,
+        "supprimer" => delete(ix, &clan(), options.boolean("confirmer") == Some(true)).await,
         _ => Ok(()),
     }
 }
@@ -274,10 +278,21 @@ pub async fn clash(ix: &Ix, id: &str, input: ClashInput<'_>) -> Result<()> {
 }
 
 /// Supprime une fiche.
-pub async fn delete(ix: &Ix, id: &str) -> Result<()> {
+pub async fn delete(ix: &Ix, id: &str, confirmed: bool) -> Result<()> {
     let Some(guild) = guild_of(ix).await? else { return Ok(()) };
     if !may_write(ix, Perm::ClanStatut).await? {
         return Ok(());
+    }
+    // Irréversible : comme le site, on demande une confirmation explicite.
+    if !confirmed {
+        let Some(clan) = service::get(&ix.ctx.db, &guild, id.trim()).await? else {
+            return say(ix, actions::NO_CLAN).await;
+        };
+        return say(
+            ix,
+            format!("Rien n'est supprimé : relance `/clan supprimer` avec `confirmer:Oui` pour effacer **{}**, ses notes et ses saisies.", clan.display()),
+        )
+        .await;
     }
     let clan = match actions::delete(&ix.ctx, &guild, id.trim()).await? {
         Ok(clan) => clan,

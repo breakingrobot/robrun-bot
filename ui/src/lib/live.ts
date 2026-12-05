@@ -35,8 +35,9 @@ export const TOPIC_DOMAINS: Record<LiveTopic, readonly (readonly string[])[]> = 
   steam: [['accueil'], ['membres'], ['activite'], ['equipes'], ['cycles', 'detail']],
   journal: [['journal']],
   config: [['config'], ['permissions'], ['health']],
-  // Ops, réponses et absences (la composition suit les équipes : le bot publie aussi ce sujet).
-  ops: [['ops']],
+  // Ops, réponses et absences (la composition suit les équipes : le bot publie aussi ce sujet) ; une op close
+  // peut entrer dans l'historique d'un clan.
+  ops: [['ops'], ['clans']],
   // Bases, alertes et défenseurs (le bot le publie aussi quand les équipes changent).
   raid: [['raid'], ['clans']],
   // Fiches, notes et affrontements des clans adverses (une alerte raid close peut en ajouter un).

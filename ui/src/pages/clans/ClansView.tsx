@@ -25,7 +25,7 @@ export const ClansView = ({ guildId, board, canAct }: ClansViewProps) => {
   return (
     <>
       <Section id="clans" title="Clans adverses" description="Statut, bilan des affrontements et notes du staff.">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
           <ToggleGroup
             type="single"
             value={status}

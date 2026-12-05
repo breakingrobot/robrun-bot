@@ -32,6 +32,9 @@ export const ClashDialog = ({ guildId, clanId }: ClashDialogProps) => {
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | undefined>()
   const mutation = useAddClanClash(guildId)
+  // Chaque refus sous le champ qu'il concerne.
+  const noteError = error?.includes('précision') ? error : undefined
+  const dateError = noteError ? undefined : error
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -46,6 +49,8 @@ export const ClashDialog = ({ guildId, clanId }: ClashDialogProps) => {
       {
         onSuccess: () => {
           setOpen(false)
+          setDate('')
+          setTime('')
           setNote('')
         },
       },
@@ -80,7 +85,7 @@ export const ClashDialog = ({ guildId, clanId }: ClashDialogProps) => {
             ))}
           </ToggleGroup>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Date" error={error}>
+            <Field label="Date" error={dateError}>
               {(props) => (
                 <Input
                   {...props}
@@ -95,7 +100,7 @@ export const ClashDialog = ({ guildId, clanId }: ClashDialogProps) => {
               {(props) => <Input {...props} type="time" value={time} onChange={(e) => setTime(e.target.value)} />}
             </Field>
           </div>
-          <Field label="Précision (facultatif)">
+          <Field label="Précision (facultatif)" error={noteError}>
             {(props) => (
               <Input
                 {...props}

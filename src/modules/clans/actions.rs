@@ -125,7 +125,9 @@ pub async fn set_status(
     let Some(done) = service::set_status(&ctx.db, guild, id, status, by, DbTime::now()).await? else {
         return Ok(Err(NO_CLAN.to_owned()));
     };
-    changed(ctx, guild);
+    if done.0 != status {
+        changed(ctx, guild);
+    }
     Ok(Ok(done))
 }
 

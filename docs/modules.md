@@ -231,13 +231,13 @@ personne seule. Aucun réglage `/config` : le module est prêt dès le premier c
 | `/clan modifier clan: [nom:] [tag:] [sans_tag:]` | `clan.gerer` | Renomme le clan ou change son tag ; `sans_tag:Oui` le retire. Journalisé. |
 | `/clan statut clan: statut:` | `clan.statut` | Change le statut. Journalisé (ancien et nouveau statut). |
 | `/clan note clan: texte:` | `clan.gerer` | Écrit une note du staff (1 000 caractères). Journalisé, avec un extrait. |
-| `/clan affrontement clan: issue: [date:] [heure:] [precision:]` | `clan.gerer` | Note un affrontement : **victoire**, **défaite** ou **match nul** pour nous. Sans date : maintenant ; date sans heure : midi. Jamais dans le futur. Journalisé. |
-| `/clan supprimer clan:` | `clan.statut` | Supprime la fiche, ses notes et ses saisies (les alertes et les ops restent). Journalisé. |
+| `/clan affrontement clan: issue: [date:] [heure:] [precision:]` | `clan.gerer` | Note un affrontement : **victoire**, **défaite** ou **match nul** pour nous. Sans date : maintenant ; date sans heure : midi (maintenant si c'est le jour même avant midi) ; heure sans date : aujourd'hui. Jamais dans le futur. Journalisé. |
+| `/clan supprimer clan: confirmer:` | `clan.statut` | Supprime la fiche, ses notes et ses saisies (les alertes et les ops restent) ; rien sans `confirmer:Oui`. Journalisé. |
 
 - **Historique** : les affrontements notés par le staff, plus ceux que le bot retrouve seul : les **alertes raid
   closes** (repoussée : victoire, base raidée : défaite ; une fausse alerte ne compte pas) dont le clan attaquant
   nomme le clan, et les **ops closes** (réussie : victoire, échouée : défaite ; une op annulée ne compte pas) dont le
-  titre ou le résultat le nomment. « Nommer » : le tag en mot entier (`[KRA]`, `kra`) ou le nom complet, mots entiers
+  titre ou le résultat le nomment. « Nommer » : le tag en mot entier (`[KRAK]`, `krak` ; entre crochets seulement pour un tag de 3 caractères au plus, `[KRA]`, trop souvent un mot ordinaire sinon) ou le nom complet, mots entiers
   et dans l'ordre ; un mot du nom seul ne suffit pas. Les 500 dernières alertes et ops closes sont parcourues.
 - Retirer une note ou un affrontement saisi se fait sur le site (journalisé) ; ceux des alertes et des ops ne se
   retirent pas : corrigez le clan attaquant ou le résultat à la source, ou le tag du clan.

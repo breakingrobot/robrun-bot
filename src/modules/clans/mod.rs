@@ -163,17 +163,32 @@ fn words(text: &str) -> Vec<String> {
     text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect()
 }
 
-/// Le texte nomme-t-il le clan ? Par son tag, mot entier (« [KRA] », « kra »),
+/// Un tag de 3 caractères au plus (« DU », « D3 ») ne se reconnaît qu'entre crochets :
+/// seul, c'est trop souvent un mot ordinaire.
+pub const SHORT_TAG: usize = 3;
+
+/// Contenus entre crochets d'un texte, espaces retirés (« [ KRA ] » → « KRA »).
+fn bracketed(text: &str) -> Vec<&str> {
+    text.split('[').skip(1).filter_map(|part| part.split_once(']').map(|(inside, _)| inside.trim())).collect()
+}
+
+/// Le texte nomme-t-il le clan ? Par son tag, mot entier (« [KRA] », « kra » ;
+/// entre crochets seulement pour un tag court),
 /// ou par son nom complet, mots entiers et dans l'ordre. Prudent : un mot du
 /// nom seul ne suffit pas (« Les » dans « Les Krakens »).
 pub fn mentions(text: &str, name: &str, tag: Option<&str>) -> bool {
+    let raw = text;
     let text = words(text);
     if text.is_empty() {
         return false;
     }
     if let Some(tag) = tag {
-        let tag = tag.to_lowercase();
-        if text.contains(&tag) {
+        let found = if tag.chars().count() <= SHORT_TAG {
+            bracketed(raw).iter().any(|inside| inside.to_lowercase() == tag.to_lowercase())
+        } else {
+            text.contains(&tag.to_lowercase())
+        };
+        if found {
             return true;
         }
     }
@@ -275,22 +290,28 @@ impl Tally {
 pub const CLASH_DEFAULT_TIME: &str = "12:00";
 
 /// Moment d'un affrontement saisi (JJ/MM/AAAA, HH:MM, heure de Paris). Sans
-/// date : maintenant ; date sans heure : midi. Jamais dans le futur.
+/// date : maintenant ; date sans heure : midi (maintenant, le jour même avant midi).
+/// Jamais dans le futur.
 pub fn clash_time(date: Option<&str>, time: Option<&str>, now: DbTime) -> Result<DbTime, String> {
     let date = date.map(str::trim).filter(|d| !d.is_empty());
     let time = time.map(str::trim).filter(|t| !t.is_empty());
-    let at = match (date, time) {
-        (None, None) => return Ok(now),
-        (date, time) => {
-            let today = now.paris().strftime("%d/%m/%Y").to_string();
-            crate::util::time::parse_event_date(date.unwrap_or(&today), time.unwrap_or(CLASH_DEFAULT_TIME))
-                .ok_or("Date ou heure invalide : la date s'écrit JJ/MM/AAAA, l'heure HH:MM.")?
-        }
-    };
-    if at > now {
-        return Err("Un affrontement se note une fois passé : la date est dans le futur.".to_owned());
+    if date.is_none() && time.is_none() {
+        return Ok(now);
     }
-    Ok(at)
+    let today = now.paris().strftime("%d/%m/%Y").to_string();
+    let at = crate::util::time::parse_event_date(date.unwrap_or(&today), time.unwrap_or(CLASH_DEFAULT_TIME))
+        .ok_or("Date ou heure invalide : la date s'écrit JJ/MM/AAAA, l'heure HH:MM.")?;
+    if at <= now {
+        return Ok(at);
+    }
+    match (date, time) {
+        // Le jour même sans heure, avant midi : un combat du matin, daté de maintenant.
+        (Some(_), None) if at.paris().date() == now.paris().date() => Ok(now),
+        (None, Some(_)) => {
+            Err("Cette heure n'est pas encore passée aujourd'hui : précise la date (JJ/MM/AAAA).".to_owned())
+        }
+        _ => Err("Un affrontement se note une fois passé : la date est dans le futur.".to_owned()),
+    }
 }
 
 #[cfg(test)]
@@ -356,7 +377,8 @@ mod tests {
     fn a_text_names_a_clan_by_its_tag_or_its_full_name() {
         let tag = Some("KRA");
         assert!(mentions("[KRA]", "Les Krakens", tag));
-        assert!(mentions("raid de kra sur D3", "Les Krakens", tag));
+        assert!(!mentions("raid de kra sur D3", "Les Krakens", tag), "tag court : crochets exigés");
+        assert!(mentions("raid de krak sur D3", "Les Krakens", Some("KRAK")));
         assert!(mentions("Défense contre les krakens !", "Les Krakens", tag));
         assert!(mentions("LES KRAKENS", "Les Krakens", None));
         // Prudent : un tag au milieu d'un mot ou un mot du nom seul ne suffisent pas.
@@ -364,6 +386,10 @@ mod tests {
         assert!(!mentions("les gens", "Les Krakens", tag));
         assert!(!mentions("Krakens", "Les Krakens", None));
         assert!(!mentions("", "Les Krakens", tag));
+        // Un tag court (3 caractères au plus) ne compte qu'entre crochets.
+        assert!(!mentions("Raid du soir", "Les Dunes", Some("DU")));
+        assert!(mentions("Repoussés par [DU]", "Les Dunes", Some("DU")));
+        assert!(mentions("Repoussés par [du ]", "Les Dunes", Some("DU")));
     }
 
     #[test]
@@ -373,7 +399,11 @@ mod tests {
         assert_eq!(clash_time(Some("04/12/2026"), None, now), Ok(crate::util::time::paris(2026, 12, 4, 12, 0, 0)));
         assert_eq!(clash_time(None, Some("20:15"), now), Ok(crate::util::time::paris(2026, 12, 5, 20, 15, 0)));
         assert!(clash_time(Some("31/02/2026"), None, now).unwrap_err().contains("JJ/MM/AAAA"));
-        assert!(clash_time(None, Some("22:00"), now).unwrap_err().contains("futur"));
+        assert!(clash_time(None, Some("22:00"), now).unwrap_err().contains("précise la date"));
+        // Le jour même, sans heure, avant midi : maintenant (un combat du matin).
+        let morning = crate::util::time::paris(2026, 12, 5, 9, 30, 0);
+        assert_eq!(clash_time(Some("05/12/2026"), None, morning), Ok(morning));
+        assert!(clash_time(Some("06/12/2026"), None, morning).unwrap_err().contains("futur"));
     }
 
     fn sighting(source: Source, at: DbTime, text: &str, result: Option<Outcome>) -> Sighting {
