@@ -15,6 +15,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/equipes` | [Équipes](#équipes) et réserve d'un cycle | Membres du clan (s'inscrire : `equipe.rejoindre`, tout gérer : `equipe.gerer`) |
 | `/serveurs/<serveur>/ops` | [Ops](#ops) : ops à venir, réponses, absences, assiduité, agenda | `op.repondre` (Soldats par défaut ; créer, clore : `op.creer` ; assiduité : `op.assiduite`) |
 | `/serveurs/<serveur>/raid` | [Alerte raid](#alerte-raid) : alertes en cours, bases du cycle, historique, rôle Défense | `raid.alerter` (Soldats par défaut ; corriger toute base, clore toute alerte : `raid.gerer`) |
+| `/serveurs/<serveur>/annonces` | [Annonces](#annonces) : historique des annonces Steam du jeu, résumés du staff | `annonces.voir` (Soldats par défaut ; résumer : `annonces.gerer`, Leads) |
 | `/serveurs/<serveur>/membres` | [Membres](#membres) : comptes Steam, présence, filtre d'inactivité | `steam.voir` (Soldats par défaut) |
 | `/serveurs/<serveur>/membres/<id>` | [Fiche d'un membre](#fiche-dun-membre) | Soi-même, ou `membre.fiche` (Lieutenants par défaut) |
 | `/serveurs/<serveur>/activite` | [Heures de jeu](#heures-de-jeu) du clan | `steam.voir` |
@@ -170,6 +171,17 @@ d'alerte et les appels suivent chaque geste fait ici.
 - **Clore** apparaît pour qui a lancé l'alerte, pour qui a répondu « J'arrive » et pour `raid.gerer` : issue
   (repoussé, base raidée, fausse alerte) et clan attaquant. Journalisé.
 - L'interrupteur **Rôle Défense**, en haut de la page, pose ou retire son rôle Défense (s'il est réglé).
+
+### Annonces
+
+Les cinquante dernières annonces Steam du jeu, la plus récente d'abord ([Annonces](modules.md#annonces)).
+
+- Chaque annonce montre son titre, sa date, son auteur et son état : **publiée sur Discord** (avec le lien vers le
+  message), **en attente de publication**, ou **non publiée** (antérieure au réglage du salon). La patch note
+  complète se déplie (la plus récente est ouverte), avec le lien **Voir sur Steam**.
+- Le résumé du staff s'affiche en tête (« En bref »), avec son auteur.
+- Avec `annonces.gerer` (Leads) et membre du clan : **Rédiger un résumé** / **Modifier le résumé** (1000 caractères ;
+  vider le champ le retire). Le message Discord suit ; journalisé.
 
 ### Membres
 

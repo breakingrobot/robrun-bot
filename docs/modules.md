@@ -11,6 +11,7 @@
 | `/equipe …` | Selon l'action, voir [Équipes](#équipes) | Rejoindre, quitter, créer, gérer une équipe ; réserve ; créneau habituel. |
 | `/op …` | Selon l'action, voir [Ops](#ops) | Créer, clore ou annuler une op ; ops prévues ; absences. |
 | `/raid …` | Selon l'action, voir [Alerte raid](#alerte-raid) | Base de son équipe, alerte, rôle Défense, clôture. |
+| `/annonces …` | Selon l'action, voir [Annonces](#annonces) | Dernières annonces Steam du jeu, résumé du staff, relevé immédiat. |
 | Clic droit → *Applications* | Voir [plus bas](#actions-au-clic-droit) | Raccourcis des tickets sur un membre ou un message. |
 
 L'usage courant passe par les **panneaux** permanents (boutons et menus) ; les commandes en sont le doublon, avec
@@ -76,6 +77,8 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `site.journal` | Site | Journal du staff sur le site | « Gérer le serveur » |
 | `site.stats` | Site | Réservée aux statistiques du serveur (aucune page ne l'utilise pour l'instant) | « Gérer le serveur » |
 | `ticket.candidature` | Tickets | Accepter ou refuser une candidature depuis le ticket ([Tickets](tickets.md#candidatures)) | Leads |
+| `annonces.voir` | Annonces | Voir les annonces Steam du jeu et leur historique | Soldats |
+| `annonces.gerer` | Annonces | Rédiger le résumé d'une annonce, vérifier Steam sans attendre | Leads |
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
 
@@ -212,6 +215,31 @@ et les alertes en cours, avec les boutons **Alerte raid**, **Base de mon équipe
   au-dessus du rôle Défense (@everyone est refusé). Quelqu'un qui n'est plus du clan n'est plus prévenu, et peut
   toujours couper son rôle (bouton, `/raid defense`, site) ; seul l'activer demande d'être du clan.
 
+## Annonces
+
+Les annonces Steam du jeu (patch notes) publiées dans un salon du serveur, au rendu propre, avec un résumé facultatif
+rédigé par un Lead. `/config annonces salon:#annonces` règle le salon ; le bot relève ensuite Steam toutes les
+**15 minutes** (API publique, sans clé : rien à configurer côté Steam).
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/annonces liste` | `annonces.voir` | Les dix dernières annonces, avec le lien vers leur message (📝 : résumée). |
+| `/annonces resume annonce:` | `annonces.gerer` (membre du clan) | Ouvre un formulaire prérempli : rédige, corrige ou retire (champ vide) le résumé. Le message de l'annonce se met à jour. Journalisé. |
+| `/annonces verifier` | `annonces.gerer` | Relève Steam tout de suite et publie les nouvelles annonces. |
+| `/config annonces [salon:] [arreter:]` | « Gérer le serveur » | Salon de publication (texte ou annonces) ; `arreter:true` arrête la publication, l'historique reste. |
+
+- **Message** : titre (lien vers Steam), date et auteur, le résumé du staff en tête (« 📝 En bref »), puis la patch
+  note convertie du BBCode de Steam (titres, gras, listes, liens) et sa première image. Une patch note trop longue
+  est coupée proprement, avec un lien « Lire la suite sur Steam ». Les annonces sont en anglais : **aucun résumé ni
+  traduction automatique**.
+- **Sans doublon** : chaque annonce Steam n'entre qu'une fois par serveur, même si deux relevés se croisent ou si
+  Steam la renvoie à chaque passage.
+- **Au réglage du salon**, seules les annonces des dernières 24 h sont publiées ; les plus anciennes vont
+  directement à l'historique du site, sans message. Changer de salon ne republie rien. Une annonce de plus de
+  7 jours n'est jamais publiée (bot arrêté longtemps, par exemple).
+- Si Discord refuse le message (droits du salon), l'annonce reste en attente et est retentée au relevé suivant,
+  pendant 7 jours.
+
 ## Vocaux à la demande
 
 `/config vocal entree:… categorie:…` : rejoindre le salon d'entrée crée un vocal dans la catégorie et y déplace le
@@ -229,7 +257,7 @@ Soldat et lance l'accueil Steam ; refuser note la décision. Les deux sont journ
 
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`, assistant d'installation), compte Steam
 lié ou délié pour un autre membre, cycle ouvert, modifié ou clos, équipe modifiée, supprimée, reconduite ou complétée
-par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close. Même journal pour les gestes faits depuis Discord et depuis le site.
+par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, résumé d'annonce rédigé ou retiré. Même journal pour les gestes faits depuis Discord et depuis le site.
 
 - Sur le site : `/serveurs/<serveur>/journal`, filtrable par action (`site.journal`, « Gérer le serveur » par
   défaut).
@@ -280,6 +308,7 @@ exemple :
 | Vocaux à la demande | Salon d'entrée, catégorie des vocaux |
 | Ops | Salon des ops, catégorie des vocaux d'op (facultative) |
 | Alerte raid | Salon d'alerte, rôle Défense, catégorie des vocaux de défense (facultative) |
+| Annonces | Salon des annonces |
 | Tickets | Serveur relié au module, salon des logs (si le module est configuré) |
 
 Un salon ou un rôle réglé puis supprimé est signalé. Les réglages facultatifs (▫️) n'empêchent pas un
