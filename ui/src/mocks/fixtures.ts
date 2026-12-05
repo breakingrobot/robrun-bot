@@ -138,6 +138,8 @@ export const ALL_PERMS: Perm[] = [
   'op.repondre',
   'op.creer',
   'op.assiduite',
+  'raid.alerter',
+  'raid.gerer',
   'ticket.candidature',
 ]
 
@@ -181,6 +183,18 @@ export const ACTIONS: ActionDef[] = [
   action('op.repondre', 'Ops', 'Voir les ops, y répondre et déclarer ses absences', 'membre'),
   action('op.creer', 'Ops', 'Créer, clore ou annuler une op', 'grade'),
   action('op.assiduite', 'Ops', "Voir l'assiduité et les absences de tous les membres", 'grade'),
+  action(
+    'raid.alerter',
+    'Alerte raid',
+    "Voir les bases, déclarer celle de son équipe, alerter, répondre « J'arrive »",
+    'membre',
+  ),
+  action(
+    'raid.gerer',
+    'Alerte raid',
+    'Corriger toute base, clore toute alerte, passer outre le délai anti-abus',
+    'grade',
+  ),
   action('ticket.candidature', 'Tickets', 'Accepter ou refuser une candidature', 'lead'),
 ]
 

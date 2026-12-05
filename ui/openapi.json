@@ -1911,6 +1911,8 @@
           "op.repondre",
           "op.creer",
           "op.assiduite",
+          "raid.alerter",
+          "raid.gerer",
           "ticket.candidature"
         ],
         "type": "string"

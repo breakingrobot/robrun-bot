@@ -43,6 +43,7 @@ export type Perm =
   | 'equipe.rejoindre' | 'equipe.gerer'
   | 'vocal.creer'
   | 'op.repondre' | 'op.creer' | 'op.assiduite'
+  | 'raid.alerter' | 'raid.gerer'
   | 'ticket.candidature'
 
 // ---------------------------------------------------------------------------
