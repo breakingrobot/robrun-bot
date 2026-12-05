@@ -25,6 +25,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/tickets`, `/tickets/staff` | Liste et recherche des tickets, statistiques du staff sur 30 jours | Staff des tickets |
 | `/logs/<id>` | [Log d'un ticket](#log-dun-ticket) (`?raw=1` : texte brut au format modmailbot) | Staff des tickets (ou lien seul, voir plus bas) |
 | `/healthz` | Répond `ok` (health check de la plateforme) | Tout le monde |
+| `/serveurs/<serveur>/cibles` | [Cibles de raid](#cibles-de-raid) : galerie des bases repérées, intérêt, fiche, op de raid, archives du wipe | `cible.voir` (Soldats par défaut ; corriger toute fiche, exporter : `cible.gerer`) |
 
 Les anciennes adresses `/logs` et `/logs/staff` redirigent vers `/tickets` et `/tickets/staff`, filtres compris.
 
@@ -170,6 +171,23 @@ d'alerte et les appels suivent chaque geste fait ici.
 - **Clore** apparaît pour qui a lancé l'alerte, pour qui a répondu « J'arrive » et pour `raid.gerer` : issue
   (repoussé, base raidée, fausse alerte) et clan attaquant. Journalisé.
 - L'interrupteur **Rôle Défense**, en haut de la page, pose ou retire son rôle Défense (s'il est réglé).
+
+### Cibles de raid
+
+La galerie des bases adverses repérées : cibles du cycle en cours (les plus soutenues d'abord) ou **archives du
+wipe**, filtre de statut, le tout gardé dans l'adresse (`?etat=archives&statut=planifiee`). Mêmes règles et mêmes
+effets que sur Discord ([Cibles de raid](modules.md#cibles-de-raid)) : la fiche du forum suit chaque geste fait ici.
+
+- Chaque carte montre la première capture, l'emplacement, le serveur de jeu, le clan supposé, qui l'a repérée et
+  le bouton **Intéressé** (un clic ajoute son intérêt, un second le retire ; membres du clan).
+- Un clic sur la capture ouvre la **fiche** (`?cible=…`, lien du bouton 🌐 de la fiche Discord) : toutes les
+  captures en grand, notes, dates, lien vers la fiche sur Discord.
+- L'auteur de la fiche, ou `cible.gerer` (Lieutenants), change le **statut** et **modifie** la fiche. Journalisé.
+- Avec `op.creer` (Lieutenants) : **Créer l'op de raid** (jour et heure de Paris) sur le serveur de jeu de la
+  cible, qui passe « Planifiée ». Journalisé.
+- Avec `cible.gerer` : **Exporter en CSV** (toutes les cibles, séparateur `;`). Chaque export est journalisé.
+- Une cible close au wipe est en lecture seule.
+- Les cibles se repèrent sur Discord (`/cible nouvelle` ou le panneau du forum), captures à l'appui.
 
 ### Membres
 

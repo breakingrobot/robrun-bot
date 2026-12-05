@@ -321,6 +321,7 @@ au client générés par Hey API ne touche que `src/api/`.
 | `/serveurs/:id/sante`                                      | Santé du bot, dernières erreurs (« Gérer le serveur »)                                    |
 | `/tickets`, `/tickets/staff`, `/logs/:thread`              | Tickets, statistiques du staff, log d'un ticket                                           |
 | `/logs`, `/logs/staff`                                     | Redirections des anciennes adresses                                                       |
+| `/serveurs/:id/cibles?cible&etat&statut`                   | Cibles de raid : galerie, fiche, intérêt, op de raid, archives du wipe (`cible.voir`)     |
 
 ## Service par le bot
 

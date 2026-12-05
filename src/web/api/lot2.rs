@@ -1,7 +1,7 @@
-//! Routes des pages du lot 2 : ops et présences, alerte raid.
+//! Routes des pages du lot 2 : ops et présences, alerte raid, cibles de raid.
 //! Fusionnées dans le routeur de l'API (même garde, même CSRF, mêmes erreurs).
 
-use super::{absences, ops, raid};
+use super::{absences, cibles, ops, raid};
 use crate::context::Context;
 use axum::{
     Router,
@@ -26,4 +26,12 @@ pub fn routes() -> Router<Context> {
         .route("/guilds/{guild}/raid/alertes/{alert}/arrive", put(raid::respond))
         .route("/guilds/{guild}/raid/alertes/{alert}/cloture", post(raid::close))
         .route("/guilds/{guild}/raid/defense", put(raid::set_defense))
+        // Cibles de raid : galerie, captures, fiche, statut, intérêt, conversion en op, export.
+        .route("/guilds/{guild}/cibles", get(cibles::show))
+        .route("/guilds/{guild}/cibles.csv", get(cibles::export))
+        .route("/guilds/{guild}/cibles/{cible}", put(cibles::update))
+        .route("/guilds/{guild}/cibles/{cible}/captures/{position}", get(cibles::capture))
+        .route("/guilds/{guild}/cibles/{cible}/statut", put(cibles::set_status))
+        .route("/guilds/{guild}/cibles/{cible}/interet", put(cibles::set_interest))
+        .route("/guilds/{guild}/cibles/{cible}/op", post(cibles::convert))
 }

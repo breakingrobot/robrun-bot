@@ -141,6 +141,8 @@ export const ALL_PERMS: Perm[] = [
   'raid.alerter',
   'raid.gerer',
   'ticket.candidature',
+  'cible.voir',
+  'cible.gerer',
 ]
 
 export const GUILDS: GuildAccess[] = [
@@ -196,6 +198,13 @@ export const ACTIONS: ActionDef[] = [
     'grade',
   ),
   action('ticket.candidature', 'Tickets', 'Accepter ou refuser une candidature', 'lead'),
+  action(
+    'cible.voir',
+    'Cibles de raid',
+    'Voir les cibles et la galerie, en proposer, voter, modifier les siennes',
+    'membre',
+  ),
+  action('cible.gerer', 'Cibles de raid', 'Modifier toute cible et son statut, exporter les cibles', 'grade'),
 ]
 
 export const permissionLevels = new Map<Perm, Level>([['site.stats', 'lead']])

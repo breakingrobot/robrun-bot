@@ -12,6 +12,7 @@
 | `/op …` | Selon l'action, voir [Ops](#ops) | Créer, clore ou annuler une op ; ops prévues ; absences. |
 | `/raid …` | Selon l'action, voir [Alerte raid](#alerte-raid) | Base de son équipe, alerte, rôle Défense, clôture. |
 | Clic droit → *Applications* | Voir [plus bas](#actions-au-clic-droit) | Raccourcis des tickets sur un membre ou un message. |
+| `/cible …` | Selon l'action, voir [Cibles de raid](#cibles-de-raid) | Repérer une base adverse, statut, intérêt, op de raid. |
 
 L'usage courant passe par les **panneaux** permanents (boutons et menus) ; les commandes en sont le doublon, avec
 autocomplétion. `/config` n'apparaît qu'aux membres ayant « Gérer le serveur ». Les autres commandes sont visibles de
@@ -76,6 +77,8 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `site.journal` | Site | Journal du staff sur le site | « Gérer le serveur » |
 | `site.stats` | Site | Réservée aux statistiques du serveur (aucune page ne l'utilise pour l'instant) | « Gérer le serveur » |
 | `ticket.candidature` | Tickets | Accepter ou refuser une candidature depuis le ticket ([Tickets](tickets.md#candidatures)) | Leads |
+| `cible.voir` | Cibles de raid | Voir les cibles et leurs captures, en repérer, voter, corriger ses propres fiches | Soldats |
+| `cible.gerer` | Cibles de raid | Corriger toute fiche et son statut, exporter les cibles (CSV) | Lieutenants |
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
 
@@ -212,6 +215,36 @@ et les alertes en cours, avec les boutons **Alerte raid**, **Base de mon équipe
   au-dessus du rôle Défense (@everyone est refusé). Quelqu'un qui n'est plus du clan n'est plus prévenu, et peut
   toujours couper son rôle (bouton, `/raid defense`, site) ; seul l'activer demande d'être du clan.
 
+## Cibles de raid
+
+Les bases adverses repérées pendant le cycle, une **fiche par cible** dans un salon forum. `/config cibles
+forum:#cibles` règle le forum ; le bot y publie un panneau « 🎯 Cibles de raid : mode d'emploi » avec le bouton
+**Nouvelle cible**. Sans forum, les cibles restent sur le [site](site-web.md).
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/cible nouvelle capture: nom: district: colonie: [terrain:] [clan:] [notes:] [serveur:] [capture2:] [capture3:] [capture4:]` | `cible.voir` | Repère une cible à partir de 1 à 4 captures (PNG, JPEG, WebP ou GIF, 5 Mo chacune) : nom (60 caractères), district (1 à 10), colonie (1 à 51), terrain (20 caractères), clan supposé (60), notes (1 000). `serveur:` choisit le cycle quand plusieurs sont en cours. Ouvre sa fiche dans le forum. Journalisé. |
+| `/cible liste` | `cible.voir` | Les 20 cibles ouvertes les plus soutenues. |
+| `/cible statut cible: statut:` | Auteur de la fiche, ou `cible.gerer` | **Repérée**, **Planifiée**, **Raidée** ou **Vide**. Journalisé. |
+| `/cible interet cible:` | `cible.voir` | Ajoute ou retire son intérêt (un vote par membre). |
+| `/cible modifier cible: [nom:] [district:] [colonie:] [terrain:] [clan:] [notes:]` | Auteur de la fiche, ou `cible.gerer` | Seules les options données changent ; pour vider un champ, bouton **Modifier** ou **Clan et notes** de la fiche. Journalisé. |
+| `/cible op cible: heure: [date:]` | `op.creer` | Crée une op de **raid** « Raid · <nom> » sur le serveur de jeu de la cible (voir [Ops](#ops)) ; la cible passe **Planifiée**. Refusé tant qu'une op née de la cible est ouverte. Journalisé (création de l'op et conversion). |
+| `/config cibles [forum:]` | « Gérer le serveur » | Salon forum des fiches (sans option : affiche le réglage). |
+
+- **Formulaire guidé** : le bouton **Nouvelle cible** du panneau ouvre un formulaire avec l'envoi des captures, le
+  nom et l'emplacement (le serveur de jeu se choisit d'abord s'il y a plusieurs cycles). Clan et notes se
+  complètent ensuite par le bouton **Clan et notes** de la fiche.
+- **Fiche** : titre « <emoji du statut> nom · D<district> C<colonie> », captures, emplacement, clan, notes, intéressés, op
+  liée. Menu de statut et boutons **Intéressé**, **Modifier**, **Clan et notes**, **Lancer en op** et 🌐 (la fiche
+  sur le site). Elle se met à jour à chaque geste, depuis Discord comme depuis le site.
+- **Données sensibles** : les cibles sont visibles des Soldats (`cible.voir`), jamais hors du clan ; les captures
+  sont gardées par le bot (les liens Discord expirent) et servies au site aux seuls membres. Créations,
+  corrections, statuts, conversions en op et exports sont journalisés ; les votes ne le sont pas et s'effacent
+  au départ d'un membre.
+- **Clôture au wipe** : quand un cycle se clôt, ses cibles passent en lecture seule (plus de vote, de statut ni
+  d'op) ; la fiche est renommée « 🔒 … », archivée et verrouillée. Elles restent consultables dans les archives
+  du site.
+
 ## Vocaux à la demande
 
 `/config vocal entree:… categorie:…` : rejoindre le salon d'entrée crée un vocal dans la catégorie et y déplace le
@@ -229,7 +262,7 @@ Soldat et lance l'accueil Steam ; refuser note la décision. Les deux sont journ
 
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`, assistant d'installation), compte Steam
 lié ou délié pour un autre membre, cycle ouvert, modifié ou clos, équipe modifiée, supprimée, reconduite ou complétée
-par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close. Même journal pour les gestes faits depuis Discord et depuis le site.
+par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée. Même journal pour les gestes faits depuis Discord et depuis le site.
 
 - Sur le site : `/serveurs/<serveur>/journal`, filtrable par action (`site.journal`, « Gérer le serveur » par
   défaut).
@@ -281,6 +314,7 @@ exemple :
 | Ops | Salon des ops, catégorie des vocaux d'op (facultative) |
 | Alerte raid | Salon d'alerte, rôle Défense, catégorie des vocaux de défense (facultative) |
 | Tickets | Serveur relié au module, salon des logs (si le module est configuré) |
+| Cibles de raid | Forum des fiches de cibles |
 
 Un salon ou un rôle réglé puis supprimé est signalé. Les réglages facultatifs (▫️) n'empêchent pas un
 module d'être prêt. Le site affiche le même état aux administrateurs.
