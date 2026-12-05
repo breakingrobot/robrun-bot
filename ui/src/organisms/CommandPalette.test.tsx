@@ -26,17 +26,17 @@ describe('accueil et palette de commandes (maquette)', () => {
     vi.stubEnv('VITE_MOCK', '1')
   })
 
-  it('l’accueil montre les tuiles ouvertes au compte', async () => {
+  it('l’accueil montre le direct : cycles, équipes et membres en jeu', async () => {
     renderApp(`/serveurs/${GUILD}`)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Accueil' }, { timeout: 5000 })).toBeVisible()
-    expect(await screen.findByRole('heading', { level: 2, name: 'Objectif de la semaine' })).toBeVisible()
-    expect(screen.getByRole('link', { name: /Stock bas/u })).toHaveAttribute('href', `/serveurs/${GUILD}/coffres`)
+    expect(await screen.findByRole('heading', { level: 1, name: 'En direct' }, { timeout: 5000 })).toBeVisible()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Cycles en cours' }, { timeout: 5000 })).toBeVisible()
+    expect(screen.getByRole('heading', { level: 2, name: 'Qui est en jeu' })).toBeVisible()
   })
 
   it('Ctrl+K ouvre la palette ; flèches et Entrée naviguent', async () => {
     const user = userEvent.setup()
     const router = renderApp(`/serveurs/${GUILD}`)
-    await screen.findByRole('heading', { level: 1, name: 'Accueil' }, { timeout: 5000 })
+    await screen.findByRole('heading', { level: 1, name: 'En direct' }, { timeout: 5000 })
 
     await user.keyboard('{Control>}k{/Control}')
     const input = await screen.findByRole('combobox', { name: /Rechercher/u })
@@ -54,7 +54,7 @@ describe('accueil et palette de commandes (maquette)', () => {
   it('Échap referme la palette', async () => {
     const user = userEvent.setup()
     renderApp(`/serveurs/${GUILD}`)
-    await screen.findByRole('heading', { level: 1, name: 'Accueil' }, { timeout: 5000 })
+    await screen.findByRole('heading', { level: 1, name: 'En direct' }, { timeout: 5000 })
     await user.click(screen.getByRole('button', { name: 'Rechercher (Ctrl+K)' }))
     expect(await screen.findByRole('combobox', { name: /Rechercher/u })).toBeVisible()
     await user.keyboard('{Escape}')

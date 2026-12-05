@@ -95,6 +95,21 @@ Sous l'en-tête de chaque nouveau ticket :
 
 Seul le staff peut utiliser les boutons.
 
+### Candidatures
+
+Les tickets servent aussi aux candidatures. Quand le serveur des tickets est aussi un serveur du clan et que la
+personne qui écrit y est présente **sans rang** (ni Soldat, ni Lieutenant, ni Lead), l'en-tête porte une seconde
+rangée :
+
+| Bouton | Effet |
+|---|---|
+| ✅ **Accepter la candidature** | Pose le rôle membre (Soldat) réglé par `/config permission role_membre:`, lance l'[accueil Steam](modules.md#steam) en message privé, note la décision dans le ticket et le journal du staff. |
+| ❌ **Refuser** | Note le refus dans le ticket et le journal du staff ; rien n'est envoyé au candidat (réponds-lui avant de fermer). |
+
+Les deux demandent `ticket.candidature` (Leads par défaut) et retirent la rangée une fois la décision prise. Pas de
+période d'essai. Il faut au bot « Gérer les rôles », avec son rôle placé au-dessus du rôle membre. Si le serveur des
+tickets n'est pas un serveur du clan, la rangée n'apparaît pas.
+
 Au clic droit (*Applications*) : **Ouvrir un ticket** sur un membre (staff) et **Signaler au staff** sur un
 message (tout le monde : le message est transmis dans le ticket de la personne qui signale). Voir
 [Modules → Actions au clic droit](modules.md#actions-au-clic-droit).

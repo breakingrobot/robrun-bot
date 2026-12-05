@@ -1,20 +1,18 @@
-// Sélecteur de membre : recherche dans les membres en cache du bot (GET /members?q=).
+// Sélecteur de membre : recherche sans accents dans une liste fournie (membres du clan, réserve…).
 
-import { useQuery } from '@tanstack/react-query'
 import { ChevronsUpDown, Search } from 'lucide-react'
 import { useId, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 
-import { memberSearchQuery } from '@/api/queries'
 import type { MemberRef } from '@/api/types'
 import { Button } from '@/atoms/Button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/atoms/Popover'
-import { useDebounced } from '@/hooks/use-debounced'
+import { matchesQuery } from '@/lib/text'
 import { cn } from '@/lib/utils'
 import { MemberAvatar } from '@/molecules/MemberAvatar'
 
 export type MemberPickerProps = {
-  guildId: string
+  members: MemberRef[]
   value: MemberRef | null
   onChange: (member: MemberRef | null) => void
   placeholder?: string
@@ -23,7 +21,7 @@ export type MemberPickerProps = {
 }
 
 export const MemberPicker = ({
-  guildId,
+  members,
   value,
   onChange,
   placeholder = 'Choisir un membre',
@@ -33,10 +31,8 @@ export const MemberPicker = ({
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const [active, setActive] = useState(0)
-  const q = useDebounced(text.trim())
   const listId = useId()
-  const search = useQuery({ ...memberSearchQuery(guildId, q), enabled: open })
-  const results = search.data ?? []
+  const results = members.filter((member) => matchesQuery(text, member.name)).slice(0, 25)
 
   const choose = (member: MemberRef) => {
     onChange(member)
@@ -100,11 +96,7 @@ export const MemberPicker = ({
           />
         </div>
         <ul id={listId} role="listbox" aria-label="Membres" className="max-h-64 overflow-y-auto p-1">
-          {search.isPending && <li className="px-2 py-3 text-sm text-ink-muted">Recherche…</li>}
-          {search.isError && <li className="px-2 py-3 text-sm text-danger">Recherche impossible.</li>}
-          {search.isSuccess && results.length === 0 && (
-            <li className="px-2 py-3 text-sm text-ink-muted">Aucun membre trouvé.</li>
-          )}
+          {results.length === 0 && <li className="px-2 py-3 text-sm text-ink-muted">Aucun membre trouvé.</li>}
           {results.map((member, index) => (
             <li
               key={member.id}

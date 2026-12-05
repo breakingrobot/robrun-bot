@@ -80,7 +80,7 @@ pub struct TeamView {
     pub remplacants: Vec<TeamMemberView>,
     /// Les 3 places de titulaire sont prises.
     pub full: bool,
-    /// Trio complet et ses 3 titulaires en jeu (selon ce que la personne connectée voit).
+    /// Trois membres de l'équipe en jeu, remplaçants compris (selon ce que la personne connectée voit).
     pub trio_in_game: bool,
     /// La personne connectée peut gérer l'équipe (capitaine, ou `equipe.gerer`).
     pub can_manage: bool,
@@ -128,12 +128,15 @@ impl<'a> Lookup<'a> {
     pub fn team(&self, team: Team) -> TeamView {
         let (titulaires, remplacants): (Vec<_>, Vec<_>) = team.members.iter().partition(|m| m.role == Role::Titulaire);
         let titulaires: Vec<TeamMemberView> = titulaires.iter().map(|m| self.member(&m.user_id)).collect();
+        let remplacants: Vec<TeamMemberView> = remplacants.iter().map(|m| self.member(&m.user_id)).collect();
         let full = titulaires.len() as i64 >= equipes::TITULAIRES_MAX;
+        // Même règle que l'accueil et le panneau Discord : trois membres en jeu, remplaçants compris.
+        let playing = titulaires.iter().chain(&remplacants).filter(|m| m.in_game == Some(true)).count();
         TeamView {
-            trio_in_game: full && titulaires.iter().all(|m| m.in_game == Some(true)),
+            trio_in_game: playing >= crate::modules::steam::panel::TRIO,
             full,
             titulaires,
-            remplacants: remplacants.iter().map(|m| self.member(&m.user_id)).collect(),
+            remplacants,
             captain: self.members.get(&team.captain_id),
             can_manage: self.manage_all || team.captain_id == self.sight.me,
             id: team.id,

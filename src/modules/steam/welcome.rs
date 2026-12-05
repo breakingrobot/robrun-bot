@@ -26,22 +26,23 @@ fn guild_name(ctx: &Ctx, guild_id: Id<GuildMarker>) -> String {
 /// Lance l'accueil Steam d'un nouveau membre : premier message privé avec le
 /// lien de liaison, relances ensuite. Sans effet si le membre est déjà lié,
 /// déjà accueilli, ou si l'accueil est coupé sur le serveur. Appelé à l'arrivée
-/// du rôle membre, et par l'acceptation d'une candidature.
-pub async fn start(ctx: &Ctx, guild_id: Id<GuildMarker>, user_id: Id<UserMarker>) -> Result<()> {
+/// du rôle membre, et par l'acceptation d'une candidature. Rend `None` si rien
+/// n'est parti, sinon si le message privé a été remis.
+pub async fn start(ctx: &Ctx, guild_id: Id<GuildMarker>, user_id: Id<UserMarker>) -> Result<Option<bool>> {
     let guild = guild_id.to_string();
     let user = user_id.to_string();
     if !store::config(&ctx.db, &guild).await?.welcome
         || service::link_of(&ctx.db, &guild, &user).await?.is_some()
         || store::welcome_of(&ctx.db, &guild, &user).await?.is_some()
     {
-        return Ok(());
+        return Ok(None);
     }
     let message = dm::welcome(&guild_name(ctx, guild_id), super::link_url(ctx, guild_id), false);
     let delivered = dm::send(ctx, user_id, &message).await?;
     // Noté même sans livraison : des messages privés fermés le resteront aux relances.
     store::record_welcome(&ctx.db, &guild, &user, DbTime::now()).await?;
     tracing::info!(%guild_id, %user_id, delivered, "accueil Steam envoyé");
-    Ok(())
+    Ok(Some(delivered))
 }
 
 fn in_group(roles: &Roles, ids: &[Id<RoleMarker>]) -> bool {

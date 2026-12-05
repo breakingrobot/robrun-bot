@@ -1,23 +1,21 @@
 // Palette de commandes : entrées proposées selon les droits, filtrées sans accents, regroupées.
-// Les membres viennent de l'API (recherche du serveur), le reste est filtré ici.
+// Les membres viennent de l'API (liste du clan), le reste est filtré ici.
 
-import type { CoffreMeta, Contact, GuildAccess, Me, MemberRef } from '@/api/types'
+import type { GuildAccess, Me, MemberRef } from '@/api/types'
 import { hasPerm, visiblePages } from '@/lib/guild'
 import type { GuildPage } from '@/lib/guild'
 import { matchesQuery } from '@/lib/text'
 
-export type CommandGroup = 'pages' | 'actions' | 'membres' | 'contacts' | 'coffres' | 'serveurs'
+export type CommandGroup = 'pages' | 'actions' | 'membres' | 'serveurs'
 
 export const GROUP_LABELS: Record<CommandGroup, string> = {
   pages: 'Pages',
   actions: 'Actions',
   membres: 'Membres',
-  contacts: 'Contacts',
-  coffres: 'Coffres',
   serveurs: 'Changer de serveur',
 }
 
-const GROUP_ORDER: CommandGroup[] = ['pages', 'actions', 'membres', 'contacts', 'coffres', 'serveurs']
+const GROUP_ORDER: CommandGroup[] = ['pages', 'actions', 'membres', 'serveurs']
 
 /** Entrées montrées par groupe. */
 export const GROUP_LIMIT = 6
@@ -27,10 +25,7 @@ export type CommandTarget =
   | { kind: 'tickets'; to: '/tickets' | '/tickets/staff' }
   | { kind: 'guild'; guildId: string }
   | { kind: 'member'; guildId: string; memberId: string }
-  | { kind: 'contact'; guildId: string; contactId: string }
-  | { kind: 'item'; guildId: string; item: string }
-  | { kind: 'property'; guildId: string; propertyId: string }
-  | { kind: 'cotisation' }
+  | { kind: 'steam'; guildId: string }
   | { kind: 'theme' }
 
 export type Command = {
@@ -48,18 +43,10 @@ export type PaletteSources = {
   me: Me | undefined
   guild: GuildAccess | undefined
   members: MemberRef[]
-  contacts: Contact[]
-  coffres: CoffreMeta | undefined
-}
-
-const RELATIONS: Record<Contact['relation'], string> = {
-  ALLIE: 'Allié',
-  NEUTRE: 'Neutre',
-  HOSTILE: 'Hostile',
 }
 
 /** Toutes les entrées possibles (avant filtrage), selon les droits du serveur courant. */
-export const allCommands = ({ me, guild, members, contacts, coffres }: PaletteSources): Command[] => {
+export const allCommands = ({ me, guild, members }: PaletteSources): Command[] => {
   const commands: Command[] = []
   if (guild) {
     for (const page of visiblePages(guild)) {
@@ -71,13 +58,13 @@ export const allCommands = ({ me, guild, members, contacts, coffres }: PaletteSo
         target: { kind: 'page', guildId: guild.id, page },
       })
     }
-    if (hasPerm(guild, 'cotisation.ajouter')) {
+    if (guild.inGroup && hasPerm(guild, 'steam.voir')) {
       commands.push({
-        id: 'action:cotisation',
+        id: 'action:steam',
         group: 'actions',
-        label: 'Déclarer une cotisation',
-        keywords: 'ajouter argent propre sale',
-        target: { kind: 'cotisation' },
+        label: 'Lier mon compte Steam',
+        keywords: 'connexion steam liaison',
+        target: { kind: 'steam', guildId: guild.id },
       })
     }
     if (hasPerm(guild, 'membre.fiche')) {
@@ -88,40 +75,6 @@ export const allCommands = ({ me, guild, members, contacts, coffres }: PaletteSo
           label: member.name,
           keywords: member.id,
           target: { kind: 'member', guildId: guild.id, memberId: member.id },
-        })
-      }
-    }
-    if (hasPerm(guild, 'contact.voir')) {
-      for (const contact of contacts) {
-        commands.push({
-          id: `contact:${contact.id}`,
-          group: 'contacts',
-          label: contact.name,
-          hint: RELATIONS[contact.relation],
-          keywords: [contact.phone, contact.description].filter(Boolean).join(' '),
-          target: { kind: 'contact', guildId: guild.id, contactId: contact.id },
-        })
-      }
-    }
-    if (coffres && hasPerm(guild, 'coffre.voir')) {
-      for (const item of coffres.items) {
-        commands.push({
-          id: `objet:${item.item}`,
-          group: 'coffres',
-          label: item.label,
-          hint: 'Objet',
-          keywords: item.item,
-          target: { kind: 'item', guildId: guild.id, item: item.item },
-        })
-      }
-      for (const property of coffres.properties) {
-        commands.push({
-          id: `propriete:${property.id}`,
-          group: 'coffres',
-          label: property.name ?? `Propriété ${property.id}`,
-          hint: 'Propriété',
-          keywords: `${property.id} propriete`,
-          target: { kind: 'property', guildId: guild.id, propertyId: property.id },
         })
       }
     }

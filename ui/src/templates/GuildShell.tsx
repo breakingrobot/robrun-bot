@@ -6,21 +6,17 @@ import { useEffect } from 'react'
 import type { GuildAccess, Me } from '@/api/types'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/atoms/Sheet'
 import { useLiveUpdates } from '@/hooks/use-live-updates'
-import { hasPerm } from '@/lib/guild'
 import { GuildContext } from '@/lib/guild-context'
 import { LiveIndicator } from '@/molecules/LiveIndicator'
-import { AddCotisationDialog } from '@/organisms/AddCotisationDialog'
 import { GuildNav } from '@/organisms/GuildNav'
 import { GuildTabBar } from '@/organisms/GuildTabBar'
 import { guildNavOpenAtom } from '@/state/guild-nav'
 import { lastGuildIdAtom } from '@/state/last-guild'
-import { quickCotisationOpenAtom } from '@/state/palette'
 
 export type GuildShellProps = { me: Me; guild: GuildAccess; userId: string }
 
 export const GuildShell = ({ me, guild, userId }: GuildShellProps) => {
   const [open, setOpen] = useAtom(guildNavOpenAtom)
-  const [cotisationOpen, setCotisationOpen] = useAtom(quickCotisationOpenAtom)
   const setLastGuildId = useSetAtom(lastGuildIdAtom)
   // Mise à jour en direct des pages du serveur (flux SSE), tant que l'espace du serveur est ouvert.
   const live = useLiveUpdates(guild.id)
@@ -28,14 +24,8 @@ export const GuildShell = ({ me, guild, userId }: GuildShellProps) => {
   useEffect(() => {
     setLastGuildId(guild.id)
   }, [guild.id, setLastGuildId])
-  // Tiroir et dialogue refermés en quittant l'espace du serveur (les atomes survivent au démontage).
-  useEffect(
-    () => () => {
-      setOpen(false)
-      setCotisationOpen(false)
-    },
-    [setOpen, setCotisationOpen],
-  )
+  // Tiroir refermé en quittant l'espace du serveur (les atomes survivent au démontage).
+  useEffect(() => () => setOpen(false), [setOpen])
   return (
     <GuildContext value={context}>
       <div className="mx-auto flex w-full max-w-7xl flex-1">
@@ -77,14 +67,6 @@ export const GuildShell = ({ me, guild, userId }: GuildShellProps) => {
         </div>
       </div>
       <GuildTabBar guild={guild} userId={userId} />
-      {hasPerm(guild, 'cotisation.ajouter') && (
-        <AddCotisationDialog
-          guildId={guild.id}
-          canManage={hasPerm(guild, 'cotisation.gerer')}
-          open={cotisationOpen}
-          onOpenChange={setCotisationOpen}
-        />
-      )}
     </GuildContext>
   )
 }

@@ -1,4 +1,4 @@
-import type { ChartCurve, ChartGuideLineStyle, ChartTheme } from '@tanstack/charts'
+import type { ChartGuideLineStyle, ChartTheme } from '@tanstack/charts'
 import { tooltip } from '@tanstack/charts/tooltip'
 
 export type Series = { key: string; label: string; color: string }
@@ -34,57 +34,5 @@ export const periodAxis = (format: (value: string) => string) => ({
   tickLabels: { ...TICK_LABELS, thin: { minGap: 12 } },
 })
 
-/** Courbe en escalier (valeur gardée jusqu'au point suivant), pour le stock cumulé. */
-export const stepAfter: ChartCurve = {
-  line: (points) => points.map(([x, y], index) => (index === 0 ? `M${x},${y}` : `H${x}V${y}`)).join(''),
-  area: (top, bottom) => {
-    const upper = top.map(([x, y], index) => (index === 0 ? `M${x},${y}` : `H${x}V${y}`)).join('')
-    const lower = bottom
-      .toReversed()
-      .map(([x, y]) => `L${x},${y}`)
-      .join('')
-    return `${upper}${lower}Z`
-  },
-}
-
-/** Lignes « longues » (une par période et par série) pour les barres groupées ou empilées. */
-export type LongRow<T> = { x: string; serie: string; value: number; row: T }
-
-export const toLong = <T extends Record<string, unknown>>(
-  rows: readonly T[],
-  xKey: keyof T,
-  series: Series[],
-): LongRow<T>[] =>
-  rows.flatMap((row) =>
-    series.map((item) => {
-      const value = row[item.key]
-      return { x: String(row[xKey]), serie: item.key, value: typeof value === 'number' ? value : 0, row }
-    }),
-  )
-
-export const colorScale = (series: Series[]) => ({
-  domain: series.map((item) => item.key),
-  range: series.map((item) => item.color),
-})
-
-export const ATTENDANCE_SERIES: Series[] = [{ key: 'rate', label: 'Taux de présence', color: 'var(--series-1)' }]
-
-export const TRANSACTION_SERIES: Series[] = [
-  { key: 'ventes', label: 'Ventes', color: 'var(--series-1)' },
-  { key: 'achats', label: 'Achats', color: 'var(--series-2)' },
-]
-
-export const COTISATION_SERIES: Series[] = [
-  { key: 'propre', label: 'Propre', color: 'var(--series-1)' },
-  { key: 'sale', label: 'Sale', color: 'var(--series-2)' },
-]
-
-export const STOCK_SERIES: Series[] = [{ key: 'stock', label: 'Stock', color: 'var(--series-3)' }]
-
-export const MOVE_SERIES: Series[] = [
-  { key: 'deposited', label: 'Déposé', color: 'var(--series-1)' },
-  { key: 'withdrawn', label: 'Retiré', color: 'var(--series-2)' },
-]
-
-/** Corrections d'inventaire (signées), ajoutées aux mouvements quand la période en contient. */
-export const ADJUST_SERIES: Series[] = [{ key: 'adjusted', label: 'Corrigé', color: 'var(--series-3)' }]
+/** Temps de jeu par jour (fiche d'un membre), en heures. */
+export const PLAYTIME_SERIES: Series[] = [{ key: 'hours', label: 'Temps de jeu', color: 'var(--series-1)' }]

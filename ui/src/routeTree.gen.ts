@@ -10,47 +10,27 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as ContactsRouteImport } from './routes/contacts'
-import { Route as CotisationsRouteImport } from './routes/cotisations'
 import { Route as LogsIndexRouteImport } from './routes/logs.index'
 import { Route as LogsThreadIdRouteImport } from './routes/logs.$threadId'
 import { Route as LogsStaffRouteImport } from './routes/logs.staff'
-import { Route as MembresUserIdRouteImport } from './routes/membres.$userId'
 import { Route as ServeursGuildIdRouteImport } from './routes/serveurs.$guildId'
-import { Route as StatsIndexRouteImport } from './routes/stats.index'
 import { Route as TicketsIndexRouteImport } from './routes/tickets.index'
 import { Route as TicketsStaffRouteImport } from './routes/tickets.staff'
 import { Route as ServeursGuildIdIndexRouteImport } from './routes/serveurs.$guildId.index'
-import { Route as ServeursGuildIdAbsencesRouteImport } from './routes/serveurs.$guildId.absences'
-import { Route as ServeursGuildIdAnnuaireRouteImport } from './routes/serveurs.$guildId.annuaire'
-import { Route as ServeursGuildIdCoffresRouteImport } from './routes/serveurs.$guildId.coffres'
+import { Route as ServeursGuildIdActiviteRouteImport } from './routes/serveurs.$guildId.activite'
 import { Route as ServeursGuildIdConfigurationRouteImport } from './routes/serveurs.$guildId.configuration'
-import { Route as ServeursGuildIdContactsRouteImport } from './routes/serveurs.$guildId.contacts'
-import { Route as ServeursGuildIdCotisationsRouteImport } from './routes/serveurs.$guildId.cotisations'
+import { Route as ServeursGuildIdEquipesRouteImport } from './routes/serveurs.$guildId.equipes'
 import { Route as ServeursGuildIdJournalRouteImport } from './routes/serveurs.$guildId.journal'
 import { Route as ServeursGuildIdPermissionsRouteImport } from './routes/serveurs.$guildId.permissions'
-import { Route as ServeursGuildIdPresencesRouteImport } from './routes/serveurs.$guildId.presences'
 import { Route as ServeursGuildIdSanteRouteImport } from './routes/serveurs.$guildId.sante'
-import { Route as ServeursGuildIdStatsRouteImport } from './routes/serveurs.$guildId.stats'
-import { Route as ServeursGuildIdTransactionsRouteImport } from './routes/serveurs.$guildId.transactions'
-import { Route as StatsGuildIdIndexRouteImport } from './routes/stats.$guildId.index'
-import { Route as StatsGuildIdPageRouteImport } from './routes/stats.$guildId.$page'
+import { Route as ServeursGuildIdCyclesIndexRouteImport } from './routes/serveurs.$guildId.cycles.index'
+import { Route as ServeursGuildIdCyclesCycleIdRouteImport } from './routes/serveurs.$guildId.cycles.$cycleId'
 import { Route as ServeursGuildIdMembresIndexRouteImport } from './routes/serveurs.$guildId.membres.index'
 import { Route as ServeursGuildIdMembresUserIdRouteImport } from './routes/serveurs.$guildId.membres.$userId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ContactsRoute = ContactsRouteImport.update({
-  id: '/contacts',
-  path: '/contacts',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CotisationsRoute = CotisationsRouteImport.update({
-  id: '/cotisations',
-  path: '/cotisations',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LogsIndexRoute = LogsIndexRouteImport.update({
@@ -68,19 +48,9 @@ const LogsStaffRoute = LogsStaffRouteImport.update({
   path: '/logs/staff',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MembresUserIdRoute = MembresUserIdRouteImport.update({
-  id: '/membres/$userId',
-  path: '/membres/$userId',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ServeursGuildIdRoute = ServeursGuildIdRouteImport.update({
   id: '/serveurs/$guildId',
   path: '/serveurs/$guildId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const StatsIndexRoute = StatsIndexRouteImport.update({
-  id: '/stats/',
-  path: '/stats/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TicketsIndexRoute = TicketsIndexRouteImport.update({
@@ -98,19 +68,9 @@ const ServeursGuildIdIndexRoute = ServeursGuildIdIndexRouteImport.update({
   path: '/',
   getParentRoute: () => ServeursGuildIdRoute,
 } as any)
-const ServeursGuildIdAbsencesRoute = ServeursGuildIdAbsencesRouteImport.update({
-  id: '/absences',
-  path: '/absences',
-  getParentRoute: () => ServeursGuildIdRoute,
-} as any)
-const ServeursGuildIdAnnuaireRoute = ServeursGuildIdAnnuaireRouteImport.update({
-  id: '/annuaire',
-  path: '/annuaire',
-  getParentRoute: () => ServeursGuildIdRoute,
-} as any)
-const ServeursGuildIdCoffresRoute = ServeursGuildIdCoffresRouteImport.update({
-  id: '/coffres',
-  path: '/coffres',
+const ServeursGuildIdActiviteRoute = ServeursGuildIdActiviteRouteImport.update({
+  id: '/activite',
+  path: '/activite',
   getParentRoute: () => ServeursGuildIdRoute,
 } as any)
 const ServeursGuildIdConfigurationRoute =
@@ -119,17 +79,11 @@ const ServeursGuildIdConfigurationRoute =
     path: '/configuration',
     getParentRoute: () => ServeursGuildIdRoute,
   } as any)
-const ServeursGuildIdContactsRoute = ServeursGuildIdContactsRouteImport.update({
-  id: '/contacts',
-  path: '/contacts',
+const ServeursGuildIdEquipesRoute = ServeursGuildIdEquipesRouteImport.update({
+  id: '/equipes',
+  path: '/equipes',
   getParentRoute: () => ServeursGuildIdRoute,
 } as any)
-const ServeursGuildIdCotisationsRoute =
-  ServeursGuildIdCotisationsRouteImport.update({
-    id: '/cotisations',
-    path: '/cotisations',
-    getParentRoute: () => ServeursGuildIdRoute,
-  } as any)
 const ServeursGuildIdJournalRoute = ServeursGuildIdJournalRouteImport.update({
   id: '/journal',
   path: '/journal',
@@ -141,38 +95,23 @@ const ServeursGuildIdPermissionsRoute =
     path: '/permissions',
     getParentRoute: () => ServeursGuildIdRoute,
   } as any)
-const ServeursGuildIdPresencesRoute =
-  ServeursGuildIdPresencesRouteImport.update({
-    id: '/presences',
-    path: '/presences',
-    getParentRoute: () => ServeursGuildIdRoute,
-  } as any)
 const ServeursGuildIdSanteRoute = ServeursGuildIdSanteRouteImport.update({
   id: '/sante',
   path: '/sante',
   getParentRoute: () => ServeursGuildIdRoute,
 } as any)
-const ServeursGuildIdStatsRoute = ServeursGuildIdStatsRouteImport.update({
-  id: '/stats',
-  path: '/stats',
-  getParentRoute: () => ServeursGuildIdRoute,
-} as any)
-const ServeursGuildIdTransactionsRoute =
-  ServeursGuildIdTransactionsRouteImport.update({
-    id: '/transactions',
-    path: '/transactions',
+const ServeursGuildIdCyclesIndexRoute =
+  ServeursGuildIdCyclesIndexRouteImport.update({
+    id: '/cycles/',
+    path: '/cycles/',
     getParentRoute: () => ServeursGuildIdRoute,
   } as any)
-const StatsGuildIdIndexRoute = StatsGuildIdIndexRouteImport.update({
-  id: '/stats/$guildId/',
-  path: '/stats/$guildId/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const StatsGuildIdPageRoute = StatsGuildIdPageRouteImport.update({
-  id: '/stats/$guildId/$page',
-  path: '/stats/$guildId/$page',
-  getParentRoute: () => rootRouteImport,
-} as any)
+const ServeursGuildIdCyclesCycleIdRoute =
+  ServeursGuildIdCyclesCycleIdRouteImport.update({
+    id: '/cycles/$cycleId',
+    path: '/cycles/$cycleId',
+    getParentRoute: () => ServeursGuildIdRoute,
+  } as any)
 const ServeursGuildIdMembresIndexRoute =
   ServeursGuildIdMembresIndexRouteImport.update({
     id: '/membres/',
@@ -188,200 +127,134 @@ const ServeursGuildIdMembresUserIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/contacts': typeof ContactsRoute
-  '/cotisations': typeof CotisationsRoute
   '/logs/$threadId': typeof LogsThreadIdRoute
   '/logs/staff': typeof LogsStaffRoute
-  '/membres/$userId': typeof MembresUserIdRoute
   '/serveurs/$guildId': typeof ServeursGuildIdRouteWithChildren
   '/tickets/staff': typeof TicketsStaffRoute
   '/logs/': typeof LogsIndexRoute
-  '/stats/': typeof StatsIndexRoute
   '/tickets/': typeof TicketsIndexRoute
-  '/serveurs/$guildId/absences': typeof ServeursGuildIdAbsencesRoute
-  '/serveurs/$guildId/annuaire': typeof ServeursGuildIdAnnuaireRoute
-  '/serveurs/$guildId/coffres': typeof ServeursGuildIdCoffresRoute
+  '/serveurs/$guildId/activite': typeof ServeursGuildIdActiviteRoute
   '/serveurs/$guildId/configuration': typeof ServeursGuildIdConfigurationRoute
-  '/serveurs/$guildId/contacts': typeof ServeursGuildIdContactsRoute
-  '/serveurs/$guildId/cotisations': typeof ServeursGuildIdCotisationsRoute
+  '/serveurs/$guildId/equipes': typeof ServeursGuildIdEquipesRoute
   '/serveurs/$guildId/journal': typeof ServeursGuildIdJournalRoute
   '/serveurs/$guildId/permissions': typeof ServeursGuildIdPermissionsRoute
-  '/serveurs/$guildId/presences': typeof ServeursGuildIdPresencesRoute
   '/serveurs/$guildId/sante': typeof ServeursGuildIdSanteRoute
-  '/serveurs/$guildId/stats': typeof ServeursGuildIdStatsRoute
-  '/serveurs/$guildId/transactions': typeof ServeursGuildIdTransactionsRoute
-  '/stats/$guildId/$page': typeof StatsGuildIdPageRoute
   '/serveurs/$guildId/': typeof ServeursGuildIdIndexRoute
-  '/stats/$guildId/': typeof StatsGuildIdIndexRoute
+  '/serveurs/$guildId/cycles/$cycleId': typeof ServeursGuildIdCyclesCycleIdRoute
   '/serveurs/$guildId/membres/$userId': typeof ServeursGuildIdMembresUserIdRoute
+  '/serveurs/$guildId/cycles/': typeof ServeursGuildIdCyclesIndexRoute
   '/serveurs/$guildId/membres/': typeof ServeursGuildIdMembresIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/contacts': typeof ContactsRoute
-  '/cotisations': typeof CotisationsRoute
   '/logs/$threadId': typeof LogsThreadIdRoute
   '/logs/staff': typeof LogsStaffRoute
-  '/membres/$userId': typeof MembresUserIdRoute
   '/tickets/staff': typeof TicketsStaffRoute
   '/logs': typeof LogsIndexRoute
-  '/stats': typeof StatsIndexRoute
   '/tickets': typeof TicketsIndexRoute
-  '/serveurs/$guildId/absences': typeof ServeursGuildIdAbsencesRoute
-  '/serveurs/$guildId/annuaire': typeof ServeursGuildIdAnnuaireRoute
-  '/serveurs/$guildId/coffres': typeof ServeursGuildIdCoffresRoute
+  '/serveurs/$guildId/activite': typeof ServeursGuildIdActiviteRoute
   '/serveurs/$guildId/configuration': typeof ServeursGuildIdConfigurationRoute
-  '/serveurs/$guildId/contacts': typeof ServeursGuildIdContactsRoute
-  '/serveurs/$guildId/cotisations': typeof ServeursGuildIdCotisationsRoute
+  '/serveurs/$guildId/equipes': typeof ServeursGuildIdEquipesRoute
   '/serveurs/$guildId/journal': typeof ServeursGuildIdJournalRoute
   '/serveurs/$guildId/permissions': typeof ServeursGuildIdPermissionsRoute
-  '/serveurs/$guildId/presences': typeof ServeursGuildIdPresencesRoute
   '/serveurs/$guildId/sante': typeof ServeursGuildIdSanteRoute
-  '/serveurs/$guildId/stats': typeof ServeursGuildIdStatsRoute
-  '/serveurs/$guildId/transactions': typeof ServeursGuildIdTransactionsRoute
-  '/stats/$guildId/$page': typeof StatsGuildIdPageRoute
   '/serveurs/$guildId': typeof ServeursGuildIdIndexRoute
-  '/stats/$guildId': typeof StatsGuildIdIndexRoute
+  '/serveurs/$guildId/cycles/$cycleId': typeof ServeursGuildIdCyclesCycleIdRoute
   '/serveurs/$guildId/membres/$userId': typeof ServeursGuildIdMembresUserIdRoute
+  '/serveurs/$guildId/cycles': typeof ServeursGuildIdCyclesIndexRoute
   '/serveurs/$guildId/membres': typeof ServeursGuildIdMembresIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/contacts': typeof ContactsRoute
-  '/cotisations': typeof CotisationsRoute
   '/logs/$threadId': typeof LogsThreadIdRoute
   '/logs/staff': typeof LogsStaffRoute
-  '/membres/$userId': typeof MembresUserIdRoute
   '/serveurs/$guildId': typeof ServeursGuildIdRouteWithChildren
   '/tickets/staff': typeof TicketsStaffRoute
   '/logs/': typeof LogsIndexRoute
-  '/stats/': typeof StatsIndexRoute
   '/tickets/': typeof TicketsIndexRoute
-  '/serveurs/$guildId/absences': typeof ServeursGuildIdAbsencesRoute
-  '/serveurs/$guildId/annuaire': typeof ServeursGuildIdAnnuaireRoute
-  '/serveurs/$guildId/coffres': typeof ServeursGuildIdCoffresRoute
+  '/serveurs/$guildId/activite': typeof ServeursGuildIdActiviteRoute
   '/serveurs/$guildId/configuration': typeof ServeursGuildIdConfigurationRoute
-  '/serveurs/$guildId/contacts': typeof ServeursGuildIdContactsRoute
-  '/serveurs/$guildId/cotisations': typeof ServeursGuildIdCotisationsRoute
+  '/serveurs/$guildId/equipes': typeof ServeursGuildIdEquipesRoute
   '/serveurs/$guildId/journal': typeof ServeursGuildIdJournalRoute
   '/serveurs/$guildId/permissions': typeof ServeursGuildIdPermissionsRoute
-  '/serveurs/$guildId/presences': typeof ServeursGuildIdPresencesRoute
   '/serveurs/$guildId/sante': typeof ServeursGuildIdSanteRoute
-  '/serveurs/$guildId/stats': typeof ServeursGuildIdStatsRoute
-  '/serveurs/$guildId/transactions': typeof ServeursGuildIdTransactionsRoute
-  '/stats/$guildId/$page': typeof StatsGuildIdPageRoute
   '/serveurs/$guildId/': typeof ServeursGuildIdIndexRoute
-  '/stats/$guildId/': typeof StatsGuildIdIndexRoute
+  '/serveurs/$guildId/cycles/$cycleId': typeof ServeursGuildIdCyclesCycleIdRoute
   '/serveurs/$guildId/membres/$userId': typeof ServeursGuildIdMembresUserIdRoute
+  '/serveurs/$guildId/cycles/': typeof ServeursGuildIdCyclesIndexRoute
   '/serveurs/$guildId/membres/': typeof ServeursGuildIdMembresIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/contacts'
-    | '/cotisations'
     | '/logs/$threadId'
     | '/logs/staff'
-    | '/membres/$userId'
     | '/serveurs/$guildId'
     | '/tickets/staff'
     | '/logs/'
-    | '/stats/'
     | '/tickets/'
-    | '/serveurs/$guildId/absences'
-    | '/serveurs/$guildId/annuaire'
-    | '/serveurs/$guildId/coffres'
+    | '/serveurs/$guildId/activite'
     | '/serveurs/$guildId/configuration'
-    | '/serveurs/$guildId/contacts'
-    | '/serveurs/$guildId/cotisations'
+    | '/serveurs/$guildId/equipes'
     | '/serveurs/$guildId/journal'
     | '/serveurs/$guildId/permissions'
-    | '/serveurs/$guildId/presences'
     | '/serveurs/$guildId/sante'
-    | '/serveurs/$guildId/stats'
-    | '/serveurs/$guildId/transactions'
-    | '/stats/$guildId/$page'
     | '/serveurs/$guildId/'
-    | '/stats/$guildId/'
+    | '/serveurs/$guildId/cycles/$cycleId'
     | '/serveurs/$guildId/membres/$userId'
+    | '/serveurs/$guildId/cycles/'
     | '/serveurs/$guildId/membres/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/contacts'
-    | '/cotisations'
     | '/logs/$threadId'
     | '/logs/staff'
-    | '/membres/$userId'
     | '/tickets/staff'
     | '/logs'
-    | '/stats'
     | '/tickets'
-    | '/serveurs/$guildId/absences'
-    | '/serveurs/$guildId/annuaire'
-    | '/serveurs/$guildId/coffres'
+    | '/serveurs/$guildId/activite'
     | '/serveurs/$guildId/configuration'
-    | '/serveurs/$guildId/contacts'
-    | '/serveurs/$guildId/cotisations'
+    | '/serveurs/$guildId/equipes'
     | '/serveurs/$guildId/journal'
     | '/serveurs/$guildId/permissions'
-    | '/serveurs/$guildId/presences'
     | '/serveurs/$guildId/sante'
-    | '/serveurs/$guildId/stats'
-    | '/serveurs/$guildId/transactions'
-    | '/stats/$guildId/$page'
     | '/serveurs/$guildId'
-    | '/stats/$guildId'
+    | '/serveurs/$guildId/cycles/$cycleId'
     | '/serveurs/$guildId/membres/$userId'
+    | '/serveurs/$guildId/cycles'
     | '/serveurs/$guildId/membres'
   id:
     | '__root__'
     | '/'
-    | '/contacts'
-    | '/cotisations'
     | '/logs/$threadId'
     | '/logs/staff'
-    | '/membres/$userId'
     | '/serveurs/$guildId'
     | '/tickets/staff'
     | '/logs/'
-    | '/stats/'
     | '/tickets/'
-    | '/serveurs/$guildId/absences'
-    | '/serveurs/$guildId/annuaire'
-    | '/serveurs/$guildId/coffres'
+    | '/serveurs/$guildId/activite'
     | '/serveurs/$guildId/configuration'
-    | '/serveurs/$guildId/contacts'
-    | '/serveurs/$guildId/cotisations'
+    | '/serveurs/$guildId/equipes'
     | '/serveurs/$guildId/journal'
     | '/serveurs/$guildId/permissions'
-    | '/serveurs/$guildId/presences'
     | '/serveurs/$guildId/sante'
-    | '/serveurs/$guildId/stats'
-    | '/serveurs/$guildId/transactions'
-    | '/stats/$guildId/$page'
     | '/serveurs/$guildId/'
-    | '/stats/$guildId/'
+    | '/serveurs/$guildId/cycles/$cycleId'
     | '/serveurs/$guildId/membres/$userId'
+    | '/serveurs/$guildId/cycles/'
     | '/serveurs/$guildId/membres/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  ContactsRoute: typeof ContactsRoute
-  CotisationsRoute: typeof CotisationsRoute
   LogsThreadIdRoute: typeof LogsThreadIdRoute
   LogsStaffRoute: typeof LogsStaffRoute
-  MembresUserIdRoute: typeof MembresUserIdRoute
   ServeursGuildIdRoute: typeof ServeursGuildIdRouteWithChildren
   TicketsStaffRoute: typeof TicketsStaffRoute
   LogsIndexRoute: typeof LogsIndexRoute
-  StatsIndexRoute: typeof StatsIndexRoute
   TicketsIndexRoute: typeof TicketsIndexRoute
-  StatsGuildIdPageRoute: typeof StatsGuildIdPageRoute
-  StatsGuildIdIndexRoute: typeof StatsGuildIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -391,20 +264,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/contacts': {
-      id: '/contacts'
-      path: '/contacts'
-      fullPath: '/contacts'
-      preLoaderRoute: typeof ContactsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/cotisations': {
-      id: '/cotisations'
-      path: '/cotisations'
-      fullPath: '/cotisations'
-      preLoaderRoute: typeof CotisationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/logs/': {
@@ -428,25 +287,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LogsStaffRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/membres/$userId': {
-      id: '/membres/$userId'
-      path: '/membres/$userId'
-      fullPath: '/membres/$userId'
-      preLoaderRoute: typeof MembresUserIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/serveurs/$guildId': {
       id: '/serveurs/$guildId'
       path: '/serveurs/$guildId'
       fullPath: '/serveurs/$guildId'
       preLoaderRoute: typeof ServeursGuildIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/stats/': {
-      id: '/stats/'
-      path: '/stats'
-      fullPath: '/stats/'
-      preLoaderRoute: typeof StatsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tickets/': {
@@ -470,25 +315,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ServeursGuildIdIndexRouteImport
       parentRoute: typeof ServeursGuildIdRoute
     }
-    '/serveurs/$guildId/absences': {
-      id: '/serveurs/$guildId/absences'
-      path: '/absences'
-      fullPath: '/serveurs/$guildId/absences'
-      preLoaderRoute: typeof ServeursGuildIdAbsencesRouteImport
-      parentRoute: typeof ServeursGuildIdRoute
-    }
-    '/serveurs/$guildId/annuaire': {
-      id: '/serveurs/$guildId/annuaire'
-      path: '/annuaire'
-      fullPath: '/serveurs/$guildId/annuaire'
-      preLoaderRoute: typeof ServeursGuildIdAnnuaireRouteImport
-      parentRoute: typeof ServeursGuildIdRoute
-    }
-    '/serveurs/$guildId/coffres': {
-      id: '/serveurs/$guildId/coffres'
-      path: '/coffres'
-      fullPath: '/serveurs/$guildId/coffres'
-      preLoaderRoute: typeof ServeursGuildIdCoffresRouteImport
+    '/serveurs/$guildId/activite': {
+      id: '/serveurs/$guildId/activite'
+      path: '/activite'
+      fullPath: '/serveurs/$guildId/activite'
+      preLoaderRoute: typeof ServeursGuildIdActiviteRouteImport
       parentRoute: typeof ServeursGuildIdRoute
     }
     '/serveurs/$guildId/configuration': {
@@ -498,18 +329,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ServeursGuildIdConfigurationRouteImport
       parentRoute: typeof ServeursGuildIdRoute
     }
-    '/serveurs/$guildId/contacts': {
-      id: '/serveurs/$guildId/contacts'
-      path: '/contacts'
-      fullPath: '/serveurs/$guildId/contacts'
-      preLoaderRoute: typeof ServeursGuildIdContactsRouteImport
-      parentRoute: typeof ServeursGuildIdRoute
-    }
-    '/serveurs/$guildId/cotisations': {
-      id: '/serveurs/$guildId/cotisations'
-      path: '/cotisations'
-      fullPath: '/serveurs/$guildId/cotisations'
-      preLoaderRoute: typeof ServeursGuildIdCotisationsRouteImport
+    '/serveurs/$guildId/equipes': {
+      id: '/serveurs/$guildId/equipes'
+      path: '/equipes'
+      fullPath: '/serveurs/$guildId/equipes'
+      preLoaderRoute: typeof ServeursGuildIdEquipesRouteImport
       parentRoute: typeof ServeursGuildIdRoute
     }
     '/serveurs/$guildId/journal': {
@@ -526,13 +350,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ServeursGuildIdPermissionsRouteImport
       parentRoute: typeof ServeursGuildIdRoute
     }
-    '/serveurs/$guildId/presences': {
-      id: '/serveurs/$guildId/presences'
-      path: '/presences'
-      fullPath: '/serveurs/$guildId/presences'
-      preLoaderRoute: typeof ServeursGuildIdPresencesRouteImport
-      parentRoute: typeof ServeursGuildIdRoute
-    }
     '/serveurs/$guildId/sante': {
       id: '/serveurs/$guildId/sante'
       path: '/sante'
@@ -540,33 +357,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ServeursGuildIdSanteRouteImport
       parentRoute: typeof ServeursGuildIdRoute
     }
-    '/serveurs/$guildId/stats': {
-      id: '/serveurs/$guildId/stats'
-      path: '/stats'
-      fullPath: '/serveurs/$guildId/stats'
-      preLoaderRoute: typeof ServeursGuildIdStatsRouteImport
+    '/serveurs/$guildId/cycles/': {
+      id: '/serveurs/$guildId/cycles/'
+      path: '/cycles'
+      fullPath: '/serveurs/$guildId/cycles/'
+      preLoaderRoute: typeof ServeursGuildIdCyclesIndexRouteImport
       parentRoute: typeof ServeursGuildIdRoute
     }
-    '/serveurs/$guildId/transactions': {
-      id: '/serveurs/$guildId/transactions'
-      path: '/transactions'
-      fullPath: '/serveurs/$guildId/transactions'
-      preLoaderRoute: typeof ServeursGuildIdTransactionsRouteImport
+    '/serveurs/$guildId/cycles/$cycleId': {
+      id: '/serveurs/$guildId/cycles/$cycleId'
+      path: '/cycles/$cycleId'
+      fullPath: '/serveurs/$guildId/cycles/$cycleId'
+      preLoaderRoute: typeof ServeursGuildIdCyclesCycleIdRouteImport
       parentRoute: typeof ServeursGuildIdRoute
-    }
-    '/stats/$guildId/': {
-      id: '/stats/$guildId/'
-      path: '/stats/$guildId'
-      fullPath: '/stats/$guildId/'
-      preLoaderRoute: typeof StatsGuildIdIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/stats/$guildId/$page': {
-      id: '/stats/$guildId/$page'
-      path: '/stats/$guildId/$page'
-      fullPath: '/stats/$guildId/$page'
-      preLoaderRoute: typeof StatsGuildIdPageRouteImport
-      parentRoute: typeof rootRouteImport
     }
     '/serveurs/$guildId/membres/': {
       id: '/serveurs/$guildId/membres/'
@@ -586,38 +389,30 @@ declare module '@tanstack/react-router' {
 }
 
 interface ServeursGuildIdRouteChildren {
-  ServeursGuildIdAbsencesRoute: typeof ServeursGuildIdAbsencesRoute
-  ServeursGuildIdAnnuaireRoute: typeof ServeursGuildIdAnnuaireRoute
-  ServeursGuildIdCoffresRoute: typeof ServeursGuildIdCoffresRoute
+  ServeursGuildIdActiviteRoute: typeof ServeursGuildIdActiviteRoute
   ServeursGuildIdConfigurationRoute: typeof ServeursGuildIdConfigurationRoute
-  ServeursGuildIdContactsRoute: typeof ServeursGuildIdContactsRoute
-  ServeursGuildIdCotisationsRoute: typeof ServeursGuildIdCotisationsRoute
+  ServeursGuildIdEquipesRoute: typeof ServeursGuildIdEquipesRoute
   ServeursGuildIdJournalRoute: typeof ServeursGuildIdJournalRoute
   ServeursGuildIdPermissionsRoute: typeof ServeursGuildIdPermissionsRoute
-  ServeursGuildIdPresencesRoute: typeof ServeursGuildIdPresencesRoute
   ServeursGuildIdSanteRoute: typeof ServeursGuildIdSanteRoute
-  ServeursGuildIdStatsRoute: typeof ServeursGuildIdStatsRoute
-  ServeursGuildIdTransactionsRoute: typeof ServeursGuildIdTransactionsRoute
   ServeursGuildIdIndexRoute: typeof ServeursGuildIdIndexRoute
+  ServeursGuildIdCyclesCycleIdRoute: typeof ServeursGuildIdCyclesCycleIdRoute
   ServeursGuildIdMembresUserIdRoute: typeof ServeursGuildIdMembresUserIdRoute
+  ServeursGuildIdCyclesIndexRoute: typeof ServeursGuildIdCyclesIndexRoute
   ServeursGuildIdMembresIndexRoute: typeof ServeursGuildIdMembresIndexRoute
 }
 
 const ServeursGuildIdRouteChildren: ServeursGuildIdRouteChildren = {
-  ServeursGuildIdAbsencesRoute: ServeursGuildIdAbsencesRoute,
-  ServeursGuildIdAnnuaireRoute: ServeursGuildIdAnnuaireRoute,
-  ServeursGuildIdCoffresRoute: ServeursGuildIdCoffresRoute,
+  ServeursGuildIdActiviteRoute: ServeursGuildIdActiviteRoute,
   ServeursGuildIdConfigurationRoute: ServeursGuildIdConfigurationRoute,
-  ServeursGuildIdContactsRoute: ServeursGuildIdContactsRoute,
-  ServeursGuildIdCotisationsRoute: ServeursGuildIdCotisationsRoute,
+  ServeursGuildIdEquipesRoute: ServeursGuildIdEquipesRoute,
   ServeursGuildIdJournalRoute: ServeursGuildIdJournalRoute,
   ServeursGuildIdPermissionsRoute: ServeursGuildIdPermissionsRoute,
-  ServeursGuildIdPresencesRoute: ServeursGuildIdPresencesRoute,
   ServeursGuildIdSanteRoute: ServeursGuildIdSanteRoute,
-  ServeursGuildIdStatsRoute: ServeursGuildIdStatsRoute,
-  ServeursGuildIdTransactionsRoute: ServeursGuildIdTransactionsRoute,
   ServeursGuildIdIndexRoute: ServeursGuildIdIndexRoute,
+  ServeursGuildIdCyclesCycleIdRoute: ServeursGuildIdCyclesCycleIdRoute,
   ServeursGuildIdMembresUserIdRoute: ServeursGuildIdMembresUserIdRoute,
+  ServeursGuildIdCyclesIndexRoute: ServeursGuildIdCyclesIndexRoute,
   ServeursGuildIdMembresIndexRoute: ServeursGuildIdMembresIndexRoute,
 }
 
@@ -627,18 +422,12 @@ const ServeursGuildIdRouteWithChildren = ServeursGuildIdRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  ContactsRoute: ContactsRoute,
-  CotisationsRoute: CotisationsRoute,
   LogsThreadIdRoute: LogsThreadIdRoute,
   LogsStaffRoute: LogsStaffRoute,
-  MembresUserIdRoute: MembresUserIdRoute,
   ServeursGuildIdRoute: ServeursGuildIdRouteWithChildren,
   TicketsStaffRoute: TicketsStaffRoute,
   LogsIndexRoute: LogsIndexRoute,
-  StatsIndexRoute: StatsIndexRoute,
   TicketsIndexRoute: TicketsIndexRoute,
-  StatsGuildIdPageRoute: StatsGuildIdPageRoute,
-  StatsGuildIdIndexRoute: StatsGuildIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -80,7 +80,7 @@ export const PermissionsForm = ({ data }: PermissionsFormProps) => {
       <Section title="Rôles des niveaux">
         <Card>
           <CardContent className="grid gap-4 md:grid-cols-3">
-            <Field label="Rôle membre" hint="Ouvre le niveau « Membres ».">
+            <Field label="Rôle Soldat" hint="Ouvre le niveau « Soldats » : le rôle des membres du clan.">
               {(props) => (
                 <Select value={memberRole} onValueChange={setMemberRole}>
                   <SelectTrigger {...props}>
@@ -98,13 +98,13 @@ export const PermissionsForm = ({ data }: PermissionsFormProps) => {
                 </Select>
               )}
             </Field>
-            <RoleInfo label="Rôle gradé" role={data.roles.grade} />
-            <RoleInfo label="Rôle lead" role={data.roles.lead} />
+            <RoleInfo label="Rôle Lieutenant" role={data.roles.grade} />
+            <RoleInfo label="Rôle Lead" role={data.roles.lead} />
           </CardContent>
         </Card>
         <p className="mt-2 text-xs text-ink-subtle">
-          Les rôles gradé et lead se règlent sur Discord (<code className="font-mono">/config</code>). Un niveau inclut
-          ceux au-dessus ; « Gérer le serveur » donne tous les niveaux, sauf pour les actions strictes.
+          Les rôles Lieutenant et Lead se règlent sur Discord (<code className="font-mono">/config permission</code>).
+          Un niveau inclut ceux au-dessus ; « Gérer le serveur » donne tous les niveaux, sauf pour les actions strictes.
         </p>
       </Section>
 

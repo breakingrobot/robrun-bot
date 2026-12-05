@@ -16,7 +16,7 @@ mod formatters;
 mod handlers;
 mod ini;
 mod logs;
-mod models;
+pub mod models;
 mod parser;
 mod staff;
 mod store;

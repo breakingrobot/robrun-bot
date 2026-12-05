@@ -295,6 +295,14 @@ pub async fn can(ix: &Ix, perm: Perm) -> Result<bool> {
     Ok(Grants::load(&ix.ctx.db, guild_id, holder(ix, guild_id)).await?.can(perm))
 }
 
+/// Droits de la personne à l'origine de l'interaction ; `None` hors serveur.
+pub async fn grants(ix: &Ix) -> Result<Option<Grants>> {
+    let Some(guild_id) = ix.guild_id() else {
+        return Ok(None);
+    };
+    Ok(Some(Grants::load(&ix.ctx.db, guild_id, holder(ix, guild_id)).await?))
+}
+
 /// Comme [`can`], et répond le refus à la personne. Usage :
 /// `if !permissions::require(ix, Perm::X).await? { return Ok(()); }`
 pub async fn require(ix: &Ix, perm: Perm) -> Result<bool> {

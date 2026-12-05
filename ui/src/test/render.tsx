@@ -9,11 +9,11 @@ import { GuildContext } from '@/lib/guild-context'
 
 export const TEST_GUILD: GuildAccess = {
   id: '1187000000000000042',
-  name: 'Les Corbeaux du Port',
+  name: 'ROB RUN',
   iconUrl: null,
   isAdmin: true,
   inGroup: true,
-  perms: ['site.stats', 'contact.voir', 'contact.ajouter', 'contact.modifier'],
+  perms: ['steam.voir', 'cycle.voter', 'equipe.rejoindre'],
 }
 
 export const TEST_ME: Me = {

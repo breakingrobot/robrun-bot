@@ -1,93 +1,90 @@
-import { useQuery } from '@tanstack/react-query'
-import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
-import { ChevronRight, Search, Users } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { getRouteApi, useNavigate } from '@tanstack/react-router'
+import { Search } from 'lucide-react'
 
-import { memberSearchQuery } from '@/api/queries'
-import { Card } from '@/atoms/Card'
+import type { Members } from '@/api/types'
+import { Checkbox } from '@/atoms/Checkbox'
 import { Input } from '@/atoms/Input'
-import { useDebounced } from '@/hooks/use-debounced'
+import { Label } from '@/atoms/Label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/atoms/Select'
+import { plural } from '@/lib/format'
+import { hasPerm } from '@/lib/guild'
 import { useGuild } from '@/lib/guild-context'
-import { compact } from '@/lib/search'
-import { cn } from '@/lib/utils'
-import { CsvExportButton } from '@/molecules/CsvExportButton'
+import { filterMembers, INACTIVITY_CHOICES } from '@/lib/members'
+import { ALL, compact } from '@/lib/search'
 import { EmptyState } from '@/molecules/EmptyState'
-import { MemberAvatar } from '@/molecules/MemberAvatar'
-import { PageHeader } from '@/molecules/PageHeader'
-import { QueryError } from '@/molecules/QueryError'
-import { TableSkeleton } from '@/molecules/TableSkeleton'
+import { Field } from '@/molecules/Field'
+import type { MembersSearch } from '@/pages/members/members-search'
+import { MembersTable } from '@/pages/members/MembersTable'
 
 const route = getRouteApi('/serveurs/$guildId/membres/')
 
-export const MembersView = () => {
+export type MembersViewProps = { data: Members }
+
+export const MembersView = ({ data }: MembersViewProps) => {
   const { guild } = useGuild()
   const search = route.useSearch()
   const navigate = useNavigate({ from: '/serveurs/$guildId/membres/' })
-  const [text, setText] = useState(search.q ?? '')
-  const q = useDebounced(text.trim(), 250)
-  const query = useQuery(memberSearchQuery(guild.id, q))
-
-  useEffect(() => {
-    if ((search.q ?? '') !== q) void navigate({ search: compact({ q: q || undefined }), replace: true })
-  }, [q, search.q, navigate])
-
+  const rows = filterMembers(data.items, { q: search.q, inactifs: search.inactifs, nonLies: search.nonLies === 1 })
+  const update = (next: { [K in keyof MembersSearch]?: MembersSearch[K] | undefined }) =>
+    void navigate({ search: (current) => compact({ ...current, ...next }), replace: true })
+  const linked = data.items.filter((row) => row.linked === true).length
   return (
-    <>
-      <PageHeader
-        title="Membres"
-        description={`${guild.name} · présences, cotisations, coffres et recrutement de chacun`}
-        actions={
-          <CsvExportButton
-            filename="membres"
-            columns={[
-              { header: 'Membre', value: (member) => member.name },
-              { header: 'Identifiant Discord', value: (member) => member.id },
-            ]}
-            rows={query.data ?? []}
-            disabled={!query.data?.length}
-          />
-        }
-      />
-      <div className="relative max-w-md">
-        <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-ink-subtle" aria-hidden />
-        <Input
-          type="search"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          placeholder="Rechercher un membre…"
-          aria-label="Rechercher un membre"
-          className="pl-9"
-          autoFocus
-        />
-      </div>
-      <p className="mt-2 text-xs text-ink-subtle">25 résultats au plus, parmi les membres connus du bot.</p>
-      <div className="mt-4">
-        {query.isPending ? (
-          <TableSkeleton />
-        ) : query.isError ? (
-          <QueryError error={query.error} retry={() => void query.refetch()} />
-        ) : query.data.length === 0 ? (
-          <EmptyState title="Aucun membre trouvé" icon={<Users />} />
-        ) : (
-          <Card className={cn('gap-0 py-0', query.isPlaceholderData && 'opacity-60')}>
-            <ul className="grid divide-y sm:grid-cols-2 sm:divide-y-0">
-              {query.data.map((member) => (
-                <li key={member.id} className="sm:border-b">
-                  <Link
-                    to="/serveurs/$guildId/membres/$userId"
-                    params={{ guildId: guild.id, userId: member.id }}
-                    className="flex items-center gap-3 px-5 py-3 hover:bg-muted/60"
-                  >
-                    <MemberAvatar member={member} className="size-9" />
-                    <span className="min-w-0 flex-1 truncate font-medium text-ink">{member.name}</span>
-                    <ChevronRight className="size-4 text-ink-subtle" aria-hidden />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Card>
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label="Rechercher" className="w-64 max-w-full">
+          {(props) => (
+            <div className="relative">
+              <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-subtle" aria-hidden />
+              <Input
+                {...props}
+                className="pl-8"
+                placeholder="Nom Discord ou Steam"
+                value={search.q ?? ''}
+                onChange={(event) => update({ q: event.target.value || undefined })}
+              />
+            </div>
+          )}
+        </Field>
+        <Field label="Activité" className="w-56 max-w-full">
+          {(props) => (
+            <Select
+              value={search.inactifs === undefined ? ALL : String(search.inactifs)}
+              onValueChange={(value) => update({ inactifs: value === ALL ? undefined : Number(value) })}
+            >
+              <SelectTrigger {...props}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>Tous les membres</SelectItem>
+                {INACTIVITY_CHOICES.map((days) => (
+                  <SelectItem key={days} value={String(days)}>
+                    Sans jouer depuis {days} jours
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </Field>
+        {data.staff && (
+          <div className="flex min-h-9 items-center gap-2">
+            <Checkbox
+              id="membres-non-lies"
+              checked={search.nonLies === 1}
+              onCheckedChange={(value) => update({ nonLies: value === true ? 1 : undefined })}
+            />
+            <Label htmlFor="membres-non-lies">Compte Steam non lié</Label>
+          </div>
         )}
+        <p className="ml-auto text-sm text-ink-muted">
+          {plural(rows.length, 'membre', 'membres')}
+          {data.staff && ` · ${linked} lié${linked > 1 ? 's' : ''} sur ${data.items.length}`}
+        </p>
       </div>
-    </>
+      {rows.length === 0 ? (
+        <EmptyState title="Aucun membre ne correspond">Élargissez la recherche ou le filtre d’activité.</EmptyState>
+      ) : (
+        <MembersTable rows={rows} sheets={hasPerm(guild, 'membre.fiche') ? guild.id : undefined} staff={data.staff} />
+      )}
+    </div>
   )
 }

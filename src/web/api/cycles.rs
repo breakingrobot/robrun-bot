@@ -16,7 +16,10 @@ use crate::{
     modules::{
         audit::{Action, Entry},
         cycle::{
-            self, CYCLE_DAYS,
+            self,
+            CYCLE_DAYS,
+            // Longueur maximale d'un objectif : celle de la commande Discord et du panneau.
+            panel::GOAL_MAX,
             service::{self as cycles, Cycle, NewCycle, Opened, WipeSource},
         },
         equipes::service as equipes,
@@ -471,9 +474,6 @@ pub async fn close(
 pub struct GoalUpdate {
     pub text: String,
 }
-
-/// Longueur maximale d'un objectif du jour.
-const GOAL_MAX: usize = 200;
 
 /// Fixe l'objectif d'un jour du cycle, 1 à 7 (`cycle.objectifs`).
 #[utoipa::path(

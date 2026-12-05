@@ -1,7 +1,8 @@
 # Interface web (React)
 
-Application monopage du site du bot : accueil et statistiques des serveurs, transactions, cotisations, coffres, contacts,
-journal du staff, fiches des membres, permissions, configuration, santé, tickets et logs. Palette de commandes,
+Application monopage du site du bot : accueil en direct (qui est en jeu, cycles, trios), cycles et archive, vote du
+prochain serveur, équipes (glisser-déposer pour le staff), membres et fiches (compte Steam, créneau, temps de jeu),
+heures de jeu (carte de chaleur), journal du staff, permissions, configuration, santé, tickets et logs. Palette de commandes,
 mise à jour en direct (SSE), navigation mobile et application installable (PWA). Le bot (axum) sert les
 fichiers construits de `ui/dist` et l'API JSON sous `/api`, sur la même origine.
 
@@ -96,12 +97,12 @@ src/
   state/        atomes Jotai, un fichier par sujet
   api/          types.ts (contrat), client.ts (fetch, erreurs, 401), queries.ts (options TanStack Query et
                 mutations, seul point d'accès à l'API), hey-api.ts, contract-check.ts (spécification ↔ types) ;
-                types-site.ts et queries-site.ts : leur suite pour l'accueil, la santé, les suppressions
-                annulables et les exports CSV côté client (fichiers limités à 300 lignes) ;
-                types-groupe.ts / queries-groupe.ts : suite pour présences, absences, annuaire et
-                écritures des transactions (limite de 300 lignes par fichier)
+                types-site.ts et queries-site.ts : leur suite pour le direct, la santé et les exports CSV
+                côté client ; types-clan.ts / queries-clan.ts : accueil en direct, cycles, vote, équipes,
+                membres et comptes Steam, carte de chaleur (fichiers limités à 300 lignes)
   lib/          fonctions sans React : format (Intl, « 12 500 $ »), droits par page, paramètres d'adresse,
-                constantes partagées (graphiques, contacts, niveaux de permission, tons)
+                constantes partagées (graphiques, niveaux de permission, tons), règles du clan (`clan.ts` : compte à
+                rebours, inactivité ; `board-move.ts` : ordre des requêtes d'un glisser-déposer ; `heatmap.ts`)
   hooks/        hooks réutilisables : use-debounced, use-live-updates (flux SSE), use-undoable-action
                 (« Annuler »)
   mocks/        maquette de l'API (exclue du build)
@@ -116,7 +117,7 @@ Un composant n'existe dans une couche partagée que s'il sert ailleurs que sur s
 
 **Pages et routes.** Un fichier de `src/routes/` ne fait que déclarer la route : chemin, `validateSearch`,
 `beforeLoad` (redirections) et `component`. Le composant vient de `src/pages/`, qui lit paramètres et adresse par
-`getRouteApi('/serveurs/$guildId/coffres')` (pas d'import du fichier de route, donc pas de cycle). Le découpage
+`getRouteApi('/serveurs/$guildId/cycles/')` (pas d'import du fichier de route, donc pas de cycle). Le découpage
 automatique du routeur (`autoCodeSplitting`) place chaque page dans son propre morceau, chargé à la navigation.
 
 **Alias.** `@/atoms`, `@/molecules`, `@/organisms`, `@/templates`, `@/pages` (déclarés dans `tsconfig.json` et
@@ -134,12 +135,12 @@ apparaît d'elle-même si elle est dans `GUILD_PAGES` ; une nouvelle source se b
 **Mise à jour en direct** : `useLiveUpdates` (monté dans `GuildShell`) ouvre `EventSource` sur
 `/api/guilds/:id/events`, reconnecte avec une attente croissante et invalide, pour chaque sujet reçu, les domaines
 de `TOPIC_DOMAINS` (`lib/live.ts`). Les clés de requête d'un serveur commencent toutes par
-`['guild', guildId, <domaine>, …]` : une nouvelle page range ses requêtes sous son domaine (`presences`,
-`absences`, `annuaire`…) et l'ajoute au sujet concerné dans `TOPIC_DOMAINS`. Rien en maquette.
+`['guild', guildId, <domaine>, …]` : une nouvelle page range ses requêtes sous son domaine (`cycles`,
+`equipes`, `membres`…) et l'ajoute au sujet concerné dans `TOPIC_DOMAINS`. Rien en maquette.
 
 **« Annuler »** : `useUndoableAction` (`hooks/use-undoable-action.ts`) prend `hide` (retire l'élément du cache
 TanStack Query, renvoie la remise en état), `commit` (requête réelle, `keepalive` si l'onglet se ferme), `message`
-et `onCommitted`. Exemples : `useUndoableDeleteCotisation`, `useUndoableUnlinkPlayer` (`api/queries-site.ts`).
+et `onCommitted`. Exemple : `useUndoableUnlinkSteam` (`api/queries-clan.ts`).
 
 **Exports CSV côté client** : molécule `CsvExportButton` (`filename`, `columns`, `rows`) et util pur `toCsv`
 (`lib/csv.ts`) au format des exports du bot : BOM UTF-8, séparateur `;`, CRLF, guillemets RFC 4180, formules
@@ -148,11 +149,11 @@ neutralisées (`'=`…), nombres à virgule, dates `csvDateTime` (`JJ/MM/AAAA HH
 `fetchJournalForExport`). Une liste déjà exportée par le bot garde `CsvButton` (lien `…/export.csv`).
 
 ```tsx
-const COLUMNS: CsvColumn<Contact>[] = [
-  { header: 'Nom', value: (contact) => contact.name },
-  { header: 'Ajouté le', value: (contact) => csvDateTime(contact.createdAt) },
+const COLUMNS: CsvColumn<JournalEntry>[] = [
+  { header: 'Action', value: (entry) => entry.label },
+  { header: 'Le', value: (entry) => csvDateTime(entry.at) },
 ]
-<CsvExportButton filename="contacts" columns={COLUMNS} rows={query.data?.items ?? []} />
+<CsvExportButton filename="journal" columns={COLUMNS} rows={query.data?.list.items ?? []} />
 ```
 
 **Mobile** : sous `lg`, `GuildTabBar` (quatre raccourcis + « Plus » qui ouvre le tiroir) ; la page garde une marge
@@ -200,8 +201,8 @@ jamais `/api/`. Changer la constante `VERSION` de `sw.js` vide les anciens cache
   `consistent-type-specifier-style`), tri par Oxfmt.
 - **Fichiers** : un composant par fichier, nommé comme lui en PascalCase (`StatCard.tsx`) ; une famille composée
   shadcn reste ensemble (`Card.tsx` exporte `Card`, `CardHeader`…). Tout le reste en kebab-case
-  (`format.ts`, `use-debounced.ts`, `coffres-search.ts`, `guild-nav.ts`). Les noms des fichiers de routes suivent la
-  convention de TanStack Router (`serveurs.$guildId.coffres.tsx`).
+  (`format.ts`, `use-debounced.ts`, `cycles-search.ts`, `guild-nav.ts`). Les noms des fichiers de routes suivent la
+  convention de TanStack Router (`serveurs.$guildId.equipes.tsx`).
 - **Textes** de l'interface en français ; montants, nombres et dates par `src/lib/format.ts`.
 
 ## Lint (Oxlint)
@@ -245,15 +246,10 @@ alias) : on teste le code tel qu'il est livré. Fichiers `*.test.ts(x)` à côt�
 - `api/client.ts` : en-têtes des écritures, message du serveur dans `ApiRequestError`, messages de repli, 401 suivi
   une seule fois vers `loginUrl` en revenant à la page affichée ;
 - `state/theme.ts` : valeur brute partagée avec `theme-init.js`, valeur inconnue ignorée ;
-- `lib/coffre-inventory.ts` : liste « objet:quantité » de la commande Discord, identifiants d'objets, écarts
-  prévisualisés de l'inventaire ;
-- molécules et organismes : `StatCard`, validation et envoi du formulaire de contact, niveaux de permission (seules
-  les lignes modifiées partent, retour au défaut = `null`), inventaire des coffres (seules les lignes qui changent
-  partent, liste collée, erreur 422 affichée dans le dialogue) ;
-- `lib/absence-timeline.ts` (frise des absences : fenêtre de cinq semaines, barres découpées, navigation au clavier),
-  `lib/presence.ts` ;
-- pages Présences, Absences, Annuaire (`src/test/app.tsx` : application complète sur la maquette) et
-  dialogue « Nouvelle transaction » ;
+- `lib/clan.ts` (compte à rebours, inactivité), `lib/heatmap.ts`, `lib/members.ts` (filtres de la liste),
+  `lib/board-move.ts` (ordre des requêtes d'un déplacement : titulaire qui change de trio, réserve…) ;
+- molécules et organismes : `StatCard`, niveaux de permission (seules les lignes modifiées partent, retour au défaut
+  = `null`), carte d'une équipe (`TeamCard.test.tsx` : place du trio, remplaçant, déjà inscrit, trio complet) ;
 - une page complète (`JournalPage.test.tsx`) : routeur en mémoire, maquette de l'API (`vi.stubEnv('VITE_MOCK',
 '1')`), filtre écrit dans l'adresse ;
 - `lib/text.ts`, `lib/csv.ts`, `lib/live.ts`, `lib/palette.ts` : recherche sans accents, échappement CSV, sujet du
@@ -266,9 +262,10 @@ happy-dom pour Radix (capture du pointeur, défilement).
 
 ## Mode maquette
 
-`VITE_MOCK=1` remplace l'API par un faux serveur en mémoire (`src/mocks/`) : un groupe RP fictif (membres,
-transactions, cotisations, coffres, contacts, journal, tickets, logs). Toutes les routes du contrat répondent, y
-compris les écritures (ajout de cotisation, contacts, notes, permissions, objectif, alertes…), gardées en mémoire
+`VITE_MOCK=1` remplace l'API par un faux serveur en mémoire (`src/mocks/`) : un clan fictif (membres et comptes
+Steam, présence en jeu, vocaux, cycles et archive, vote, équipes et réserve, journal, tickets, logs : `fixtures.ts`,
+`clan.ts`). Toutes les routes du contrat répondent, y compris les écritures (cycles, objectifs, votes, équipes,
+créneau, liaison Steam de secours, permissions…), gardées en mémoire
 jusqu'au rechargement. La condition est remplacée à la compilation : en production, le code de la maquette n'est
 pas dans `dist/`.
 
@@ -293,41 +290,35 @@ serveur hors de React et n'existe pas en production.
 
 ## Graphiques
 
-Un organisme par graphique (`AttendanceChart`, `MonthlyTransactionsChart`, `WeeklyCotisationsChart`,
-`CoffreSeriesChart`), réglages communs dans `src/lib/charts.ts`, légende, infobulle et tableau des valeurs en
-molécules. Seules les pages qui en affichent les importent : TanStack Charts reste hors du point d'entrée, dans un
-morceau chargé à la demande. Définitions `defineChart` (mémoïsées par le React Compiler), échelles compactes de
-`@tanstack/charts` (point, bande, linéaire), couleurs en références aux jetons (`var(--series-1)`…, `var(--line)`) :
-le changement de thème ne reconstruit rien. Infobulle de la bibliothèque (souris et clavier) avec un contenu React en
-français (`renderTooltipBody`), enveloppe stylée par `.chart` dans `src/styles.css`, légende HTML dès deux séries et
-tableau des valeurs (« Afficher les données »). La courbe du stock en escalier utilise une courbe maison
-(`ChartCurve`) plutôt que `d3-shape` ; la courbe de présence est tracée en segments droits.
+Un composant par graphique (`PlaytimeChart` sur la fiche d'un membre), réglages communs dans `src/lib/charts.ts`,
+légende, infobulle et tableau des valeurs en molécules. Seules les pages qui en affichent les importent : TanStack
+Charts reste hors du point d'entrée, dans un morceau chargé à la demande. Définitions `defineChart` (mémoïsées par le
+React Compiler), échelles compactes de `@tanstack/charts`, couleurs en références aux jetons (`var(--series-1)`…,
+`var(--line)`) : le changement de thème ne reconstruit rien. Infobulle de la bibliothèque (souris et clavier) avec un
+contenu React en français (`renderTooltipBody`), enveloppe stylée par `.chart` dans `src/styles.css` et tableau des
+valeurs (« Afficher les données »). La carte de chaleur des heures de jeu (`pages/activite/`) est une grille CSS
+(`role="table"`) plutôt qu'un graphique : 7 jours × 24 heures, cinq niveaux, lisible au lecteur d'écran.
 
 Les pages n'appellent jamais `fetch` : elles importent les options de `src/api/queries.ts`. Passer aux types et
 au client générés par Hey API ne touche que `src/api/`.
 
 ## Routes
 
-| Adresse                                                        | Page                                                                                        |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `/`                                                            | Connexion, ou tuiles des serveurs et des tickets                                            |
-| `/serveurs/:id`                                                | Accueil : tuiles selon les droits                                                           |
-| `/serveurs/:id/stats`                                          | Statistiques (`site.stats`)                                                                 |
-| `/serveurs/:id/transactions`                                   | Transactions, filtres dans l'adresse, export CSV (`transaction.historique`)                 |
-| `/serveurs/:id/cotisations`                                    | Cotisations, objectif, ajout (`cotisation.stats`, `cotisation.ajouter`, `cotisation.gerer`) |
-| `/serveurs/:id/coffres`                                        | Stock, évolution d'un objet, joueurs, mouvements (`coffre.voir`, `coffre.gerer`)            |
-| `/serveurs/:id/contacts`                                       | Répertoire, fiche et notes, création / modification (`contact.*`)                           |
-| `/serveurs/:id/presences`                                      | Présences, assiduité, plannings (`presence.stats`, `presence.creer`, `presence.gerer`)      |
-| `/serveurs/:id/absences`                                       | Frise et liste des absences, déclaration (membres du groupe, `absence.autrui`)              |
-| `/serveurs/:id/annuaire`                                       | Véhicules et numéros (`vehicule.utiliser`, membres du groupe)                               |
-| `/serveurs/:id/journal`                                        | Journal du staff (`site.journal`)                                                           |
-| `/serveurs/:id/membres`, `/serveurs/:id/membres/:user`         | Recherche et fiche d'un membre (`membre.fiche` ; sa propre fiche pour tous)                 |
-| `/serveurs/:id/permissions`, `/serveurs/:id/configuration`     | Réglages (« Gérer le serveur »)                                                             |
-| `/serveurs/:id/sante`                                          | Santé du bot, webhooks des coffres, dernières erreurs (« Gérer le serveur »)                |
-| `/serveurs/:id/presences`, `…/absences`                        | Pages provisoires « bientôt » (`pages/soon/`), remplacées par les vraies pages              |
-| `/tickets`, `/tickets/staff`, `/logs/:thread`                  | Tickets, statistiques du staff, log d'un ticket                                             |
-| `/membres/:user?serveur=:id`                                   | Redirection vers la fiche (liens envoyés par le bot)                                        |
-| `/stats…`, `/cotisations`, `/contacts`, `/logs`, `/logs/staff` | Redirections des anciennes adresses                                                         |
+| Adresse                                                    | Page                                                                                     |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `/`                                                        | Connexion, ou tuiles des serveurs et des tickets                                         |
+| `/serveurs/:id`                                            | En direct : qui est en jeu (équipe, vocal), cycles en cours, trios en jeu (`steam.voir`) |
+| `/serveurs/:id/cycles`                                     | Cycles en cours, objectifs du jour, vote du prochain serveur, archive (membres du clan)  |
+| `/serveurs/:id/cycles/:cycle`                              | Bilan d'un cycle : objectifs, équipes, classement du temps de jeu                        |
+| `/serveurs/:id/equipes?cycle`                              | Équipes et réserve d'un cycle, glisser-déposer pour `equipe.gerer` (membres du clan)     |
+| `/serveurs/:id/membres`                                    | Membres, comptes Steam, filtre d'inactivité dans l'adresse (`steam.voir`)                |
+| `/serveurs/:id/membres/:user`                              | Fiche : Steam, créneau, équipes, temps de jeu (la sienne, ou `membre.fiche`)             |
+| `/serveurs/:id/activite?jours`                             | Heures de jeu du clan, meilleurs créneaux (`steam.voir`)                                 |
+| `/serveurs/:id/journal`                                    | Journal du staff (`site.journal`)                                                        |
+| `/serveurs/:id/permissions`, `/serveurs/:id/configuration` | Réglages (« Gérer le serveur »)                                                          |
+| `/serveurs/:id/sante`                                      | Santé du bot, dernières erreurs (« Gérer le serveur »)                                   |
+| `/tickets`, `/tickets/staff`, `/logs/:thread`              | Tickets, statistiques du staff, log d'un ticket                                          |
+| `/logs`, `/logs/staff`                                     | Redirections des anciennes adresses                                                      |
 
 ## Service par le bot
 

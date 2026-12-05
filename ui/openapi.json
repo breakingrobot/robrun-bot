@@ -1932,7 +1932,7 @@
             "type": "array"
           },
           "trioInGame": {
-            "description": "Trio complet et ses 3 titulaires en jeu (selon ce que la personne connectée voit).",
+            "description": "Trois membres de l'équipe en jeu, remplaçants compris (selon ce que la personne connectée voit).",
             "type": "boolean"
           }
         },

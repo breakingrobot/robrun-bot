@@ -4,6 +4,7 @@
 
 | Commande | Pour qui | Contenu |
 |---|---|---|
+| `/aide` | Tout le monde | Ce que ton rang permet, et rien d'autre : commandes, boutons de panneau, réglages pour « Gérer le serveur ». |
 | `/config <module>` | « Gérer le serveur » | Réglages de chaque module, **une fois par serveur**. Sans option, affiche la configuration actuelle. `/config etat` fait le point sur tous les modules ([détails](#état-de-la-configuration)). |
 | `/gestion …` | Selon l'action (gradés par défaut) | Actions de staff : votes forcés, annulations, planning des présences, blocklist, panneau des absences… |
 | `/presence`, `/absence`, `/transaction`, `/vehicle`, `/numero`, `/cotisation`, `/contact`, `/coffre` | Selon l'action, voir [Permissions](#permissions) | Utilisation courante. |
@@ -92,6 +93,7 @@ mêmes effets que les commandes ([pages du site](site-web.md#présences)).
 | `membre.fiche` | Membres | Fiche d'un membre (présences, cotisations, coffres…) | Gradés |
 | `site.stats` | Site | Statistiques du serveur sur le site | « Gérer le serveur » |
 | `site.journal` | Site | Journal du staff sur le site | « Gérer le serveur » |
+| `ticket.candidature` | Tickets | Accepter ou refuser une candidature depuis le ticket ([Tickets](tickets.md#candidatures)) | Leads |
 | `m2t.utiliser` | Divers | Relancer la personne visée avec `/m2t` | Gradés |
 | `clasico.jouer` | Clásico | `/halamadrid` (cri, pronostics, paris, classement) et `/putabarca` | Membres du groupe |
 | `clasico.gerer` | Clásico | Ouvrir un match, `/golazo`, résultat, homme du match, réponses automatiques, mode automatique | Gradés |
@@ -542,6 +544,25 @@ Un match ouvert à la main (`/halamadrid match`) est aussi suivi s'il correspond
 près. `/golazo` et `/halamadrid resultat` restent là si l'API ne répond pas. Les rôles clown et Madridista
 demandent au bot « Gérer les rôles », avec ces rôles placés sous le sien.
 
+## Assistant d'installation
+
+`/config installer` (« Gérer le serveur ») propose, en privé, tout ce dont le clan a besoin :
+
+| Élément | Nom proposé | Ce qu'il règle |
+|---|---|---|
+| Rôles | Soldat, Lieutenant, Lead | Rôles des rangs (`/config permission`) |
+| Catégorie | ROB RUN | Range les salons des panneaux |
+| Salons | `serveur-du-clan`, `annonces-wipe` | Panneau « Serveur du clan », rappels du wipe et bilan (`/config cycle`) |
+| Salons | `qui-est-en-jeu`, `lier-steam` | Panneaux Steam (`/config steam`) |
+| Salon | `equipes` | Panneau des équipes et fils d'équipe (`/config equipes`) |
+| Catégories | Vocaux d'équipe, Vocaux | Vocaux privés des équipes, vocaux à la demande |
+| Vocal | ➕ Créer un vocal | Salon d'entrée des vocaux à la demande (`/config vocal`) |
+
+Ce qui est déjà réglé, ou qui existe déjà sous le même nom, est **rattaché** au lieu d'être recréé. Le premier menu
+décoche ce qu'on ne veut pas ; le second rattache un élément à un rôle ou salon existant de son choix. Rien n'est
+créé avant **Installer** : le bot crée alors ce qui manque, enregistre les réglages, publie les panneaux et note
+l'installation au journal du staff. Il lui faut « Gérer les rôles » et « Gérer les salons ».
+
 ## État de la configuration
 
 `/config etat` (« Gérer le serveur ») fait le point, en privé, sur chaque module : ✅ prêt, ⚠️ incomplet,
@@ -550,25 +571,16 @@ exemple :
 
 | Module | Contrôles |
 |---|---|
-| Présences | Rôle ciblé configuré, salon des présences, salon des rappels, rapport hebdomadaire |
-| Absences | Rôle d'absence, salon des absences |
-| Transactions, Véhicules, Numéros | Tableau de bord ou annuaire publié |
-| Cotisations | Salon des annonces, objectif, membres suivis, salon du rappel, tableau de bord |
-| Coffres | *Message Content Intent*, salon du webhook suivi, webhook du jeu reconnu, alertes et leurs déclencheurs, tableau du stock |
-| Contacts, Journal du staff | Salon de publication |
-| Rappels en MP | Activés, objectif de cotisation fixé (pour le rappel du samedi) |
-| Permissions | Rôles membre, gradé et lead |
+| Journal du staff | Salon du journal |
+| Permissions | Rôles Soldat (membre), Lieutenant et Lead |
+| Cycle | Panneau « Serveur du clan », salon des rappels du wipe et du bilan, rôle mentionné (facultatif) |
+| Steam | Clé d'API Steam, connexion Steam du site (`WEB_URL`, `DISCORD_CLIENT_SECRET`), panneaux « Qui est en jeu » et « Lier ton compte Steam », accueil en message privé |
+| Équipes | Panneau des équipes, catégorie des vocaux d'équipe, salon des fils (facultatifs) |
+| Vocaux à la demande | Salon d'entrée, catégorie des vocaux |
 | Tickets | Serveur relié au module, salon des logs (si le module est configuré) |
 
 Un salon ou un rôle réglé puis supprimé est signalé. Les réglages facultatifs (▫️) n'empêchent pas un
 module d'être prêt. Le site affiche le même état aux administrateurs.
-
-## Statistiques sur le site
-
-Les membres ayant `site.stats` (« Gérer le serveur » par défaut) retrouvent sur le site du bot (`/stats`, après
-[connexion Discord](site-web.md#2-connexion-discord)) : assiduité de chaque membre aux présences, absences
-en cours, transactions en cours, véhicules, et l'activité des
-tickets si le module est configuré.
 
 ## Steam
 

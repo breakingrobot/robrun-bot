@@ -11,17 +11,7 @@ import { GuildPageLink } from '@/molecules/GuildPageLink'
 import { guildNavOpenAtom } from '@/state/guild-nav'
 
 /** Ordre de préférence des raccourcis : les pages du quotidien d'abord. */
-const PRIORITY: GuildPageKey[] = [
-  'accueil',
-  'cotisations',
-  'coffres',
-  'contacts',
-  'transactions',
-  'membres',
-  'fiche',
-  'journal',
-  'stats',
-]
+const PRIORITY: GuildPageKey[] = ['accueil', 'equipes', 'cycles', 'membres', 'fiche', 'activite', 'journal']
 
 /** Les quatre raccourcis de la barre, selon les droits. */
 export const tabPages = (guild: GuildAccess): GuildPage[] => {

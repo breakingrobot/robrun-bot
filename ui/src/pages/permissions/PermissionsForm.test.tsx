@@ -11,17 +11,17 @@ const DATA: PermissionsResponse = {
   guildRoles: [{ id: 'r-membre', name: 'Membre', color: 0x34_98_db }],
   actions: [
     {
-      key: 'contact.voir',
-      module: 'Contacts',
-      label: 'Consulter le répertoire',
+      key: 'steam.voir',
+      module: 'Steam',
+      label: 'Voir qui est en jeu',
       defaultLevel: 'membre',
       level: 'membre',
       strict: false,
     },
     {
-      key: 'contact.modifier',
-      module: 'Contacts',
-      label: 'Modifier et supprimer',
+      key: 'cycle.gerer',
+      module: 'Cycles',
+      label: 'Gérer les cycles',
       defaultLevel: 'grade',
       level: 'lead',
       strict: false,
@@ -32,16 +32,16 @@ const DATA: PermissionsResponse = {
 const levelSelect = (label: string) => screen.getByRole('combobox', { name: `Niveau requis : ${label}` })
 
 describe('PermissionsForm', () => {
-  it('propose les quatre niveaux, « Membres du groupe » en premier', async () => {
+  it('propose les quatre niveaux, « Soldats » en premier', async () => {
     const user = userEvent.setup()
     renderInGuild(<PermissionsForm data={DATA} />)
 
-    await user.click(levelSelect('Consulter le répertoire'))
+    await user.click(levelSelect('Voir qui est en jeu'))
     const options = await screen.findAllByRole('option')
 
     expect(options.map((option) => option.textContent)).toStrictEqual([
-      expect.stringContaining('Membres du groupe'),
-      expect.stringContaining('Gradés'),
+      expect.stringContaining('Soldats'),
+      expect.stringContaining('Lieutenants'),
       expect.stringContaining('Lead'),
       expect.stringContaining('Administrateurs'),
     ])
@@ -58,9 +58,9 @@ describe('PermissionsForm', () => {
     expect(save).toBeDisabled()
 
     // Monter « Consulter » d'un cran, ramener « Modifier » à son niveau par défaut.
-    await user.click(levelSelect('Consulter le répertoire'))
-    await user.click(await screen.findByRole('option', { name: /Gradés/u }))
-    const row = screen.getByText('Modifier et supprimer').closest('tr')
+    await user.click(levelSelect('Voir qui est en jeu'))
+    await user.click(await screen.findByRole('option', { name: /Lieutenants/u }))
+    const row = screen.getByText('Gérer les cycles').closest('tr')
     if (!row) throw new Error('ligne absente')
     await user.click(within(row).getByRole('button', { name: /Revenir au niveau par défaut/u }))
 
@@ -73,7 +73,7 @@ describe('PermissionsForm', () => {
     const init = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/permissions'))?.[1]
     expect(init?.method).toBe('PUT')
     expect(JSON.parse(String(init?.body))).toStrictEqual({
-      levels: { 'contact.voir': 'grade', 'contact.modifier': null },
+      levels: { 'steam.voir': 'grade', 'cycle.gerer': null },
     })
   })
 })
