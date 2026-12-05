@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ClanGuildIdRouteImport } from './routes/clan.$guildId'
 import { Route as LogsIndexRouteImport } from './routes/logs.index'
 import { Route as LogsThreadIdRouteImport } from './routes/logs.$threadId'
 import { Route as LogsStaffRouteImport } from './routes/logs.staff'
@@ -22,6 +23,7 @@ import { Route as ServeursGuildIdConfigurationRouteImport } from './routes/serve
 import { Route as ServeursGuildIdEquipesRouteImport } from './routes/serveurs.$guildId.equipes'
 import { Route as ServeursGuildIdJournalRouteImport } from './routes/serveurs.$guildId.journal'
 import { Route as ServeursGuildIdOpsRouteImport } from './routes/serveurs.$guildId.ops'
+import { Route as ServeursGuildIdPagePubliqueRouteImport } from './routes/serveurs.$guildId.page-publique'
 import { Route as ServeursGuildIdPermissionsRouteImport } from './routes/serveurs.$guildId.permissions'
 import { Route as ServeursGuildIdRaidRouteImport } from './routes/serveurs.$guildId.raid'
 import { Route as ServeursGuildIdSanteRouteImport } from './routes/serveurs.$guildId.sante'
@@ -33,6 +35,11 @@ import { Route as ServeursGuildIdMembresUserIdRouteImport } from './routes/serve
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClanGuildIdRoute = ClanGuildIdRouteImport.update({
+  id: '/clan/$guildId',
+  path: '/clan/$guildId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LogsIndexRoute = LogsIndexRouteImport.update({
@@ -96,6 +103,12 @@ const ServeursGuildIdOpsRoute = ServeursGuildIdOpsRouteImport.update({
   path: '/ops',
   getParentRoute: () => ServeursGuildIdRoute,
 } as any)
+const ServeursGuildIdPagePubliqueRoute =
+  ServeursGuildIdPagePubliqueRouteImport.update({
+    id: '/page-publique',
+    path: '/page-publique',
+    getParentRoute: () => ServeursGuildIdRoute,
+  } as any)
 const ServeursGuildIdPermissionsRoute =
   ServeursGuildIdPermissionsRouteImport.update({
     id: '/permissions',
@@ -139,6 +152,7 @@ const ServeursGuildIdMembresUserIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/clan/$guildId': typeof ClanGuildIdRoute
   '/logs/$threadId': typeof LogsThreadIdRoute
   '/logs/staff': typeof LogsStaffRoute
   '/serveurs/$guildId': typeof ServeursGuildIdRouteWithChildren
@@ -150,6 +164,7 @@ export interface FileRoutesByFullPath {
   '/serveurs/$guildId/equipes': typeof ServeursGuildIdEquipesRoute
   '/serveurs/$guildId/journal': typeof ServeursGuildIdJournalRoute
   '/serveurs/$guildId/ops': typeof ServeursGuildIdOpsRoute
+  '/serveurs/$guildId/page-publique': typeof ServeursGuildIdPagePubliqueRoute
   '/serveurs/$guildId/permissions': typeof ServeursGuildIdPermissionsRoute
   '/serveurs/$guildId/raid': typeof ServeursGuildIdRaidRoute
   '/serveurs/$guildId/sante': typeof ServeursGuildIdSanteRoute
@@ -161,6 +176,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/clan/$guildId': typeof ClanGuildIdRoute
   '/logs/$threadId': typeof LogsThreadIdRoute
   '/logs/staff': typeof LogsStaffRoute
   '/tickets/staff': typeof TicketsStaffRoute
@@ -171,6 +187,7 @@ export interface FileRoutesByTo {
   '/serveurs/$guildId/equipes': typeof ServeursGuildIdEquipesRoute
   '/serveurs/$guildId/journal': typeof ServeursGuildIdJournalRoute
   '/serveurs/$guildId/ops': typeof ServeursGuildIdOpsRoute
+  '/serveurs/$guildId/page-publique': typeof ServeursGuildIdPagePubliqueRoute
   '/serveurs/$guildId/permissions': typeof ServeursGuildIdPermissionsRoute
   '/serveurs/$guildId/raid': typeof ServeursGuildIdRaidRoute
   '/serveurs/$guildId/sante': typeof ServeursGuildIdSanteRoute
@@ -183,6 +200,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/clan/$guildId': typeof ClanGuildIdRoute
   '/logs/$threadId': typeof LogsThreadIdRoute
   '/logs/staff': typeof LogsStaffRoute
   '/serveurs/$guildId': typeof ServeursGuildIdRouteWithChildren
@@ -194,6 +212,7 @@ export interface FileRoutesById {
   '/serveurs/$guildId/equipes': typeof ServeursGuildIdEquipesRoute
   '/serveurs/$guildId/journal': typeof ServeursGuildIdJournalRoute
   '/serveurs/$guildId/ops': typeof ServeursGuildIdOpsRoute
+  '/serveurs/$guildId/page-publique': typeof ServeursGuildIdPagePubliqueRoute
   '/serveurs/$guildId/permissions': typeof ServeursGuildIdPermissionsRoute
   '/serveurs/$guildId/raid': typeof ServeursGuildIdRaidRoute
   '/serveurs/$guildId/sante': typeof ServeursGuildIdSanteRoute
@@ -207,6 +226,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/clan/$guildId'
     | '/logs/$threadId'
     | '/logs/staff'
     | '/serveurs/$guildId'
@@ -218,6 +238,7 @@ export interface FileRouteTypes {
     | '/serveurs/$guildId/equipes'
     | '/serveurs/$guildId/journal'
     | '/serveurs/$guildId/ops'
+    | '/serveurs/$guildId/page-publique'
     | '/serveurs/$guildId/permissions'
     | '/serveurs/$guildId/raid'
     | '/serveurs/$guildId/sante'
@@ -229,6 +250,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/clan/$guildId'
     | '/logs/$threadId'
     | '/logs/staff'
     | '/tickets/staff'
@@ -239,6 +261,7 @@ export interface FileRouteTypes {
     | '/serveurs/$guildId/equipes'
     | '/serveurs/$guildId/journal'
     | '/serveurs/$guildId/ops'
+    | '/serveurs/$guildId/page-publique'
     | '/serveurs/$guildId/permissions'
     | '/serveurs/$guildId/raid'
     | '/serveurs/$guildId/sante'
@@ -250,6 +273,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/clan/$guildId'
     | '/logs/$threadId'
     | '/logs/staff'
     | '/serveurs/$guildId'
@@ -261,6 +285,7 @@ export interface FileRouteTypes {
     | '/serveurs/$guildId/equipes'
     | '/serveurs/$guildId/journal'
     | '/serveurs/$guildId/ops'
+    | '/serveurs/$guildId/page-publique'
     | '/serveurs/$guildId/permissions'
     | '/serveurs/$guildId/raid'
     | '/serveurs/$guildId/sante'
@@ -273,6 +298,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ClanGuildIdRoute: typeof ClanGuildIdRoute
   LogsThreadIdRoute: typeof LogsThreadIdRoute
   LogsStaffRoute: typeof LogsStaffRoute
   ServeursGuildIdRoute: typeof ServeursGuildIdRouteWithChildren
@@ -288,6 +314,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clan/$guildId': {
+      id: '/clan/$guildId'
+      path: '/clan/$guildId'
+      fullPath: '/clan/$guildId'
+      preLoaderRoute: typeof ClanGuildIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/logs/': {
@@ -374,6 +407,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ServeursGuildIdOpsRouteImport
       parentRoute: typeof ServeursGuildIdRoute
     }
+    '/serveurs/$guildId/page-publique': {
+      id: '/serveurs/$guildId/page-publique'
+      path: '/page-publique'
+      fullPath: '/serveurs/$guildId/page-publique'
+      preLoaderRoute: typeof ServeursGuildIdPagePubliqueRouteImport
+      parentRoute: typeof ServeursGuildIdRoute
+    }
     '/serveurs/$guildId/permissions': {
       id: '/serveurs/$guildId/permissions'
       path: '/permissions'
@@ -432,6 +472,7 @@ interface ServeursGuildIdRouteChildren {
   ServeursGuildIdEquipesRoute: typeof ServeursGuildIdEquipesRoute
   ServeursGuildIdJournalRoute: typeof ServeursGuildIdJournalRoute
   ServeursGuildIdOpsRoute: typeof ServeursGuildIdOpsRoute
+  ServeursGuildIdPagePubliqueRoute: typeof ServeursGuildIdPagePubliqueRoute
   ServeursGuildIdPermissionsRoute: typeof ServeursGuildIdPermissionsRoute
   ServeursGuildIdRaidRoute: typeof ServeursGuildIdRaidRoute
   ServeursGuildIdSanteRoute: typeof ServeursGuildIdSanteRoute
@@ -448,6 +489,7 @@ const ServeursGuildIdRouteChildren: ServeursGuildIdRouteChildren = {
   ServeursGuildIdEquipesRoute: ServeursGuildIdEquipesRoute,
   ServeursGuildIdJournalRoute: ServeursGuildIdJournalRoute,
   ServeursGuildIdOpsRoute: ServeursGuildIdOpsRoute,
+  ServeursGuildIdPagePubliqueRoute: ServeursGuildIdPagePubliqueRoute,
   ServeursGuildIdPermissionsRoute: ServeursGuildIdPermissionsRoute,
   ServeursGuildIdRaidRoute: ServeursGuildIdRaidRoute,
   ServeursGuildIdSanteRoute: ServeursGuildIdSanteRoute,
@@ -464,6 +506,7 @@ const ServeursGuildIdRouteWithChildren = ServeursGuildIdRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ClanGuildIdRoute: ClanGuildIdRoute,
   LogsThreadIdRoute: LogsThreadIdRoute,
   LogsStaffRoute: LogsStaffRoute,
   ServeursGuildIdRoute: ServeursGuildIdRouteWithChildren,

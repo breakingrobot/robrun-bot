@@ -76,6 +76,7 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `site.journal` | Site | Journal du staff sur le site | « Gérer le serveur » |
 | `site.stats` | Site | Réservée aux statistiques du serveur (aucune page ne l'utilise pour l'instant) | « Gérer le serveur » |
 | `ticket.candidature` | Tickets | Accepter ou refuser une candidature depuis le ticket ([Tickets](tickets.md#candidatures)) | Leads |
+| `site.page_publique` | Site | Activer et rédiger la [page publique](#page-publique) du clan (site) ; il faut aussi le rôle membre du clan pour enregistrer | « Gérer le serveur » |
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
 
@@ -225,11 +226,31 @@ Les candidatures passent par les [tickets](tickets.md#candidatures) : un ticket 
 le serveur sans rang porte « Accepter la candidature » et « Refuser » (`ticket.candidature`). Accepter pose le rôle
 Soldat et lance l'accueil Steam ; refuser note la décision. Les deux sont journalisés.
 
+## Page publique
+
+Vitrine facultative du clan sur le site, lisible **sans connexion** à l'adresse `/clan/<serveur>`. Elle est
+**désactivée** par défaut : tant qu'elle l'est, l'adresse répond « page introuvable », exactement comme pour un
+serveur inconnu.
+
+Un admin (`site.page_publique`, « Gérer le serveur » par défaut, et membre du clan) l'active et la rédige depuis le
+site, page **Page publique** des réglages ([Site web](site-web.md#page-publique)) :
+
+- **nom** (60 caractères ; vide : nom du serveur Discord) et **logo** (image hébergée par Discord ; vide : icône du
+  serveur) ;
+- **texte** de présentation (2 000 caractères, texte brut, paragraphes séparés par une ligne vide) ;
+- **effectif** : le nombre de personnes qui ont un rang (Soldat, Lieutenant ou Lead), affichable ou non, jamais
+  leurs noms ;
+- bouton **« Postuler »** : une invitation Discord (`https://discord.gg/…`). Le candidat rejoint le serveur et écrit
+  au bot en message privé : le ticket ouvert porte les boutons de [candidature](#candidatures).
+
+Chaque enregistrement est journalisé (« 🌐 Page publique modifiée »). La page ne montre **aucune donnée sensible** :
+ni bases, ni cibles, ni notes, ni serveur de jeu du cycle, ni identifiant de membre (un test de l'API le vérifie).
+
 ## Journal du staff
 
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`, assistant d'installation), compte Steam
 lié ou délié pour un autre membre, cycle ouvert, modifié ou clos, équipe modifiée, supprimée, reconduite ou complétée
-par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close. Même journal pour les gestes faits depuis Discord et depuis le site.
+par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, page publique modifiée. Même journal pour les gestes faits depuis Discord et depuis le site.
 
 - Sur le site : `/serveurs/<serveur>/journal`, filtrable par action (`site.journal`, « Gérer le serveur » par
   défaut).

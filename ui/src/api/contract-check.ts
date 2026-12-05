@@ -72,4 +72,9 @@ export type ContractChecks = [
   Fits<T.RaidAlertCreate, G.RaidAlertCreate>,
   Fits<T.RaidAlertClose, G.RaidAlertClose>,
   Fits<T.RaidDefense, G.RaidDefense>,
+  // Page publique du clan.
+  Fits<G.GetPublicPageResponse, T.PublicPage>,
+  Fits<G.GetPublicPageSettingsResponse, T.PublicPageSettings>,
+  Fits<G.UpdatePublicPageResponse, T.PublicPageSettings>,
+  Fits<T.PublicPageUpdate, G.PublicPageUpdate>,
 ]

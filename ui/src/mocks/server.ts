@@ -34,6 +34,7 @@ import {
   ticketLogEntries,
 } from './fixtures'
 import { registerOpsRoutes } from './ops'
+import { registerPublicPageRoutes } from './page-publique'
 import { registerRaidRoutes } from './raid'
 
 class HttpError extends Error {
@@ -291,6 +292,8 @@ registerClanRoutes({
 registerOpsRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 // Alerte raid : raid.ts.
 registerRaidRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Page publique du clan : page-publique.ts.
+registerPublicPageRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 
 const delay = (ms: number) =>
   // oxlint-disable-next-line promise/avoid-new -- seule façon d'attendre un minuteur

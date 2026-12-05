@@ -5,6 +5,7 @@ import {
   CalendarClock,
   Crosshair,
   Flame,
+  Globe,
   HeartPulse,
   LayoutDashboard,
   ScrollText,
@@ -31,6 +32,7 @@ export type GuildPageKey =
   | 'permissions'
   | 'configuration'
   | 'sante'
+  | 'page-publique'
 
 /** Routes d'un serveur sans autre paramètre que `guildId` (la fiche est traitée à part). */
 export type GuildPagePath =
@@ -45,6 +47,7 @@ export type GuildPagePath =
   | '/serveurs/$guildId/permissions'
   | '/serveurs/$guildId/configuration'
   | '/serveurs/$guildId/sante'
+  | '/serveurs/$guildId/page-publique'
 
 export type GuildPage = {
   key: GuildPageKey
@@ -80,6 +83,13 @@ export const GUILD_PAGES: GuildPage[] = [
     section: 'reglages',
   },
   { key: 'sante', label: 'Santé', to: '/serveurs/$guildId/sante', icon: HeartPulse, section: 'reglages' },
+  {
+    key: 'page-publique',
+    label: 'Page publique',
+    to: '/serveurs/$guildId/page-publique',
+    icon: Globe,
+    section: 'reglages',
+  },
 ]
 
 export const hasPerm = (guild: GuildAccess | undefined, perm: Perm): boolean => guild?.perms.includes(perm) ?? false
@@ -115,6 +125,9 @@ export const canSeePage = (guild: GuildAccess, key: GuildPageKey): boolean => {
     case 'configuration':
     case 'sante': {
       return guild.isAdmin
+    }
+    case 'page-publique': {
+      return hasPerm(guild, 'site.page_publique')
     }
   }
 }

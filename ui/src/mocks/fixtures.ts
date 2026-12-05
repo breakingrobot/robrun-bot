@@ -141,6 +141,7 @@ export const ALL_PERMS: Perm[] = [
   'raid.alerter',
   'raid.gerer',
   'ticket.candidature',
+  'site.page_publique',
 ]
 
 export const GUILDS: GuildAccess[] = [
@@ -196,6 +197,7 @@ export const ACTIONS: ActionDef[] = [
     'grade',
   ),
   action('ticket.candidature', 'Tickets', 'Accepter ou refuser une candidature', 'lead'),
+  action('site.page_publique', 'Site', 'Activer et rédiger la page publique du clan', 'admin'),
 ]
 
 export const permissionLevels = new Map<Perm, Level>([['site.stats', 'lead']])

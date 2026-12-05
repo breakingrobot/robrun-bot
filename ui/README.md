@@ -319,6 +319,8 @@ au client générés par Hey API ne touche que `src/api/`.
 | `/serveurs/:id/journal`                                    | Journal du staff (`site.journal`)                                                         |
 | `/serveurs/:id/permissions`, `/serveurs/:id/configuration` | Réglages (« Gérer le serveur »)                                                           |
 | `/serveurs/:id/sante`                                      | Santé du bot, dernières erreurs (« Gérer le serveur »)                                    |
+| `/serveurs/:id/page-publique`                              | Page publique : activer, rédiger, aperçu (`site.page_publique`)                           |
+| `/clan/:id`                                                | Page publique du clan, sans connexion (404 si désactivée)                                 |
 | `/tickets`, `/tickets/staff`, `/logs/:thread`              | Tickets, statistiques du staff, log d'un ticket                                           |
 | `/logs`, `/logs/staff`                                     | Redirections des anciennes adresses                                                       |
 

@@ -22,6 +22,8 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/permissions` | [Permissions](#permissions) de chaque action | « Gérer le serveur » |
 | `/serveurs/<serveur>/configuration` | [État de la configuration](#configuration) | « Gérer le serveur » |
 | `/serveurs/<serveur>/sante` | [Santé](#santé) : bot, dernières erreurs | « Gérer le serveur » |
+| `/serveurs/<serveur>/page-publique` | [Page publique](#page-publique) : activer, rédiger, aperçu | `site.page_publique` (« Gérer le serveur » par défaut) |
+| `/clan/<serveur>` | [Page publique](#page-publique) du clan, si elle est activée | Tout le monde, sans connexion |
 | `/tickets`, `/tickets/staff` | Liste et recherche des tickets, statistiques du staff sur 30 jours | Staff des tickets |
 | `/logs/<id>` | [Log d'un ticket](#log-dun-ticket) (`?raw=1` : texte brut au format modmailbot) | Staff des tickets (ou lien seul, voir plus bas) |
 | `/healthz` | Répond `ok` (health check de la plateforme) | Tout le monde |
@@ -219,6 +221,19 @@ Réservée à « Gérer le serveur », dans la section Réglages :
   module, message court, sans autre donnée). Ne sont montrés que ceux qui concernent ce serveur ; ceux sans serveur
   (connexion à Discord, base…) ne sont visibles que pour qui administre tous les serveurs du bot.
 
+### Page publique
+
+Dans la section Réglages, pour `site.page_publique` (« Gérer le serveur » par défaut) : un interrupteur **Publier la
+page**, le nom, le logo (image Discord), le texte, l'effectif (affiché ou non) et le lien « Postuler » (invitation
+Discord), avec un **aperçu** à côté qui suit la saisie. **Enregistrer** remplace tous les réglages et journalise ;
+il faut aussi le rôle membre du clan (rien n'est enregistré au nom de quelqu'un hors du clan). Une fois publiée,
+**Voir la page** ouvre `/clan/<serveur>`.
+
+La page `/clan/<serveur>` se lit **sans connexion** (`GET /api/public/<serveur>`) : nom, logo, texte, effectif (un
+nombre) et bouton « Postuler », rien d'autre. Désactivée, jamais réglée ou serveur inconnu : « page introuvable »
+(404). Comme tout le site, elle s'[installe sur téléphone](#installation-sur-téléphone) et n'est pas indexée par les
+moteurs de recherche.
+
 ### Tickets
 
 Recherche par pseudo, identifiant Discord, numéro de ticket (`42` ou `#42`) ou texte d'un message, filtre par
@@ -245,6 +260,8 @@ openapi_spec_is_up_to_date`). Les écritures exigent `Content-Type: application/
 
 - La session est un cookie signé (HMAC-SHA256, clé dérivée du token du bot), `HttpOnly`, `SameSite=Lax`,
   `Secure` en HTTPS, valable **7 jours**. Régénérer le token du bot déconnecte tout le monde.
+- Seule la [page publique](#page-publique) (`/api/public/<serveur>`) se lit sans connexion ; ses champs forment
+  une liste blanche (nom, logo, texte, effectif, lien « Postuler »).
 - Les droits sont recalculés à **chaque requête** : retirer un rôle ou une permission coupe l'accès
   immédiatement, sans attendre l'expiration de la session.
 - En-têtes stricts : CSP sans script externe ni script en ligne (images seulement du site et du CDN de
