@@ -31,6 +31,7 @@ const PERSONAL: &[&str] = &[
     "OpResponse",
     "OpAbsence",
     "RaidResponder",
+    "BonPlanVote",
 ];
 
 /// Équipes touchées par un effacement : leurs salons et les panneaux suivent.
@@ -126,6 +127,7 @@ pub async fn traced_users(db: &SqlitePool, guild: &str) -> Result<Vec<String>> {
            UNION SELECT "userId" FROM "OpResponse" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "OpAbsence" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "RaidResponder" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "BonPlanVote" WHERE "guildId" = ?1
            UNION SELECT m."userId" FROM "TeamMember" m JOIN "Cycle" c ON c."id" = m."cycleId"
                  WHERE c."guildId" = ?1 AND c."closedAt" IS NULL
            UNION SELECT r."userId" FROM "TeamReserve" r JOIN "Cycle" c ON c."id" = r."cycleId"
@@ -190,6 +192,7 @@ async fn catch_up(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::modules::bonsplans::service as bonsplans;
     use crate::modules::cycle::service::{self as cycles, NewCycle, Opened, WipeSource};
     use crate::modules::equipes::service::{NewTeam, Role};
     use crate::modules::ops::service as ops;
@@ -277,6 +280,9 @@ mod tests {
         ops::respond(db, guild, &op.id, user, crate::modules::ops::Status::Present, at(2, 12)).await.unwrap();
         let day = jiff::civil::date(2026, 12, 20);
         ops::add_absence(db, guild, user, day, day, None, at(2, 12)).await.unwrap();
+        let draft = crate::modules::bonsplans::parse_draft("Revente", "Le port rachète plus cher.", "argent", None);
+        let plan = bonsplans::create(db, guild, &draft.unwrap(), "autre", at(2, 13)).await.unwrap();
+        assert!(bonsplans::toggle_vote(db, guild, &plan.id, user, at(2, 14)).await.unwrap());
     }
 
     #[tokio::test]
@@ -355,6 +361,10 @@ mod tests {
             panic!("alerte")
         };
         raid::respond(&db, "g1", &alert.id, "u7", at(2, 10)).await.unwrap();
+        // Un vote pour un bon plan aussi.
+        let draft = crate::modules::bonsplans::parse_draft("Revente", "Le port rachète plus cher.", "argent", None);
+        let plan = bonsplans::create(&db, "g1", &draft.unwrap(), "u3", at(2, 10)).await.unwrap();
+        bonsplans::toggle_vote(&db, "g1", &plan.id, "u8", at(2, 10)).await.unwrap();
         // Une réponse à une op ou une absence suffit à être suivi.
         let op = ops::create(
             &db,
@@ -375,10 +385,10 @@ mod tests {
         let day = jiff::civil::date(2026, 12, 20);
         ops::add_absence(&db, "g1", "u6", day, day, None, at(2, 12)).await.unwrap();
         let traced = traced_users(&db, "g1").await.unwrap();
-        assert_eq!(traced, ["u1", "u2", "u3", "u5", "u6", "u7"]);
+        assert_eq!(traced, ["u1", "u2", "u3", "u5", "u6", "u7", "u8"]);
 
         let present = HashSet::from(["u2".to_owned()]);
-        assert_eq!(missed_departures(traced.clone(), &present, true), ["u1", "u3", "u5", "u6", "u7"]);
+        assert_eq!(missed_departures(traced.clone(), &present, true), ["u1", "u3", "u5", "u6", "u7", "u8"]);
         // Liste des membres encore en chargement : personne n'est effacé.
         assert!(missed_departures(traced, &present, false).is_empty());
         std::fs::remove_dir_all(dir).ok();

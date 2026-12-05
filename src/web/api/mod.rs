@@ -11,6 +11,7 @@
 mod absences;
 mod accueil;
 mod activite;
+mod bonsplans;
 mod clan;
 mod cycles;
 mod donnees;
@@ -31,6 +32,8 @@ pub(crate) mod tickets;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_bonsplans;
 #[cfg(test)]
 mod tests_lot1;
 #[cfg(test)]

@@ -72,6 +72,9 @@ actions! {
     RaidBase => "raid.base", "🏠 Base d'équipe déclarée";
     RaidAlert => "raid.alert", "🚨 Alerte raid lancée";
     RaidClose => "raid.close", "🏁 Alerte raid close";
+    BonPlanValide => "bonplan.valider", "✅ Bon plan validé";
+    BonPlanRefuse => "bonplan.refuser", "❌ Bon plan refusé";
+    BonPlanRetire => "bonplan.retirer", "🗑️ Bon plan retiré";
 }
 
 /// Une action à journaliser.

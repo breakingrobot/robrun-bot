@@ -236,6 +236,253 @@
         ],
         "type": "object"
       },
+      "BonPlanBoard": {
+        "description": "Page des bons plans.",
+        "properties": {
+          "canManage": {
+            "description": "`bonplan.valider`.",
+            "type": "boolean"
+          },
+          "canPropose": {
+            "description": "Du clan : seul un membre propose ou vote (un admin hors du clan regarde).",
+            "type": "boolean"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/BonPlanCategoryInfo"
+            },
+            "type": "array"
+          },
+          "mine": {
+            "description": "Propositions de la personne connectée, tous statuts.",
+            "items": {
+              "$ref": "#/components/schemas/BonPlanView"
+            },
+            "type": "array"
+          },
+          "pending": {
+            "description": "Propositions à relire, la plus ancienne d'abord (vide sans `bonplan.valider`).",
+            "items": {
+              "$ref": "#/components/schemas/BonPlanView"
+            },
+            "type": "array"
+          },
+          "plans": {
+            "description": "Bons plans validés, les plus utiles d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/BonPlanView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "plans",
+          "mine",
+          "pending",
+          "categories",
+          "canManage",
+          "canPropose"
+        ],
+        "type": "object"
+      },
+      "BonPlanCategory": {
+        "description": "Catégorie d'un bon plan.",
+        "enum": [
+          "argent",
+          "braquage",
+          "base",
+          "combat",
+          "astuce"
+        ],
+        "type": "string"
+      },
+      "BonPlanCategoryInfo": {
+        "description": "Une catégorie avec son libellé.",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/BonPlanCategory"
+          },
+          "emoji": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "emoji"
+        ],
+        "type": "object"
+      },
+      "BonPlanCreate": {
+        "description": "Proposition d'un bon plan.",
+        "properties": {
+          "body": {
+            "description": "10 à 1000 caractères.",
+            "type": "string"
+          },
+          "category": {
+            "$ref": "#/components/schemas/BonPlanCategory"
+          },
+          "link": {
+            "description": "Lien https, 300 caractères au plus.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "3 à 80 caractères.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "body",
+          "category"
+        ],
+        "type": "object"
+      },
+      "BonPlanDecision": {
+        "description": "Validation ou refus d'une proposition.",
+        "properties": {
+          "reason": {
+            "description": "Motif d'un refus, 200 caractères au plus.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/BonPlanVerdict"
+          }
+        },
+        "required": [
+          "verdict"
+        ],
+        "type": "object"
+      },
+      "BonPlanStatus": {
+        "description": "Statut d'un bon plan.",
+        "enum": [
+          "en_attente",
+          "valide",
+          "refuse",
+          "retire"
+        ],
+        "type": "string"
+      },
+      "BonPlanVerdict": {
+        "description": "Décision du staff.",
+        "enum": [
+          "valider",
+          "refuser"
+        ],
+        "type": "string"
+      },
+      "BonPlanView": {
+        "description": "Un bon plan, tel que la personne connectée le voit.",
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "body": {
+            "type": "string"
+          },
+          "canReview": {
+            "description": "Peut valider ou refuser : `bonplan.valider`, du clan, en attente, pas le sien.",
+            "type": "boolean"
+          },
+          "canVote": {
+            "description": "Peut voter : du clan, bon plan validé, pas le sien.",
+            "type": "boolean"
+          },
+          "canWithdraw": {
+            "description": "Peut retirer : l'auteur (en attente) ou `bonplan.valider` (validé), du clan.",
+            "type": "boolean"
+          },
+          "category": {
+            "$ref": "#/components/schemas/BonPlanCategory"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "link": {
+            "description": "Illustration ou source (https).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mine": {
+            "description": "La personne connectée en est l'auteur.",
+            "type": "boolean"
+          },
+          "reviewNote": {
+            "description": "Motif d'un refus.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MemberRef",
+                "description": "Dernière décision du staff."
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/BonPlanStatus"
+          },
+          "title": {
+            "type": "string"
+          },
+          "voted": {
+            "description": "La personne connectée a voté 👍.",
+            "type": "boolean"
+          },
+          "votes": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "body",
+          "category",
+          "link",
+          "status",
+          "author",
+          "createdAt",
+          "reviewedBy",
+          "reviewedAt",
+          "reviewNote",
+          "votes",
+          "voted",
+          "mine",
+          "canVote",
+          "canReview",
+          "canWithdraw"
+        ],
+        "type": "object"
+      },
       "CaptainUpdate": {
         "description": "Nouveau capitaine, membre de l'équipe.",
         "properties": {
@@ -1913,7 +2160,9 @@
           "op.assiduite",
           "raid.alerter",
           "raid.gerer",
-          "ticket.candidature"
+          "ticket.candidature",
+          "bonplan.proposer",
+          "bonplan.valider"
         ],
         "type": "string"
       },
@@ -3471,6 +3720,374 @@
         "summary": "Accueil en direct : qui est en jeu, cycles en cours, équipes en jeu (`steam.voir`).",
         "tags": [
           "accueil"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/bons-plans": {
+      "get": {
+        "operationId": "getBonsPlans",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BonPlanBoard"
+                }
+              }
+            },
+            "description": "Page des bons plans"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Bons plans validés, propositions de la personne et file de relecture (`bonplan.proposer`).",
+        "tags": [
+          "bonsplans"
+        ]
+      },
+      "post": {
+        "operationId": "proposeBonPlan",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BonPlanCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BonPlanView"
+                }
+              }
+            },
+            "description": "Proposition enregistrée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Trop de propositions en attente"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Saisie invalide, ou hors du clan"
+          }
+        },
+        "summary": "Propose un bon plan : il attend la relecture du staff (`bonplan.proposer`, membre du clan).",
+        "tags": [
+          "bonsplans"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/bons-plans/{plan}": {
+      "delete": {
+        "operationId": "withdrawBonPlan",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du bon plan",
+            "in": "path",
+            "name": "plan",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Bon plan retiré"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Ni l'auteur d'une proposition en attente, ni le staff"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bon plan introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Déjà refusé ou retiré"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Retire un bon plan : l'auteur sa proposition en attente (supprimée), `bonplan.valider` un bon plan validé\n(journalisé).",
+        "tags": [
+          "bonsplans"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/bons-plans/{plan}/decision": {
+      "post": {
+        "operationId": "reviewBonPlan",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du bon plan",
+            "in": "path",
+            "name": "plan",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BonPlanDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BonPlanView"
+                }
+              }
+            },
+            "description": "Bon plan à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant, ou sa propre proposition"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bon plan introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Plus en attente"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Motif trop long, ou hors du clan"
+          }
+        },
+        "summary": "Valide ou refuse une proposition en attente (`bonplan.valider`, pas la sienne). Journalisé.",
+        "tags": [
+          "bonsplans"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/bons-plans/{plan}/vote": {
+      "put": {
+        "operationId": "voteBonPlan",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du bon plan",
+            "in": "path",
+            "name": "plan",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BonPlanView"
+                }
+              }
+            },
+            "description": "Bon plan à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant, ou son propre bon plan"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bon plan introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bon plan pas validé"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Vote 👍 pour un bon plan validé, ou retire son vote (`bonplan.proposer`, membre du clan).",
+        "tags": [
+          "bonsplans"
         ]
       }
     },
@@ -6846,6 +7463,10 @@
     {
       "description": "Alerte raid : bases des équipes, alertes, défenseurs",
       "name": "raid"
+    },
+    {
+      "description": "Bons plans : propositions, relecture du staff, votes",
+      "name": "bonsplans"
     }
   ]
 }
