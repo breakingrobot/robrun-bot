@@ -12,6 +12,7 @@ import {
   HeartPulse,
   LayoutDashboard,
   Lightbulb,
+  Newspaper,
   ScrollText,
   Settings2,
   Bell,
@@ -47,6 +48,7 @@ export type GuildPageKey =
   | 'notifications'
   | 'encyclopedie'
   | 'bonsplans'
+  | 'annonces'
 
 /** Routes d'un serveur sans autre paramètre que `guildId` (la fiche est traitée à part). */
 export type GuildPagePath =
@@ -69,6 +71,7 @@ export type GuildPagePath =
   | '/serveurs/$guildId/notifications'
   | '/serveurs/$guildId/encyclopedie'
   | '/serveurs/$guildId/bons-plans'
+  | '/serveurs/$guildId/annonces'
 
 export type GuildPage = {
   key: GuildPageKey
@@ -124,6 +127,7 @@ export const GUILD_PAGES: GuildPage[] = [
     icon: BookOpen,
     section: 'serveur',
   },
+  { key: 'annonces', label: 'Annonces', to: '/serveurs/$guildId/annonces', icon: Newspaper, section: 'serveur' },
 ]
 
 export const hasPerm = (guild: GuildAccess | undefined, perm: Perm): boolean => guild?.perms.includes(perm) ?? false
@@ -184,6 +188,9 @@ export const canSeePage = (guild: GuildAccess, key: GuildPageKey): boolean => {
     }
     case 'bonsplans': {
       return hasPerm(guild, 'bonplan.proposer')
+    }
+    case 'annonces': {
+      return hasPerm(guild, 'annonces.voir')
     }
   }
 }

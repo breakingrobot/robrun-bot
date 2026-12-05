@@ -98,6 +98,7 @@ actions! {
     BonPlanValide => "bonplan.valider", "✅ Bon plan validé";
     BonPlanRefuse => "bonplan.refuser", "❌ Bon plan refusé";
     BonPlanRetire => "bonplan.retirer", "🗑️ Bon plan retiré";
+    AnnonceResume => "annonces.resume", "📝 Résumé d'annonce";
 }
 
 /// Une action à journaliser.

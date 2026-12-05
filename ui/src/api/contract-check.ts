@@ -141,4 +141,8 @@ export type ContractChecks = [
   Fits<G.VoteBonPlanResponse, T.BonPlanView>,
   Fits<T.BonPlanCreate, G.BonPlanCreate>,
   Fits<T.BonPlanDecision, G.BonPlanDecision>,
+  // Annonces Steam.
+  Fits<G.GetAnnoncesResponse, T.AnnoncesBoard>,
+  Fits<G.SummarizeAnnonceResponse, T.AnnonceView>,
+  Fits<T.AnnonceSummaryInput, G.AnnonceSummaryInput>,
 ]

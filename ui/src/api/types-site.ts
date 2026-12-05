@@ -23,6 +23,7 @@ export type LiveTopic =
   | 'sanctions'
   | 'encyclopedie'
   | 'bonsplans'
+  | 'annonces'
 
 /** GET /api/guilds/:g/health — santé du bot (« Gérer le serveur »). */
 export type GuildHealth = {

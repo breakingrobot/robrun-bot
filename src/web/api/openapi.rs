@@ -243,6 +243,9 @@ pub struct ConfigStatus {
         super::bonsplans::review,
         super::bonsplans::vote,
         super::bonsplans::withdraw,
+        // Lot 3 : annonces Steam.
+        super::annonces::show,
+        super::annonces::summarize,
     ),
     components(schemas(PermKey, LevelKey, RoleRef, ConfigStatus)),
     tags(
@@ -264,6 +267,7 @@ pub struct ConfigStatus {
         (name = "sanctions", description = "Sanctions : avertissements, notes, levées"),
         (name = "encyclopedie", description = "Encyclopédie : fiches du jeu et barème des calculateurs"),
         (name = "bonsplans", description = "Bons plans : propositions, relecture du staff, votes"),
+        (name = "annonces", description = "Annonces Steam du jeu et résumés du staff"),
     )
 )]
 pub struct ApiDoc;

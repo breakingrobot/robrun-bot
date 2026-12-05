@@ -18,6 +18,7 @@
 | `/sanction …` | Staff et rôle Modo, voir [Sanctions](#sanctions) | Avertir, noter, lever, historique d'un membre. |
 | `/encyclopedie …` | `encyclopedie.consulter`, voir [Encyclopédie](#encyclopédie) | Braquages (et « Lancer en op »), fiches, revente, calculateurs. |
 | `/bonplan …` | Selon l'action, voir [Bons plans](#bons-plans) | Proposer, parcourir, voter ; relire pour le staff. |
+| `/annonces …` | Selon l'action, voir [Annonces](#annonces) | Dernières annonces Steam du jeu, résumé du staff, relevé immédiat. |
 | Clic droit → *Applications* | Voir [plus bas](#actions-au-clic-droit) | Raccourcis des tickets sur un membre ou un message. |
 | `/cible …` | Selon l'action, voir [Cibles de raid](#cibles-de-raid) | Repérer une base adverse, statut, intérêt, op de raid. |
 
@@ -101,6 +102,8 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `encyclopedie.modifier` | Encyclopédie | Corriger les fiches et le barème de l'encyclopédie (site) | Lieutenants |
 | `bonplan.proposer` | Bons plans | Voir les bons plans, en proposer, voter pour les plus utiles | Soldats |
 | `bonplan.valider` | Bons plans | Valider, refuser ou retirer un bon plan | Lieutenants |
+| `annonces.voir` | Annonces | Voir les annonces Steam du jeu et leur historique | Soldats |
+| `annonces.gerer` | Annonces | Rédiger le résumé d'une annonce, vérifier Steam sans attendre | Leads |
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
 
@@ -475,6 +478,31 @@ propositions en attente, et les boutons **Proposer** (formulaire), **Parcourir**
 - Un membre qui quitte le serveur perd ses votes ; ses bons plans restent. Une proposition dont l'auteur n'est
   plus du clan ne peut plus être validée (rien n'est publié en son nom) : le staff la refuse.
 
+## Annonces
+
+Les annonces Steam du jeu (patch notes) publiées dans un salon du serveur, au rendu propre, avec un résumé facultatif
+rédigé par un Lead. `/config annonces salon:#annonces` règle le salon ; le bot relève ensuite Steam toutes les
+**15 minutes** (API publique, sans clé : rien à configurer côté Steam).
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/annonces liste` | `annonces.voir` | Les dix dernières annonces, avec le lien vers leur message (📝 : résumée). |
+| `/annonces resume annonce:` | `annonces.gerer` (membre du clan) | Ouvre un formulaire prérempli : rédige, corrige ou retire (champ vide) le résumé. Le message de l'annonce se met à jour. Journalisé. |
+| `/annonces verifier` | `annonces.gerer` | Relève Steam tout de suite et publie les nouvelles annonces. |
+| `/config annonces [salon:] [arreter:]` | « Gérer le serveur » | Salon de publication (texte ou annonces) ; `arreter:true` arrête la publication, l'historique reste. |
+
+- **Message** : titre (lien vers Steam), date et auteur, le résumé du staff en tête (« 📝 En bref »), puis la patch
+  note convertie du BBCode de Steam (titres, gras, listes, liens) et sa première image. Une patch note trop longue
+  est coupée proprement, avec un lien « Lire la suite sur Steam ». Les annonces sont en anglais : **aucun résumé ni
+  traduction automatique**.
+- **Sans doublon** : chaque annonce Steam n'entre qu'une fois par serveur, même si deux relevés se croisent ou si
+  Steam la renvoie à chaque passage.
+- **Au réglage du salon**, seules les annonces des dernières 24 h sont publiées ; les plus anciennes vont
+  directement à l'historique du site, sans message. Changer de salon ne republie rien. Une annonce de plus de
+  7 jours n'est jamais publiée (bot arrêté longtemps, par exemple).
+- Si Discord refuse le message (droits du salon), l'annonce reste en attente et est retentée aux relevés suivants
+  (quand Steam répond), pendant 7 jours ; au-delà, elle passe à l'historique sans message.
+
 ## Vocaux à la demande
 
 `/config vocal entree:… categorie:…` : rejoindre le salon d'entrée crée un vocal dans la catégorie et y déplace le
@@ -492,7 +520,7 @@ Soldat et lance l'accueil Steam ; refuser note la décision. Les deux sont journ
 
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`, assistant d'installation), compte Steam
 lié ou délié pour un autre membre, cycle ouvert, modifié ou clos, équipe modifiée, supprimée, reconduite ou complétée
-par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close, notification par défaut changée, avertissement, note ou levée d'une sanction, fiche de l'encyclopédie ajoutée, corrigée ou supprimée, barème de l'encyclopédie corrigé, bon plan validé, refusé ou retiré. Même journal pour les gestes faits depuis Discord et depuis le site.
+par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close, notification par défaut changée, avertissement, note ou levée d'une sanction, fiche de l'encyclopédie ajoutée, corrigée ou supprimée, barème de l'encyclopédie corrigé, bon plan validé, refusé ou retiré, résumé d'annonce rédigé ou retiré. Même journal pour les gestes faits depuis Discord et depuis le site.
 Minuteurs : durée de référence modifiée (`/minuteur reglage`, page Minuteurs).
 
 - Sur le site : `/serveurs/<serveur>/journal`, filtrable par action (`site.journal`, « Gérer le serveur » par
@@ -546,6 +574,7 @@ exemple :
 | Alerte raid | Salon d'alerte, rôle Défense, catégorie des vocaux de défense (facultative) |
 | Recherche de mates | Salon des recherches, catégorie des vocaux à la demande pour les vocaux de groupe (facultative) |
 | Bons plans | Salon du panneau |
+| Annonces | Salon des annonces |
 | Tickets | Serveur relié au module, salon des logs (si le module est configuré) |
 | Cibles de raid | Forum des fiches de cibles |
 

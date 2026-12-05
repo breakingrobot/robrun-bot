@@ -150,6 +150,8 @@ perms! {
     EncyclopedieModifier => "encyclopedie.modifier", "Encyclopédie", "Corriger les fiches et le barème de l'encyclopédie", Grade, false;
     BonPlanProposer => "bonplan.proposer", "Bons plans", "Voir les bons plans, en proposer, voter pour les plus utiles", Membre, false;
     BonPlanValider => "bonplan.valider", "Bons plans", "Valider, refuser ou retirer un bon plan", Grade, false;
+    AnnoncesVoir => "annonces.voir", "Annonces", "Voir les annonces Steam du jeu et leur historique", Membre, false;
+    AnnoncesGerer => "annonces.gerer", "Annonces", "Rédiger le résumé d'une annonce, vérifier Steam sans attendre", Lead, false;
 }
 
 impl Perm {

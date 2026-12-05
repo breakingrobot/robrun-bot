@@ -11,6 +11,7 @@
 mod absences;
 mod accueil;
 mod activite;
+mod annonces;
 mod bonsplans;
 mod cibles;
 mod clan;
@@ -39,6 +40,8 @@ pub(crate) mod tickets;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_annonces;
 #[cfg(test)]
 mod tests_bonsplans;
 #[cfg(test)]
@@ -103,6 +106,8 @@ pub fn router() -> Router<Context> {
         .merge(lot2::routes())
         // Lot 3 : encyclopédie.
         .merge(encyclopedie::routes())
+        // Lot 3 : annonces Steam.
+        .merge(annonces::routes())
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)
         .layer(middleware::from_fn(csrf))

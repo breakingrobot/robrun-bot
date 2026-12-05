@@ -325,6 +325,7 @@ au client générés par Hey API ne touche que `src/api/`.
 | `/serveurs/:id/permissions`, `/serveurs/:id/configuration` | Réglages (« Gérer le serveur »)                                                           |
 | `/serveurs/:id/sante`                                      | Santé du bot, dernières erreurs (« Gérer le serveur »)                                    |
 | `/serveurs/:id/notifications`                              | Mes notifications : type par type, silence, défauts (`notifications.regler`)              |
+| `/serveurs/:id/annonces`                                   | Annonces Steam du jeu : historique, patch notes, résumé d'un Lead (`annonces.voir`)       |
 | `/tickets`, `/tickets/staff`, `/logs/:thread`              | Tickets, statistiques du staff, log d'un ticket                                           |
 | `/logs`, `/logs/staff`                                     | Redirections des anciennes adresses                                                       |
 | `/serveurs/:id/cibles?cible&etat&statut`                   | Cibles de raid : galerie, fiche, intérêt, op de raid, archives du wipe (`cible.voir`)     |

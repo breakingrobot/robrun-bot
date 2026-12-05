@@ -207,6 +207,8 @@ pub async fn config_status(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Result<Confi
         &crate::modules::bonsplans::config::get(db, &guild).await?,
         &channel,
     ));
+    // Lot 3 : annonces.
+    modules.push(super::annonces::status(&super::annonces::config::get(db, &guild).await?, &channel));
 
     // Tickets : seulement si le module est configuré.
     if let Some(modmail) = &ctx.modmail {

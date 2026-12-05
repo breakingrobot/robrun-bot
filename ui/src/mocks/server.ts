@@ -18,6 +18,7 @@ import type {
 } from '@/api/types'
 import type { GuildHealth } from '@/api/types-site'
 
+import { registerAnnoncesRoutes } from './annonces'
 import { registerBonsPlansRoutes } from './bonsplans'
 import { registerCiblesRoutes } from './cibles'
 import { registerClanRoutes } from './clan'
@@ -315,6 +316,8 @@ registerSanctionRoutes({ route, requireGuild, fail: (status, message) => new Htt
 registerEncyclopedieRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 // Bons plans : bonsplans.ts.
 registerBonsPlansRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Annonces Steam : annonces.ts.
+registerAnnoncesRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 
 const delay = (ms: number) =>
   // oxlint-disable-next-line promise/avoid-new -- seule façon d'attendre un minuteur

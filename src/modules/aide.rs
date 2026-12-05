@@ -207,6 +207,14 @@ pub const CATALOGUE: &[Entry] = &[
     entry("🎯 Cibles de raid", "Toute cible", "Modifier toute cible et son statut, exporter", P(Perm::CibleGerer)),
     entry("⚙️ Configuration", "/config cibles", "Forum des fiches de cibles", Admin),
     entry("⚙️ Configuration", "/config mates", "Salon de la recherche de mates", Admin),
+    entry("📰 Annonces", "/annonces liste", "Dernières annonces Steam du jeu (patch notes)", P(Perm::AnnoncesVoir)),
+    entry(
+        "📰 Annonces",
+        "/annonces resume · verifier",
+        "Résumer une annonce pour le clan, relever Steam tout de suite",
+        P(Perm::AnnoncesGerer),
+    ),
+    entry("📰 Annonces", "/config annonces", "Salon où publier les annonces Steam", Admin),
 ];
 
 /// Sections et lignes visibles : `can` dit si la personne a un droit, `admin`

@@ -53,6 +53,7 @@ export type Perm =
   | 'sanction.voir' | 'sanction.gerer'
   | 'encyclopedie.consulter' | 'encyclopedie.modifier'
   | 'bonplan.proposer' | 'bonplan.valider'
+  | 'annonces.voir' | 'annonces.gerer'
 
 // ---------------------------------------------------------------------------
 // Session — GET /api/me (toujours 200, même sans connexion)
@@ -228,3 +229,5 @@ export type * from './types-sanctions'
 export type * from './types-encyclopedie'
 // Bons plans : types-bonsplans.ts.
 export type * from './types-bonsplans'
+// Annonces Steam du jeu : types-annonces.ts.
+export type * from './types-annonces'

@@ -21,6 +21,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/sanctions` | [Sanctions](#sanctions) : membres sanctionnés, historique, avertir, noter, lever | `sanction.voir` (Leads par défaut, ou rôle Modo ; avertir, noter, lever : `sanction.gerer`) |
 | `/serveurs/<serveur>/encyclopedie` | [Encyclopédie](#encyclopédie) : braquages, revente et calculateur de sac, trocs de Lenny, clés, cartes, calculateurs | `encyclopedie.consulter` (Soldats par défaut ; corriger : `encyclopedie.modifier` ; lancer en op : `op.creer`) |
 | `/serveurs/<serveur>/bons-plans` | [Bons plans](#bons-plans) : liste classée, propositions, relecture | `bonplan.proposer` (Soldats par défaut ; relire, retirer : `bonplan.valider`) |
+| `/serveurs/<serveur>/annonces` | [Annonces](#annonces) : historique des annonces Steam du jeu, résumés du staff | `annonces.voir` (Soldats par défaut ; résumer : `annonces.gerer`, Leads) |
 | `/serveurs/<serveur>/membres` | [Membres](#membres) : comptes Steam, présence, filtre d'inactivité | `steam.voir` (Soldats par défaut) |
 | `/serveurs/<serveur>/membres/<id>` | [Fiche d'un membre](#fiche-dun-membre) | Soi-même, ou `membre.fiche` (Lieutenants par défaut) |
 | `/serveurs/<serveur>/activite` | [Heures de jeu](#heures-de-jeu) du clan | `steam.voir` |
@@ -293,6 +294,17 @@ suit chaque geste fait ici.
   (motif facultatif, montré à l'auteur). Personne ne relit ses propres propositions. Journalisé.
 - **Mes propositions** : leur statut (en attente, validé, refusé avec le motif, retiré). L'auteur **retire** une
   proposition encore en attente ; le staff retire un bon plan validé (journalisé).
+
+### Annonces
+
+Les cinquante dernières annonces Steam du jeu, la plus récente d'abord ([Annonces](modules.md#annonces)).
+
+- Chaque annonce montre son titre, sa date, son auteur et son état : **publiée sur Discord** (avec le lien vers le
+  message), **en attente de publication**, ou **non publiée** (antérieure au réglage du salon, ou refusée par Discord pendant plus de 7 jours). La patch note
+  complète se déplie (la plus récente est ouverte), avec le lien **Voir sur Steam**.
+- Le résumé du staff s'affiche en tête (« En bref »), avec son auteur.
+- Avec `annonces.gerer` (Leads) et membre du clan : **Rédiger un résumé** / **Modifier le résumé** (1000 caractères ;
+  vider le champ le retire). Le message Discord suit ; journalisé.
 
 ### Membres
 
