@@ -1,5 +1,5 @@
 //! Santé du bot, pour la page « Santé » du site : démarrage, connexion à la
-//! gateway, rattrapages des salons de coffre et dernières erreurs. Tout est en
+//! gateway et dernières erreurs. Tout est en
 //! mémoire et repart de zéro au redémarrage.
 //!
 //! Les avertissements et erreurs du journal (`tracing`) sont copiés dans un

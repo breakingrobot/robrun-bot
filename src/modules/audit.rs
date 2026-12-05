@@ -1,5 +1,5 @@
-//! Journal des actions du staff : qui a forcé un vote, supprimé une
-//! transaction, déclaré l'absence d'un autre membre, modifié la configuration…
+//! Journal des actions du staff : qui a ouvert ou clos un cycle,
+//! composé une équipe, lié le compte Steam d'un autre membre, modifié la configuration…
 //!
 //! Chaque action est enregistrée en base (consultable sur le site) et publiée
 //! dans le salon du journal s'il est configuré (`/config journal`). Le journal

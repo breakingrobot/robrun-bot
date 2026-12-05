@@ -1,4 +1,4 @@
-//! Permissions par action. Chaque action (`contact.ajouter`, `coffre.voir`…) a
+//! Permissions par action. Chaque action (`cycle.gerer`, `steam.voir`…) a
 //! un niveau : membres du clan, lieutenants, leads ou « Gérer le serveur ». Les
 //! niveaux s'emboîtent (un lead est aussi lieutenant et membre) et chaque serveur
 //! peut changer celui d'une action avec `/config permission`.
@@ -333,8 +333,8 @@ pub fn not_member(name: &str) -> String {
 }
 
 /// La personne fait-elle partie du clan (rôle membre, lieutenant ou lead) ? Rien
-/// n'est enregistré au nom de quelqu'un qui n'en fait pas partie (cotisations,
-/// absences, réponses aux présences, numéros, personnages…). Rôles lus dans le
+/// n'est enregistré au nom de quelqu'un qui n'en fait pas partie (compte Steam,
+/// créneau, place dans une équipe…). Rôles lus dans le
 /// cache, sinon auprès de Discord ; inconnu du serveur : non.
 pub async fn in_group(ctx: &crate::context::Ctx, guild_id: Id<GuildMarker>, user_id: Id<UserMarker>) -> Result<bool> {
     let roles: Vec<String> = match ctx.cache.member(guild_id, user_id) {

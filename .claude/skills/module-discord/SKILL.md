@@ -5,8 +5,9 @@ description: Ajouter ou modifier une slash command, un bouton, un formulaire ou 
 
 # Commande ou module Discord
 
-Prends exemple sur un module récent et complet : `src/modules/contacts/` (CRUD + annuaire), `src/modules/halamadrid/`
-(boutons, formulaires, tâche de fond), `src/modules/m2t.rs` (commande minimale).
+Prends exemple sur un module récent et complet : `src/modules/equipes/` (commandes, boutons, formulaires, panneau,
+droits du capitaine), `src/modules/vocaux/` (événements vocaux, tâche de fond), `src/modules/aide.rs` (commande
+minimale).
 
 ## Étapes
 

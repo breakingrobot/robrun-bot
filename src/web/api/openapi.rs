@@ -80,7 +80,7 @@ string_enum!(ModuleStatus, "État d'un module.", ["ok", "incomplete", "off"]);
 string_enum!(HealthLevel, "Gravité d'un événement du journal.", ["WARN", "ERROR"]);
 
 /// Schéma d'une page (`Page<T>` du contrat) : un type nommé par liste, pour que
-/// les éléments restent des références (`Transaction`…) dans le client généré.
+/// les éléments restent des références (`JournalEntry`…) dans le client généré.
 macro_rules! page_schema {
     ($name:ident, $item:ty) => {
         #[derive(ToSchema)]

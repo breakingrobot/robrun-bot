@@ -5,7 +5,7 @@ description: Ajouter ou modifier une route de l'API JSON du site (src/web/api) a
 
 # Route de l'API
 
-Modèle : `src/web/api/contacts.rs` (lecture, création, modification, suppression, notes).
+Modèle : `src/web/api/equipes.rs` (lecture, écritures, garde membre, journal, rafraîchissement Discord).
 
 1. **Handler** dans le fichier du domaine : `session.require(&guild, Perm::…)` (ou `member_of`, `require_admin`) ;
    paramètres via `ApiQuery`, corps via `JsonBody` ; validation → `ApiError::invalid("message en français")` ;

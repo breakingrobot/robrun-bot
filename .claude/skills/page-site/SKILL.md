@@ -5,7 +5,7 @@ description: Créer ou modifier une page, un composant ou un formulaire du site 
 
 # Page ou composant du site
 
-Lis d'abord `ui/README.md` (architecture, outils transverses, responsive). Modèle : `ui/src/pages/contacts/`.
+Lis d'abord `ui/README.md` (architecture, outils transverses, responsive). Modèle : `ui/src/pages/members/` (filtres dans l'adresse, tableau et cartes mobiles).
 
 1. **Route fine** dans `ui/src/routes/` (paramètres de recherche validés dans `pages/<page>/<page>-search.ts`), qui
    rend `pages/<page>/<Page>Page.tsx` ; la vue (`…View.tsx`) assemble organismes et molécules.

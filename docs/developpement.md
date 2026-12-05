@@ -84,7 +84,7 @@ Windows) et le build Docker.
 | Dossier | Contenu |
 |---|---|
 | `src/discord/` | Gateway, interactions, réponses, composants, cache des membres |
-| `src/modules/` | Un dossier par module à slash commands ; `permissions/`, `status.rs`, `fiche.rs` |
+| `src/modules/` | Un dossier par module (`cycle/`, `steam/`, `equipes/`, `vocaux/`, `installation/`, `permissions/`) ; `audit.rs`, `candidature.rs`, `aide.rs`, `status.rs` |
 | `src/modmail/` | Tickets : configuration, base, commandes texte, boutons, données des logs |
 | `src/web/` | Serveur web : connexion Discord, service de l'interface (`spa.rs`), rendu du markdown Discord |
 | `src/web/api/` | API JSON du site (une route par fichier de domaine) et spécification OpenAPI (`openapi.rs`) |

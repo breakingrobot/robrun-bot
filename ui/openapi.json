@@ -400,7 +400,7 @@
             "type": "string"
           },
           "inGroup": {
-            "description": "Membre du groupe (rôle membre, gradé ou lead) : absences, annuaire, saisies à son nom.",
+            "description": "Membre du clan (rôle membre, lieutenant ou lead) : cycles, équipes, enregistrements à son nom.",
             "type": "boolean"
           },
           "isAdmin": {
