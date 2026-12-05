@@ -72,4 +72,13 @@ export type ContractChecks = [
   Fits<T.RaidAlertCreate, G.RaidAlertCreate>,
   Fits<T.RaidAlertClose, G.RaidAlertClose>,
   Fits<T.RaidDefense, G.RaidDefense>,
+  // Minuteurs.
+  Fits<G.GetTimersResponse, T.TimerBoard>,
+  Fits<G.StartTimerResponse, T.TimerView>,
+  Fits<G.RelaunchTimerResponse, T.TimerView>,
+  Fits<G.SaveTimerUpgradesResponse, T.TimerUpgrades>,
+  Fits<G.SaveTimerSettingResponse, T.TimerSettingView>,
+  Fits<T.TimerCreate, G.TimerCreate>,
+  Fits<T.TimerUpgrades, G.TimerUpgrades>,
+  Fits<T.TimerSettingInput, G.TimerSettingInput>,
 ]
