@@ -499,3 +499,21 @@ pub async fn export(
     )
         .into_response())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::csv_field;
+
+    #[test]
+    fn a_csv_field_cannot_carry_a_spreadsheet_formula() {
+        assert_eq!(csv_field("Entrepôt"), "Entrepôt");
+        for formula in ["=HYPERLINK(\"x\")", "+33", "-1", "@SUM(A1)"] {
+            assert!(csv_field(formula).trim_start_matches('"').starts_with('\''), "{formula}");
+        }
+        assert_eq!(csv_field("=1+1"), "'=1+1");
+        assert_eq!(csv_field("[KRA]; tourelles"), "\"[KRA]; tourelles\"");
+        assert_eq!(csv_field("dit \"le fort\""), "\"dit \"\"le fort\"\"\"");
+        assert_eq!(csv_field("ligne 1\nligne 2"), "\"ligne 1\nligne 2\"");
+        assert_eq!(csv_field("=A1;B1"), "\"'=A1;B1\"");
+    }
+}
