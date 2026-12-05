@@ -182,8 +182,8 @@ mod tests {
         let play = |user: &'static str, guild: &'static str, from: DbTime, to: DbTime| {
             let db = db.clone();
             async move {
-                steam::observe(&db, guild, user, &State::InGame, from).await.unwrap();
-                steam::observe(&db, guild, user, &State::Offline, to).await.unwrap();
+                steam::observe_linked(&db, guild, user, &State::InGame, from).await.unwrap();
+                steam::observe_linked(&db, guild, user, &State::Offline, to).await.unwrap();
             }
         };
         // Le 2 : une heure. Du 3 à 23 h au 4 à 1 h : une heure sur chaque jour.
@@ -193,8 +193,8 @@ mod tests {
         play("u2", "g1", paris(2, 10, 0), paris(2, 12, 0)).await;
         play("u1", "g2", paris(2, 10, 0), paris(2, 12, 0)).await;
         // Session en cours : jusqu'au dernier passage.
-        steam::observe(&db, "g1", "u1", &State::InGame, paris(5, 18, 0)).await.unwrap();
-        steam::observe(&db, "g1", "u1", &State::InGame, paris(5, 18, 30)).await.unwrap();
+        steam::observe_linked(&db, "g1", "u1", &State::InGame, paris(5, 18, 0)).await.unwrap();
+        steam::observe_linked(&db, "g1", "u1", &State::InGame, paris(5, 18, 30)).await.unwrap();
 
         let seen = playtime_by_day(&db, "g1", "u1", day(1), 5).await.unwrap();
         assert_eq!(seen, [(day(1), 0), (day(2), 3600), (day(3), 3600), (day(4), 3600), (day(5), 1800)]);

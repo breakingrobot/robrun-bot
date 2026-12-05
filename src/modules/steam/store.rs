@@ -208,7 +208,7 @@ mod tests {
     use super::*;
     use crate::modules::steam::{
         State,
-        service::{NewLink, link, observe, unlink},
+        service::{NewLink, link, unlink},
     };
 
     async fn temp_db() -> (SqlitePool, std::path::PathBuf) {
@@ -236,12 +236,12 @@ mod tests {
     #[tokio::test]
     async fn notices_and_subscriptions_are_remembered() {
         let (db, dir) = temp_db().await;
-        observe(&db, "g1", "u1", &State::Private, DbTime::now()).await.unwrap();
+        super::super::service::observe_linked(&db, "g1", "u1", &State::Private, DbTime::now()).await.unwrap();
         set_private_notified(&db, "g1", "u1", Some(DbTime::now())).await.unwrap();
         assert_eq!(private_notified(&db, "g1").await.unwrap(), HashSet::from(["u1".to_owned()]));
         assert!(private_notified(&db, "g2").await.unwrap().is_empty());
         // La relève suivante ne remet pas la marque à zéro.
-        observe(&db, "g1", "u1", &State::Private, DbTime::now()).await.unwrap();
+        super::super::service::observe_linked(&db, "g1", "u1", &State::Private, DbTime::now()).await.unwrap();
         assert_eq!(private_notified(&db, "g1").await.unwrap().len(), 1);
         set_private_notified(&db, "g1", "u1", None).await.unwrap();
         assert!(private_notified(&db, "g1").await.unwrap().is_empty());
