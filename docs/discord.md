@@ -7,8 +7,8 @@
    s'il fuite, le régénérer.
 3. Toujours dans **Bot**, section *Privileged Gateway Intents* :
    - **Server Members Intent** : toujours ;
-   - **Message Content Intent** : avec le [module ticket](tickets.md) (lecture des messages privés et des
-     commandes `!` du staff).
+   - **Message Content Intent** : avec le [module ticket](tickets.md) (commandes `!` du staff dans les salons et
+     fils des tickets).
 4. Onglet **OAuth2** : *Client Secret* et redirection du site web, voir
    [Site web → Connexion Discord](site-web.md#2-connexion-discord).
 
@@ -17,7 +17,7 @@
 Remplacer `CLIENT_ID` par l'*Application ID* (onglet **General Information**) :
 
 ```
-https://discord.com/oauth2/authorize?client_id=CLIENT_ID&scope=bot+applications.commands&permissions=2252092157979728
+https://discord.com/oauth2/authorize?client_id=CLIENT_ID&scope=bot+applications.commands&permissions=2252160913108560
 ```
 
 Le rôle créé pour le bot reçoit ces permissions :
@@ -30,7 +30,8 @@ Le rôle créé pour le bot reçoit ces permissions :
 | Gérer les rôles | Rôle membre posé à l'acceptation d'une candidature, rôles des rangs créés par `/config installer`, accès aux vocaux d'équipe |
 | Gérer les salons | Salons de tickets, vocaux d'équipe et vocaux à la demande, salons créés par `/config installer` |
 | Se connecter, Déplacer des membres | Vocaux à la demande : y déplacer le membre, ou le sortir du salon d'entrée |
-| Gérer les fils, Envoyer des messages dans les fils | Tickets en fils de forum (`newThreadForumId`) |
+| Gérer les fils, Créer des fils privés, Envoyer des messages dans les fils | Fils d'équipe (créés et supprimés par le bot), tickets en fils de forum (`newThreadForumId`) |
+| Parler, Vidéo, Utiliser la détection de voix | Accordés aux membres d'une équipe sur son vocal (le bot ne peut accorder que ce qu'il a) |
 | Mentionner @everyone, @here et tous les rôles | Ping des rôles non mentionnables |
 | Ajouter des réactions | Option `reactOnSeen` des tickets |
 

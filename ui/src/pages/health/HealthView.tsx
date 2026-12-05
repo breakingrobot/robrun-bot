@@ -48,7 +48,7 @@ export const HealthView = () => {
       </StatGrid>
 
       {!health.messageContent && (
-        <p className="flex items-start gap-2 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
+        <p className="mt-6 flex items-start gap-2 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
           Le Message Content Intent est désactivé : le bot ne lit pas les commandes du staff (« !r », « !close »…) dans
           les fils des tickets.

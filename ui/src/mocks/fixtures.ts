@@ -40,7 +40,7 @@ export const int = (min: number, max: number): number => Math.floor(min + random
 const DAY = 86_400_000
 export const NOW = Date.now()
 
-/** Instant ISO il y a `days` jours (fraction possible), heure de soirée RP. */
+/** Instant ISO il y a `days` jours (fraction possible), heure de soirée. */
 export const daysAgo = (days: number, hour = int(17, 23), minute = int(0, 59)): string => {
   const date = new Date(NOW - Math.floor(days) * DAY)
   date.setUTCHours(hour - 2, minute, int(0, 59), 0)

@@ -1,6 +1,6 @@
 // Mise à jour en direct d'un serveur : flux SSE `/api/guilds/:id/events` (EventSource, même origine,
 // cookie de session). Chaque sujet reçu invalide ses requêtes (src/lib/live.ts), regroupées sur
-// 300 ms pour qu'une rafale de mouvements de coffre ne recharge qu'une fois. Coupure : reconnexion
+// 300 ms pour qu'une rafale de changements de présence ne recharge qu'une fois. Coupure : reconnexion
 // avec une attente croissante ; à la reprise, tout le serveur est rechargé (changements manqués).
 
 import { useQueryClient } from '@tanstack/react-query'

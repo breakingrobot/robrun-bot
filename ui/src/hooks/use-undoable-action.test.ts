@@ -23,7 +23,7 @@ const action = (key: string, commit: UndoableAction['commit'] = () => Promise.re
   const send = vi.fn<UndoableAction['commit']>(commit)
   scheduleUndoable({
     key,
-    message: 'Cotisation supprimée',
+    message: 'Compte Steam délié',
     hide,
     commit: send,
     onCommitted: committed,
@@ -47,7 +47,7 @@ describe('useUndoableAction', () => {
   it('retire tout de suite et propose « Annuler »', () => {
     const { hide, send } = action('a')
     expect(hide).toHaveBeenCalledOnce()
-    expect(toasts.show).toHaveBeenCalledWith('Cotisation supprimée', expect.objectContaining({ duration: UNDO_DELAY }))
+    expect(toasts.show).toHaveBeenCalledWith('Compte Steam délié', expect.objectContaining({ duration: UNDO_DELAY }))
     vi.advanceTimersByTime(UNDO_DELAY - 1)
     expect(send).not.toHaveBeenCalled()
   })

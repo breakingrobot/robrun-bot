@@ -10,7 +10,7 @@
 | Le bot quitte un serveur dès qu'il le rejoint | Serveur absent de `DISCORD_GUILD_IDS`. |
 | Candidature acceptée sans rôle membre | « Gérer les rôles » manquante, ou rôle membre au-dessus de celui du bot. |
 | Vocal à la demande créé mais membre non déplacé | « Se connecter » ou « Déplacer des membres » manquante ([Discord](discord.md#inviter-le-bot)). |
-| Liste des membres ou rappels de cycle vides | *Server Members Intent* désactivé. |
+| Liste des membres vide, boutons de candidature absents, accueil Steam non envoyé | *Server Members Intent* désactivé. |
 | Aucune réaction aux messages privés ni aux `!commandes` | Module ticket non configuré (`module ticket désactivé` dans les logs) ou *Message Content Intent* désactivé. |
 | `!reply` ne fait rien | Auteur non reconnu comme staff : vérifier `inboxServerPermission`. |
 | Liens de logs injoignables | `MM_URL`/`WEB_URL` non défini ou port 8890 non public ([site web](site-web.md#1-adresse-publique-en-https)). |

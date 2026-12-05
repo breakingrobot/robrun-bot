@@ -29,7 +29,7 @@ journal du bot : à donner à un admin pour retrouver l'erreur exacte.
 ## Permissions
 
 Le **rôle Soldat** (rôle membre) est le passage obligé : sans lui (ou sans rôle Lieutenant ou Lead), une personne
-ne peut utiliser aucune commande du bot, et **rien n'est enregistré à son nom** (liaison Steam, place en équipe,
+n'a accès qu'à `/aide`, au lien de liaison Steam et à la déliaison de son propre compte, et **rien n'est enregistré à son nom** (liaison Steam, place en équipe,
 vote, créneau). Seul « Gérer le serveur » passe outre, pour administrer.
 
 ```
@@ -79,7 +79,7 @@ peuvent être suivis à la fois.
 
 | Commande | Pour qui | Contenu |
 |---|---|---|
-| `/cycle ouvrir serveur: [nom:] [ouverture:] [wipe:]` | `cycle.gerer` | Déclare le serveur de jeu (`eu-01810` devient `EU-0 1810`). Le wipe est calculé (ouverture + 7 jours), pris sur l'estimation de ROB RUN Status quand elle existe, ou saisi. |
+| `/cycle ouvrir serveur: [nom:] [ouverture:] [wipe:]` | `cycle.gerer` | Déclare le serveur de jeu (`eu-01810` devient `EU-0 1810`). Le wipe saisi l'emporte ; sinon il est calculé (ouverture + 7 jours) ; sans l'un ni l'autre, il est pris sur l'estimation de ROB RUN Status (refus si le serveur y est inconnu). |
 | `/cycle wipe serveur: [date:]` | `cycle.gerer` | Corrige le wipe (sans date : estimation). |
 | `/cycle clore serveur: [bilan:]` | `cycle.gerer` | Clôt le cycle avant son wipe ; publie le bilan (par défaut). Les équipes sont figées dans l'archive ; si c'était le dernier cycle ouvert, le vote du prochain serveur repart de zéro. |
 | `/cycle objectif jour: [texte:]` | `cycle.objectifs` | Objectif d'un jour (J1 à J7, 100 caractères) ; sans texte, le retire. |
@@ -100,7 +100,7 @@ Liaison du compte Steam, panneau « Qui est en jeu » et temps de jeu. La relèv
 |---|---|---|
 | `/steam lier` | Soldats | Lien vers la connexion Steam du site (compte prouvé). Avec `profil:` (adresse, SteamID64, code ami ou nom personnalisé) et `membre:` : saisie par le staff (`steam.lier_autrui`), journalisée. |
 | `/steam delier [membre]` | Chacun le sien ; `steam.lier_autrui` pour les autres (journalisé) | Efface la liaison, la présence et le temps de jeu. |
-| `/steam profil [membre]` | `steam.voir` | Compte, état, temps de jeu sur 7 jours et sur le cycle en cours. Un compte masqué n'est montré qu'à son titulaire et à `steam.lier_autrui`. |
+| `/steam profil [membre]` | `steam.voir` | Compte, état, temps de jeu sur 7 jours et sur le cycle en cours. Un compte masqué n'est montré qu'à son titulaire et à `membre.fiche`. |
 | `/steam visible actif:` | Soldats | Masque ou montre son compte aux autres membres (absent du panneau une fois masqué). |
 | `/steam alerte actif:` | Soldats | Message privé quand un coéquipier (équipe d'un cycle en cours) lance ROB RUN ; une fois par coéquipier, pas de second message dans l'heure. |
 | `/config steam` | « Gérer le serveur » | Salons des panneaux « Qui est en jeu » et « Lier ton compte Steam », accueil en message privé. |
@@ -108,7 +108,7 @@ Liaison du compte Steam, panneau « Qui est en jeu » et temps de jeu. La relèv
 Messages privés : marche à suivre (avec « Revérifier ») quand un profil lié passe en privé, une fois par passage ;
 accueil à l'arrivée du rôle membre sans compte lié, relancé à J+1 et J+3.
 
-Panneau « Qui est en jeu » : membres liés regroupés par équipe des cycles en cours, avec « trio en jeu »
+Panneau « Qui est en jeu » : membres liés regroupés par équipe des cycles en cours, avec « 🔥 trio complet en jeu »
 (trois membres de l'équipe en jeu, remplaçants compris) ; l'en-tête compte les membres en vocal. Les comptes masqués
 n'y figurent pas.
 

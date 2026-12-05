@@ -1,4 +1,4 @@
-//! Client HTTP sortant unique (API GLife, pièces jointes, connexion Discord…).
+//! Client HTTP sortant unique (Steam, ROB RUN Status, pièces jointes, connexion Discord…).
 //!
 //! Chaque client reqwest garde son pool de connexions et sa configuration TLS
 //! (magasin de certificats racines compris) : un seul client partagé évite de

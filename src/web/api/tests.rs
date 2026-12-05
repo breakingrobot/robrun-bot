@@ -275,7 +275,7 @@ async fn serves_the_react_interface() {
     std::fs::write(ui.join("manifest.webmanifest"), "{}").unwrap();
 
     // Routes de l'application (et anciennes adresses) : index.html, revalidé.
-    for uri in ["/", "/serveurs/1/equipes", "/serveurs/1/heures?jours=28", "/membres/5?serveur=1"] {
+    for uri in ["/", "/serveurs/1/equipes", "/serveurs/1/activite", "/membres/5?serveur=1"] {
         let (status, headers, body) = send_raw(uri).await;
         assert_eq!(status, StatusCode::OK, "{uri}");
         assert!(body.contains("id=app"), "{uri}");

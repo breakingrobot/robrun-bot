@@ -45,11 +45,11 @@ mod tests {
 
     #[test]
     fn round_trips_custom_ids() {
-        let raw = encode_custom_id("transaction", "status", "abc", Some("LIVRE_PAYE"));
+        let raw = encode_custom_id("equipe", "join", "abc", Some("titulaire"));
         let parsed = decode_custom_id(&raw).unwrap();
         assert_eq!(
             (parsed.namespace, parsed.action, parsed.id, parsed.payload),
-            ("transaction", "status", "abc", Some("LIVRE_PAYE"))
+            ("equipe", "join", "abc", Some("titulaire"))
         );
         assert!(decode_custom_id("a::b").is_none());
     }

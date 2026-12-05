@@ -13,7 +13,7 @@ import type { CsvColumn } from '@/lib/csv'
 import { todayParis } from '@/lib/format'
 
 export type CsvExportButtonProps<T> = {
-  /** Début du nom du fichier : `contacts` → `contacts-2026-10-20.csv`. */
+  /** Début du nom du fichier : `journal` → `journal-2026-10-20.csv`. */
   filename: string
   columns: readonly CsvColumn<T>[]
   /** Lignes affichées, ou chargement de toutes les pages au clic. */

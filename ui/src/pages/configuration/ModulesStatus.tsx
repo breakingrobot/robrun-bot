@@ -80,6 +80,3 @@ export const ModulesStatus = () => {
     </Section>
   )
 }
-
-// ---------------------------------------------------------------------------
-// Objectif de cotisation

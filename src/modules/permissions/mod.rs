@@ -51,7 +51,7 @@ impl Level {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Membre => "Membres du clan",
+            Self::Membre => "Soldats",
             Self::Grade => "Lieutenants",
             Self::Lead => "Leads",
             Self::Admin => "« Gérer le serveur »",
