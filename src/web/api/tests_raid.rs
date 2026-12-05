@@ -122,8 +122,14 @@ async fn an_alert_is_raised_answered_and_closed_with_the_journal() {
     assert_eq!((board["open"].as_array().unwrap().len(), board["history"][0]["id"].as_str()), (0, Some(id.as_str())));
     assert_eq!(app.journal().await, vec!["raid.close", "raid.alert", "raid.base"]);
 
-    // Fermée il y a moins de 5 min : pas de nouvelle alerte, sauf pour un Lieutenant.
-    assert_eq!(raise(&app, 42, &base).await.0, StatusCode::CONFLICT);
+    // Fermée il y a moins de 5 min : pas de nouvelle alerte, sauf pour un Lieutenant. L'heure se lit sur le site.
+    let (status, body) = raise(&app, 42, &base).await;
+    let error = body["error"].as_str().unwrap_or_default();
+    assert_eq!(
+        (status, error.contains("<t:"), error.contains("possible à ")),
+        (StatusCode::CONFLICT, false, true),
+        "{body}"
+    );
     assert_eq!(raise(&app, 45, &base).await.0, StatusCode::CREATED);
 }
 

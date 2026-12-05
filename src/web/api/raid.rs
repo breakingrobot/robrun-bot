@@ -19,6 +19,7 @@ use crate::{
             views,
         },
     },
+    util::time::TIMEZONE,
 };
 use axum::{
     extract::{Path, State},
@@ -30,6 +31,34 @@ use utoipa::ToSchema;
 
 /// Alertes closes montrées sous les alertes en cours.
 const HISTORY_LIMIT: i64 = 30;
+
+/// Message d'erreur du bot pour le site : un horodatage Discord `<t:…:R>` (que
+/// le navigateur n'affiche pas) devient « à HH:MM », heure de Paris.
+fn plain_times(message: &str) -> String {
+    let mut out = String::with_capacity(message.len());
+    let mut rest = message;
+    while let Some(start) = rest.find("<t:") {
+        out.push_str(&rest[..start]);
+        let tail = &rest[start..];
+        let parsed = tail.find('>').and_then(|end| {
+            let seconds = tail[3..end].split(':').next()?.parse::<i64>().ok()?;
+            let at = chrono::DateTime::from_timestamp(seconds, 0)?.with_timezone(&TIMEZONE);
+            Some((format!("à {}", at.format("%H:%M")), end + 1))
+        });
+        match parsed {
+            Some((text, used)) => {
+                out.push_str(&text);
+                rest = &tail[used..];
+            }
+            None => {
+                out.push_str("<t:");
+                rest = &tail[3..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
 
 /// Issue d'une alerte close à la main.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -368,7 +397,7 @@ pub async fn raise(
             if message == actions::NO_BASE {
                 ApiError::not_found(message)
             } else {
-                ApiError::new(StatusCode::CONFLICT, message)
+                ApiError::new(StatusCode::CONFLICT, plain_times(&message))
             }
         })?;
     record(&ctx, &session, guild_id, Entry::new(Action::RaidAlert, None, views::journal_raised(&alert))).await;
@@ -498,5 +527,16 @@ mod tests {
             assert_eq!(Outcome::from(RaidOutcome::from(outcome)), outcome);
         }
         assert_eq!(serde_json::to_value(RaidOutcome::FausseAlerte).unwrap(), "fausse_alerte");
+    }
+
+    #[test]
+    fn discord_timestamps_read_as_paris_times_on_the_site() {
+        // 2026-12-05 20:07 UTC = 21:07 à Paris.
+        let at = chrono::DateTime::parse_from_rfc3339("2026-12-05T20:07:00Z").unwrap().timestamp();
+        assert_eq!(
+            plain_times(&format!("Nouvelle alerte possible <t:{at}:R>, ou demande à un Lieutenant.")),
+            "Nouvelle alerte possible à 21:07, ou demande à un Lieutenant."
+        );
+        assert_eq!(plain_times("Rien à changer <t:abc:R>"), "Rien à changer <t:abc:R>");
     }
 }

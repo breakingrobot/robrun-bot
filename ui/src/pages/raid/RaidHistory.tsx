@@ -26,7 +26,9 @@ export const RaidHistory = ({ alerts }: RaidHistoryProps) =>
             )}
             {alert.attacker && <span className="text-ink">par {alert.attacker}</span>}
             <span className="text-ink-muted">
-              {plural(alert.responders.length, 'défenseur venu', 'défenseurs venus')}
+              {alert.responders.length === 0
+                ? 'Aucun défenseur venu'
+                : plural(alert.responders.length, 'défenseur venu', 'défenseurs venus')}
             </span>
             {alert.closedBy && <span className="text-ink-subtle">close par {alert.closedBy.name}</span>}
           </li>
