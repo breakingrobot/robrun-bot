@@ -15,6 +15,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/equipes` | [Équipes](#équipes) et réserve d'un cycle | Membres du clan (s'inscrire : `equipe.rejoindre`, tout gérer : `equipe.gerer`) |
 | `/serveurs/<serveur>/ops` | [Ops](#ops) : ops à venir, réponses, absences, assiduité, agenda | `op.repondre` (Soldats par défaut ; créer, clore : `op.creer` ; assiduité : `op.assiduite`) |
 | `/serveurs/<serveur>/raid` | [Alerte raid](#alerte-raid) : alertes en cours, bases du cycle, historique, rôle Défense | `raid.alerter` (Soldats par défaut ; corriger toute base, clore toute alerte : `raid.gerer`) |
+| `/serveurs/<serveur>/bons-plans` | [Bons plans](#bons-plans) : liste classée, propositions, relecture | `bonplan.proposer` (Soldats par défaut ; relire, retirer : `bonplan.valider`) |
 | `/serveurs/<serveur>/membres` | [Membres](#membres) : comptes Steam, présence, filtre d'inactivité | `steam.voir` (Soldats par défaut) |
 | `/serveurs/<serveur>/membres/<id>` | [Fiche d'un membre](#fiche-dun-membre) | Soi-même, ou `membre.fiche` (Lieutenants par défaut) |
 | `/serveurs/<serveur>/activite` | [Heures de jeu](#heures-de-jeu) du clan | `steam.voir` |
@@ -72,7 +73,7 @@ Flèches pour choisir, Entrée pour ouvrir, Échap pour fermer ; plein écran su
 ### Mise à jour en direct
 
 Dans un serveur, les pages se mettent à jour seules quand quelque chose change (équipes, vocaux, cycles et votes,
-présence Steam, journal, réglages), sur Discord comme sur le site. La pastille **En direct** (menu latéral, ou barre
+présence Steam, journal, réglages, bons plans), sur Discord comme sur le site. La pastille **En direct** (menu latéral, ou barre
 du haut sur téléphone) le confirme ; **Reconnexion…** signale une coupure, le site retente seul et recharge tout à la
 reprise.
 
@@ -170,6 +171,20 @@ d'alerte et les appels suivent chaque geste fait ici.
 - **Clore** apparaît pour qui a lancé l'alerte, pour qui a répondu « J'arrive » et pour `raid.gerer` : issue
   (repoussé, base raidée, fausse alerte) et clan attaquant. Journalisé.
 - L'interrupteur **Rôle Défense**, en haut de la page, pose ou retire son rôle Défense (s'il est réglé).
+
+### Bons plans
+
+Les bons plans validés, les plus utiles d'abord, filtrables par catégorie et par une recherche dans le titre et le
+texte. Mêmes règles et mêmes effets que sur Discord ([Bons plans](modules.md#bons-plans)) : le panneau du salon
+suit chaque geste fait ici.
+
+- **Proposer un bon plan** (membres du clan) : titre, catégorie, texte et lien `https://` facultatif. La
+  proposition attend la relecture du staff.
+- **Utile** vote 👍 pour un bon plan validé, ou retire son vote ; pas pour le sien.
+- **À relire** (`bonplan.valider`, Lieutenants) : chaque proposition en attente avec **Valider** et **Refuser**
+  (motif facultatif, montré à l'auteur). Personne ne relit ses propres propositions. Journalisé.
+- **Mes propositions** : leur statut (en attente, validé, refusé avec le motif, retiré). L'auteur **retire** une
+  proposition encore en attente ; le staff retire un bon plan validé (journalisé).
 
 ### Membres
 

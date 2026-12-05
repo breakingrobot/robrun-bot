@@ -11,6 +11,7 @@
 | `/equipe …` | Selon l'action, voir [Équipes](#équipes) | Rejoindre, quitter, créer, gérer une équipe ; réserve ; créneau habituel. |
 | `/op …` | Selon l'action, voir [Ops](#ops) | Créer, clore ou annuler une op ; ops prévues ; absences. |
 | `/raid …` | Selon l'action, voir [Alerte raid](#alerte-raid) | Base de son équipe, alerte, rôle Défense, clôture. |
+| `/bonplan …` | Selon l'action, voir [Bons plans](#bons-plans) | Proposer, parcourir, voter ; relire pour le staff. |
 | Clic droit → *Applications* | Voir [plus bas](#actions-au-clic-droit) | Raccourcis des tickets sur un membre ou un message. |
 
 L'usage courant passe par les **panneaux** permanents (boutons et menus) ; les commandes en sont le doublon, avec
@@ -76,6 +77,8 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `site.journal` | Site | Journal du staff sur le site | « Gérer le serveur » |
 | `site.stats` | Site | Réservée aux statistiques du serveur (aucune page ne l'utilise pour l'instant) | « Gérer le serveur » |
 | `ticket.candidature` | Tickets | Accepter ou refuser une candidature depuis le ticket ([Tickets](tickets.md#candidatures)) | Leads |
+| `bonplan.proposer` | Bons plans | Voir les bons plans, en proposer, voter pour les plus utiles | Soldats |
+| `bonplan.valider` | Bons plans | Valider, refuser ou retirer un bon plan | Lieutenants |
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
 
@@ -212,6 +215,30 @@ et les alertes en cours, avec les boutons **Alerte raid**, **Base de mon équipe
   au-dessus du rôle Défense (@everyone est refusé). Quelqu'un qui n'est plus du clan n'est plus prévenu, et peut
   toujours couper son rôle (bouton, `/raid defense`, site) ; seul l'activer demande d'être du clan.
 
+## Bons plans
+
+Les astuces du clan, proposées par les membres et relues par le staff avant d'être visibles de tous.
+`/config bonsplans salon:#…` règle le salon du panneau : les cinq bons plans les plus utiles, le nombre de
+propositions en attente, et les boutons **Proposer** (formulaire), **Parcourir** (par catégorie) et **À relire**
+(staff).
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/bonplan proposer titre: categorie: texte: [lien:]` | `bonplan.proposer` | Propose un bon plan : titre (3 à 80 caractères), catégorie, texte (10 à 1000), lien `https://` facultatif vers une capture ou une source. Cinq propositions en attente au plus par membre. |
+| `/bonplan liste [categorie:]` | `bonplan.proposer` | Bons plans validés, les plus utiles d'abord, avec un menu pour changer de catégorie et ouvrir chacun. |
+| `/bonplan voir bonplan:` | `bonplan.proposer` | Ouvre un bon plan, avec ses boutons (voter, relire, retirer selon les droits). |
+| `/bonplan voter bonplan:` | `bonplan.proposer` | Vote 👍 pour un bon plan validé, ou retire son vote. Pas pour le sien. |
+| `/bonplan mes` | `bonplan.proposer` | Ses propositions et leur statut (en attente, validé, refusé avec le motif, retiré). |
+| `/bonplan attente` | `bonplan.valider` | Propositions à relire, la plus ancienne d'abord. |
+| `/bonplan valider bonplan:` · `/bonplan refuser bonplan: [motif:]` | `bonplan.valider` | Valide ou refuse une proposition (motif de 200 caractères, montré à l'auteur). Personne ne relit ses propres propositions. Journalisé. |
+| `/bonplan retirer bonplan:` | L'auteur (en attente) ou `bonplan.valider` (validé) | L'auteur supprime sa proposition encore en attente ; le staff retire un bon plan validé, qui reste visible de son auteur, marqué retiré. Le retrait par le staff est journalisé. |
+| `/config bonsplans [salon:]` | « Gérer le serveur » | Salon du panneau. |
+
+- **Catégories** : Argent et revente, Braquages, Base et construction, Combat et raids, Astuces diverses.
+- **Classement** : par votes 👍, puis du plus récemment validé au plus ancien.
+- **Visibilité** : un bon plan en attente ou refusé n'est visible que de son auteur et du staff.
+- Un membre qui quitte le serveur perd ses votes ; ses bons plans restent.
+
 ## Vocaux à la demande
 
 `/config vocal entree:… categorie:…` : rejoindre le salon d'entrée crée un vocal dans la catégorie et y déplace le
@@ -229,7 +256,7 @@ Soldat et lance l'accueil Steam ; refuser note la décision. Les deux sont journ
 
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`, assistant d'installation), compte Steam
 lié ou délié pour un autre membre, cycle ouvert, modifié ou clos, équipe modifiée, supprimée, reconduite ou complétée
-par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close. Même journal pour les gestes faits depuis Discord et depuis le site.
+par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, bon plan validé, refusé ou retiré. Même journal pour les gestes faits depuis Discord et depuis le site.
 
 - Sur le site : `/serveurs/<serveur>/journal`, filtrable par action (`site.journal`, « Gérer le serveur » par
   défaut).
@@ -280,6 +307,7 @@ exemple :
 | Vocaux à la demande | Salon d'entrée, catégorie des vocaux |
 | Ops | Salon des ops, catégorie des vocaux d'op (facultative) |
 | Alerte raid | Salon d'alerte, rôle Défense, catégorie des vocaux de défense (facultative) |
+| Bons plans | Salon du panneau |
 | Tickets | Serveur relié au module, salon des logs (si le module est configuré) |
 
 Un salon ou un rôle réglé puis supprimé est signalé. Les réglages facultatifs (▫️) n'empêchent pas un

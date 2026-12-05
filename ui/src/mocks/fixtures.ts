@@ -141,6 +141,8 @@ export const ALL_PERMS: Perm[] = [
   'raid.alerter',
   'raid.gerer',
   'ticket.candidature',
+  'bonplan.proposer',
+  'bonplan.valider',
 ]
 
 export const GUILDS: GuildAccess[] = [
@@ -196,6 +198,8 @@ export const ACTIONS: ActionDef[] = [
     'grade',
   ),
   action('ticket.candidature', 'Tickets', 'Accepter ou refuser une candidature', 'lead'),
+  action('bonplan.proposer', 'Bons plans', 'Voir les bons plans, en proposer, voter pour les plus utiles', 'membre'),
+  action('bonplan.valider', 'Bons plans', 'Valider, refuser ou retirer un bon plan', 'grade'),
 ]
 
 export const permissionLevels = new Map<Perm, Level>([['site.stats', 'lead']])

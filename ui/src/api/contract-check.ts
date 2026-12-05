@@ -72,4 +72,11 @@ export type ContractChecks = [
   Fits<T.RaidAlertCreate, G.RaidAlertCreate>,
   Fits<T.RaidAlertClose, G.RaidAlertClose>,
   Fits<T.RaidDefense, G.RaidDefense>,
+  // Bons plans.
+  Fits<G.GetBonsPlansResponse, T.BonPlanBoard>,
+  Fits<G.ProposeBonPlanResponse, T.BonPlanView>,
+  Fits<G.ReviewBonPlanResponse, T.BonPlanView>,
+  Fits<G.VoteBonPlanResponse, T.BonPlanView>,
+  Fits<T.BonPlanCreate, G.BonPlanCreate>,
+  Fits<T.BonPlanDecision, G.BonPlanDecision>,
 ]

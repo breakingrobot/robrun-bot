@@ -7,6 +7,7 @@ import {
   Flame,
   HeartPulse,
   LayoutDashboard,
+  Lightbulb,
   ScrollText,
   Settings2,
   ShieldCheck,
@@ -31,6 +32,7 @@ export type GuildPageKey =
   | 'permissions'
   | 'configuration'
   | 'sante'
+  | 'bonsplans'
 
 /** Routes d'un serveur sans autre paramètre que `guildId` (la fiche est traitée à part). */
 export type GuildPagePath =
@@ -45,6 +47,7 @@ export type GuildPagePath =
   | '/serveurs/$guildId/permissions'
   | '/serveurs/$guildId/configuration'
   | '/serveurs/$guildId/sante'
+  | '/serveurs/$guildId/bons-plans'
 
 export type GuildPage = {
   key: GuildPageKey
@@ -63,6 +66,7 @@ export const GUILD_PAGES: GuildPage[] = [
   { key: 'raid', label: 'Alerte raid', to: '/serveurs/$guildId/raid', icon: Siren, section: 'serveur' },
   { key: 'membres', label: 'Membres', to: '/serveurs/$guildId/membres', icon: Users, section: 'serveur' },
   { key: 'activite', label: 'Heures de jeu', to: '/serveurs/$guildId/activite', icon: Flame, section: 'serveur' },
+  { key: 'bonsplans', label: 'Bons plans', to: '/serveurs/$guildId/bons-plans', icon: Lightbulb, section: 'serveur' },
   { key: 'fiche', label: 'Ma fiche', to: null, icon: UserRound, section: 'serveur' },
   { key: 'journal', label: 'Journal du staff', to: '/serveurs/$guildId/journal', icon: ScrollText, section: 'serveur' },
   {
@@ -115,6 +119,9 @@ export const canSeePage = (guild: GuildAccess, key: GuildPageKey): boolean => {
     case 'configuration':
     case 'sante': {
       return guild.isAdmin
+    }
+    case 'bonsplans': {
+      return hasPerm(guild, 'bonplan.proposer')
     }
   }
 }
