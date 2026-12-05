@@ -177,7 +177,7 @@ d'alerte et les appels suivent chaque geste fait ici.
 Les cinquante dernières annonces Steam du jeu, la plus récente d'abord ([Annonces](modules.md#annonces)).
 
 - Chaque annonce montre son titre, sa date, son auteur et son état : **publiée sur Discord** (avec le lien vers le
-  message), **en attente de publication**, ou **non publiée** (antérieure au réglage du salon). La patch note
+  message), **en attente de publication**, ou **non publiée** (antérieure au réglage du salon, ou refusée par Discord pendant plus de 7 jours). La patch note
   complète se déplie (la plus récente est ouverte), avec le lien **Voir sur Steam**.
 - Le résumé du staff s'affiche en tête (« En bref »), avec son auteur.
 - Avec `annonces.gerer` (Leads) et membre du clan : **Rédiger un résumé** / **Modifier le résumé** (1000 caractères ;

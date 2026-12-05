@@ -33,7 +33,7 @@ async fn sync_guild(ctx: &Ctx, guild: &str, items: &[Item], now: DbTime) -> Resu
     };
     let added = service::record(&ctx.db, guild, items, enabled_at, now).await?;
     let mut published = 0;
-    for annonce in service::pending(&ctx.db, guild, now).await? {
+    for annonce in service::pending(&ctx.db, guild, enabled_at, now).await? {
         match publish::post(ctx, &annonce, &channel).await {
             Ok(true) => published += 1,
             Ok(false) => {}

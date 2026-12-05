@@ -1,10 +1,9 @@
 //! Base des annonces : annonces Steam connues de chaque serveur, publication,
 //! résumé. Toute requête est bornée au serveur (`"guildId"`).
 
-use super::{Fate, MAX_AGE_DAYS, fate, source::Item};
+use super::{Fate, fate, source::Item};
 use crate::util::{ids::new_id, time::DbTime};
 use anyhow::Result;
-use jiff::SignedDuration;
 use sqlx::SqlitePool;
 
 const COLUMNS: &str = r#""id", "guildId", "gid", "title", "url", "author", "contents", "publishedAt", "status",
@@ -113,17 +112,27 @@ pub async fn record(db: &SqlitePool, guild: &str, items: &[Item], enabled_at: Db
     Ok(added)
 }
 
-/// Annonces à publier, la plus ancienne d'abord. Celles restées trop longtemps
-/// en attente (Discord refusait) passent à l'historique.
-pub async fn pending(db: &SqlitePool, guild: &str, now: DbTime) -> Result<Vec<Annonce>> {
-    let limit = now.0 - SignedDuration::from_hours(MAX_AGE_DAYS * 24);
-    sqlx::query(r#"UPDATE "Annonce" SET "status" = ? WHERE "guildId" = ? AND "status" = ? AND "publishedAt" < ?"#)
-        .bind(Status::History.code())
-        .bind(guild)
-        .bind(Status::ToPublish.code())
-        .bind(DbTime(limit))
-        .execute(db)
-        .await?;
+/// Annonces à publier, la plus ancienne d'abord. Celles qui ne passent plus la
+/// règle de publication (en attente depuis trop longtemps parce que Discord
+/// refusait, ou antérieures à un nouveau réglage du salon) passent à l'historique.
+pub async fn pending(db: &SqlitePool, guild: &str, enabled_at: DbTime, now: DbTime) -> Result<Vec<Annonce>> {
+    let waiting: Vec<(String, DbTime)> =
+        sqlx::query_as(r#"SELECT "id", "publishedAt" FROM "Annonce" WHERE "guildId" = ? AND "status" = ?"#)
+            .bind(guild)
+            .bind(Status::ToPublish.code())
+            .fetch_all(db)
+            .await?;
+    for (id, published_at) in waiting {
+        if fate(published_at, enabled_at, now) == Fate::History {
+            sqlx::query(r#"UPDATE "Annonce" SET "status" = ? WHERE "guildId" = ? AND "id" = ? AND "status" = ?"#)
+                .bind(Status::History.code())
+                .bind(guild)
+                .bind(&id)
+                .bind(Status::ToPublish.code())
+                .execute(db)
+                .await?;
+        }
+    }
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT {COLUMNS} FROM "Annonce" WHERE "guildId" = ? AND "status" = ? ORDER BY "publishedAt", "gid""#
     )))
@@ -251,7 +260,7 @@ mod tests {
         assert_eq!(record(&db, "g1", &items, enabled, enabled).await.unwrap(), 2);
         // Steam renvoie les mêmes annonces au passage suivant : rien de neuf.
         assert_eq!(record(&db, "g1", &items, enabled, enabled).await.unwrap(), 0);
-        let waiting = pending(&db, "g1", enabled).await.unwrap();
+        let waiting = pending(&db, "g1", enabled, enabled).await.unwrap();
         assert_eq!(waiting.iter().map(|a| a.gid.as_str()).collect::<Vec<_>>(), ["new"]);
         let listed = list(&db, "g1", 10).await.unwrap();
         assert_eq!(
@@ -269,13 +278,13 @@ mod tests {
         let (dir, db) = open().await;
         let now = utc(2026, 12, 5, 20, 0, 0);
         record(&db, "g1", &[item("a", now)], now, now).await.unwrap();
-        let id = pending(&db, "g1", now).await.unwrap()[0].id.clone();
+        let id = pending(&db, "g1", now, now).await.unwrap()[0].id.clone();
         assert!(claim(&db, "g1", &id, "10", now).await.unwrap());
         assert!(!claim(&db, "g1", &id, "10", now).await.unwrap(), "déjà réservée");
-        assert!(pending(&db, "g1", now).await.unwrap().is_empty());
+        assert!(pending(&db, "g1", now, now).await.unwrap().is_empty());
         // Discord refuse : retentée au passage suivant.
         release(&db, "g1", &id).await.unwrap();
-        assert_eq!(pending(&db, "g1", now).await.unwrap().len(), 1);
+        assert_eq!(pending(&db, "g1", now, now).await.unwrap().len(), 1);
         assert!(claim(&db, "g1", &id, "10", now).await.unwrap());
         set_message(&db, "g1", &id, "99").await.unwrap();
         release(&db, "g1", &id).await.unwrap();
@@ -284,7 +293,19 @@ mod tests {
         assert_eq!(posted.message_url().as_deref(), Some("https://discord.com/channels/g1/10/99"));
         // Une annonce en attente depuis plus de 7 jours n'est plus publiée.
         record(&db, "g1", &[item("b", now)], now, now).await.unwrap();
-        assert!(pending(&db, "g1", utc(2026, 12, 13, 20, 0, 0)).await.unwrap().is_empty());
+        assert!(pending(&db, "g1", now, utc(2026, 12, 13, 20, 0, 0)).await.unwrap().is_empty());
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[tokio::test]
+    async fn stopping_then_restarting_the_channel_does_not_publish_old_waiting_ones() {
+        let (dir, db) = open().await;
+        let day1 = utc(2026, 12, 5, 20, 0, 0);
+        record(&db, "g1", &[item("a", day1)], day1, day1).await.unwrap();
+        // Discord refusait ; le salon est arrêté puis réglé à nouveau trois jours plus tard.
+        let day4 = utc(2026, 12, 8, 20, 0, 0);
+        assert!(pending(&db, "g1", day4, day4).await.unwrap().is_empty());
+        assert_eq!(list(&db, "g1", 1).await.unwrap()[0].status(), Status::History);
         std::fs::remove_dir_all(dir).ok();
     }
 

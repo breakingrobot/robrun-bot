@@ -5,8 +5,8 @@ CREATE TABLE IF NOT EXISTS "AnnonceConfig" (
     "guildId" TEXT NOT NULL PRIMARY KEY,
     -- Salon de publication ; NULL : module arrêté (l'historique reste).
     "channelId" TEXT,
-    -- Réglage du salon (de NULL à un salon) : seules les annonces des 24 h
-    -- précédentes et suivantes sont publiées, les plus anciennes vont à l'historique.
+    -- Réglage du salon (de NULL à un salon) : seules les annonces parues depuis
+    -- 24 h avant ce moment sont publiées, les plus anciennes vont à l'historique.
     "enabledAt" DATETIME,
     "updatedAt" DATETIME NOT NULL
 );

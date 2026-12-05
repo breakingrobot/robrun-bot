@@ -63,6 +63,17 @@ pub fn parse_summary(raw: &str) -> Result<Option<String>, String> {
     Ok(Some(text.to_owned()))
 }
 
+/// Lien d'une annonce : celui de Steam s'il est en `https`, sinon la page des
+/// actualités du jeu (jamais un lien d'un autre type sur le site ou Discord).
+pub fn steam_url(raw: &str) -> String {
+    let raw = raw.trim();
+    if raw.starts_with("https://") && !raw.contains(char::is_whitespace) {
+        raw.to_owned()
+    } else {
+        format!("https://store.steampowered.com/news/app/{}", crate::modules::steam::APP_ID)
+    }
+}
+
 /// État du module pour `/config etat` et le site.
 pub fn status(config: &AnnonceConfig, channel: Probe) -> ModuleStatus {
     module(
@@ -104,6 +115,14 @@ mod tests {
         let later = utc(2026, 12, 20, 12, 0, 0);
         assert_eq!(fate(utc(2026, 12, 20, 11, 0, 0), enabled, later), Fate::Publish);
         assert_eq!(fate(utc(2026, 12, 12, 11, 0, 0), enabled, later), Fate::History, "plus de 7 jours");
+    }
+
+    #[test]
+    fn only_https_links_are_kept() {
+        let steam = "https://store.steampowered.com/news/app/4262460/view/5123";
+        assert_eq!(steam_url(steam), steam);
+        assert_eq!(steam_url("javascript:alert(1)"), "https://store.steampowered.com/news/app/4262460");
+        assert_eq!(steam_url("https://a b"), "https://store.steampowered.com/news/app/4262460");
     }
 
     #[test]

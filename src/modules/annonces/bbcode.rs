@@ -18,6 +18,9 @@ const CLAN_IMAGE: &str = "{STEAM_CLAN_IMAGE}";
 const CLAN_IMAGE_URL: &str = "https://clan.akamai.steamstatic.com/images";
 /// Longueur maximale d'une balise : au-delà, le crochet est du texte.
 const TAG_MAX: usize = 300;
+/// Balises ouvertes à la fois : au-delà, elles restent du texte (le rendu est
+/// récursif, une imbrication sans fin ferait déborder la pile).
+const MAX_DEPTH: usize = 32;
 
 pub fn to_markdown(bbcode: &str) -> Converted {
     let nodes = tree(tokenize(bbcode));
@@ -51,8 +54,17 @@ fn tokenize(input: &str) -> Vec<Token> {
                 if !text.is_empty() {
                     tokens.push(Token::Text(std::mem::take(&mut text)));
                 }
-                tokens.push(token);
                 rest = &tail[end + 1..];
+                // `[noparse]` : tout jusqu'à sa fermeture est du texte, balises comprises.
+                let verbatim = matches!(&token, Token::Open { name, .. } if name == "noparse");
+                tokens.push(token);
+                if verbatim {
+                    let close = rest.find("[/noparse]").unwrap_or(rest.len());
+                    if close > 0 {
+                        tokens.push(Token::Text(rest[..close].to_owned()));
+                    }
+                    rest = &rest[close..];
+                }
             }
             None => {
                 text.push('[');
@@ -154,6 +166,9 @@ fn tree(tokens: Vec<Token>) -> Vec<Node> {
             Token::Open { name, arg, .. } if is_void(&name) => {
                 stack.last_mut().expect("racine").children.push(Node::Elem { name, arg, children: Vec::new() });
             }
+            Token::Open { raw, .. } if stack.len() > MAX_DEPTH => {
+                stack.last_mut().expect("racine").children.push(Node::Text(raw));
+            }
             Token::Open { name, arg, raw } => stack.push(Opened { name, arg, raw, children: Vec::new() }),
             Token::Close(name) => {
                 if let Some(depth) = stack.iter().skip(1).rposition(|open| open.name == name) {
@@ -244,17 +259,18 @@ fn render_list(children: &[Node], ordered: bool, image: &mut Option<String>) -> 
             },
         }
     }
+    let mut kept = 0;
     let lines: Vec<String> = items
         .iter()
-        .enumerate()
-        .filter_map(|(i, item)| {
+        .filter_map(|item| {
             let text: String = item.iter().map(|node| render_node(node, image)).collect();
             // Un élément tient en lignes serrées : pas de ligne vide avant une sous-liste.
             let text = tidy(&text).lines().filter(|line| !line.trim().is_empty()).collect::<Vec<_>>().join("\n");
             if text.is_empty() {
                 return None;
             }
-            let bullet = if ordered { format!("{}. ", i + 1) } else { "- ".to_owned() };
+            kept += 1;
+            let bullet = if ordered { format!("{kept}. ") } else { "- ".to_owned() };
             let others = " ".repeat(bullet.len());
             Some(indent(&text, &bullet, &others))
         })
@@ -267,9 +283,9 @@ fn render(nodes: &[Node], image: &mut Option<String>) -> String {
 }
 
 fn render_node(node: &Node, image: &mut Option<String>) -> String {
-    let Node::Elem { name, arg, children } = node else {
-        let Node::Text(text) = node else { unreachable!() };
-        return decode_entities(text);
+    let (name, arg, children) = match node {
+        Node::Text(text) => return decode_entities(text),
+        Node::Elem { name, arg, children } => (name, arg, children),
     };
     let inner = || {
         let mut ignored = None;
@@ -423,5 +439,22 @@ mod tests {
              Join us on [Discord](https://discord.gg/robrun)!"
         );
         assert!(converted.image.is_some());
+    }
+
+    #[test]
+    fn hostile_nesting_never_overflows_the_stack() {
+        let lists = "[list]".repeat(10_000);
+        let bolds = format!("{}fin", "[b]".repeat(50_000));
+        // Au-delà de la profondeur bornée, les balises restent du texte : rien ne se perd.
+        let out = md(&lists);
+        assert!(out.contains("[list][list]"), "{}", &out[..out.len().min(300)]);
+        let out = md(&bolds);
+        assert!(out.contains("[b]fin"), "{}", &out[out.len().saturating_sub(80)..]);
+    }
+
+    #[test]
+    fn noparse_keeps_tags_as_written_and_ordered_lists_count_kept_items() {
+        assert_eq!(md("[noparse][b]bold tag[/b] [i][/noparse]"), "[b]bold tag[/b] [i]");
+        assert_eq!(md("[olist][*]Un[*][*]Deux[/olist]"), "1. Un\n2. Deux");
     }
 }

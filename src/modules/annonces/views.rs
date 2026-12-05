@@ -30,7 +30,7 @@ pub fn cid(action: &str, id: &str) -> String {
 /// En-tête : titre (lien vers Steam), auteur et date.
 fn head(annonce: &Annonce) -> String {
     let title = truncate(&annonce.title.replace(['[', ']'], ""), 200);
-    let title = if annonce.url.starts_with("https://") { format!("[{title}]({})", annonce.url) } else { title };
+    let title = format!("[{title}]({})", super::steam_url(&annonce.url));
     let mut by = format!("-# 📰 Annonce Steam · <t:{}:D>", annonce.published_at.unix());
     if !annonce.author.trim().is_empty() {
         by.push_str(&format!(" · {}", truncate(annonce.author.trim(), 60)));
@@ -50,14 +50,17 @@ fn body(markdown: &str, url: &str, budget: usize) -> String {
     if markdown.len() <= budget {
         return markdown.to_owned();
     }
-    let more = format!("\n\n… [Lire la suite sur Steam]({url})");
+    let more = format!("\n\n… [Lire la suite sur Steam]({})", super::steam_url(url));
+    let budget = budget.saturating_sub(4);
     let mut cut = budget.saturating_sub(more.len());
     while !markdown.is_char_boundary(cut) {
         cut -= 1;
     }
     // Coupe à la dernière fin de ligne, pour ne pas casser une liste ou un lien.
     let kept = markdown[..cut].rfind('\n').map_or(&markdown[..cut], |end| &markdown[..end]);
-    format!("{}{more}", kept.trim_end())
+    // Coupé au milieu d'un bloc de code : on le referme, sinon la suite s'afficherait en code.
+    let fence = if kept.matches("```").count() % 2 == 1 { "\n```" } else { "" };
+    format!("{}{fence}{more}", kept.trim_end())
 }
 
 /// Message d'une annonce : titre, résumé du Lead, patch note, illustration.
@@ -171,6 +174,23 @@ mod tests {
         let all = v2_text(&components);
         assert!(all.contains("**📝 En bref** — <@45>"), "{all}");
         assert!(all.ends_with("… [Lire la suite sur Steam](https://store.steampowered.com/news/5123)"), "{all}");
+    }
+
+    #[test]
+    fn a_cut_inside_a_code_block_closes_it_before_the_link() {
+        let code = (0..400).map(|i| format!("ligne {i}\n")).collect::<String>();
+        let all = v2_text(&message(&annonce(&format!("[code]{code}[/code]"))));
+        assert_eq!(all.matches("```").count() % 2, 0, "{all}");
+        assert!(all.ends_with("```\n\n… [Lire la suite sur Steam](https://store.steampowered.com/news/5123)"), "{all}");
+    }
+
+    #[test]
+    fn a_summary_of_emojis_still_fits_the_byte_budget() {
+        let mut summed = annonce(&"[p]Texte assez long pour remplir.[/p]".repeat(200));
+        summed.summary = Some("🛡".repeat(SUMMARY_MAX));
+        summed.summary_by = Some("45".into());
+        let (text, _) = v2_usage(&message(&summed));
+        assert!(text <= V2_TEXT_LIMIT, "{text} octets");
     }
 
     #[test]

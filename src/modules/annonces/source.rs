@@ -11,6 +11,21 @@ use std::time::Duration;
 const URL: &str = "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/";
 const FEED: &str = "steam_community_announcements";
 const TIMEOUT: Duration = Duration::from_secs(15);
+/// Taille gardée d'une annonce (octets) : de quoi lire la plus longue patch note,
+/// sans laisser une annonce démesurée peser sur la base et le rendu.
+pub const CONTENTS_MAX: usize = 100_000;
+
+/// Coupe à `CONTENTS_MAX` octets, sur une frontière de caractère.
+fn cap(mut text: String) -> String {
+    if text.len() > CONTENTS_MAX {
+        let mut end = CONTENTS_MAX;
+        while !text.is_char_boundary(end) {
+            end -= 1;
+        }
+        text.truncate(end);
+    }
+    text
+}
 
 /// Une annonce telle que Steam la donne.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,7 +81,7 @@ pub fn parse(body: &str) -> Result<Vec<Item>> {
                 title: raw.title,
                 url: raw.url,
                 author: raw.author,
-                contents: raw.contents,
+                contents: cap(raw.contents),
             })
         })
         .collect())
@@ -117,5 +132,12 @@ mod tests {
         assert_eq!(item.published_at.unix(), 1_764_957_600);
         assert!(parse(r#"{"appnews":{"appid":1}}"#).unwrap().is_empty());
         assert!(parse("<html>").is_err());
+    }
+
+    #[test]
+    fn a_huge_announcement_is_capped() {
+        let body = BODY.replace("[h2]Fixes[/h2]", &"é".repeat(CONTENTS_MAX));
+        let contents = &parse(&body).unwrap()[0].contents;
+        assert!(contents.len() <= CONTENTS_MAX && contents.ends_with('é'));
     }
 }

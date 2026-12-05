@@ -11,7 +11,7 @@ use crate::{
         annonces::{
             actions, bbcode, config,
             service::{self, Annonce, Status},
-            views,
+            steam_url, views,
         },
         audit::{Action, Entry},
         permissions::Perm,
@@ -102,7 +102,7 @@ fn view(members: &Members<'_>, annonce: &Annonce) -> AnnonceView {
     AnnonceView {
         id: annonce.id.clone(),
         title: annonce.title.clone(),
-        url: annonce.url.clone(),
+        url: steam_url(&annonce.url),
         author: annonce.author.clone(),
         published_at: iso_db(annonce.published_at),
         status: annonce.status().into(),

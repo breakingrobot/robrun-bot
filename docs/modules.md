@@ -237,8 +237,8 @@ rédigé par un Lead. `/config annonces salon:#annonces` règle le salon ; le bo
 - **Au réglage du salon**, seules les annonces des dernières 24 h sont publiées ; les plus anciennes vont
   directement à l'historique du site, sans message. Changer de salon ne republie rien. Une annonce de plus de
   7 jours n'est jamais publiée (bot arrêté longtemps, par exemple).
-- Si Discord refuse le message (droits du salon), l'annonce reste en attente et est retentée au relevé suivant,
-  pendant 7 jours.
+- Si Discord refuse le message (droits du salon), l'annonce reste en attente et est retentée aux relevés suivants
+  (quand Steam répond), pendant 7 jours ; au-delà, elle passe à l'historique sans message.
 
 ## Vocaux à la demande
 

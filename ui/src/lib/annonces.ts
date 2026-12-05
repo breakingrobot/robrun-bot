@@ -8,7 +8,8 @@ export const SUMMARY_MAX = 1000
 export const STATUS_LABELS: Record<AnnonceStatus, string> = {
   publiee: 'Publiée sur Discord',
   a_publier: 'En attente de publication',
-  historique: 'Non publiée (antérieure au salon)',
+  /** Antérieure au réglage du salon, ou refusée par Discord pendant plus de 7 jours. */
+  historique: 'Non publiée',
 }
 
 /** Caractères au sens du bot : points de code, pas unités UTF-16. */
