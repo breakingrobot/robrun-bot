@@ -54,7 +54,6 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 use twilight_model::id::{
     Id,
@@ -253,8 +252,8 @@ pub fn clamp_page(page: i64, total: i64, size: i64) -> (i64, i64) {
 }
 
 /// Instant en ISO 8601 UTC (`2026-10-18T17:20:13Z`).
-pub fn iso(time: DateTime<Utc>) -> String {
-    time.to_rfc3339_opts(SecondsFormat::Secs, true)
+pub fn iso(time: jiff::Timestamp) -> String {
+    time.strftime("%Y-%m-%dT%H:%M:%SZ").to_string()
 }
 
 pub fn iso_db(time: DbTime) -> String {

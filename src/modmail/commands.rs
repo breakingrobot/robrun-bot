@@ -700,7 +700,7 @@ impl Modmail {
             let humanized = humanize_duration(ms, 2, None);
             c.say(&format!("<@{user_id}> (id `{user_id}`) est bloqué du modmail pour {humanized}")).await?;
             if let Some(template) = self.config.timed_block_message.as_ref().or(self.config.block_message.as_ref()) {
-                let timestamp = parse_db_time(expires_at).map(|d| d.timestamp()).unwrap_or_default();
+                let timestamp = parse_db_time(expires_at).map(|d| d.as_second()).unwrap_or_default();
                 let text = template.replace("{duration}", &humanized).replace("{timestamp}", &timestamp.to_string());
                 self.dm_user_quietly(c.ctx, &user_id, &text).await;
             }
@@ -727,7 +727,7 @@ impl Modmail {
             c.say(&format!("<@{user_id}> (id `{user_id}`) sera débloqué dans {humanized}")).await?;
             if let Some(template) = self.config.timed_unblock_message.as_ref().or(self.config.unblock_message.as_ref())
             {
-                let timestamp = parse_db_time(&unblock_at).map(|d| d.timestamp()).unwrap_or_default();
+                let timestamp = parse_db_time(&unblock_at).map(|d| d.as_second()).unwrap_or_default();
                 let text = template.replace("{delay}", &humanized).replace("{timestamp}", &timestamp.to_string());
                 self.dm_user_quietly(c.ctx, &user_id, &text).await;
             }
@@ -1186,7 +1186,7 @@ impl Modmail {
         }
         for note in notes {
             let timestamp =
-                note.created_at.as_deref().and_then(parse_db_time).map(|d| d.timestamp()).unwrap_or_default();
+                note.created_at.as_deref().and_then(parse_db_time).map(|d| d.as_second()).unwrap_or_default();
             let content = [
                 format!("Ajoutée par <@!{}> le <t:{timestamp}:f> :", note.author_id.unwrap_or_default()),
                 format!("```{}```", escape_markdown(note.body.as_deref().unwrap_or_default())),
@@ -1223,28 +1223,28 @@ impl Modmail {
 }
 
 /// Date courte des listes de logs, ex. « 2 janv. à 03:04 UTC ».
-fn format_log_date(date: &chrono::DateTime<chrono::Utc>) -> String {
-    use chrono::Datelike;
+fn format_log_date(date: &jiff::Timestamp) -> String {
     const MONTHS: [&str; 12] =
         ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
-    let month = MONTHS[date.month0() as usize];
-    let day = date.day();
+    let civil = jiff::tz::TimeZone::UTC.to_datetime(*date);
+    let month = MONTHS[civil.month() as usize - 1];
+    let day = civil.day();
     let day = if day == 1 { "1er".to_owned() } else { day.to_string() };
-    format!("{day} {month} à {} UTC", date.format("%H:%M"))
+    format!("{day} {month} à {} UTC", date.strftime("%H:%M"))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
+    use crate::util::time::utc;
 
     #[test]
     fn formats_log_dates_in_french() {
-        let date = chrono::Utc.with_ymd_and_hms(2026, 1, 2, 3, 4, 0).unwrap();
+        let date = utc(2026, 1, 2, 3, 4, 0).0;
         assert_eq!(format_log_date(&date), "2 janv. à 03:04 UTC");
-        let date = chrono::Utc.with_ymd_and_hms(2026, 3, 11, 13, 0, 0).unwrap();
+        let date = utc(2026, 3, 11, 13, 0, 0).0;
         assert_eq!(format_log_date(&date), "11 mars à 13:00 UTC");
-        let date = chrono::Utc.with_ymd_and_hms(2026, 8, 1, 9, 30, 0).unwrap();
+        let date = utc(2026, 8, 1, 9, 30, 0).0;
         assert_eq!(format_log_date(&date), "1er août à 09:30 UTC");
     }
 }

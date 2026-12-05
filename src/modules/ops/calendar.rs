@@ -6,7 +6,7 @@
 
 use super::{Outcome, phases, service::Op, views};
 use crate::util::time::DbTime;
-use chrono::Duration;
+use jiff::SignedDuration;
 
 /// Durée prévue d'une op qui n'est pas un conflit.
 const DEFAULT_MINUTES: i64 = 60;
@@ -15,11 +15,11 @@ const DEFAULT_MINUTES: i64 = 60;
 pub fn ends_at(op: &Op) -> DbTime {
     phases(op.kind(), op.starts_at)
         .last()
-        .map_or(DbTime(op.starts_at.0 + Duration::minutes(DEFAULT_MINUTES)), |phase| phase.ends)
+        .map_or(DbTime(op.starts_at.0 + SignedDuration::from_mins(DEFAULT_MINUTES)), |phase| phase.ends)
 }
 
 fn stamp(at: DbTime) -> String {
-    at.0.format("%Y%m%dT%H%M%SZ").to_string()
+    at.0.strftime("%Y%m%dT%H%M%SZ").to_string()
 }
 
 /// Échappe un texte (`\`, `;`, `,`, retours à la ligne).
@@ -108,10 +108,9 @@ pub fn ics(name: &str, entries: &[Entry<'_>], now: DbTime) -> String {
 mod tests {
     use super::*;
     use crate::modules::ops::Kind;
-    use chrono::TimeZone as _;
 
-    fn utc(day: u32, hour: u32, minute: u32) -> DbTime {
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, day, hour, minute, 0).unwrap())
+    fn utc(day: i8, hour: i8, minute: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, day, hour, minute, 0)
     }
 
     #[test]

@@ -2,7 +2,7 @@
 name = "robrun-bot"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.94"
 description = "Bot de clan pour ROB RUN : équipes, cycles de wipe, liaison Steam, présence en jeu et tickets (modmail)"
 publish = false
 
@@ -46,12 +46,11 @@ twilight-util = { version = "0.17.0", features = ["builder", "snowflake"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 
 tokio = { version = "1.47", features = ["macros", "rt-multi-thread", "signal", "time", "sync", "fs", "net"] }
-sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate", "chrono"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "json", "http2"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "query", "tracing"] }
 
-chrono = { version = "0.4.41", default-features = false, features = ["std", "clock", "serde"] }
-chrono-tz = "0.10"
+jiff = { version = "1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 anyhow = "1"

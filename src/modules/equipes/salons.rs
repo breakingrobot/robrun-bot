@@ -297,7 +297,6 @@ mod tests {
     use crate::modules::cycle::service::{self as cycles, NewCycle, Opened, WipeSource};
     use crate::modules::equipes::service::{self as teams, Created, NewTeam, Role};
     use crate::util::time::DbTime;
-    use chrono::TimeZone as _;
 
     fn member(user: &str, role: Role) -> Member {
         Member { user_id: user.into(), role }
@@ -342,8 +341,8 @@ mod tests {
         assert_eq!(thread_changes(&[Id::new(11), Id::new(12)], &members, Id::new(99)), (vec![], vec![]));
     }
 
-    fn at(day: u32) -> DbTime {
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, day, 18, 0, 0).unwrap())
+    fn at(day: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, day, 18, 0, 0)
     }
 
     async fn cycle(db: &SqlitePool, guild: &str, server_id: &str) -> String {

@@ -16,7 +16,8 @@ pub mod panel;
 pub mod service;
 pub mod summary;
 
-use crate::util::time::DbTime;
+use crate::util::time::{DbTime, days, whole_days};
+use jiff::SignedDuration;
 
 /// Régions des serveurs de jeu.
 const REGIONS: [&str; 2] = ["EU", "US"];
@@ -36,15 +37,15 @@ pub const CYCLE_DAYS: i64 = 7;
 
 /// Wipe d'un serveur de jeu ouvert à `opened`.
 pub fn wipe_after(opened: DbTime) -> DbTime {
-    DbTime(opened.0 + chrono::Duration::days(CYCLE_DAYS))
+    DbTime(opened.0 + days(CYCLE_DAYS))
 }
 
 /// Ouverture et wipe de la semaine en cours à `now`, pour un serveur de jeu
 /// ouvert à `opened`. Le serveur rouvre à chaque wipe : une ouverture ancienne
 /// est avancée par pas de 7 jours.
 pub fn running_week(opened: DbTime, now: DbTime) -> (DbTime, DbTime) {
-    let elapsed_weeks = (now.0 - opened.0).num_days().div_euclid(CYCLE_DAYS).max(0);
-    let opened = DbTime(opened.0 + chrono::Duration::days(elapsed_weeks * CYCLE_DAYS));
+    let elapsed_weeks = whole_days(now.0 - opened.0).div_euclid(CYCLE_DAYS).max(0);
+    let opened = DbTime(opened.0 + days(elapsed_weeks * CYCLE_DAYS));
     (opened, wipe_after(opened))
 }
 
@@ -54,7 +55,7 @@ pub fn day_of(opened: DbTime, wipe: DbTime, now: DbTime) -> Option<u8> {
     if now < opened || now >= wipe {
         return None;
     }
-    let day = (now.0 - opened.0).num_days() + 1;
+    let day = whole_days(now.0 - opened.0) + 1;
     Some(day.clamp(1, CYCLE_DAYS) as u8)
 }
 
@@ -79,10 +80,10 @@ pub enum Reminder {
 
 impl Reminder {
     /// Avance du rappel sur le wipe.
-    pub fn lead(self) -> chrono::Duration {
+    pub fn lead(self) -> SignedDuration {
         match self {
-            Self::Day => chrono::Duration::hours(24),
-            Self::Hour => chrono::Duration::hours(1),
+            Self::Day => SignedDuration::from_hours(24),
+            Self::Hour => SignedDuration::from_hours(1),
         }
     }
 }
@@ -91,7 +92,7 @@ impl Reminder {
 /// veille manqué (bot arrêté) n'est pas rattrapé dans la dernière heure.
 pub fn reminder_due(wipe: DbTime, now: DbTime, day_sent: bool, hour_sent: bool) -> Option<Reminder> {
     let left = wipe.0 - now.0;
-    if left <= chrono::Duration::zero() {
+    if left <= SignedDuration::ZERO {
         None
     } else if left <= Reminder::Hour.lead() {
         (!hour_sent).then_some(Reminder::Hour)
@@ -117,9 +118,8 @@ mod tests {
         }
     }
 
-    fn at(day: u32, hour: u32) -> DbTime {
-        use chrono::TimeZone as _;
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, day, hour, 0, 0).unwrap())
+    fn at(day: i8, hour: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, day, hour, 0, 0)
     }
 
     #[test]

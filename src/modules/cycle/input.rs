@@ -4,7 +4,7 @@
 use super::estimate::Estimate;
 use super::service::WipeSource;
 use super::{CYCLE_DAYS, running_week};
-use crate::util::time::{DbTime, parse_event_date};
+use crate::util::time::{DbTime, days, parse_event_date};
 
 /// Longueur maximale du nom d'un serveur de jeu (deux mots dans le jeu).
 pub const NAME_MAX: usize = 40;
@@ -89,7 +89,7 @@ pub fn choose(opened: Option<DbTime>, wipe: Option<DbTime>, now: DbTime) -> Resu
             Schedule { opened, wipe, source: WipeSource::Computed }
         }
         (opened, Some(wipe)) => {
-            let opened = opened.unwrap_or(DbTime(wipe.0 - chrono::Duration::days(CYCLE_DAYS)));
+            let opened = opened.unwrap_or(DbTime(wipe.0 - days(CYCLE_DAYS)));
             if wipe <= opened {
                 return Err(InputError::WipeBeforeOpening);
             }
@@ -113,10 +113,9 @@ pub fn from_estimate(estimate: Estimate, now: DbTime) -> Schedule {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone as _;
 
-    fn utc(day: u32, hour: u32) -> DbTime {
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, day, hour, 0, 0).unwrap())
+    fn utc(day: i8, hour: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, day, hour, 0, 0)
     }
 
     #[test]

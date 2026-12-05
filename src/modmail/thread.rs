@@ -949,7 +949,7 @@ impl Modmail {
             anyhow::bail!("Tentative de création d'un ticket pour un utilisateur qui en a déjà un ouvert !");
         }
 
-        let now_ms = chrono::Utc::now().timestamp_millis();
+        let now_ms = jiff::Timestamp::now().as_millisecond();
         let created_ms = snowflake_timestamp_ms(user.id.get());
 
         if let (Some(hours), false) = (self.config.required_account_age_hours, options.ignore_requirements)

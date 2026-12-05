@@ -7,7 +7,7 @@
 //! possible), `@everyone`/`@here`, commandes `</nom:id>`, émojis personnalisés
 //! et horodatages `<t:…:style>` (tous les styles, relatif compris).
 
-use chrono::DateTime;
+use jiff::Timestamp;
 use std::fmt::Write as _;
 
 /// Noms des mentions. Par défaut, rien n'est résolu (l'identifiant est affiché).
@@ -275,18 +275,18 @@ fn bare_url_len(text: &str) -> usize {
 }
 
 fn timestamp(seconds: i64, style: char) -> Option<String> {
-    let date = DateTime::from_timestamp(seconds, 0)?;
+    let date = Timestamp::from_second(seconds).ok()?;
     let fallback = match style {
-        't' => date.format("%H:%M UTC").to_string(),
-        'T' => date.format("%H:%M:%S UTC").to_string(),
-        'd' => date.format("%d/%m/%Y").to_string(),
-        'D' => date.format("%d/%m/%Y").to_string(),
-        'R' => date.format("%d/%m/%Y %H:%M UTC").to_string(),
-        _ => date.format("%d/%m/%Y %H:%M UTC").to_string(),
+        't' => date.strftime("%H:%M UTC").to_string(),
+        'T' => date.strftime("%H:%M:%S UTC").to_string(),
+        'd' => date.strftime("%d/%m/%Y").to_string(),
+        'D' => date.strftime("%d/%m/%Y").to_string(),
+        'R' => date.strftime("%d/%m/%Y %H:%M UTC").to_string(),
+        _ => date.strftime("%d/%m/%Y %H:%M UTC").to_string(),
     };
     Some(format!(
         r#"<time class="timestamp" datetime="{}" data-local data-format="{style}">{fallback}</time>"#,
-        date.to_rfc3339()
+        date.strftime("%Y-%m-%dT%H:%M:%S+00:00")
     ))
 }
 

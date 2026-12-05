@@ -19,10 +19,7 @@ use crate::{
         cycle::{panel::server_label, service as cycles},
         permissions::{self, Perm},
     },
-    util::{
-        ids::CustomId,
-        time::{DbTime, TIMEZONE},
-    },
+    util::{ids::CustomId, time::DbTime},
 };
 use anyhow::Result;
 use twilight_model::{
@@ -44,7 +41,7 @@ fn field(id: &str, placeholder: &str, value: Option<String>, max: u16, required:
 }
 
 fn paris(at: DbTime, format: &str) -> String {
-    at.0.with_timezone(&TIMEZONE).format(format).to_string()
+    at.paris().strftime(format).to_string()
 }
 
 pub async fn component(ix: &Ix, custom_id: &CustomId<'_>, data: &MessageComponentInteractionData) -> Result<()> {
@@ -176,7 +173,7 @@ async fn close_modal(ix: &Ix, op_id: &str) -> Result<()> {
 }
 
 async fn absence_modal(ix: &Ix) -> Result<()> {
-    let today = paris_day(DbTime::now()).format("%d/%m/%Y").to_string();
+    let today = paris_day(DbTime::now()).strftime("%d/%m/%Y").to_string();
     ix.modal(
         cid("absence-modal", "panel"),
         "Déclarer une absence".to_owned(),

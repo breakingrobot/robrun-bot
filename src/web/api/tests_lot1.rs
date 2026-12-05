@@ -215,7 +215,7 @@ impl App {
     /// Le membre est vu en jeu depuis `minutes` minutes.
     pub(super) async fn playing(&self, user: u64, minutes: i64) {
         let (gid, uid) = (GUILD.to_string(), user.to_string());
-        let start = DbTime(DbTime::now().0 - chrono::Duration::minutes(minutes));
+        let start = DbTime(DbTime::now().0 - jiff::SignedDuration::from_mins(minutes));
         steam::observe(self.db(), &gid, &uid, &SteamState::InGame, start).await.unwrap();
         steam::observe(self.db(), &gid, &uid, &SteamState::InGame, DbTime::now()).await.unwrap();
     }
@@ -252,7 +252,7 @@ impl App {
 
     /// Cycle en cours, ouvert hier.
     pub(super) async fn cycle(&self, server_id: &str) -> String {
-        let opened = DbTime(DbTime::now().0 - chrono::Duration::hours(30));
+        let opened = DbTime(DbTime::now().0 - jiff::SignedDuration::from_hours(30));
         let gid = GUILD.to_string();
         let new = NewCycle {
             guild: &gid,

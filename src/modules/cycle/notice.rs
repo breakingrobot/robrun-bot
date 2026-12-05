@@ -17,8 +17,8 @@ use twilight_model::channel::message::Component;
 const SUMMARY_BUDGET: usize = 3600;
 
 /// Durée lisible : `2 j 3 h`, `23 h 05 min`, `45 min`.
-pub fn duration(span: chrono::Duration) -> String {
-    let minutes = span.num_minutes().max(0);
+pub fn duration(span: jiff::SignedDuration) -> String {
+    let minutes = span.as_mins().max(0);
     let (days, hours, minutes) = (minutes / (24 * 60), minutes / 60 % 24, minutes % 60);
     match (days, hours) {
         (0, 0) => format!("{minutes} min"),
@@ -84,7 +84,7 @@ pub fn summary(summary: &Summary) -> Vec<Component> {
         "## 🏁 Bilan du cycle — {}\nDu <t:{opened}:f> au wipe <t:{wipe}:f> · {}\nTemps de jeu du clan : **{}**",
         server_label(&cycle.server_id, cycle.server_name.as_deref()),
         duration(cycle.wipe_at.0 - cycle.opened_at.0),
-        duration(chrono::Duration::seconds(total))
+        duration(jiff::SignedDuration::from_secs(total))
     );
     let blocks = [
         ListBlock {
@@ -94,7 +94,7 @@ pub fn summary(summary: &Summary) -> Vec<Component> {
                 .iter()
                 .enumerate()
                 .map(|(rank, (user, seconds))| {
-                    format!("{}. <@{user}> — {}", rank + 1, duration(chrono::Duration::seconds(*seconds)))
+                    format!("{}. <@{user}> — {}", rank + 1, duration(jiff::SignedDuration::from_secs(*seconds)))
                 })
                 .collect(),
             empty: "Aucun temps de jeu enregistré.".to_owned(),
@@ -125,10 +125,9 @@ mod tests {
     use crate::modules::cycle::service::WipeSource;
     use crate::modules::equipes::service::Member;
     use crate::util::format::V2_TEXT_LIMIT;
-    use chrono::TimeZone as _;
 
-    fn at(day: u32, hour: u32, minute: u32) -> DbTime {
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, day, hour, minute, 0).unwrap())
+    fn at(day: i8, hour: i8, minute: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, day, hour, minute, 0)
     }
 
     fn cycle() -> Cycle {
@@ -137,7 +136,7 @@ mod tests {
 
     #[test]
     fn durations_read_naturally() {
-        let d = chrono::Duration::minutes;
+        let d = jiff::SignedDuration::from_mins;
         assert_eq!(duration(d(45)), "45 min");
         assert_eq!(duration(d(23 * 60 + 5)), "23 h 05 min");
         assert_eq!(duration(d(7 * 24 * 60)), "7 j 0 h");

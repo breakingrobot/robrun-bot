@@ -15,7 +15,7 @@ fn role_name<'a>(config: &'a MmConfig, message: &'a ThreadMessage) -> Option<&'a
 }
 
 fn timestamp(created_at: &str) -> String {
-    parse_db_time(created_at).map(|d| d.format("%H:%M").to_string()).unwrap_or_default()
+    parse_db_time(created_at).map(|d| d.strftime("%H:%M").to_string()).unwrap_or_default()
 }
 
 /// Réponse du staff telle que reçue en message privé par l'utilisateur.
@@ -140,7 +140,7 @@ pub fn format_log(thread: &Thread, messages: &[ThreadMessage], options: LogOptio
                 return message.body().to_owned();
             }
             let time = parse_db_time(&message.created_at)
-                .map(|d| d.format("%Y-%m-%d %H:%M:%S").to_string())
+                .map(|d| d.strftime("%Y-%m-%d %H:%M:%S").to_string())
                 .unwrap_or_default();
             let mut line = format!("[{time}]");
             if options.verbose {
@@ -218,7 +218,7 @@ pub fn format_log(thread: &Thread, messages: &[ThreadMessage], options: LogOptio
         .collect();
 
     let opened =
-        parse_db_time(&thread.created_at).map(|d| d.format("%Y-%m-%d %H:%M:%S").to_string()).unwrap_or_default();
+        parse_db_time(&thread.created_at).map(|d| d.strftime("%Y-%m-%d %H:%M:%S").to_string()).unwrap_or_default();
     format!(
         "# Modmail thread #{} with {} ({}) started at {opened}. All times are in UTC+0.\n\n{}",
         thread.number(),

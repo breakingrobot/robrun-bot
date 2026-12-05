@@ -74,7 +74,7 @@ pub async fn erase(db: &SqlitePool, guild: &str, user: &str) -> Result<Erased> {
     .execute(&mut *tx)
     .await?;
     for table in PERSONAL {
-        sqlx::query(&format!(r#"DELETE FROM "{table}" WHERE "guildId" = ? AND "userId" = ?"#))
+        sqlx::query(sqlx::AssertSqlSafe(format!(r#"DELETE FROM "{table}" WHERE "guildId" = ? AND "userId" = ?"#)))
             .bind(guild)
             .bind(user)
             .execute(&mut *tx)
@@ -196,7 +196,6 @@ mod tests {
     use crate::modules::raid::service as raid;
     use crate::modules::steam::{State, service as steam, store};
     use crate::util::time::DbTime;
-    use chrono::TimeZone as _;
 
     async fn temp_db() -> (SqlitePool, std::path::PathBuf) {
         let dir = std::env::temp_dir().join(format!("depart-test-{}", uuid::Uuid::new_v4()));
@@ -204,8 +203,8 @@ mod tests {
         (db, dir)
     }
 
-    fn at(day: u32, hour: u32) -> DbTime {
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, day, hour, 0, 0).unwrap())
+    fn at(day: i8, hour: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, day, hour, 0, 0)
     }
 
     async fn cycle(db: &SqlitePool, guild: &str, server_id: &str) -> String {
@@ -231,7 +230,7 @@ mod tests {
         }
     }
 
-    async fn count(db: &SqlitePool, sql: &str, guild: &str, user: &str) -> i64 {
+    async fn count(db: &SqlitePool, sql: impl sqlx::SqlSafeStr, guild: &str, user: &str) -> i64 {
         let (n,): (i64,) = sqlx::query_as(sql).bind(guild).bind(user).fetch_one(db).await.unwrap();
         n
     }
@@ -241,7 +240,7 @@ mod tests {
         let mut total = 0;
         for table in PERSONAL {
             let sql = format!(r#"SELECT COUNT(*) FROM "{table}" WHERE "guildId" = ? AND "userId" = ?"#);
-            total += count(db, &sql, guild, user).await;
+            total += count(db, sqlx::AssertSqlSafe(sql), guild, user).await;
         }
         total += count(
             db,
@@ -276,7 +275,7 @@ mod tests {
         };
         let op = ops::create(db, new_op, at(2, 11)).await.unwrap();
         ops::respond(db, guild, &op.id, user, crate::modules::ops::Status::Present, at(2, 12)).await.unwrap();
-        let day = chrono::NaiveDate::from_ymd_opt(2026, 12, 20).unwrap();
+        let day = jiff::civil::date(2026, 12, 20);
         ops::add_absence(db, guild, user, day, day, None, at(2, 12)).await.unwrap();
     }
 
@@ -373,7 +372,7 @@ mod tests {
         .await
         .unwrap();
         ops::respond(&db, "g1", &op.id, "u5", crate::modules::ops::Status::Absent, at(2, 12)).await.unwrap();
-        let day = chrono::NaiveDate::from_ymd_opt(2026, 12, 20).unwrap();
+        let day = jiff::civil::date(2026, 12, 20);
         ops::add_absence(&db, "g1", "u6", day, day, None, at(2, 12)).await.unwrap();
         let traced = traced_users(&db, "g1").await.unwrap();
         assert_eq!(traced, ["u1", "u2", "u3", "u5", "u6", "u7"]);

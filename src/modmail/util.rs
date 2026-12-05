@@ -1,6 +1,6 @@
 //! Fonctions utilitaires reprises de modmailbot (`src/utils.js`).
 
-use chrono::{NaiveDateTime, Utc};
+use jiff::{SignedDuration, Timestamp, civil::DateTime, tz::TimeZone};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -8,19 +8,19 @@ use std::sync::LazyLock;
 pub const DB_TIME_FORMAT: &str = "%Y-%m-%d %H:%M:%S";
 
 pub fn now_db() -> String {
-    Utc::now().format(DB_TIME_FORMAT).to_string()
+    Timestamp::now().strftime(DB_TIME_FORMAT).to_string()
 }
 
 pub fn db_time_in(ms: i64) -> String {
-    (Utc::now() + chrono::Duration::milliseconds(ms)).format(DB_TIME_FORMAT).to_string()
+    (Timestamp::now() + SignedDuration::from_millis(ms)).strftime(DB_TIME_FORMAT).to_string()
 }
 
-pub fn parse_db_time(raw: &str) -> Option<chrono::DateTime<Utc>> {
-    NaiveDateTime::parse_from_str(raw, DB_TIME_FORMAT)
+pub fn parse_db_time(raw: &str) -> Option<Timestamp> {
+    DateTime::strptime(DB_TIME_FORMAT, raw)
         .ok()
-        .map(|n| n.and_utc())
-        .or_else(|| chrono::DateTime::parse_from_rfc3339(raw).ok().map(|d| d.with_timezone(&Utc)))
-        .or_else(|| raw.parse::<i64>().ok().and_then(chrono::DateTime::from_timestamp_millis))
+        .and_then(|n| TimeZone::UTC.to_timestamp(n).ok())
+        .or_else(|| raw.parse::<Timestamp>().ok())
+        .or_else(|| raw.parse::<i64>().ok().and_then(|ms| Timestamp::from_millisecond(ms).ok()))
 }
 
 static SNOWFLAKE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[0-9]{17,}$").expect("regex valide"));

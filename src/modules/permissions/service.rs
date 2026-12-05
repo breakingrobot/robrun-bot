@@ -31,10 +31,10 @@ pub async fn set_rank_role(db: &SqlitePool, guild_id: &str, rank: Rank, role_id:
         Rank::Grade => "gradeRoleId",
         Rank::Lead => "leadRoleId",
     };
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         r#"INSERT INTO "PermissionConfig" ("guildId", "{column}", "updatedAt") VALUES (?, ?, ?)
            ON CONFLICT ("guildId") DO UPDATE SET "{column}" = excluded."{column}", "updatedAt" = excluded."updatedAt""#
-    ))
+    )))
     .bind(guild_id)
     .bind(role_id)
     .bind(DbTime::now())

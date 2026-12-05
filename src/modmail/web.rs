@@ -21,7 +21,7 @@ use axum::{
     response::{Html, IntoResponse, Redirect, Response},
     routing::get,
 };
-use chrono::{DateTime, Datelike, Utc};
+use jiff::{Timestamp, tz::TimeZone};
 use regex::Regex;
 use serde::Deserialize;
 use std::sync::LazyLock;
@@ -72,7 +72,7 @@ pub(crate) struct Entry {
     pub(crate) role: Option<String>,
     pub(crate) badge: &'static str,
     pub(crate) number: Option<i64>,
-    pub(crate) created: Option<DateTime<Utc>>,
+    pub(crate) created: Option<Timestamp>,
     pub(crate) body_html: String,
     pub(crate) monospace: bool,
     pub(crate) edit: Option<Edit>,
@@ -97,8 +97,9 @@ const MONTHS: [&str; 12] = [
     "décembre",
 ];
 
-fn day_label(date: &DateTime<Utc>) -> String {
-    format!("{} {} {}", date.day(), MONTHS[date.month0() as usize], date.year())
+fn day_label(date: &Timestamp) -> String {
+    let date = TimeZone::UTC.to_datetime(*date);
+    format!("{} {} {}", date.day(), MONTHS[date.month() as usize - 1], date.year())
 }
 
 fn is_image(url: &str) -> bool {

@@ -39,8 +39,9 @@ impl Modmail {
             return Ok(());
         };
         let warning_ms = self.config.auto_close_warning_ms;
-        let cutoff =
-            (chrono::Utc::now() - chrono::Duration::milliseconds(inactive_ms)).format(DB_TIME_FORMAT).to_string();
+        let cutoff = (jiff::Timestamp::now() - jiff::SignedDuration::from_millis(inactive_ms))
+            .strftime(DB_TIME_FORMAT)
+            .to_string();
         for thread in store::inactive_threads(&self.db, &cutoff).await? {
             // La fermeture est programmée d'abord : même si un envoi échoue, le
             // ticket n'est plus sélectionné au passage suivant.
@@ -124,7 +125,7 @@ mod tests {
     }
 
     fn ago(days: i64) -> String {
-        (chrono::Utc::now() - chrono::Duration::days(days)).format(DB_TIME_FORMAT).to_string()
+        (jiff::Timestamp::now() - crate::util::time::days(days)).strftime(DB_TIME_FORMAT).to_string()
     }
 
     async fn selected(db: &SqlitePool) -> Vec<String> {

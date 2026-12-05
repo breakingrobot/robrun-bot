@@ -23,7 +23,7 @@ const POLL_EVERY: Duration = Duration::from_secs(60);
 /// Relances d'accueil : un passage toutes les 10 minutes suffit.
 const WELCOME_EVERY: Duration = Duration::from_secs(600);
 /// Session restée ouverte au-delà de ce délai sans nouvelle : arrêt du bot.
-const STALE_AFTER: chrono::Duration = chrono::Duration::minutes(5);
+const STALE_AFTER: jiff::SignedDuration = jiff::SignedDuration::from_mins(5);
 
 /// Lance la relève (si `STEAM_API_KEY` est réglée) et les relances d'accueil.
 pub fn spawn(ctx: Context) {
