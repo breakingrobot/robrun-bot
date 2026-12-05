@@ -21,6 +21,13 @@ use crate::{
 };
 use axum::extract::{Path, State};
 use serde::Serialize;
+use twilight_model::{
+    guild::Permissions,
+    id::{
+        Id,
+        marker::{ChannelMarker, UserMarker},
+    },
+};
 use utoipa::ToSchema;
 
 /// Équipe, en bref.
@@ -31,6 +38,14 @@ pub struct TeamTag {
     pub name: String,
     #[schema(required = true)]
     pub color: Option<u32>,
+}
+
+/// Salon vocal où se trouve un membre.
+#[derive(Clone, Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceTag {
+    pub channel_id: String,
+    pub name: String,
 }
 
 /// Membre en jeu.
@@ -44,6 +59,10 @@ pub struct PlayerInGame {
     /// Son équipe dans un cycle en cours (titulaire d'abord).
     #[schema(required = true)]
     pub team: Option<TeamTag>,
+    /// Salon vocal où il se trouve, s'il est en vocal dans un salon que la
+    /// personne connectée voit sur Discord.
+    #[schema(required = true)]
+    pub voice: Option<VoiceTag>,
 }
 
 /// Équipe dont au moins un membre est en jeu.
@@ -108,6 +127,9 @@ pub async fn home(State(ctx): State<Context>, session: Session, Path(guild): Pat
         })
     };
 
+    let in_voice = crate::modules::steam::in_voice(&ctx, guild_id);
+    let voice_of = |user: &str| voice_tag(&ctx, session.viewer.id, in_voice.get(user)?);
+
     let mut in_game: Vec<PlayerInGame> = membres::roster(&ctx, &gid)
         .await?
         .into_values()
@@ -117,6 +139,7 @@ pub async fn home(State(ctx): State<Context>, session: Session, Path(guild): Pat
             steam: SteamAccount::from(&p.link),
             since: iso_db(p.since),
             team: team_of(&p.link.user_id),
+            voice: voice_of(&p.link.user_id),
         })
         .collect();
     in_game.sort_by_cached_key(|p| (p.member.name.to_lowercase(), p.member.id.clone()));
@@ -151,4 +174,16 @@ pub async fn home(State(ctx): State<Context>, session: Session, Path(guild): Pat
         cycles: active.iter().map(|c| cycles::summary(c, now)).collect(),
         teams: live,
     }))
+}
+
+/// Salon vocal tel que `viewer` le voit sur Discord : `None` s'il ne peut pas
+/// voir ce salon (son nom ne se devine pas sur le site).
+fn voice_tag(ctx: &Context, viewer: Id<UserMarker>, channel: &str) -> Option<VoiceTag> {
+    let channel_id: Id<ChannelMarker> = channel.parse().ok()?;
+    let allowed = ctx.cache.permissions().in_channel(viewer, channel_id).ok()?;
+    if !allowed.contains(Permissions::VIEW_CHANNEL) {
+        return None;
+    }
+    let name = ctx.cache.channel(channel_id)?.name.clone()?;
+    Some(VoiceTag { channel_id: channel.to_owned(), name })
 }

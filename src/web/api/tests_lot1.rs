@@ -67,6 +67,13 @@ fn role_json(id: u64, name: &str) -> Value {
     })
 }
 
+/// @everyone : voir les salons (1024), comme sur un serveur ordinaire.
+fn everyone_json() -> Value {
+    let mut role = role_json(GUILD, "@everyone");
+    role["permissions"] = json!("1024");
+    role
+}
+
 fn guild_event() -> twilight_model::gateway::payload::incoming::GuildCreate {
     let members: Vec<Value> = PEOPLE
         .iter()
@@ -86,7 +93,7 @@ fn guild_event() -> twilight_model::gateway::payload::incoming::GuildCreate {
         "system_channel_flags": 0, "emojis": [], "channels": [], "threads": [], "voice_states": [],
         "presences": [], "stickers": [], "stage_instances": [], "premium_progress_bar_enabled": false, "member_count": PEOPLE.len(), "large": false, "unavailable": false,
         "joined_at": "2026-01-01T00:00:00.000000+00:00",
-        "roles": [role_json(GUILD, "@everyone"), role_json(SOLDAT, "Soldat"), role_json(LIEUTENANT, "Lieutenant"), role_json(LEAD, "Lead")],
+        "roles": [everyone_json(), role_json(SOLDAT, "Soldat"), role_json(LIEUTENANT, "Lieutenant"), role_json(LEAD, "Lead")],
         "members": members
     });
     twilight_model::gateway::payload::incoming::GuildCreate::Available(serde_json::from_value(guild).unwrap())
@@ -195,6 +202,36 @@ impl App {
         steam::observe(self.db(), &gid, &uid, &SteamState::InGame, DbTime::now()).await.unwrap();
     }
 
+    /// Salon vocal posé dans le cache ; `staff` : visible des seuls Lieutenants.
+    fn voice_channel(&self, id: u64, name: &str, staff: bool) {
+        let overwrites = if staff {
+            json!([
+                { "id": GUILD.to_string(), "type": 0, "allow": "0", "deny": "1024" },
+                { "id": LIEUTENANT.to_string(), "type": 0, "allow": "1024", "deny": "0" }
+            ])
+        } else {
+            json!([])
+        };
+        let channel = json!({
+            "id": id.to_string(), "type": 2, "guild_id": GUILD.to_string(), "name": name, "position": 0,
+            "permission_overwrites": overwrites, "bitrate": 64000, "user_limit": 0
+        });
+        let event = twilight_model::gateway::payload::incoming::ChannelCreate(serde_json::from_value(channel).unwrap());
+        self.ctx.cache.update(&event);
+    }
+
+    /// Le membre rejoint un salon vocal (cache des états vocaux).
+    fn in_voice(&self, user: u64, channel: u64) {
+        let state = json!({
+            "channel_id": channel.to_string(), "guild_id": GUILD.to_string(), "user_id": user.to_string(),
+            "session_id": format!("s{user}"), "deaf": false, "mute": false, "self_deaf": false, "self_mute": false,
+            "self_video": false, "suppress": false, "request_to_speak_timestamp": null
+        });
+        let event =
+            twilight_model::gateway::payload::incoming::VoiceStateUpdate(serde_json::from_value(state).unwrap());
+        self.ctx.cache.update(&event);
+    }
+
     /// Cycle en cours, ouvert hier.
     async fn cycle(&self, server_id: &str) -> String {
         let opened = DbTime(DbTime::now().0 - chrono::Duration::hours(30));
@@ -283,6 +320,28 @@ async fn the_home_page_shows_who_is_playing() {
     // Sans rang, ou sur un autre serveur : refusé.
     assert_eq!(app.get(47, &uri("/accueil")).await.0, StatusCode::FORBIDDEN);
     assert_eq!(app.get(42, &other_uri("/accueil")).await.0, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn players_in_voice_show_the_channel_the_viewer_may_see() {
+    let app = App::new().await;
+    for user in [42, 43, 44] {
+        app.link(user).await;
+        app.playing(user, 20).await;
+    }
+    app.voice_channel(500, "Salon commun", false);
+    app.voice_channel(501, "QG du staff", true);
+    app.in_voice(42, 500);
+    app.in_voice(43, 501);
+
+    // Par nom : Bruno (43), Chloé (44), Elodie (42).
+    let (_, body) = app.get(44, &uri("/accueil")).await;
+    assert_eq!(body["inGame"][2]["voice"], json!({ "channelId": "500", "name": "Salon commun" }), "{body}");
+    assert_eq!(body["inGame"][1]["voice"], Value::Null, "Chloé n'est pas en vocal");
+    // Un salon qu'on ne voit pas sur Discord ne se devine pas sur le site.
+    assert_eq!(body["inGame"][0]["voice"], Value::Null, "{body}");
+    let (_, body) = app.get(45, &uri("/accueil")).await;
+    assert_eq!(body["inGame"][0]["voice"]["name"], "QG du staff", "{body}");
 }
 
 #[tokio::test]
@@ -668,6 +727,26 @@ async fn the_member_list_hides_what_must_be() {
 }
 
 #[tokio::test]
+async fn the_member_list_gives_the_last_session_for_the_inactivity_filter() {
+    let app = App::new().await;
+    for user in [42, 43, 44] {
+        app.link(user).await;
+    }
+    app.playing(42, 30).await;
+    app.playing(43, 30).await;
+    app.hide(43).await;
+
+    let (_, body) = app.get(44, &uri("/membres")).await;
+    let last = row(&body, "42")["lastSessionAt"].as_str().unwrap().to_owned();
+    assert!(last.ends_with('Z') && last.starts_with("20"), "{last}");
+    // Jamais vu en jeu, ou compte masqué : rien.
+    assert_eq!(row(&body, "44")["lastSessionAt"], Value::Null, "{body}");
+    assert_eq!(row(&body, "43")["lastSessionAt"], Value::Null, "masqué");
+    let (_, body) = app.get(45, &uri("/membres")).await;
+    assert!(row(&body, "43")["lastSessionAt"].is_string(), "le staff voit tout");
+}
+
+#[tokio::test]
 async fn a_member_sheet_is_for_oneself_or_the_staff() {
     let app = App::new().await;
     app.link(42).await;
@@ -747,4 +826,36 @@ async fn a_member_sets_their_usual_slot() {
     // Celui d'un autre : le staff des équipes, journalisé.
     assert_eq!(app.write(46, Method::PUT, &slot(43), json!({ "slot": "soir" })).await.0, StatusCode::OK);
     assert_eq!(app.journal().await, ["equipe.edit"]);
+}
+
+// ---------------------------------------------------------------------------
+// Carte de chaleur
+
+#[tokio::test]
+async fn the_heatmap_counts_the_clan_hours_without_hidden_accounts() {
+    let app = App::new().await;
+    for user in [42, 43, 44] {
+        app.link(user).await;
+        app.playing(user, 20).await;
+    }
+    app.hide(43).await;
+
+    let (status, body) = app.get(44, &uri("/carte-chaleur")).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["days"], 28);
+    let cells = body["cells"].as_array().unwrap();
+    assert_eq!(cells.len(), 168);
+    let total =
+        |body: &Value| body["cells"].as_array().unwrap().iter().map(|c| c["seconds"].as_i64().unwrap()).sum::<i64>();
+    let players = |body: &Value| body["cells"].as_array().unwrap().iter().map(|c| c["players"].as_i64().unwrap()).max();
+    // Un soldat ne compte pas le compte masqué de Bruno ; le staff, si.
+    assert_eq!(total(&body), 2 * 20 * 60, "{body}");
+    assert_eq!(players(&body), Some(2));
+    let (_, body) = app.get(45, &uri("/carte-chaleur?jours=7")).await;
+    assert_eq!(body["days"], 7);
+    assert_eq!(total(&body), 3 * 20 * 60);
+
+    assert_eq!(app.get(44, &uri("/carte-chaleur?jours=0")).await.0, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(app.get(47, &uri("/carte-chaleur")).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(app.get(42, &other_uri("/carte-chaleur")).await.0, StatusCode::FORBIDDEN);
 }

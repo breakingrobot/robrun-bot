@@ -135,6 +135,13 @@ async fn handle(ctx: Context, event: Event, previous_roles: Option<Vec<Id<RoleMa
                 modmail.on_event(&ctx, &Event::MemberUpdate(update)).await;
             }
         }
+        Event::MemberRemove(removed) => {
+            // Départ du serveur : données personnelles effacées (la perte du seul rôle Soldat n'efface rien).
+            crate::modules::depart::on_member_remove(&ctx, removed.guild_id, removed.user.id).await;
+            if let Some(modmail) = &ctx.modmail {
+                modmail.on_event(&ctx, &Event::MemberRemove(removed)).await;
+            }
+        }
         other => {
             if let Some(modmail) = &ctx.modmail {
                 modmail.on_event(&ctx, &other).await;

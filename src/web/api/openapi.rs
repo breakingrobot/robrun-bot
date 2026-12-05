@@ -178,6 +178,7 @@ pub struct ConfigStatus {
         super::membres::unlink,
         super::membres::link_for,
         super::membres::set_slot,
+        super::activite::heatmap,
     ),
     components(schemas(PermKey, LevelKey, RoleRef, ConfigStatus)),
     tags(

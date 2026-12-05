@@ -174,6 +174,10 @@ pub struct MemberRow {
     /// Temps de jeu des 7 derniers jours, en secondes.
     #[schema(required = true)]
     pub playtime_week: Option<i64>,
+    /// Fin de la dernière session de jeu (ISO 8601 UTC), pour le filtre
+    /// d'inactivité ; `null` si jamais vu en jeu, pas lié ou masqué.
+    #[schema(required = true)]
+    pub last_session_at: Option<String>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -216,6 +220,7 @@ pub async fn list(State(ctx): State<Context>, session: Session, Path(guild): Pat
     let roster = roster(&ctx, &gid).await?;
     let now = DbTime::now();
     let week = donnees::playtime_by_member(&ctx.db, &gid, DbTime(now.0 - Duration::days(WEEK_DAYS)), now).await?;
+    let last = steam::stats::last_sessions(&ctx.db, &gid).await?;
     let roles = permissions::roles(&ctx.db, &gid).await?;
     let mut ids = clan_members(&ctx, guild_id, &roles);
     ids.extend(roster.keys().cloned());
@@ -232,6 +237,7 @@ pub async fn list(State(ctx): State<Context>, session: Session, Path(guild): Pat
                 steam: presence.map(|p| SteamAccount::from(&p.link)),
                 presence: presence.map(SteamPresence::from),
                 playtime_week: presence.map(|_| week.get(&user).copied().unwrap_or(0)),
+                last_session_at: presence.and_then(|_| last.get(&user).copied()).map(iso_db),
                 member: members.get(&user),
             }
         })

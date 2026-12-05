@@ -1,7 +1,7 @@
 //! Routes des pages du lot 1 : accueil en direct, cycles, équipes, membres.
 //! Fusionnées dans le routeur de l'API (même garde, même CSRF, mêmes erreurs).
 
-use super::{accueil, cycles, equipes, membres};
+use super::{accueil, activite, cycles, equipes, membres};
 use crate::context::Context;
 use axum::{
     Router,
@@ -37,4 +37,5 @@ pub fn routes() -> Router<Context> {
             put(membres::link_for).patch(membres::set_hidden).delete(membres::unlink),
         )
         .route("/guilds/{guild}/membres/{user}/creneau", put(membres::set_slot))
+        .route("/guilds/{guild}/carte-chaleur", get(activite::heatmap))
 }

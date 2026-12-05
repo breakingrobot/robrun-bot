@@ -92,13 +92,24 @@ pub struct Change {
 }
 
 /// Enregistre l'état que Steam montre d'un membre à l'instant `now` : dernier
-/// état vu, et ouverture ou fermeture de sa session de jeu.
+/// état vu, et ouverture ou fermeture de sa session de jeu. Rien n'est écrit
+/// si le membre n'est plus lié (délié ou parti pendant la relève) : la
+/// vérification et les écritures forment une seule transaction.
 pub async fn observe(db: &SqlitePool, guild: &str, user: &str, state: &State, now: DbTime) -> Result<Change> {
+    let mut tx = db.begin_with("BEGIN IMMEDIATE").await?;
+    let linked: Option<(i64,)> = sqlx::query_as(r#"SELECT 1 FROM "SteamLink" WHERE "guildId" = ? AND "userId" = ?"#)
+        .bind(guild)
+        .bind(user)
+        .fetch_optional(&mut *tx)
+        .await?;
+    if linked.is_none() {
+        return Ok(Change::default());
+    }
     let previous: Option<(String,)> =
         sqlx::query_as(r#"SELECT "state" FROM "SteamPresence" WHERE "guildId" = ? AND "userId" = ?"#)
             .bind(guild)
             .bind(user)
-            .fetch_optional(db)
+            .fetch_optional(&mut *tx)
             .await?;
     let mut change =
         Change { state_changed: previous.is_none_or(|(code,)| code != state.code()), ..Default::default() };
@@ -116,21 +127,21 @@ pub async fn observe(db: &SqlitePool, guild: &str, user: &str, state: &State, no
     .bind(state.game_name())
     .bind(now)
     .bind(now)
-    .execute(db)
+    .execute(&mut *tx)
     .await?;
 
     let open: Option<(i64,)> =
         sqlx::query_as(r#"SELECT "id" FROM "PlaySession" WHERE "guildId" = ? AND "userId" = ? AND "endedAt" IS NULL"#)
             .bind(guild)
             .bind(user)
-            .fetch_optional(db)
+            .fetch_optional(&mut *tx)
             .await?;
     match (state, open) {
         (State::InGame, Some((id,))) => {
             sqlx::query(r#"UPDATE "PlaySession" SET "lastSeenAt" = ? WHERE "id" = ?"#)
                 .bind(now)
                 .bind(id)
-                .execute(db)
+                .execute(&mut *tx)
                 .await?;
         }
         (State::InGame, None) => {
@@ -141,7 +152,7 @@ pub async fn observe(db: &SqlitePool, guild: &str, user: &str, state: &State, no
             .bind(user)
             .bind(now)
             .bind(now)
-            .execute(db)
+            .execute(&mut *tx)
             .await?;
             change.started = true;
         }
@@ -150,12 +161,13 @@ pub async fn observe(db: &SqlitePool, guild: &str, user: &str, state: &State, no
                 .bind(now)
                 .bind(now)
                 .bind(id)
-                .execute(db)
+                .execute(&mut *tx)
                 .await?;
             change.ended = true;
         }
         (_, None) => {}
     }
+    tx.commit().await?;
     Ok(change)
 }
 
@@ -173,6 +185,21 @@ pub async fn playtime(db: &SqlitePool, guild: &str, user: &str, from: DbTime, to
     .fetch_all(db)
     .await?;
     Ok(sessions.into_iter().map(|(start, end)| (end.0.min(to.0) - start.0.max(from.0)).num_seconds().max(0)).sum())
+}
+
+/// `observe` pour les tests : lie d'abord le membre s'il ne l'est pas.
+#[cfg(test)]
+pub async fn observe_linked(db: &SqlitePool, guild: &str, user: &str, state: &State, now: DbTime) -> Result<Change> {
+    sqlx::query(
+        r#"INSERT INTO "SteamLink" ("guildId", "userId", "steamId", "verified", "linkedById", "linkedAt")
+           VALUES (?1, ?2, 'test-' || ?2, 1, ?2, ?3) ON CONFLICT DO NOTHING"#,
+    )
+    .bind(guild)
+    .bind(user)
+    .bind(now)
+    .execute(db)
+    .await?;
+    observe(db, guild, user, state, now).await
 }
 
 /// Ferme les sessions en cours dont le membre n'a plus été vu depuis `gap`
@@ -350,7 +377,7 @@ mod tests {
         let (db, dir) = temp_db().await;
         let see = |state: State, minutes: i64| {
             let db = db.clone();
-            async move { observe(&db, "g1", "u1", &state, at(minutes)).await.unwrap() }
+            async move { observe_linked(&db, "g1", "u1", &state, at(minutes)).await.unwrap() }
         };
 
         // Vu en jeu : une session commence.
@@ -387,19 +414,19 @@ mod tests {
     #[tokio::test]
     async fn a_session_left_open_by_a_stop_ends_when_last_seen() {
         let (db, dir) = temp_db().await;
-        observe(&db, "g1", "u1", &State::InGame, at(0)).await.unwrap();
-        observe(&db, "g1", "u1", &State::InGame, at(10)).await.unwrap();
-        observe(&db, "g1", "u2", &State::InGame, at(118)).await.unwrap();
+        observe_linked(&db, "g1", "u1", &State::InGame, at(0)).await.unwrap();
+        observe_linked(&db, "g1", "u1", &State::InGame, at(10)).await.unwrap();
+        observe_linked(&db, "g1", "u2", &State::InGame, at(118)).await.unwrap();
 
         // Le bot redémarre deux heures plus tard : au-delà de 5 minutes sans nouvelle, la session est close.
         assert_eq!(close_stale_sessions(&db, at(120), chrono::Duration::minutes(5)).await.unwrap(), 1);
         // Toujours en jeu au redémarrage : c'est une nouvelle session, le trou n'est pas compté.
-        let change = observe(&db, "g1", "u1", &State::InGame, at(121)).await.unwrap();
+        let change = observe_linked(&db, "g1", "u1", &State::InGame, at(121)).await.unwrap();
         assert!(change.started && !change.state_changed);
-        observe(&db, "g1", "u1", &State::Offline, at(131)).await.unwrap();
+        observe_linked(&db, "g1", "u1", &State::Offline, at(131)).await.unwrap();
         assert_eq!(playtime(&db, "g1", "u1", at(-60), at(600)).await.unwrap(), 20 * 60);
         // Une session vue il y a moins de 5 minutes continue.
-        assert_eq!(observe(&db, "g1", "u2", &State::InGame, at(121)).await.unwrap(), Change::default());
+        assert_eq!(observe_linked(&db, "g1", "u2", &State::InGame, at(121)).await.unwrap(), Change::default());
 
         db.close().await;
         let _ = std::fs::remove_dir_all(dir);
@@ -410,8 +437,8 @@ mod tests {
         let (db, dir) = temp_db().await;
         link(&db, new("u1", STEAM_A)).await.unwrap();
         link(&db, new("u2", STEAM_B)).await.unwrap();
-        observe(&db, "g1", "u1", &State::InGame, at(0)).await.unwrap();
-        observe(&db, "g1", "u1", &State::InGame, at(5)).await.unwrap();
+        observe_linked(&db, "g1", "u1", &State::InGame, at(0)).await.unwrap();
+        observe_linked(&db, "g1", "u1", &State::InGame, at(5)).await.unwrap();
 
         let seen = roster(&db, "g1").await.unwrap();
         let summary: Vec<(&str, &State)> = seen.iter().map(|p| (p.link.user_id.as_str(), &p.state)).collect();

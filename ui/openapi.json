@@ -621,6 +621,69 @@
         ],
         "type": "object"
       },
+      "HeatCell": {
+        "description": "Case de la carte : un jour de la semaine à une heure de Paris.",
+        "properties": {
+          "hour": {
+            "description": "Heure de Paris, 0 à 23.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "players": {
+            "description": "Membres différents vus en jeu dans cette case sur la période.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "seconds": {
+            "description": "Temps de jeu cumulé des membres dans cette case sur la période, en secondes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "weekday": {
+            "description": "Lundi = 0, dimanche = 6.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "weekday",
+          "hour",
+          "seconds",
+          "players"
+        ],
+        "type": "object"
+      },
+      "HeatmapResponse": {
+        "properties": {
+          "cells": {
+            "description": "Les 168 cases de la semaine, lundi 0 h d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/HeatCell"
+            },
+            "type": "array"
+          },
+          "days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "from": {
+            "description": "Début et fin de la période (ISO 8601 UTC).",
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "days",
+          "cells"
+        ],
+        "type": "object"
+      },
       "HomeResponse": {
         "properties": {
           "cycles": {
@@ -1034,6 +1097,13 @@
       "MemberRow": {
         "description": "Ligne de la liste des membres. Les champs Steam sont `null` quand le compte\nn'est pas lié ou qu'il est masqué à la personne connectée.",
         "properties": {
+          "lastSessionAt": {
+            "description": "Fin de la dernière session de jeu (ISO 8601 UTC), pour le filtre\nd'inactivité ; `null` si jamais vu en jeu, pas lié ou masqué.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "linked": {
             "description": "Lié ou non : connu du staff et du membre lui-même (`null` sinon, sauf\ncompte visible).",
             "type": [
@@ -1078,7 +1148,8 @@
           "linked",
           "steam",
           "presence",
-          "playtimeWeek"
+          "playtimeWeek",
+          "lastSessionAt"
         ],
         "type": "object"
       },
@@ -1423,13 +1494,25 @@
                 "description": "Son équipe dans un cycle en cours (titulaire d'abord)."
               }
             ]
+          },
+          "voice": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VoiceTag",
+                "description": "Salon vocal où il se trouve, s'il est en vocal dans un salon que la\npersonne connectée voit sur Discord."
+              }
+            ]
           }
         },
         "required": [
           "member",
           "steam",
           "since",
-          "team"
+          "team",
+          "voice"
         ],
         "type": "object"
       },
@@ -2079,6 +2162,22 @@
         ],
         "type": "object"
       },
+      "VoiceTag": {
+        "description": "Salon vocal où se trouve un membre.",
+        "properties": {
+          "channelId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "channelId",
+          "name"
+        ],
+        "type": "object"
+      },
       "Vote": {
         "description": "Vote du prochain serveur de jeu, la proposition la plus votée d'abord.",
         "properties": {
@@ -2177,6 +2276,77 @@
         "summary": "Accueil en direct : qui est en jeu, cycles en cours, équipes en jeu (`steam.voir`).",
         "tags": [
           "accueil"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/carte-chaleur": {
+      "get": {
+        "operationId": "getHeatmap",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nombre de jours couverts, jusqu'à maintenant (1 à 90, 28 par défaut).",
+            "in": "query",
+            "name": "jours",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeatmapResponse"
+                }
+              }
+            },
+            "description": "Carte de chaleur"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Période invalide"
+          }
+        },
+        "summary": "Carte de chaleur des heures de connexion du clan (`steam.voir`). Les comptes\nmasqués n'y comptent que pour le staff (`membre.fiche`) et pour eux-mêmes.",
+        "tags": [
+          "membres"
         ]
       }
     },
