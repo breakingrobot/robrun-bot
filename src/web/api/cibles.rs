@@ -128,7 +128,7 @@ struct Viewer<'a> {
     members: Members<'a>,
     me: String,
     manager: bool,
-    /// Du clan : seul un membre agit en son nom (un admin hors du clan regarde).
+    /// Du clan, d'après ses rôles du moment (`cible.voir` est strict : un admin hors du clan n'arrive pas ici).
     member: bool,
     mine: HashSet<String>,
 }
@@ -212,12 +212,15 @@ pub async fn show(State(ctx): State<Context>, session: Session, Path(guild): Pat
 pub async fn capture(
     State(ctx): State<Context>,
     session: Session,
-    Path((guild, cible, position)): Path<(String, String, i64)>,
+    Path((guild, cible, position)): Path<(String, String, String)>,
 ) -> ApiResult<HttpResponse> {
+    const NO_CAPTURE: &str = "Cette capture n'existe pas (ou plus) sur ce serveur.";
     let guild_id = session.require(&guild, Perm::CibleVoir)?;
+    // Position lue à la main : une adresse illisible reçoit le même 404 en français qu'une capture absente.
+    let position: i64 = position.trim().parse().map_err(|_| ApiError::not_found(NO_CAPTURE))?;
     let capture = service::capture(&ctx.db, &guild_id.to_string(), cible.trim(), position)
         .await?
-        .ok_or_else(|| ApiError::not_found("Cette capture n'existe pas (ou plus) sur ce serveur."))?;
+        .ok_or_else(|| ApiError::not_found(NO_CAPTURE))?;
     Ok((
         [
             (header::CONTENT_TYPE, capture.content_type),
@@ -243,7 +246,7 @@ fn refused(message: String) -> ApiError {
     match message.as_str() {
         actions::NO_CIBLE => ApiError::not_found(message),
         NOT_EDITOR => ApiError::forbidden(message),
-        CLOSED | actions::OP_OPEN => ApiError::new(StatusCode::CONFLICT, message),
+        CLOSED | actions::OP_OPEN | actions::CONVERTING => ApiError::new(StatusCode::CONFLICT, message),
         _ => ApiError::invalid(message),
     }
 }
@@ -495,4 +498,22 @@ pub async fn export(
         csv,
     )
         .into_response())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::csv_field;
+
+    #[test]
+    fn a_csv_field_cannot_carry_a_spreadsheet_formula() {
+        assert_eq!(csv_field("Entrepôt"), "Entrepôt");
+        for formula in ["=HYPERLINK(\"x\")", "+33", "-1", "@SUM(A1)"] {
+            assert!(csv_field(formula).trim_start_matches('"').starts_with('\''), "{formula}");
+        }
+        assert_eq!(csv_field("=1+1"), "'=1+1");
+        assert_eq!(csv_field("[KRA]; tourelles"), "\"[KRA]; tourelles\"");
+        assert_eq!(csv_field("dit \"le fort\""), "\"dit \"\"le fort\"\"\"");
+        assert_eq!(csv_field("ligne 1\nligne 2"), "\"ligne 1\nligne 2\"");
+        assert_eq!(csv_field("=A1;B1"), "\"'=A1;B1\"");
+    }
 }

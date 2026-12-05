@@ -27,6 +27,9 @@ CREATE TABLE IF NOT EXISTS "Cible" (
     "status" TEXT NOT NULL DEFAULT 'REPEREE',
     -- Op de raid créée à partir de la cible.
     "opId" TEXT REFERENCES "Op"("id") ON DELETE SET NULL,
+    -- Conversion en op en cours : réservée avant de créer l'op (deux conversions simultanées n'en créent
+    -- qu'une), libérée une fois l'op liée ou refusée ; reprise au bout de dix minutes si abandonnée.
+    "opClaimedAt" DATETIME,
     -- Fil de la fiche dans le forum (son premier message porte le même identifiant).
     "threadId" TEXT,
     "createdById" TEXT NOT NULL,

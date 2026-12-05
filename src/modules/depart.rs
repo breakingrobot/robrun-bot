@@ -50,6 +50,8 @@ pub struct Erased {
     pub teams: Vec<String>,
     /// Équipes dont il était le dernier membre, supprimées : salons à retirer.
     pub disbanded: Vec<Team>,
+    /// Cibles qui perdent son vote d'intérêt : fiches, panneau et site à rafraîchir.
+    pub cibles: Vec<String>,
 }
 
 /// Efface en une transaction les données personnelles de `user` sur `guild`.
@@ -83,6 +85,13 @@ pub async fn erase(db: &SqlitePool, guild: &str, user: &str) -> Result<Erased> {
     .bind(guild)
     .execute(&mut *tx)
     .await?;
+    let cibles: Vec<(String,)> =
+        sqlx::query_as(r#"SELECT "cibleId" FROM "CibleVote" WHERE "guildId" = ? AND "userId" = ? ORDER BY "cibleId""#)
+            .bind(guild)
+            .bind(user)
+            .fetch_all(&mut *tx)
+            .await?;
+    erased.cibles = cibles.into_iter().map(|(id,)| id).collect();
     for table in PERSONAL {
         sqlx::query(sqlx::AssertSqlSafe(format!(r#"DELETE FROM "{table}" WHERE "guildId" = ? AND "userId" = ?"#)))
             .bind(guild)
@@ -128,6 +137,9 @@ pub async fn on_member_remove(ctx: &Ctx, guild_id: Id<GuildMarker>, user_id: Id<
     }
     for team in &erased.disbanded {
         salons::drop_channels(ctx, team).await;
+    }
+    if !erased.cibles.is_empty() {
+        crate::modules::cibles::publish::refresh_many(ctx, &guild, &erased.cibles).await;
     }
     crate::modules::panneaux::clan_changed(ctx, &guild).await;
     crate::modules::mates::publish::refresh_all(ctx, &guild).await;
@@ -379,7 +391,8 @@ mod tests {
         assert!(traces(&db, "g1", "u1").await > PERSONAL.len() as i64);
         let (elsewhere, neighbour) = (traces(&db, "g2", "u1").await, traces(&db, "g1", "u2").await);
 
-        assert_eq!(erase(&db, "g1", "u1").await.unwrap(), Erased::default());
+        let erased = erase(&db, "g1", "u1").await.unwrap();
+        assert_eq!((erased.teams.len(), erased.disbanded.len(), erased.cibles.len()), (0, 0, 1));
 
         assert_eq!(traces(&db, "g1", "u1").await, 0);
         let jail = r#"SELECT COUNT(*) FROM "JailDeclaration" WHERE "guildId" = ? AND "userId" = ?"#;
@@ -387,6 +400,38 @@ mod tests {
         // Le même membre ailleurs et les autres membres d'ici gardent tout.
         assert_eq!(traces(&db, "g2", "u1").await, elsewhere);
         assert_eq!(traces(&db, "g1", "u2").await, neighbour);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[tokio::test]
+    async fn a_departure_names_the_targets_that_lose_an_interest() {
+        let (db, dir) = temp_db().await;
+        let cycle_id = cycle(&db, "g1", "EU-0 1810").await;
+        let mut spotted = Vec::new();
+        for name in ["Entrepôt", "Silo", "Tour"] {
+            let details = crate::modules::cibles::Details {
+                name: name.to_owned(),
+                district: 3,
+                colony: 12,
+                plot: None,
+                clan: None,
+                notes: None,
+            };
+            let new =
+                cibles::NewCible { guild: "g1", cycle_id: &cycle_id, details: &details, captures: &[], by: "lead" };
+            spotted.push(cibles::create(&db, new, at(2, 13)).await.unwrap().id);
+        }
+        cibles::vote(&db, "g1", &spotted[0], "u1", at(2, 14)).await.unwrap();
+        cibles::vote(&db, "g1", &spotted[2], "u1", at(2, 14)).await.unwrap();
+        cibles::vote(&db, "g1", &spotted[1], "u2", at(2, 14)).await.unwrap();
+
+        let erased = erase(&db, "g1", "u1").await.unwrap();
+
+        let mut expected = vec![spotted[0].clone(), spotted[2].clone()];
+        expected.sort();
+        assert_eq!(erased.cibles, expected, "fiches et panneau à rafraîchir");
+        assert_eq!(cibles::voters(&db, "g1", &spotted[0]).await.unwrap(), Vec::<String>::new());
+        assert_eq!(cibles::voters(&db, "g1", &spotted[1]).await.unwrap(), ["u2"]);
         std::fs::remove_dir_all(dir).ok();
     }
 

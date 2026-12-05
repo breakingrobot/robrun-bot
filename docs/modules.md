@@ -56,7 +56,7 @@ s'emboîtent : un Lead peut tout ce que peut un Lieutenant, qui peut tout ce que
 | Soldats | Rôle membre de `/config permission` (ou rôle Lieutenant ou Lead). |
 | Lieutenants | Rôle lieutenant de `/config permission`, ou un membre qui a « Gérer les messages » sur le serveur (accordée dans un seul salon, elle ne compte pas). |
 | Leads | Rôle lead de `/config permission`. |
-| « Gérer le serveur » | Permission Discord. Elle ouvre **toutes** les actions. |
+| « Gérer le serveur » | Permission Discord. Elle ouvre toutes les actions, sauf les actions **strictes** (marquées « stricte » ci-dessous), où seuls les rôles comptent. |
 
 ```
 /config permission                                          ← affiche tous les niveaux (✏️ = modifié)
@@ -88,8 +88,8 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `site.journal` | Site | Journal du staff sur le site | « Gérer le serveur » |
 | `site.stats` | Site | Réservée aux statistiques du serveur (aucune page ne l'utilise pour l'instant) | « Gérer le serveur » |
 | `ticket.candidature` | Tickets | Accepter ou refuser une candidature depuis le ticket ([Tickets](tickets.md#candidatures)) | Leads |
-| `cible.voir` | Cibles de raid | Voir les cibles et leurs captures, en repérer, voter, corriger ses propres fiches | Soldats |
-| `cible.gerer` | Cibles de raid | Corriger toute fiche et son statut, exporter les cibles (CSV) | Lieutenants |
+| `cible.voir` | Cibles de raid | Voir les cibles et leurs captures, en repérer, voter, corriger ses propres fiches (stricte) | Soldats |
+| `cible.gerer` | Cibles de raid | Corriger toute fiche et son statut, exporter les cibles (CSV) (stricte) | Lieutenants |
 | `clan.voir` | Clans adverses | Voir les clans adverses, les notes du staff et l'historique des affrontements | Soldats |
 | `clan.gerer` | Clans adverses | Ajouter ou modifier un clan, écrire ou retirer une note, noter un affrontement | Lieutenants |
 | `clan.statut` | Clans adverses | Changer le statut d'un clan (allié, trêve, neutre, hostile), supprimer sa fiche | Leads |
@@ -275,16 +275,18 @@ forum:#cibles` règle le forum ; le bot y publie un panneau « 🎯 Cibles de ra
 - **Formulaire guidé** : le bouton **Nouvelle cible** du panneau ouvre un formulaire avec l'envoi des captures, le
   nom et l'emplacement (le serveur de jeu se choisit d'abord s'il y a plusieurs cycles). Clan et notes se
   complètent ensuite par le bouton **Clan et notes** de la fiche.
-- **Fiche** : titre « <emoji du statut> nom · D<district> C<colonie> », captures, emplacement, clan, notes, intéressés, op
-  liée. Menu de statut et boutons **Intéressé**, **Modifier**, **Clan et notes**, **Lancer en op** et 🌐 (la fiche
-  sur le site). Elle se met à jour à chaque geste, depuis Discord comme depuis le site.
-- **Données sensibles** : les cibles sont visibles des Soldats (`cible.voir`), jamais hors du clan ; les captures
-  sont gardées par le bot (les liens Discord expirent) et servies au site aux seuls membres. Créations,
-  corrections, statuts, conversions en op et exports sont journalisés ; les votes ne le sont pas et s'effacent
-  au départ d'un membre.
+- **Fiche** : titre « nom · D<district> C<colonie> » (le statut est dans la fiche : Discord limite les renommages
+  d'un fil), captures, emplacement, clan, notes, intéressés, op liée. Menu de statut et boutons **Intéressé**,
+  **Modifier**, **Clan et notes**, **Lancer en op** et 🌐 (la fiche sur le site). Elle se met à jour à chaque geste,
+  depuis Discord comme depuis le site.
+- **Données sensibles** : les cibles sont visibles des Soldats (`cible.voir`), jamais hors du clan : les deux
+  actions sont strictes, « Gérer le serveur » sans rang du clan n'ouvre ni la galerie, ni les captures, ni l'export.
+  Les captures sont gardées par le bot (les liens Discord expirent) et servies au site aux seuls membres. Créations,
+  corrections, statuts, conversions en op et exports sont journalisés ; les votes ne le sont pas et s'effacent au
+  départ d'un membre (ses fiches soutenues et le panneau se mettent à jour).
 - **Clôture au wipe** : quand un cycle se clôt, ses cibles passent en lecture seule (plus de vote, de statut ni
-  d'op) ; la fiche est renommée « 🔒 … », archivée et verrouillée. Elles restent consultables dans les archives
-  du site.
+  d'op) ; la fiche est renommée « 🔒 … », archivée et verrouillée. Elles restent dans les archives du site (la
+  galerie montre 200 cibles au plus, ouvertes d'abord ; l'export CSV les contient toutes).
 
 ## Clans adverses
 

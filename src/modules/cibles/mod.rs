@@ -199,11 +199,13 @@ impl Status {
     }
 }
 
-/// Titre du fil de la fiche dans le forum (100 caractères au plus) : statut,
-/// nom, emplacement court ; un cadenas une fois la cible close au wipe.
-pub fn thread_title(status: Status, name: &str, district: i64, colony: i64, closed: bool) -> String {
+/// Titre du fil de la fiche dans le forum (100 caractères au plus) : nom,
+/// emplacement court ; un cadenas une fois la cible close au wipe. Pas de
+/// statut : Discord limite les renommages d'un fil (deux par dix minutes), le
+/// statut reste dans la fiche.
+pub fn thread_title(name: &str, district: i64, colony: i64, closed: bool) -> String {
     let lock = if closed { "🔒 " } else { "" };
-    let title = format!("{lock}{} {name} · D{district} C{colony}", status.emoji());
+    let title = format!("{lock}{name} · D{district} C{colony}");
     crate::util::format::truncate(&title, 100)
 }
 
@@ -233,6 +235,17 @@ pub fn pick_cycle(cycles: &[Cycle], raw: Option<&str>) -> Result<String, String>
             _ => Err("Plusieurs serveurs de jeu sont en cours : précise celui de la cible.".to_owned()),
         },
     }
+}
+
+/// Sort de la fiche d'une nouvelle cible dans le forum.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Posted {
+    /// Fiche ouverte : lien vers son fil.
+    Card(String),
+    /// Aucun forum de cibles réglé.
+    NoForum,
+    /// Le forum est réglé mais Discord a refusé la fiche (droits du bot, forum supprimé…).
+    Failed { forum: String },
 }
 
 pub const NOT_EDITOR: &str =
@@ -329,10 +342,11 @@ mod tests {
     }
 
     #[test]
-    fn the_forum_post_title_shows_the_status_the_name_and_the_place() {
-        assert_eq!(thread_title(Status::Planifiee, "Entrepôt", 3, 12, false), "📅 Entrepôt · D3 C12");
-        assert_eq!(thread_title(Status::Raidee, "Entrepôt", 3, 12, true), "🔒 💥 Entrepôt · D3 C12");
-        assert!(thread_title(Status::Reperee, &"é".repeat(NAME_MAX), 10, 51, true).chars().count() <= 100);
+    fn the_forum_post_title_shows_the_name_and_the_place_not_the_status() {
+        // Discord limite les renommages d'un fil (deux par dix minutes) : le statut reste dans la fiche.
+        assert_eq!(thread_title("Entrepôt", 3, 12, false), "Entrepôt · D3 C12");
+        assert_eq!(thread_title("Entrepôt", 3, 12, true), "🔒 Entrepôt · D3 C12");
+        assert!(thread_title(&"é".repeat(NAME_MAX), 10, 51, true).chars().count() <= 100);
         assert_eq!(op_title("Entrepôt"), "Raid · Entrepôt");
         assert_eq!(op_title(&"x".repeat(NAME_MAX)).chars().count(), 60, "titre d'op : 60 caractères");
     }

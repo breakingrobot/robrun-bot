@@ -191,6 +191,9 @@ const action = (key: Perm, module: string, label: string, defaultLevel: Level): 
   strict: false,
 })
 
+/** Action stricte : seuls les rôles comptent, « Gérer le serveur » n'y donne pas accès. */
+const strict = (def: ActionDef): ActionDef => ({ ...def, strict: true })
+
 export const ACTIONS: ActionDef[] = [
   action('membre.fiche', 'Membres', "Fiche d'un autre membre", 'grade'),
   action('site.stats', 'Site', 'Statistiques du serveur sur le site', 'admin'),
@@ -219,13 +222,15 @@ export const ACTIONS: ActionDef[] = [
     'grade',
   ),
   action('ticket.candidature', 'Tickets', 'Accepter ou refuser une candidature', 'lead'),
-  action(
-    'cible.voir',
-    'Cibles de raid',
-    'Voir les cibles et la galerie, en proposer, voter, modifier les siennes',
-    'membre',
+  strict(
+    action(
+      'cible.voir',
+      'Cibles de raid',
+      'Voir les cibles et la galerie, en proposer, voter, modifier les siennes',
+      'membre',
+    ),
   ),
-  action('cible.gerer', 'Cibles de raid', 'Modifier toute cible et son statut, exporter les cibles', 'grade'),
+  strict(action('cible.gerer', 'Cibles de raid', 'Modifier toute cible et son statut, exporter les cibles', 'grade')),
   action(
     'clan.voir',
     'Clans adverses',
