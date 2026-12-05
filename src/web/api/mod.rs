@@ -31,6 +31,7 @@ mod minuteurs;
 mod notifications;
 pub mod openapi;
 mod ops;
+mod page_publique;
 mod permissions;
 mod raid;
 mod reglages;
@@ -61,6 +62,8 @@ mod tests_minuteurs;
 mod tests_notifications;
 #[cfg(test)]
 mod tests_ops;
+#[cfg(test)]
+mod tests_page_publique;
 #[cfg(test)]
 mod tests_raid;
 #[cfg(test)]
@@ -111,6 +114,8 @@ pub fn router() -> Router<Context> {
         .merge(encyclopedie::routes())
         // Lot 3 : annonces Steam.
         .merge(annonces::routes())
+        // Page publique du clan : lecture sans connexion, réglages des admins.
+        .merge(page_publique::routes())
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)
         .layer(middleware::from_fn(csrf))

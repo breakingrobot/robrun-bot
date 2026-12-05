@@ -3720,7 +3720,8 @@
           "annonces.gerer",
           "stats.voir",
           "stats.declarer",
-          "stats.gerer"
+          "stats.gerer",
+          "site.page_publique"
         ],
         "type": "string"
       },
@@ -3971,6 +3972,154 @@
         },
         "required": [
           "serverId"
+        ],
+        "type": "object"
+      },
+      "PublicPage": {
+        "description": "Page publique d'un clan, telle que tout le monde la voit.",
+        "properties": {
+          "applyUrl": {
+            "description": "Invitation Discord du bouton « Postuler » ; `null` : pas de bouton.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "headcount": {
+            "description": "Nombre de membres du clan (rang Soldat et plus) ; `null` : masqué.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "logoUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "logoUrl",
+          "text",
+          "headcount",
+          "applyUrl"
+        ],
+        "type": "object"
+      },
+      "PublicPageSettings": {
+        "description": "Réglages de la page publique, pour l'éditeur.",
+        "properties": {
+          "applyUrl": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "guildIconUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "guildName": {
+            "description": "Valeurs par défaut : nom et icône du serveur Discord.",
+            "type": "string"
+          },
+          "headcount": {
+            "description": "Effectif actuel du clan, affiché si `showHeadcount`.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "logoUrl": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "publicPath": {
+            "description": "Adresse de la page sur le site.",
+            "type": "string"
+          },
+          "showHeadcount": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MemberRef"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "name",
+          "logoUrl",
+          "text",
+          "showHeadcount",
+          "applyUrl",
+          "guildName",
+          "guildIconUrl",
+          "headcount",
+          "publicPath",
+          "updatedAt",
+          "updatedBy"
+        ],
+        "type": "object"
+      },
+      "PublicPageUpdate": {
+        "description": "Nouveaux réglages : remplacent tous les précédents (champ vide : valeur par défaut).",
+        "properties": {
+          "applyUrl": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "logoUrl": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "showHeadcount": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "name",
+          "logoUrl",
+          "text",
+          "showHeadcount",
+          "applyUrl"
         ],
         "type": "object"
       },
@@ -11698,6 +11847,138 @@
         ]
       }
     },
+    "/api/guilds/{guild}/page-publique": {
+      "get": {
+        "operationId": "getPublicPageSettings",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPageSettings"
+                }
+              }
+            },
+            "description": "Réglages"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Réglages de la page publique (`site.page_publique`).",
+        "tags": [
+          "public"
+        ]
+      },
+      "put": {
+        "operationId": "updatePublicPage",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicPageUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPageSettings"
+                }
+              }
+            },
+            "description": "Réglages à jour"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Requête invalide"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Saisie refusée"
+          }
+        },
+        "summary": "Active, désactive ou rédige la page publique (`site.page_publique`), journalisé.",
+        "tags": [
+          "public"
+        ]
+      }
+    },
     "/api/guilds/{guild}/permissions": {
       "get": {
         "operationId": "getPermissions",
@@ -12859,6 +13140,48 @@
         ]
       }
     },
+    "/api/public/{guild}": {
+      "get": {
+        "operationId": "getPublicPage",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPage"
+                }
+              }
+            },
+            "description": "Page publique"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Page absente ou désactivée"
+          }
+        },
+        "summary": "Page publique d'un clan, sans connexion. Désactivée : 404.",
+        "tags": [
+          "public"
+        ]
+      }
+    },
     "/api/tickets": {
       "get": {
         "operationId": "getTickets",
@@ -13071,6 +13394,10 @@
     {
       "description": "Classements, distinctions de fin de cycle, années de prison déclarées",
       "name": "stats"
+    },
+    {
+      "description": "Page publique du clan, lisible sans connexion",
+      "name": "public"
     }
   ]
 }

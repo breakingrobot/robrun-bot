@@ -15,6 +15,7 @@ pub mod mates;
 pub mod minuteurs;
 pub mod notifications;
 pub mod ops;
+pub mod page_publique;
 pub mod panneaux;
 pub mod permissions;
 pub mod raid;

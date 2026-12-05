@@ -163,6 +163,7 @@ export const ALL_PERMS: Perm[] = [
   'stats.voir',
   'stats.declarer',
   'stats.gerer',
+  'site.page_publique',
 ]
 
 export const GUILDS: GuildAccess[] = [
@@ -280,6 +281,7 @@ export const ACTIONS: ActionDef[] = [
   action('stats.voir', 'Stats', 'Voir les classements, les distinctions et les résultats du clan', 'membre'),
   action('stats.declarer', 'Stats', 'Déclarer ses années de prison du cycle', 'membre'),
   action('stats.gerer', 'Stats', 'Corriger les années de prison déclarées par un autre membre', 'grade'),
+  action('site.page_publique', 'Site', 'Activer et rédiger la page publique du clan', 'admin'),
 ]
 
 export const permissionLevels = new Map<Perm, Level>([['site.stats', 'lead']])

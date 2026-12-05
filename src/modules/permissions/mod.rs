@@ -155,6 +155,7 @@ perms! {
     StatsVoir => "stats.voir", "Stats", "Voir les classements, les distinctions et les résultats du clan", Membre, false;
     StatsDeclarer => "stats.declarer", "Stats", "Déclarer ses années de prison du cycle", Membre, false;
     StatsGerer => "stats.gerer", "Stats", "Corriger les années de prison déclarées par un autre membre", Grade, false;
+    PagePublique => "site.page_publique", "Site", "Activer et rédiger la page publique du clan", Admin, false;
 }
 
 impl Perm {

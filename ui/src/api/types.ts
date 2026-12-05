@@ -55,6 +55,7 @@ export type Perm =
   | 'bonplan.proposer' | 'bonplan.valider'
   | 'annonces.voir' | 'annonces.gerer'
   | 'stats.voir' | 'stats.declarer' | 'stats.gerer'
+  | 'site.page_publique'
 
 // ---------------------------------------------------------------------------
 // Session — GET /api/me (toujours 200, même sans connexion)
@@ -234,3 +235,6 @@ export type * from './types-bonsplans'
 export type * from './types-annonces'
 // Classements : types-stats.ts.
 export type * from './types-stats'
+
+// Page publique du clan : types-page-publique.ts.
+export type * from './types-page-publique'

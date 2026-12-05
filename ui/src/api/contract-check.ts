@@ -149,4 +149,9 @@ export type ContractChecks = [
   Fits<G.GetStatsResponse, T.StatsResponse>,
   Fits<G.DeclareJailYearsResponse, T.JailDeclared>,
   Fits<T.JailDeclare, G.JailDeclare>,
+  // Page publique du clan.
+  Fits<G.GetPublicPageResponse, T.PublicPage>,
+  Fits<G.GetPublicPageSettingsResponse, T.PublicPageSettings>,
+  Fits<G.UpdatePublicPageResponse, T.PublicPageSettings>,
+  Fits<T.PublicPageUpdate, G.PublicPageUpdate>,
 ]

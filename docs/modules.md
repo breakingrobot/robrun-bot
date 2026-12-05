@@ -108,6 +108,7 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `stats.voir` | Stats | Voir les classements, les distinctions et les résultats du clan | Soldats |
 | `stats.declarer` | Stats | Déclarer ses années de prison du cycle | Soldats |
 | `stats.gerer` | Stats | Corriger les années de prison déclarées par un autre membre, même hors délai | Lieutenants |
+| `site.page_publique` | Site | Activer et rédiger la [page publique](#page-publique) du clan (site) ; il faut aussi le rôle membre du clan pour enregistrer | « Gérer le serveur » |
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
 
@@ -567,11 +568,31 @@ Les candidatures passent par les [tickets](tickets.md#candidatures) : un ticket 
 le serveur sans rang porte « Accepter la candidature » et « Refuser » (`ticket.candidature`). Accepter pose le rôle
 Soldat et lance l'accueil Steam ; refuser note la décision. Les deux sont journalisés.
 
+## Page publique
+
+Vitrine facultative du clan sur le site, lisible **sans connexion** à l'adresse `/clan/<serveur>`. Elle est
+**désactivée** par défaut : tant qu'elle l'est, l'adresse répond « page introuvable », exactement comme pour un
+serveur inconnu.
+
+Un admin (`site.page_publique`, « Gérer le serveur » par défaut, et membre du clan) l'active et la rédige depuis le
+site, page **Page publique** des réglages ([Site web](site-web.md#page-publique)) :
+
+- **nom** (60 caractères ; vide : nom du serveur Discord) et **logo** (image hébergée par Discord ; vide : icône du
+  serveur) ;
+- **texte** de présentation (2 000 caractères, texte brut, paragraphes séparés par une ligne vide) ;
+- **effectif** : le nombre de personnes qui ont un rang (Soldat, Lieutenant ou Lead), affichable ou non, jamais
+  leurs noms ;
+- bouton **« Postuler »** : une invitation Discord (`https://discord.gg/…`). Le candidat rejoint le serveur et écrit
+  au bot en message privé : le ticket ouvert porte les boutons de [candidature](#candidatures).
+
+Chaque enregistrement est journalisé (« 🌐 Page publique modifiée »). La page ne montre **aucune donnée sensible** :
+ni bases, ni cibles, ni notes, ni serveur de jeu du cycle, ni identifiant de membre (un test de l'API le vérifie).
+
 ## Journal du staff
 
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`, assistant d'installation), compte Steam
 lié ou délié pour un autre membre, cycle ouvert, modifié ou clos, équipe modifiée, supprimée, reconduite ou complétée
-par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close, notification par défaut changée, avertissement, note ou levée d'une sanction, fiche de l'encyclopédie ajoutée, corrigée ou supprimée, barème de l'encyclopédie corrigé, bon plan validé, refusé ou retiré, résumé d'annonce rédigé ou retiré, années de prison déclarées. Même journal pour les gestes faits depuis Discord et depuis le site.
+par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close, notification par défaut changée, avertissement, note ou levée d'une sanction, fiche de l'encyclopédie ajoutée, corrigée ou supprimée, barème de l'encyclopédie corrigé, bon plan validé, refusé ou retiré, résumé d'annonce rédigé ou retiré, années de prison déclarées, page publique modifiée. Même journal pour les gestes faits depuis Discord et depuis le site.
 Minuteurs : durée de référence modifiée (`/minuteur reglage`, page Minuteurs).
 
 - Sur le site : `/serveurs/<serveur>/journal`, filtrable par action (`site.journal`, « Gérer le serveur » par

@@ -9,6 +9,7 @@ import {
   Flame,
   Gamepad2,
   Gavel,
+  Globe,
   HeartPulse,
   LayoutDashboard,
   Lightbulb,
@@ -53,6 +54,7 @@ export type GuildPageKey =
   | 'annonces'
   | 'classements'
   | 'guerre'
+  | 'page-publique'
 
 /** Routes d'un serveur sans autre paramètre que `guildId` (la fiche est traitée à part). */
 export type GuildPagePath =
@@ -78,6 +80,7 @@ export type GuildPagePath =
   | '/serveurs/$guildId/annonces'
   | '/serveurs/$guildId/classements'
   | '/serveurs/$guildId/guerre'
+  | '/serveurs/$guildId/page-publique'
 
 export type GuildPage = {
   key: GuildPageKey
@@ -136,6 +139,13 @@ export const GUILD_PAGES: GuildPage[] = [
   { key: 'annonces', label: 'Annonces', to: '/serveurs/$guildId/annonces', icon: Newspaper, section: 'serveur' },
   { key: 'classements', label: 'Classements', to: '/serveurs/$guildId/classements', icon: Trophy, section: 'serveur' },
   { key: 'guerre', label: 'Écran de guerre', to: '/serveurs/$guildId/guerre', icon: MonitorPlay, section: 'serveur' },
+  {
+    key: 'page-publique',
+    label: 'Page publique',
+    to: '/serveurs/$guildId/page-publique',
+    icon: Globe,
+    section: 'reglages',
+  },
 ]
 
 export const hasPerm = (guild: GuildAccess | undefined, perm: Perm): boolean => guild?.perms.includes(perm) ?? false
@@ -205,6 +215,9 @@ export const canSeePage = (guild: GuildAccess, key: GuildPageKey): boolean => {
     }
     case 'guerre': {
       return hasPerm(guild, 'op.repondre')
+    }
+    case 'page-publique': {
+      return hasPerm(guild, 'site.page_publique')
     }
   }
 }

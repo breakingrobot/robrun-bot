@@ -42,6 +42,7 @@ import { registerMatesRoutes } from './mates'
 import { registerMinuteursRoutes } from './minuteurs'
 import { registerNotificationsRoutes } from './notifications'
 import { registerOpsRoutes } from './ops'
+import { registerPublicPageRoutes } from './page-publique'
 import { registerRaidRoutes } from './raid'
 import { registerSanctionRoutes } from './sanctions'
 import { registerStatsRoutes } from './stats'
@@ -321,6 +322,8 @@ registerBonsPlansRoutes({ route, requireGuild, fail: (status, message) => new Ht
 registerAnnoncesRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 // Classements : stats.ts.
 registerStatsRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Page publique du clan : page-publique.ts.
+registerPublicPageRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 
 const delay = (ms: number) =>
   // oxlint-disable-next-line promise/avoid-new -- seule façon d'attendre un minuteur

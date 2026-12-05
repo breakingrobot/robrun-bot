@@ -249,6 +249,9 @@ pub struct ConfigStatus {
         // Lot 3 : classements.
         super::stats::show,
         super::stats::declare,
+        super::page_publique::show,
+        super::page_publique::settings,
+        super::page_publique::update,
     ),
     components(schemas(PermKey, LevelKey, RoleRef, ConfigStatus)),
     tags(
@@ -272,6 +275,7 @@ pub struct ConfigStatus {
         (name = "bonsplans", description = "Bons plans : propositions, relecture du staff, votes"),
         (name = "annonces", description = "Annonces Steam du jeu et résumés du staff"),
         (name = "stats", description = "Classements, distinctions de fin de cycle, années de prison déclarées"),
+        (name = "public", description = "Page publique du clan, lisible sans connexion"),
     )
 )]
 pub struct ApiDoc;
