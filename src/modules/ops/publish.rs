@@ -67,7 +67,11 @@ pub async fn render(ctx: &Ctx, op: &Op) -> Result<Vec<twilight_model::channel::m
         now: DbTime::now(),
     };
     let mut components = views::op_message(&card);
-    site::attach_page(ctx, &op.guild_id, site::Page::Ops, &mut components);
+    // « Ouvrir sur le site », et l'écran de guerre tant que l'op est ouverte.
+    if let Some(guild_id) = parse_id(&op.guild_id) {
+        let links = crate::modules::guerre::op_links(crate::web::auth::public_url(ctx), guild_id, &op.id, op.is_open());
+        site::attach_row(&mut components, links);
+    }
     Ok(components)
 }
 

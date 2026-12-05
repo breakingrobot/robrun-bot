@@ -219,6 +219,8 @@ porte **Présent**, **Retard** et **Absent**, et se met à jour à chaque répon
   minute pendant 1 h, puis l'oublie (à supprimer à la main).
 - **Assiduité** (site, `op.assiduite`) : pour chaque membre, ses réponses aux ops closes de la période (annulées
   exclues), les ops sans réponse et la part des ops où il est venu.
+- **Écran de guerre** : si le site est configuré, le message d'une op ouverte porte, à côté de 🌐 **Ouvrir sur le
+  site**, un bouton 🖥️ **Écran de guerre** qui ouvre l'[écran de guerre](#écran-de-guerre) sur cette op.
 
 ## Alerte raid
 
@@ -538,6 +540,19 @@ clôture par le staff).
   actuel, déclarations faites pendant les 48 h) : provisoires tant que le cycle est en cours, elles peuvent ensuite
   différer du bilan publié.
 - Les années de prison se déclarent aussi sur le site ; même règle, même journal.
+
+## Écran de guerre
+
+Une page du site à laisser ouverte sur un second moniteur pendant une op ([Site web → Écran de
+guerre](site-web.md#écran-de-guerre)) : op en cours, phase et compte à rebours en grands chiffres, présents par trio,
+places manquantes, alertes raid ouvertes et qui est en jeu. Elle se met à jour toute seule et ne défile pas.
+
+Elle s'ouvre depuis le bouton 🖥️ **Écran de guerre** du message de chaque op ouverte sur Discord, ou depuis la page
+Ops du site. Aucune commande, aucun réglage, aucune écriture : rien n'est journalisé.
+
+Pas de permission propre : l'écran demande `op.repondre` (comme la page Ops), et chaque encadré suit le droit de la
+page d'où viennent ses données. Sans `raid.alerter`, pas d'encadré des alertes ; sans `steam.voir` ou hors du clan,
+pas d'encadré « En jeu ». Les comptes Steam masqués restent masqués comme sur la page En direct.
 
 ## Vocaux à la demande
 

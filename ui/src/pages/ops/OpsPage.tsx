@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarArrowDown } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { CalendarArrowDown, MonitorPlay } from 'lucide-react'
 
 import { opsCalendarHref, opsQuery } from '@/api/queries-ops'
 import { Button } from '@/atoms/Button'
@@ -28,6 +29,11 @@ export const OpsPage = () => {
               <a href={opsCalendarHref(guild.id)} download="ops.ics">
                 <CalendarArrowDown aria-hidden /> Agenda (.ics)
               </a>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link to="/serveurs/$guildId/guerre" params={{ guildId: guild.id }}>
+                <MonitorPlay aria-hidden /> Écran de guerre
+              </Link>
             </Button>
             {query.data?.canCreate && <CreateOpDialog guildId={guild.id} board={query.data} />}
           </>

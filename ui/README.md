@@ -327,6 +327,7 @@ au client générés par Hey API ne touche que `src/api/`.
 | `/serveurs/:id/notifications`                              | Mes notifications : type par type, silence, défauts (`notifications.regler`)              |
 | `/serveurs/:id/annonces`                                   | Annonces Steam du jeu : historique, patch notes, résumé d'un Lead (`annonces.voir`)       |
 | `/serveurs/:id/classements?cycle`                          | Classements par cycle ou de tous les temps, distinctions, années de prison (`stats.voir`) |
+| `/serveurs/:id/guerre?op`                                  | Écran de guerre : op suivie, trios, alertes, en jeu, plein écran (`op.repondre`)          |
 | `/tickets`, `/tickets/staff`, `/logs/:thread`              | Tickets, statistiques du staff, log d'un ticket                                           |
 | `/logs`, `/logs/staff`                                     | Redirections des anciennes adresses                                                       |
 | `/serveurs/:id/cibles?cible&etat&statut`                   | Cibles de raid : galerie, fiche, intérêt, op de raid, archives du wipe (`cible.voir`)     |
