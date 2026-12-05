@@ -21,7 +21,7 @@ use anyhow::{Result, bail};
 use twilight_model::{
     channel::{message::MessageFlags, thread::AutoArchiveDuration},
     http::attachment::Attachment,
-    id::marker::ChannelMarker,
+    id::{Id, marker::ChannelMarker},
 };
 
 /// Adresse du fil d'une cible.
@@ -83,25 +83,49 @@ pub async fn refresh(ctx: &Ctx, guild: &str, id: &str) {
     refresh_panel(ctx, guild).await;
 }
 
+/// Désarchive un fil (et le renomme) : un fil inactif une semaine s'archive seul, et un message d'un fil archivé ne
+/// se modifie pas. `false` si le fil n'existe plus. Rien n'est envoyé si le cache voit le fil ouvert et déjà bien
+/// nommé (Discord limite les renommages d'un salon).
+async fn reopen(ctx: &Ctx, thread: Id<ChannelMarker>, title: Option<&str>) -> Result<bool> {
+    let settled = ctx.cache.channel(thread).is_some_and(|cached| {
+        let archived = cached.thread_metadata.as_ref().is_some_and(|meta| meta.archived);
+        !archived && title.is_none_or(|title| cached.name.as_deref() == Some(title))
+    });
+    if settled {
+        return Ok(true);
+    }
+    let mut update = ctx.http.update_thread(thread).archived(false);
+    if let Some(title) = title {
+        update = update.name(title);
+    }
+    match update.await {
+        Ok(_) => Ok(true),
+        Err(error) if is_not_found(&error) => Ok(false),
+        Err(error) => Err(error.into()),
+    }
+}
+
 async fn try_refresh_card(ctx: &Ctx, guild: &str, id: &str) -> Result<()> {
     let Some(cible) = service::get(&ctx.db, guild, id).await? else { return Ok(()) };
     let Some(thread) = cible.thread_id.as_deref().and_then(parse_id::<ChannelMarker>) else { return Ok(()) };
     let (text, components) = render(ctx, &cible).await?;
+    let title = thread_title(cible.status(), &cible.name, cible.district, cible.colony, !cible.is_open());
+    if !reopen(ctx, thread, Some(&title)).await? {
+        // Fiche supprimée à la main : la cible reste sur le site.
+        return Ok(());
+    }
     // Le premier message d'un fil de forum porte l'identifiant du fil.
     let edited = messages::edit(ctx, thread, thread.cast(), &Outgoing::text(text).with_components(components)).await;
-    match edited {
-        Ok(_) => {}
-        // Fiche supprimée à la main : la cible reste sur le site.
-        Err(error) if error.downcast_ref::<twilight_http::Error>().is_some_and(is_not_found) => return Ok(()),
-        Err(error) => return Err(error),
+    if let Err(error) = edited {
+        if error.downcast_ref::<twilight_http::Error>().is_some_and(is_not_found) {
+            return Ok(());
+        }
+        return Err(error);
     }
-    let title = thread_title(cible.status(), &cible.name, cible.district, cible.colony, !cible.is_open());
-    let mut update = ctx.http.update_thread(thread).name(&title);
     if !cible.is_open() {
         // Close au wipe : fil archivé et verrouillé, l'historique reste lisible.
-        update = update.archived(true).locked(true);
+        ctx.http.update_thread(thread).archived(true).locked(true).await?;
     }
-    update.await?;
     Ok(())
 }
 
@@ -125,7 +149,9 @@ async fn try_refresh_panel(ctx: &Ctx, guild: &str) -> Result<()> {
     let mut components = views::panel(&open);
     site::attach_page(ctx, guild, site::Page::Cibles { cible: None }, &mut components);
     let outgoing = Outgoing::components_v2(components);
-    if let Some(thread) = settings.panel_thread_id.as_deref().and_then(parse_id::<ChannelMarker>) {
+    if let Some(thread) = settings.panel_thread_id.as_deref().and_then(parse_id::<ChannelMarker>)
+        && reopen(ctx, thread, None).await?
+    {
         match messages::edit(ctx, thread, thread.cast(), &outgoing).await {
             Ok(_) => return Ok(()),
             Err(error) if error.downcast_ref::<twilight_http::Error>().is_some_and(is_not_found) => {}
