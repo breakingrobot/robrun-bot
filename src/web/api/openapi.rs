@@ -195,6 +195,12 @@ pub struct ConfigStatus {
         super::raid::respond,
         super::raid::close,
         super::raid::set_defense,
+        super::mates::show,
+        super::mates::launch,
+        super::mates::join,
+        super::mates::leave,
+        super::mates::close,
+        super::mates::set_subscriptions,
     ),
     components(schemas(PermKey, LevelKey, RoleRef, ConfigStatus)),
     tags(
@@ -208,6 +214,7 @@ pub struct ConfigStatus {
         (name = "membres", description = "Membres, comptes Steam et temps de jeu"),
         (name = "ops", description = "Ops du clan, réponses, absences et assiduité"),
         (name = "raid", description = "Alerte raid : bases des équipes, alertes, défenseurs"),
+        (name = "mates", description = "Recherche de mates : recherches de groupe, abonnements, joueurs seuls en jeu"),
     )
 )]
 pub struct ApiDoc;

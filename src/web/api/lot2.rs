@@ -1,7 +1,7 @@
-//! Routes des pages du lot 2 : ops et présences, alerte raid.
+//! Routes des pages du lot 2 : ops et présences, alerte raid, recherche de mates.
 //! Fusionnées dans le routeur de l'API (même garde, même CSRF, mêmes erreurs).
 
-use super::{absences, ops, raid};
+use super::{absences, mates, ops, raid};
 use crate::context::Context;
 use axum::{
     Router,
@@ -26,4 +26,10 @@ pub fn routes() -> Router<Context> {
         .route("/guilds/{guild}/raid/alertes/{alert}/arrive", put(raid::respond))
         .route("/guilds/{guild}/raid/alertes/{alert}/cloture", post(raid::close))
         .route("/guilds/{guild}/raid/defense", put(raid::set_defense))
+        // Recherche de mates : tableau, lancer, place, clôture, abonnements.
+        .route("/guilds/{guild}/mates", get(mates::show))
+        .route("/guilds/{guild}/mates/recherches", post(mates::launch))
+        .route("/guilds/{guild}/mates/recherches/{search}/place", put(mates::join).delete(mates::leave))
+        .route("/guilds/{guild}/mates/recherches/{search}/cloture", post(mates::close))
+        .route("/guilds/{guild}/mates/abonnements", put(mates::set_subscriptions))
 }

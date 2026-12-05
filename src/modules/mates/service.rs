@@ -72,7 +72,7 @@ impl Search {
 /// Résultat d'un lancement.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Launched {
-    New(Search),
+    New(Box<Search>),
     /// Le lanceur est déjà dans cette recherche ouverte.
     Busy(String),
 }
@@ -157,7 +157,7 @@ pub async fn launch(db: &SqlitePool, guild: &str, new: &NewSearch, host: &str, n
         .await?;
     tx.commit().await?;
     let search = get(db, guild, &id).await?.ok_or_else(|| anyhow::anyhow!("recherche {id} introuvable"))?;
-    Ok(Launched::New(search))
+    Ok(Launched::New(Box::new(search)))
 }
 
 async fn get_with(conn: &mut sqlx::SqliteConnection, guild: &str, id: &str) -> Result<Option<Search>> {
@@ -424,7 +424,7 @@ mod tests {
 
     async fn launched(db: &SqlitePool, guild: &str, host: &str, new: &NewSearch) -> Search {
         match launch(db, guild, new, host, at(20, 0)).await.unwrap() {
-            Launched::New(search) => search,
+            Launched::New(search) => *search,
             Launched::Busy(_) => panic!("recherche non lancée"),
         }
     }

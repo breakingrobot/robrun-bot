@@ -19,6 +19,7 @@ mod journal;
 mod live;
 mod lot1;
 mod lot2;
+mod mates;
 mod me;
 mod membres;
 pub mod openapi;
@@ -37,6 +38,8 @@ mod tests_lot1;
 mod tests_ops;
 #[cfg(test)]
 mod tests_raid;
+#[cfg(test)]
+mod tests_mates;
 
 use super::{Access, MaybeViewer, Viewer, auth};
 use crate::{

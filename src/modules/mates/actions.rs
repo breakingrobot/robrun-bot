@@ -32,7 +32,7 @@ pub async fn launch(
         Err(message) => return Ok(Err(message)),
     };
     let search = match service::launch(&ctx.db, guild, &new, host, DbTime::now()).await? {
-        Launched::New(search) => search,
+        Launched::New(search) => *search,
         Launched::Busy(_) => return Ok(Err(BUSY.to_owned())),
     };
     if let Err(error) = publish::publish_new(ctx, &search).await {

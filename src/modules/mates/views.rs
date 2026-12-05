@@ -10,7 +10,6 @@ use crate::{
     util::{
         format::{TEXT_DISPLAY_LIMIT, bounded_lines, truncate},
         ids::encode_custom_id,
-        time::DbTime,
     },
 };
 use twilight_model::channel::message::{
@@ -232,6 +231,7 @@ mod tests {
     use super::*;
     use crate::discord::components::{v2_text, v2_usage};
     use crate::util::format::{V2_COMPONENT_LIMIT, V2_TEXT_LIMIT};
+    use crate::util::time::DbTime;
 
     fn at(hour: i8, minute: i8) -> DbTime {
         crate::util::time::utc(2026, 12, 5, hour, minute, 0)
