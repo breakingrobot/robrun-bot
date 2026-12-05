@@ -60,7 +60,35 @@ async fn the_rankings_are_for_the_clan() {
     assert_eq!(names, ["Bruno", "Chloé", "Elodie", "Lina", "Marc"], "par nom, sans le visiteur");
     let categories: Vec<&str> =
         stats["boards"].as_array().unwrap().iter().map(|b| b["category"].as_str().unwrap()).collect();
-    assert_eq!(categories, ["temps_de_jeu", "assiduite", "defenses", "reactivite", "prison"]);
+    assert_eq!(categories, ["temps_de_jeu", "assiduite", "defenses", "reactivite", "prison", "temps_steam"]);
+}
+
+#[tokio::test]
+async fn the_steam_total_ranks_the_clan_on_every_period_without_an_award() {
+    use crate::modules::steam::{api::Owned, playtime};
+    let app = App::new().await;
+    let cycle = app.cycle("EU-0 1810").await;
+    let gid = GUILD.to_string();
+    for (user, total) in [(42, 600), (43, 1234), (47, 9000)] {
+        app.link(user).await;
+        let played = Owned::Played { total_minutes: total, recent_minutes: 0 };
+        let steam_id =
+            crate::modules::steam::service::link_of(app.db(), &gid, &user.to_string()).await.unwrap().unwrap().steam_id;
+        playtime::record(app.db(), &gid, &user.to_string(), &steam_id, played, DbTime::now()).await.unwrap();
+    }
+    let (status, stats) = app.get(42, &uri("/stats")).await;
+    assert_eq!(status, StatusCode::OK, "{stats}");
+    assert_eq!(stats["cycleId"], cycle.as_str());
+    // Le visiteur (47) n'est pas du clan : pas classé, même avec le plus gros total.
+    assert_eq!(board(&stats, "temps_steam"), [("43".to_owned(), 1234 * 60), ("42".to_owned(), 600 * 60)]);
+    let steam = stats["boards"].as_array().unwrap().iter().find(|b| b["category"] == "temps_steam").unwrap();
+    assert_eq!(
+        (steam["label"].as_str(), steam["lines"][0]["display"].as_str()),
+        (Some("Temps total Steam"), Some("20 h 34 min"))
+    );
+    assert_eq!(stats["awards"], json!([]), "pas de distinction pour le temps relevé sur Steam");
+    let (_, ever) = app.get(42, &uri("/stats?cycle=tout")).await;
+    assert_eq!(board(&ever, "temps_steam").len(), 2);
 }
 
 #[tokio::test]

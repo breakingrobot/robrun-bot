@@ -51,7 +51,7 @@ pub fn definition() -> Command {
                 .option(member("Staff : membre à délier")),
         )
         .option(
-            SubCommandBuilder::new("profil", "Compte Steam et temps de jeu (7 jours, cycle en cours)")
+            SubCommandBuilder::new("profil", "Compte Steam et temps de jeu (7 jours, cycle, total Steam)")
                 .option(member("Membre à afficher (toi par défaut)")),
         )
         .option(SubCommandBuilder::new("visible", "Montrer ou masquer ton compte Steam aux autres membres").option(
@@ -258,6 +258,12 @@ pub async fn show_profile(ix: &Ix, guild_id: Id<GuildMarker>, target: Id<UserMar
     for cycle in crate::modules::cycle::service::active(db, &guild).await? {
         let seconds = service::playtime(db, &guild, &user, cycle.opened_at, cycle.wipe_at.min(now)).await?;
         fields.push(field(format!("Cycle {}", cycle.server_id), duration_label(seconds), true));
+    }
+    // Relevé Steam quotidien, à côté du temps mesuré par le bot.
+    let reading = super::playtime::reading(db, &guild, &user).await?;
+    for (name, value) in super::playtime::fields(reading.as_ref(), &profile_url(&link.steam_id), own) {
+        let inline = !value.contains('\n');
+        fields.push(field(name, value, inline));
     }
     let mut embed = EmbedBuilder::new().title(format!("Steam — {name}")).color(COLOR);
     for field in fields {

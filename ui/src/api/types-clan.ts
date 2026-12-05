@@ -215,6 +215,17 @@ export type MemberTeam = {
   captain: boolean
 }
 
+/** Dernier relevé du temps de jeu total sur Steam (une fois par jour). */
+export type SteamPlaytime = {
+  /** Minutes depuis toujours ; `null` si les détails de jeu sont privés. */
+  totalMinutes: number | null
+  /** Minutes sur les 2 dernières semaines ; `null` si privés. */
+  recentMinutes: number | null
+  /** Steam ne renvoie rien : les détails de jeu du profil sont privés. */
+  private: boolean
+  checkedAt: string
+}
+
 export type MemberSheet = {
   member: MemberRef
   me: boolean
@@ -225,6 +236,8 @@ export type MemberSheet = {
   teams: MemberTeam[]
   /** 30 derniers jours, du plus ancien à aujourd'hui (`YYYY-MM-DD`, jour de Paris). */
   playtimeByDay: { day: string; seconds: number }[]
+  /** Temps total relevé sur Steam ; `null` : pas lié ou pas encore relevé. */
+  steamPlaytime: SteamPlaytime | null
 }
 
 // ---------------------------------------------------------------------------

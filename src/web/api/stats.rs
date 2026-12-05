@@ -1,5 +1,6 @@
-//! Classements : temps de jeu, assiduité, défenses, temps de réponse et
-//! années de prison par cycle ou de tous les temps, distinctions du cycle,
+//! Classements : temps de jeu, assiduité, défenses, temps de réponse,
+//! années de prison par cycle ou de tous les temps, temps total relevé sur
+//! Steam (quelle que soit la période, sans distinction), distinctions du cycle,
 //! résultats du clan ; déclaration des années de prison.
 //!
 //! Mêmes calculs que `/stats` (`modules::stats`) : seuls les membres actuels du
@@ -41,6 +42,7 @@ pub enum StatsCategory {
     Defenses,
     Reactivite,
     Prison,
+    TempsSteam,
 }
 
 impl From<Category> for StatsCategory {
@@ -51,6 +53,7 @@ impl From<Category> for StatsCategory {
             Category::Defenses => Self::Defenses,
             Category::Reactivite => Self::Reactivite,
             Category::Prison => Self::Prison,
+            Category::TempsSteam => Self::TempsSteam,
         }
     }
 }
@@ -73,7 +76,7 @@ pub struct StatsLine {
     /// Rang, partagé par les ex æquo (1, 1, 3).
     pub rank: i64,
     pub member: MemberRef,
-    /// Secondes (temps de jeu, temps de réponse), ops, défenses ou années.
+    /// Secondes (temps de jeu, temps de réponse, temps total Steam), ops, défenses ou années.
     pub value: i64,
     /// Valeur lisible : « 12 h 05 min », « 4 ops », « 45 s ».
     pub display: String,
@@ -225,7 +228,7 @@ pub async fn show(
             .into_iter()
             .map(|award| StatsAward {
                 category: award.category.into(),
-                title: award.category.award().to_owned(),
+                title: award.category.award().unwrap_or_default().to_owned(),
                 members: award.users.iter().map(|user| members.get(user)).collect(),
                 display: award.category.display(award.value),
             })

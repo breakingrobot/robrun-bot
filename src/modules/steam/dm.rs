@@ -71,16 +71,23 @@ pub fn welcome(guild_name: &str, link: Option<String>, relaunch: bool) -> Outgoi
     Outgoing::embeds(vec![embed]).with_components(link_row(link))
 }
 
+/// Marche à suivre pour rendre public un profil Steam et ses détails de jeu
+/// (message « profil privé », temps total Steam de `/steam profil`).
+pub fn privacy_steps(profile_url: &str) -> String {
+    format!(
+        "**Pour le rendre public :**\n\
+         1. Ouvre ton profil Steam : {profile_url}\n\
+         2. *Modifier le profil* → *Paramètres de confidentialité*.\n\
+         3. Mets **Mon profil** et **Détails du jeu** sur **Public**."
+    )
+}
+
 /// Marche à suivre quand le profil Steam lié est privé, avec « Revérifier ».
 pub fn private_profile(guild_name: &str, guild_id: Id<GuildMarker>, profile_url: &str) -> Outgoing {
     let description = format!(
         "Ton profil Steam est privé : sur **{guild_name}**, le bot ne voit pas quand tu joues à ROB RUN, et ton \
-         temps de jeu n'est plus compté.\n\n\
-         **Pour le rendre public :**\n\
-         1. Ouvre ton profil Steam : {profile_url}\n\
-         2. *Modifier le profil* → *Paramètres de confidentialité*.\n\
-         3. Mets **Mon profil** et **Détails du jeu** sur **Public**.\n\n\
-         Clique ensuite sur « Revérifier »."
+         temps de jeu n'est plus compté.\n\n{}\n\nClique ensuite sur « Revérifier ».",
+        privacy_steps(profile_url)
     );
     let embed = EmbedBuilder::new().title("🔒 Profil Steam privé").color(COLOR).description(description).build();
     let recheck = Component::Button(

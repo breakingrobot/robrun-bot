@@ -277,6 +277,33 @@ pub struct MemberTeam {
     pub captain: bool,
 }
 
+/// Dernier relevé du temps de jeu total sur Steam (une fois par jour).
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SteamPlaytime {
+    /// Minutes de jeu depuis toujours ; `null` si les détails de jeu sont privés.
+    #[schema(required = true)]
+    pub total_minutes: Option<i64>,
+    /// Minutes de jeu sur les 2 dernières semaines ; `null` si privés.
+    #[schema(required = true)]
+    pub recent_minutes: Option<i64>,
+    /// Steam ne renvoie rien : les détails de jeu du profil sont privés.
+    pub private: bool,
+    /// Date du relevé (ISO 8601 UTC).
+    pub checked_at: String,
+}
+
+impl From<steam::playtime::Reading> for SteamPlaytime {
+    fn from(reading: steam::playtime::Reading) -> Self {
+        Self {
+            total_minutes: reading.total_minutes,
+            recent_minutes: reading.recent_minutes,
+            private: reading.private,
+            checked_at: iso_db(reading.checked_at),
+        }
+    }
+}
+
 /// Fiche d'un membre.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -289,6 +316,9 @@ pub struct MemberSheet {
     pub presence: Option<SteamPresence>,
     /// Temps de jeu des 30 derniers jours, du plus ancien à aujourd'hui.
     pub playtime_by_day: Vec<DayPlaytime>,
+    /// Temps total relevé sur Steam ; `null` : pas lié ou pas encore relevé.
+    #[schema(required = true)]
+    pub steam_playtime: Option<SteamPlaytime>,
     pub teams: Vec<MemberTeam>,
     /// Créneau horaire habituel (« 21 h - 1 h »).
     #[schema(required = true)]
@@ -306,7 +336,9 @@ async fn sheet(ctx: &Ctx, session: &Session, guild_id: Id<GuildMarker>, user: &s
     let days = donnees::playtime_by_day(&ctx.db, &gid, user, first, SHEET_DAYS).await?;
     let teams = donnees::teams_of(&ctx.db, &gid, user).await?;
     let slot = equipes::slots(&ctx.db, &gid).await?.remove(user);
+    let steam_playtime = steam::playtime::reading(&ctx.db, &gid, user).await?.map(SteamPlaytime::from);
     Ok(MemberSheet {
+        steam_playtime,
         member: Members::new(ctx, guild_id).get(user),
         linked: presence.is_some(),
         steam: presence.as_ref().map(|p| SteamAccount::from(&p.link)),

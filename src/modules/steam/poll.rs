@@ -1,12 +1,14 @@
 //! Relève Steam : chaque minute, l'état de chaque membre lié est demandé à
 //! Steam, enregistré (présence, sessions de jeu), et les messages privés qui
 //! en découlent partent (profil privé, coéquipier en jeu). Le panneau « Qui est
-//! en jeu » suit. Une erreur réseau ne fait jamais tomber la tâche.
+//! en jeu » suit. À côté, le temps de jeu total de chaque membre du clan est
+//! relevé une fois par jour, étalé sur la journée. Une erreur réseau ne fait
+//! jamais tomber la tâche.
 
 use super::{
     State, api,
     decide::{self, PrivateNotice},
-    dm, panel, profile_url, service, store, welcome,
+    dm, panel, playtime, profile_url, service, store, welcome,
 };
 use crate::{
     context::Context,
@@ -31,6 +33,12 @@ use twilight_model::id::{
 const POLL_EVERY: Duration = Duration::from_secs(60);
 /// Relances d'accueil : un passage toutes les 10 minutes suffit.
 const WELCOME_EVERY: Duration = Duration::from_secs(600);
+/// Relevé du temps total : un passage par minute, au plus quelques comptes
+/// (un appel chacun, espacés) : 7 200 relevés par jour au plus, bien sous la
+/// limite de 100 000 appels quotidiens de l'API Steam.
+const PLAYTIME_EVERY: Duration = Duration::from_secs(60);
+const PLAYTIME_PER_TICK: usize = 5;
+const PLAYTIME_GAP: Duration = Duration::from_secs(2);
 /// Session restée ouverte au-delà de ce délai sans nouvelle : arrêt du bot.
 const STALE_AFTER: jiff::SignedDuration = jiff::SignedDuration::from_mins(5);
 
@@ -41,6 +49,7 @@ pub fn spawn(ctx: Context) {
         tracing::warn!("STEAM_API_KEY absente : relève Steam coupée (ni présence en jeu, ni temps de jeu)");
         return;
     };
+    tokio::spawn(playtime_loop(ctx.clone(), key.clone()));
     tokio::spawn(poll_loop(ctx, key));
 }
 
@@ -78,6 +87,52 @@ async fn poll_loop(ctx: Context, key: String) {
             }
         }
     }
+}
+
+async fn playtime_loop(ctx: Context, key: String) {
+    let mut interval = tokio::time::interval(PLAYTIME_EVERY);
+    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    loop {
+        interval.tick().await;
+        if let Err(error) = read_playtimes(&ctx, &key).await {
+            tracing::warn!(?error, "relevé du temps de jeu total Steam");
+        }
+    }
+}
+
+/// Relève le temps total des membres du clan qui n'ont pas été relevés depuis
+/// un jour, au plus [`PLAYTIME_PER_TICK`] par passage. Un compte en échec passe
+/// en fin de file ; clé refusée ou limite d'appels : le passage s'arrête, le
+/// suivant reprend. Le direct n'est prévenu que si un relevé a changé.
+async fn read_playtimes(ctx: &Ctx, key: &str) -> Result<()> {
+    let now = DbTime::now();
+    let mut room = PLAYTIME_PER_TICK;
+    for guild in store::poll_guilds(&ctx.db).await? {
+        if room == 0 {
+            break;
+        }
+        let Some(guild_id) = guild.parse().ok().and_then(Id::<GuildMarker>::new_checked) else { continue };
+        if !ctx.config.is_guild_allowed(guild_id) {
+            continue;
+        }
+        // Membres du clan seulement : rien n'est relevé pour qui n'en est pas (ou plus).
+        let clan = crate::modules::stats::service::clan_of(ctx, guild_id).await?;
+        // Appels espacés : quelques comptes par minute, loin de la limite de Steam.
+        let fetch = |steam_id: String| async move {
+            tokio::time::sleep(PLAYTIME_GAP).await;
+            api::owned_playtime(key, &steam_id).await
+        };
+        let pass = playtime::read_due(&ctx.db, &guild, &clan, room, now, fetch).await?;
+        room = room.saturating_sub(pass.asked);
+        if pass.changed {
+            ctx.events.publish(&guild, crate::events::Topic::Steam);
+        }
+        if pass.halted {
+            tracing::warn!(%guild, "temps total Steam : clé refusée ou limite d'appels, repris au passage suivant");
+            break;
+        }
+    }
+    Ok(())
 }
 
 fn user_id(raw: &str) -> Option<Id<UserMarker>> {

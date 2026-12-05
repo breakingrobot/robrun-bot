@@ -3254,6 +3254,17 @@
               }
             ]
           },
+          "steamPlaytime": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SteamPlaytime",
+                "description": "Temps total relevé sur Steam ; `null` : pas lié ou pas encore relevé."
+              }
+            ]
+          },
           "teams": {
             "items": {
               "$ref": "#/components/schemas/MemberTeam"
@@ -3267,6 +3278,7 @@
           "steam",
           "presence",
           "playtimeByDay",
+          "steamPlaytime",
           "teams",
           "slot",
           "me"
@@ -5157,7 +5169,8 @@
           "assiduite",
           "defenses",
           "reactivite",
-          "prison"
+          "prison",
+          "temps_steam"
         ],
         "type": "string"
       },
@@ -5261,7 +5274,7 @@
             "type": "integer"
           },
           "value": {
-            "description": "Secondes (temps de jeu, temps de réponse), ops, défenses ou années.",
+            "description": "Secondes (temps de jeu, temps de réponse, temps total Steam), ops, défenses ou années.",
             "format": "int64",
             "type": "integer"
           }
@@ -5426,6 +5439,42 @@
         },
         "required": [
           "profile"
+        ],
+        "type": "object"
+      },
+      "SteamPlaytime": {
+        "description": "Dernier relevé du temps de jeu total sur Steam (une fois par jour).",
+        "properties": {
+          "checkedAt": {
+            "description": "Date du relevé (ISO 8601 UTC).",
+            "type": "string"
+          },
+          "private": {
+            "description": "Steam ne renvoie rien : les détails de jeu du profil sont privés.",
+            "type": "boolean"
+          },
+          "recentMinutes": {
+            "description": "Minutes de jeu sur les 2 dernières semaines ; `null` si privés.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "totalMinutes": {
+            "description": "Minutes de jeu depuis toujours ; `null` si les détails de jeu sont privés.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "totalMinutes",
+          "recentMinutes",
+          "private",
+          "checkedAt"
         ],
         "type": "object"
       },

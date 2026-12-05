@@ -746,6 +746,17 @@ export const registerClanRoutes = ({ route, requireGuild, fail, paginate, member
         day: addDays(today, offset - 29),
         seconds: steam ? dailySeconds(index, 29 - offset) : 0,
       })),
+      // Relevé Steam du matin ; un membre sur quatre a ses détails de jeu privés.
+      steamPlaytime: steam
+        ? index % 4 === 3
+          ? { totalMinutes: null, recentMinutes: null, private: true, checkedAt: iso(Date.now() - 3 * 3_600_000) }
+          : {
+              totalMinutes: 4000 + index * 1370,
+              recentMinutes: 300 + index * 45,
+              private: false,
+              checkedAt: iso(Date.now() - 3 * 3_600_000),
+            }
+        : null,
     }
   }
   route('GET', `${G}/membres/:u`, (m) => sheet(requireGuild(at(m, 1)), at(m, 2)))
