@@ -41,11 +41,15 @@ pub fn split_by_day(start: DbTime, end: DbTime) -> Vec<(NaiveDate, i64)> {
 /// de Paris, avec le jour de la semaine (lundi = 0). Les décalages de Paris
 /// sont des heures entières : les heures pleines UTC tombent sur celles de Paris.
 pub fn split_by_hour(start: DbTime, end: DbTime) -> Vec<(u8, u8, i64)> {
+    // À la seconde près : les morceaux s'additionnent alors exactement.
+    let second = chrono::Duration::seconds(1);
+    let (start, end) =
+        (start.0.duration_trunc(second).unwrap_or(start.0), end.0.duration_trunc(second).unwrap_or(end.0));
     let mut parts = Vec::new();
-    let mut cursor = start.0;
-    while cursor < end.0 {
+    let mut cursor = start;
+    while cursor < end {
         let hour_start = cursor.duration_trunc(chrono::Duration::hours(1)).unwrap_or(cursor);
-        let stop = (hour_start + chrono::Duration::hours(1)).min(end.0);
+        let stop = (hour_start + chrono::Duration::hours(1)).min(end);
         let local = cursor.with_timezone(&TIMEZONE);
         let weekday = local.weekday().num_days_from_monday() as u8;
         parts.push((weekday, local.hour() as u8, (stop - cursor).num_seconds()));
@@ -195,6 +199,13 @@ mod tests {
         assert_eq!(split, [(5, 23, 30 * 60), (6, 0, 45 * 60)]);
         assert_eq!(split_by_hour(paris(7, 10, 15), paris(7, 10, 20)), [(0, 10, 5 * 60)]);
         assert!(split_by_hour(paris(5, 10, 0), paris(5, 10, 0)).is_empty());
+        // Fractions de seconde : la somme des morceaux reste la durée de la session.
+        let half = chrono::Duration::milliseconds(600);
+        let parts = split_by_hour(
+            DbTime(paris(5, 9, 40).0 + half),
+            DbTime(paris(5, 10, 0).0 + half + chrono::Duration::minutes(10)),
+        );
+        assert_eq!(parts.iter().map(|p| p.2).sum::<i64>(), 30 * 60);
     }
 
     #[test]
