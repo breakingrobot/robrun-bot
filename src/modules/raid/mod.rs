@@ -16,7 +16,7 @@ pub mod publish;
 pub mod service;
 pub mod views;
 
-use crate::util::time::DbTime;
+use crate::{modules::permissions::Roles, util::time::DbTime};
 use chrono::Duration;
 use std::collections::HashSet;
 
@@ -203,6 +203,12 @@ pub fn voice_removal_given_up(closed_at: DbTime, now: DbTime) -> bool {
     now.0 >= closed_at.0 + Duration::hours(VOICE_RETRY_HOURS)
 }
 
+/// Porteurs du rôle Défense (identifiant, rôles) qui sont du clan : quelqu'un
+/// qui a perdu le rôle membre ne reçoit plus l'emplacement des bases.
+pub fn clan_defenders(holders: Vec<(String, Vec<String>)>, roles: &Roles) -> Vec<String> {
+    holders.into_iter().filter(|(_, held)| roles.in_group(held)).map(|(user, _)| user).collect()
+}
+
 /// Premiers prévenus : porteurs du rôle Défense vus en jeu, sauf qui alerte.
 pub fn first_wave(defenders: &[String], in_game: &HashSet<String>, raiser: &str) -> Vec<String> {
     let mut wave: Vec<String> =
@@ -308,6 +314,18 @@ mod tests {
         let in_game: HashSet<String> = ["u2", "u3", "u9"].map(str::to_owned).into();
         assert_eq!(first_wave(&defenders, &in_game, "u3"), vec!["u2".to_owned()]);
         assert!(first_wave(&defenders, &HashSet::new(), "u1").is_empty());
+    }
+
+    #[test]
+    fn only_clan_members_with_the_defense_role_are_warned() {
+        let roles = Roles { member: Some("soldat".into()), grade: Some("lieutenant".into()), lead: None };
+        let holders = vec![
+            ("u1".to_owned(), vec!["defense".to_owned(), "soldat".to_owned()]),
+            ("u2".to_owned(), vec!["defense".to_owned(), "lieutenant".to_owned()]),
+            // Rôle membre retiré, rôle Défense oublié : ne reçoit plus l'emplacement des bases.
+            ("u3".to_owned(), vec!["defense".to_owned()]),
+        ];
+        assert_eq!(clan_defenders(holders, &roles), ["u1", "u2"]);
     }
 
     #[test]

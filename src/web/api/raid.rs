@@ -131,7 +131,7 @@ pub struct RaidAlertView {
     pub responders: Vec<MemberRef>,
     /// La personne connectée a répondu « J'arrive ».
     pub mine: bool,
-    /// La personne connectée peut clore (elle l'a lancée, elle arrive, ou `raid.gerer`).
+    /// La personne connectée peut clore : du clan, et elle l'a lancée, elle arrive, ou `raid.gerer`.
     pub can_close: bool,
     #[schema(required = true)]
     pub closed_at: Option<String>,
@@ -188,6 +188,8 @@ struct Viewer<'a> {
     members: Members<'a>,
     me: String,
     manager: bool,
+    /// Du clan : seul un membre agit en son nom (un admin hors du clan regarde).
+    member: bool,
     channel: Option<String>,
 }
 
@@ -198,6 +200,7 @@ impl<'a> Viewer<'a> {
             members: Members::new(ctx, guild_id),
             me: session.viewer.id.to_string(),
             manager: session.can(guild_id, Perm::RaidGerer),
+            member: crate::modules::permissions::in_group(ctx, guild_id, session.viewer.id).await?,
             channel: config::get(&ctx.db, &guild_id.to_string()).await?.channel_id,
         })
     }
@@ -235,7 +238,9 @@ impl<'a> Viewer<'a> {
                 _ => None,
             },
             mine: responders.contains(&self.me),
-            can_close: alert.is_open() && may_close(&self.me, &alert.raised_by, &responders, self.manager),
+            can_close: self.member
+                && alert.is_open()
+                && may_close(&self.me, &alert.raised_by, &responders, self.manager),
             responders: responders.iter().map(|user| self.members.get(user)).collect(),
             closed_at: alert.closed_at.map(iso_db),
             closed_by: alert.closed_by.as_deref().map(|user| self.members.get(user)),
@@ -457,10 +462,10 @@ pub struct RaidAlertClose {
     request_body = RaidAlertClose,
     responses(
         (status = 200, description = "Alerte close", body = RaidAlertView),
-        (status = 403, description = "Droit insuffisant", body = super::ErrorBody),
+        (status = 403, description = "Droit insuffisant : ni lanceur, ni défenseur, ni `raid.gerer`", body = super::ErrorBody),
         (status = 404, description = "Alerte introuvable", body = super::ErrorBody),
-        (status = 409, description = "Déjà close, ou ni lanceur, ni défenseur, ni staff", body = super::ErrorBody),
-        (status = 422, description = "Hors du clan", body = super::ErrorBody),
+        (status = 409, description = "Alerte déjà close", body = super::ErrorBody),
+        (status = 422, description = "Clan attaquant trop long, ou hors du clan", body = super::ErrorBody),
     )
 )]
 pub async fn close(
@@ -475,9 +480,15 @@ pub async fn close(
     let manager = session.can(guild_id, Perm::RaidGerer);
     let me = session.viewer.id.to_string();
     let closing = (body.outcome.into(), body.attacker.as_deref());
-    let alert = actions::close(&ctx, &guild_id.to_string(), &alert.id, closing, &me, manager)
-        .await?
-        .map_err(|message| ApiError::new(StatusCode::CONFLICT, message))?;
+    let alert =
+        actions::close(&ctx, &guild_id.to_string(), &alert.id, closing, &me, manager).await?.map_err(|message| {
+            match message.as_str() {
+                actions::NOT_CLOSER => ApiError::new(StatusCode::FORBIDDEN, message),
+                actions::ATTACKER_TOO_LONG => ApiError::invalid(message),
+                actions::NO_ALERT => ApiError::not_found(message),
+                _ => ApiError::new(StatusCode::CONFLICT, message),
+            }
+        })?;
     record(&ctx, &session, guild_id, Entry::new(Action::RaidClose, None, views::journal_closed(&alert))).await;
     Ok(json(&one(&ctx, &session, guild_id, &alert).await?))
 }
@@ -489,7 +500,7 @@ pub struct RaidDefense {
     pub active: bool,
 }
 
-/// Active ou coupe le rôle Défense de la personne connectée.
+/// Active (`raid.alerter`, membre du clan) ou coupe (tout membre du serveur) le rôle Défense de la personne connectée.
 #[utoipa::path(
     put, path = "/api/guilds/{guild}/raid/defense", tag = "raid", operation_id = "setRaidDefense",
     params(("guild" = String, Path, description = "Identifiant du serveur")),
@@ -507,13 +518,18 @@ pub async fn set_defense(
     Path(guild): Path<String>,
     JsonBody(body): JsonBody<RaidDefense>,
 ) -> ApiResult {
-    let guild_id = session.require(&guild, Perm::RaidAlerter)?;
-    require_member(&ctx, guild_id, session.viewer.id).await?;
+    // Retirer son rôle reste permis hors du clan : un ancien membre ne doit plus recevoir les alertes.
+    let guild_id = if body.active {
+        let guild_id = session.require(&guild, Perm::RaidAlerter)?;
+        require_member(&ctx, guild_id, session.viewer.id).await?;
+        guild_id
+    } else {
+        session.member_of(&guild)?
+    };
     let me = session.viewer.id.to_string();
     let active = actions::set_defense(&ctx, &guild_id.to_string(), &me, Some(body.active))
         .await?
         .map_err(|message| ApiError::new(StatusCode::CONFLICT, message))?;
-    ctx.events.publish(guild_id, crate::events::Topic::Raid);
     Ok(json(&RaidDefense { active }))
 }
 

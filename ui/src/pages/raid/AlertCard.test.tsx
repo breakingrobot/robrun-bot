@@ -75,8 +75,10 @@ describe('carte d’une alerte raid', () => {
     expect(init?.body).toBe(JSON.stringify({ outcome: 'raidee', attacker: 'KRA' }))
   })
 
-  it('hors du clan, on regarde sans répondre', () => {
-    renderInGuild(<AlertCard guildId={TEST_GUILD.id} alert={ALERT} canAct={false} sheets={undefined} now={NOW} />)
+  it('hors du clan, on regarde sans répondre ni clore', () => {
+    const closable = { ...ALERT, canClose: true }
+    renderInGuild(<AlertCard guildId={TEST_GUILD.id} alert={closable} canAct={false} sheets={undefined} now={NOW} />)
     expect(screen.queryByRole('button', { name: 'J’arrive' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Clore/u })).not.toBeInTheDocument()
   })
 })

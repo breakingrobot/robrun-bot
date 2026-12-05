@@ -13,7 +13,7 @@ import { CloseAlertDialog } from '@/pages/raid/CloseAlertDialog'
 export type AlertCardProps = {
   guildId: string
   alert: RaidAlertView
-  /** Membre du clan : répondre « J'arrive ». */
+  /** Membre du clan : répondre « J'arrive », clore (un admin hors du clan regarde). */
   canAct: boolean
   /** Lien vers les fiches (`membre.fiche`). */
   sheets: string | undefined
@@ -85,7 +85,7 @@ export const AlertCard = ({ guildId, alert, canAct, sheets, now }: AlertCardProp
           </Button>
         )}
         {alert.mine && <Badge variant="success">Vous arrivez</Badge>}
-        {alert.canClose && <CloseAlertDialog guildId={guildId} alert={alert} />}
+        {canAct && alert.canClose && <CloseAlertDialog guildId={guildId} alert={alert} />}
         {alert.voiceChannelId && (
           <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
             <Volume2 aria-hidden className="size-3.5" /> Vocal de défense ouvert

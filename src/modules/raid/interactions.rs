@@ -24,7 +24,7 @@ use twilight_model::{
 /// Champ texte d'une ligne, avec une valeur de départ.
 fn field(id: &str, placeholder: &str, value: Option<String>, max: u16, required: bool) -> Component {
     let mut input = text_input(id, TextInputStyle::Short);
-    input.placeholder = Some(placeholder.to_owned());
+    input.placeholder = (!placeholder.is_empty()).then(|| placeholder.to_owned());
     input.value = value.filter(|v| !v.is_empty());
     input.max_length = Some(max);
     input.required = Some(required);
@@ -120,11 +120,7 @@ async fn close_modal(ix: &Ix, alert_id: &str) -> Result<()> {
     let responders = service::responders(&ix.ctx.db, &guild, alert_id).await?;
     let manager = permissions::can(ix, Perm::RaidGerer).await?;
     if !may_close(&ix.user_id().to_string(), &alert.raised_by, &responders, manager) {
-        return commands::say(
-            ix,
-            "Seuls qui a lancé l'alerte, un défenseur (« J'arrive ») ou un Lieutenant peuvent la clore.",
-        )
-        .await;
+        return commands::say(ix, actions::NOT_CLOSER).await;
     }
     let outcomes = Outcome::ALL
         .iter()

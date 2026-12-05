@@ -143,7 +143,8 @@ pub async fn save_base(
         r#"INSERT INTO "RaidBase" ("id", "guildId", "teamId", "cycleId", "district", "colony", "plot",
                                    "updatedById", "updatedAt")
            SELECT ?1, t."guildId", t."id", t."cycleId", ?4, ?5, ?6, ?7, ?8
-           FROM "Team" t WHERE t."id" = ?3 AND t."guildId" = ?2
+           FROM "Team" t JOIN "Cycle" c ON c."id" = t."cycleId" AND c."closedAt" IS NULL
+           WHERE t."id" = ?3 AND t."guildId" = ?2
            ON CONFLICT ("teamId") DO UPDATE SET
                "district" = excluded."district", "colony" = excluded."colony", "plot" = excluded."plot",
                "updatedById" = excluded."updatedById", "updatedAt" = excluded."updatedAt""#,
@@ -360,6 +361,17 @@ pub async fn mark_escalated(db: &SqlitePool, guild: &str, id: &str, now: DbTime)
     Ok(done.rows_affected() > 0)
 }
 
+/// Annule l'appel au rôle noté par [`mark_escalated`] quand Discord l'a refusé :
+/// la tâche de fond le retentera.
+pub async fn unmark_escalated(db: &SqlitePool, guild: &str, id: &str) -> Result<()> {
+    sqlx::query(r#"UPDATE "RaidAlert" SET "escalatedAt" = NULL WHERE "guildId" = ? AND "id" = ?"#)
+        .bind(guild)
+        .bind(id)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
 /// Note le vocal ouvert, seulement si l'alerte est encore ouverte.
 pub async fn record_voice(db: &SqlitePool, guild: &str, id: &str, channel: &str) -> Result<bool> {
     let done = sqlx::query(
@@ -498,6 +510,9 @@ mod tests {
         // Un autre serveur ne voit ni ne déclare rien sur cette équipe.
         assert!(bases(&db, "g2").await.unwrap().is_empty());
         assert_eq!(save_base(&db, "g2", &team, &spot("9"), "x", at(2, 12, 0)).await.unwrap(), None);
+        // Cycle clos : plus de base à déclarer (elle n'apparaîtrait nulle part).
+        cycles::close(&db, "g1", &cycle, at(3, 10, 0)).await.unwrap();
+        assert_eq!(save_base(&db, "g1", &team, &spot("9"), "u2", at(3, 11, 0)).await.unwrap(), None);
         std::fs::remove_dir_all(dir).ok();
     }
 
@@ -555,6 +570,11 @@ mod tests {
         assert!(record_voice(&db, "g1", &alert.id, "v1").await.unwrap());
         assert!(mark_escalated(&db, "g1", &alert.id, at(2, 20, 1)).await.unwrap());
         assert!(!mark_escalated(&db, "g1", &alert.id, at(2, 20, 2)).await.unwrap(), "un seul appel au rôle");
+        // Appel refusé par Discord : l'appel redevient à faire, la tâche de fond le retentera.
+        unmark_escalated(&db, "g2", &alert.id).await.unwrap();
+        assert!(!mark_escalated(&db, "g1", &alert.id, at(2, 20, 2)).await.unwrap(), "borné au serveur");
+        unmark_escalated(&db, "g1", &alert.id).await.unwrap();
+        assert!(mark_escalated(&db, "g1", &alert.id, at(2, 20, 1)).await.unwrap(), "à refaire");
         let seen = get(&db, "g1", &alert.id).await.unwrap().unwrap();
         assert_eq!(
             (seen.warned_count, seen.escalated_at, seen.message_id.as_deref()),

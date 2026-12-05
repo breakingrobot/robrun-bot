@@ -99,7 +99,7 @@ async fn an_alert_is_raised_answered_and_closed_with_the_journal() {
     let close = uri(&format!("/raid/alertes/{id}/cloture"));
     let repelled = json!({ "outcome": "repousse", "attacker": "  [KRA]  " });
     assert_eq!(app.get(43, &uri("/raid")).await.1["open"][0]["canClose"], false);
-    assert_eq!(app.write(43, Method::POST, &close, repelled.clone()).await.0, StatusCode::CONFLICT);
+    assert_eq!(app.write(43, Method::POST, &close, repelled.clone()).await.0, StatusCode::FORBIDDEN);
     let arrive = uri(&format!("/raid/alertes/{id}/arrive"));
     let (status, answered) = app.write(43, Method::PUT, &arrive, json!({})).await;
     assert_eq!(status, StatusCode::OK, "{answered}");
@@ -109,6 +109,8 @@ async fn an_alert_is_raised_answered_and_closed_with_the_journal() {
     let (_, again) = app.write(43, Method::PUT, &arrive, json!({})).await;
     assert_eq!(again["responders"].as_array().unwrap().len(), 1);
 
+    let long = json!({ "outcome": "raidee", "attacker": "x".repeat(61) });
+    assert_eq!(app.write(43, Method::POST, &close, long).await.0, StatusCode::UNPROCESSABLE_ENTITY);
     let (status, closed) = app.write(43, Method::POST, &close, repelled.clone()).await;
     assert_eq!(status, StatusCode::OK, "{closed}");
     assert_eq!(closed["outcome"], "repousse");
@@ -142,12 +144,16 @@ async fn an_admin_outside_the_clan_raises_nothing_in_their_name() {
     let (status, board) = app.get(47, &uri("/raid")).await;
     assert_eq!((status, board["canManage"].as_bool()), (StatusCode::OK, Some(true)), "{board}");
     assert_eq!(raise(&app, 47, &base).await.0, StatusCode::UNPROCESSABLE_ENTITY);
+    // Il voit une alerte en cours sans pouvoir la clore en son nom, même avec `raid.gerer`.
+    assert_eq!(raise(&app, 44, &base).await.0, StatusCode::CREATED);
+    assert_eq!(app.get(47, &uri("/raid")).await.1["open"][0]["canClose"], false);
+    assert_eq!(app.get(45, &uri("/raid")).await.1["open"][0]["canClose"], true);
     let spot = json!({ "district": 1, "colony": 1, "plot": "1" });
     let path = uri(&format!("/raid/bases/{team}"));
     assert_eq!(app.write(47, Method::PUT, &path, spot).await.0, StatusCode::UNPROCESSABLE_ENTITY);
     let defense = json!({ "active": true });
     assert_eq!(app.write(47, Method::PUT, &uri("/raid/defense"), defense).await.0, StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(app.get(42, &uri("/raid")).await.1["open"], json!([]));
+    assert_eq!(app.get(42, &uri("/raid")).await.1["open"].as_array().unwrap().len(), 1);
 }
 
 #[tokio::test]
@@ -162,4 +168,11 @@ async fn the_defense_role_needs_a_configured_role() {
     let (status, body) = app.write(42, Method::PUT, &uri("/raid/defense"), json!({ "active": false })).await;
     assert_eq!((status, body), (StatusCode::OK, json!({ "active": false })));
     assert_eq!(app.get(42, &uri("/raid")).await.1["defense"], false);
+    // Hors du clan (sans rang), on peut encore couper son rôle Défense, pas l'activer.
+    let (status, body) = app.write(47, Method::PUT, &uri("/raid/defense"), json!({ "active": false })).await;
+    assert_eq!((status, body), (StatusCode::OK, json!({ "active": false })));
+    assert_eq!(
+        app.write(47, Method::PUT, &uri("/raid/defense"), json!({ "active": true })).await.0,
+        StatusCode::FORBIDDEN
+    );
 }

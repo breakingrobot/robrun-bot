@@ -5,7 +5,7 @@
 //! à l'appelant (interaction ou requête).
 
 use super::{
-    ATTACKER_MAX, Outcome, config, first_wave, may_close, may_raise, parse_spot, publish,
+    ATTACKER_MAX, Outcome, clan_defenders, config, first_wave, may_close, may_raise, parse_spot, publish,
     service::{self, Alert, Base, Raised, Responded},
     views,
 };
@@ -25,6 +25,9 @@ pub const NO_BASE: &str = "Cette base n'est pas déclarée sur un cycle en cours
 pub const NOT_TITULAR: &str = "Seuls les titulaires d'une équipe déclarent sa base ; un Lieutenant peut la corriger.";
 pub const ROLE_REFUSED: &str = "Le bot ne peut pas changer ce rôle : il lui faut « Gérer les rôles », et son rôle \
                                  doit être au-dessus du rôle Défense. Un admin vérifie avec `/config etat`.";
+pub const NOT_CLOSER: &str =
+    "Seuls la personne qui a lancé l'alerte, un défenseur (« J'arrive ») ou un Lieutenant peuvent la clore.";
+pub const ATTACKER_TOO_LONG: &str = "Le clan attaquant tient en 60 caractères.";
 pub const NO_DEFENSE_ROLE: &str =
     "Aucun rôle Défense n'est réglé : un admin le règle avec `/config raid role_defense:@…`.";
 
@@ -80,10 +83,14 @@ pub async fn raise(ctx: &Ctx, guild: &str, base_id: &str, by: &str, manager: boo
     open_voice(ctx, &alert).await;
     let alert = service::get(&ctx.db, guild, &alert.id).await?.unwrap_or(alert);
     let link = publish::link(ctx, &alert).await?;
-    let wave = first_wave(&defenders(ctx, guild, settings.defense_role_id.as_deref()), &in_game(ctx, guild).await?, by);
+    let defenders = defenders(ctx, guild, settings.defense_role_id.as_deref()).await?;
+    let wave = first_wave(&defenders, &in_game(ctx, guild).await?, by);
     if wave.is_empty() {
         service::set_warned(&ctx.db, guild, &alert.id, 0, None).await?;
-        escalate(ctx, &alert).await?;
+        // L'alerte existe déjà : un appel refusé est tracé (la tâche de fond le retente), pas remonté.
+        if let Err(error) = escalate(ctx, &alert).await {
+            tracing::warn!(%guild, alert_id = %alert.id, ?error, "alerte raid : appel au rôle impossible");
+        }
     } else {
         service::set_warned(&ctx.db, guild, &alert.id, wave.len(), None).await?;
         let dm = views::first_wave_dm(&alert, link.as_deref());
@@ -117,12 +124,13 @@ async fn open_voice(ctx: &Ctx, alert: &Alert) {
     }
 }
 
-/// Porteurs du rôle Défense.
-fn defenders(ctx: &Ctx, guild: &str, role: Option<&str>) -> Vec<String> {
-    match (parse_id(guild), role.and_then(parse_id::<RoleMarker>)) {
-        (Some(guild_id), Some(role)) => publish::role_holders(ctx, guild_id, role),
-        _ => Vec::new(),
-    }
+/// Porteurs du rôle Défense qui sont du clan.
+async fn defenders(ctx: &Ctx, guild: &str, role: Option<&str>) -> Result<Vec<String>> {
+    let (Some(guild_id), Some(role)) = (parse_id(guild), role.and_then(parse_id::<RoleMarker>)) else {
+        return Ok(Vec::new());
+    };
+    let roles = permissions::roles(&ctx.db, guild).await?;
+    Ok(clan_defenders(publish::role_holders(ctx, guild_id, role), &roles))
 }
 
 /// Membres liés vus en jeu en ce moment.
@@ -146,7 +154,11 @@ pub async fn escalate(ctx: &Ctx, alert: &Alert) -> Result<bool> {
     if let Some(role) = escalation_role(defense.as_deref(), member.as_deref()).and_then(parse_id::<RoleMarker>) {
         let link = publish::link(ctx, alert).await?;
         let text = views::escalation_call(alert, &role.to_string(), link.as_deref());
-        publish::call_role(ctx, guild, &text, role).await?;
+        if let Err(error) = publish::call_role(ctx, guild, &text, role).await {
+            // Personne n'a été appelé : l'appel redevient à faire.
+            service::unmark_escalated(&ctx.db, guild, &alert.id).await?;
+            return Err(error);
+        }
     }
     publish::refresh(ctx, guild, &alert.id).await;
     Ok(true)
@@ -178,13 +190,11 @@ pub async fn close(
     }
     let responders = service::responders(&ctx.db, guild, alert_id).await?;
     if !may_close(by, &alert.raised_by, &responders, manager) {
-        return Ok(Err(
-            "Seuls qui a lancé l'alerte, un défenseur (« J'arrive ») ou un Lieutenant peuvent la clore.".to_owned()
-        ));
+        return Ok(Err(NOT_CLOSER.to_owned()));
     }
     let attacker = attacker.map(str::trim).filter(|a| !a.is_empty());
     if attacker.is_some_and(|a| a.chars().count() > ATTACKER_MAX) {
-        return Ok(Err(format!("Le clan attaquant tient en {ATTACKER_MAX} caractères.")));
+        return Ok(Err(ATTACKER_TOO_LONG.to_owned()));
     }
     let Some(closed) =
         service::close(&ctx.db, guild, alert_id, Some(by), Some(outcome), attacker, DbTime::now()).await?
@@ -238,7 +248,10 @@ pub async fn set_defense(ctx: &Ctx, guild: &str, user: &str, want: Option<bool>)
         ctx.http.remove_guild_member_role(guild_id, user_id, role).reason("Rôle Défense coupé").await
     };
     match done {
-        Ok(_) => Ok(Ok(target)),
+        Ok(_) => {
+            ctx.events.publish(guild, crate::events::Topic::Raid);
+            Ok(Ok(target))
+        }
         Err(error) => {
             tracing::warn!(%guild, %error, "rôle Défense : changement impossible");
             Ok(Err(ROLE_REFUSED.to_owned()))
@@ -255,6 +268,11 @@ pub fn has_defense(ctx: &Ctx, guild: &str, user: &str, role: Option<&str>) -> Op
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_attacker_limit_in_the_message_is_the_real_one() {
+        assert!(ATTACKER_TOO_LONG.contains(&ATTACKER_MAX.to_string()));
+    }
 
     #[test]
     fn the_defense_role_is_called_or_else_the_whole_clan() {

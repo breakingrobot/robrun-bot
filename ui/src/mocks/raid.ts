@@ -177,7 +177,13 @@ export const registerRaidRoutes = ({ route, requireGuild, fail }: RaidDeps) => {
   route('POST', `${G}/raid/alertes/:alert/cloture`, (m, _p, body): RaidAlertView => {
     const guild = requireGuild(m[1] ?? '', 'raid.alerter')
     const alert = findAlert(m[2] ?? '')
-    if (!view(alert, guild).canClose) throw fail(409, 'Cette alerte est déjà close, ou tu ne peux pas la clore.')
+    if (alert.closedAt !== null) throw fail(409, 'Cette alerte est déjà close.')
+    if (!view(alert, guild).canClose) {
+      throw fail(
+        403,
+        'Seuls la personne qui a lancé l’alerte, un défenseur (« J’arrive ») ou un Lieutenant peuvent la clore.',
+      )
+    }
     const input = body as RaidAlertClose
     Object.assign(alert, {
       closedAt: iso(Date.now()),

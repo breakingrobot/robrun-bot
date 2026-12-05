@@ -147,12 +147,17 @@ pub async fn dm(ctx: &Ctx, user: &str, text: &str) {
     }
 }
 
-/// Membres du serveur qui portent un rôle, d'après le cache.
-pub fn role_holders(ctx: &Ctx, guild: Id<GuildMarker>, role: Id<RoleMarker>) -> Vec<String> {
+/// Membres du serveur qui portent un rôle, avec tous leurs rôles, d'après le cache.
+pub fn role_holders(ctx: &Ctx, guild: Id<GuildMarker>, role: Id<RoleMarker>) -> Vec<(String, Vec<String>)> {
     let Some(ids) = ctx.cache.guild_members(guild) else { return Vec::new() };
     ids.iter()
-        .filter(|user| ctx.cache.member(guild, **user).is_some_and(|member| member.roles().contains(&role)))
-        .map(ToString::to_string)
+        .filter_map(|user| {
+            let member = ctx.cache.member(guild, *user)?;
+            member
+                .roles()
+                .contains(&role)
+                .then(|| (user.to_string(), member.roles().iter().map(ToString::to_string).collect()))
+        })
         .collect()
 }
 

@@ -288,7 +288,10 @@ pub async fn list(ix: &Ix) -> Result<()> {
 /// Active ou coupe le rôle Défense de la personne.
 pub async fn toggle_defense(ix: &Ix) -> Result<()> {
     let Some(guild) = guild_of(ix).await? else { return Ok(()) };
-    if !may_act(ix).await? {
+    // Couper son rôle reste permis hors du clan : un ancien membre ne doit plus recevoir les alertes.
+    let role = super::config::get(&ix.ctx.db, &guild).await?.defense_role_id;
+    let removing = actions::has_defense(&ix.ctx, &guild, &ix.user_id().to_string(), role.as_deref()) == Some(true);
+    if !removing && !may_act(ix).await? {
         return Ok(());
     }
     ix.defer(true).await?;
@@ -379,7 +382,7 @@ pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
         if !ix.has_permission(Permissions::MANAGE_GUILD) {
             return ix.reply(Reply::ephemeral(MANAGE_GUILD_ONLY)).await;
         }
-        if let Err(message) = changes.check() {
+        if let Err(message) = changes.check(&guild) {
             return ix.reply(Reply::ephemeral(message)).await;
         }
         let settings = config::update(&ix.ctx.db, &guild, &changes, DbTime::now()).await?;

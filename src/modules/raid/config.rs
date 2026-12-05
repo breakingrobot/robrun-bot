@@ -78,7 +78,13 @@ impl Changes {
     }
 
     /// Bornes des délais, et pas à la fois une catégorie et son retrait.
-    pub fn check(&self) -> Result<(), String> {
+    /// Bornes des réglages ; `guild` : le rôle @everyone (même identifiant) n'est pas un rôle Défense.
+    pub fn check(&self, guild: &str) -> Result<(), String> {
+        if self.defense_role_id.as_deref() == Some(guild) {
+            return Err(
+                "@everyone n'est pas un rôle Défense : choisis le rôle de ceux qui veulent être appelés.".to_owned()
+            );
+        }
         if self.clear_voice && self.voice_category_id.is_some() {
             return Err("Choisis : `categorie_vocaux:` pour régler la catégorie, ou `sans_vocaux:true` pour la \
                         retirer, pas les deux."
@@ -140,12 +146,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn everyone_is_not_a_defense_role() {
+        let everyone = Changes { defense_role_id: Some("g1".to_owned()), ..Changes::default() };
+        assert!(everyone.check("g1").is_err());
+        assert_eq!(Changes { defense_role_id: Some("r1".to_owned()), ..Changes::default() }.check("g1"), Ok(()));
+    }
+
+    #[test]
     fn delays_stay_within_bounds() {
-        assert_eq!(Changes { base_cooldown_minutes: Some(0), ..Changes::default() }.check(), Ok(()));
-        assert!(Changes { base_cooldown_minutes: Some(61), ..Changes::default() }.check().is_err());
-        assert!(Changes { hourly_limit: Some(0), ..Changes::default() }.check().is_err());
+        assert_eq!(Changes { base_cooldown_minutes: Some(0), ..Changes::default() }.check("g1"), Ok(()));
+        assert!(Changes { base_cooldown_minutes: Some(61), ..Changes::default() }.check("g1").is_err());
+        assert!(Changes { hourly_limit: Some(0), ..Changes::default() }.check("g1").is_err());
         let both = Changes { voice_category_id: Some("1".into()), clear_voice: true, ..Changes::default() };
-        assert!(both.check().is_err());
+        assert!(both.check("g1").is_err());
         assert!(Changes::default().is_empty());
     }
 

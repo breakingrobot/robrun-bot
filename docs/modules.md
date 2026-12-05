@@ -198,7 +198,7 @@ et les alertes en cours, avec les boutons **Alerte raid**, **Base de mon équipe
 
 - **Message de l'alerte** : publié dans le salon d'alerte avec la base visée, qui l'a lancée, les défenseurs qui
   arrivent, et les boutons **J'arrive** et **Clore**. Il se met à jour à chaque réponse et à la clôture.
-- **Escalade** : les porteurs du rôle Défense **vus en jeu** (compte Steam lié) reçoivent un message privé et sont
+- **Escalade** : les porteurs du rôle Défense **du clan** et **vus en jeu** (compte Steam lié) reçoivent un message privé et sont
   mentionnés dans le salon. Au bout d'**une minute** sans « J'arrive », tout le rôle Défense est mentionné. Si
   personne n'est en jeu, le rôle est appelé tout de suite ; sans rôle Défense réglé, c'est le rôle membre qui
   est appelé. Celui qui lance l'alerte n'est pas prévenu de la sienne.
@@ -209,7 +209,8 @@ et les alertes en cours, avec les boutons **Alerte raid**, **Base de mon équipe
   supprimé à la clôture. Si Discord refuse de le supprimer, le bot réessaie pendant 1 h, puis l'oublie.
 - **Clôture d'office** : une alerte oubliée se clôt seule au bout de **2 h**, sans issue (« close d'office »).
 - **Rôle Défense** : le bot le pose et le retire lui-même ; il lui faut « Gérer les rôles » et un rôle placé
-  au-dessus du rôle Défense.
+  au-dessus du rôle Défense (@everyone est refusé). Quelqu'un qui n'est plus du clan n'est plus prévenu, et peut
+  toujours couper son rôle (bouton, `/raid defense`, site) ; seul l'activer demande d'être du clan.
 
 ## Vocaux à la demande
 

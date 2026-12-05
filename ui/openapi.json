@@ -2218,7 +2218,7 @@
             "type": "string"
           },
           "canClose": {
-            "description": "La personne connectée peut clore (elle l'a lancée, elle arrive, ou `raid.gerer`).",
+            "description": "La personne connectée peut clore : du clan, et elle l'a lancée, elle arrive, ou `raid.gerer`.",
             "type": "boolean"
           },
           "closedAt": {
@@ -6400,7 +6400,7 @@
                 }
               }
             },
-            "description": "Droit insuffisant"
+            "description": "Droit insuffisant : ni lanceur, ni défenseur, ni `raid.gerer`"
           },
           "404": {
             "content": {
@@ -6420,7 +6420,7 @@
                 }
               }
             },
-            "description": "Déjà close, ou ni lanceur, ni défenseur, ni staff"
+            "description": "Alerte déjà close"
           },
           "422": {
             "content": {
@@ -6430,7 +6430,7 @@
                 }
               }
             },
-            "description": "Hors du clan"
+            "description": "Clan attaquant trop long, ou hors du clan"
           }
         },
         "summary": "Clôt une alerte : qui l'a lancée, un défenseur, ou `raid.gerer`.",
@@ -6576,7 +6576,7 @@
             "description": "Hors du clan"
           }
         },
-        "summary": "Active ou coupe le rôle Défense de la personne connectée.",
+        "summary": "Active (`raid.alerter`, membre du clan) ou coupe (tout membre du serveur) le rôle Défense de la personne connectée.",
         "tags": [
           "raid"
         ]
