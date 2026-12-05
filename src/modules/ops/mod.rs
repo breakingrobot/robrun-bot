@@ -11,6 +11,7 @@ pub mod actions;
 pub mod commands;
 pub mod compose;
 pub mod config;
+pub mod cron;
 pub mod interactions;
 pub mod publish;
 pub mod service;
@@ -354,6 +355,36 @@ pub fn voice_step(starts: DbTime, now: DbTime, has_voice: bool, already_opened: 
     if due && !has_voice && !already_opened { VoiceStep::Open } else { VoiceStep::Keep }
 }
 
+/// Ce que la tâche de fond doit faire pour une op ouverte, à cet instant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    Remind(Reminder),
+    Phase(PhaseKind),
+    OpenVoice,
+    RemoveVoice,
+}
+
+/// Étapes dues pour `op` à `now`, dans l'ordre où les faire.
+pub fn plan(op: &service::Op, now: DbTime) -> Vec<Step> {
+    let mut steps = Vec::new();
+    match voice_step(op.starts_at, now, op.voice_channel_id.is_some(), op.voice_opened_at.is_some()) {
+        VoiceStep::Open => steps.push(Step::OpenVoice),
+        VoiceStep::Remove => steps.push(Step::RemoveVoice),
+        VoiceStep::Keep => {}
+    }
+    if let Some(reminder) =
+        reminder_due(op.starts_at, now, op.reminded_hour_at.is_some(), op.reminded_quarter_at.is_some())
+    {
+        steps.push(Step::Remind(reminder));
+    }
+    if let Some(phase) = current_phase(&phases(op.kind(), op.starts_at), now)
+        && op.phase_notified.as_deref() != Some(phase.kind.code())
+    {
+        steps.push(Step::Phase(phase.kind));
+    }
+    steps
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -439,6 +470,26 @@ mod tests {
         // Op créée 10 minutes avant : seul le rappel du quart d'heure part.
         assert_eq!(reminder_due(starts, utc(5, 20, 50), false, false), Some(Reminder::Quarter));
         assert_eq!(reminder_due(starts, utc(5, 21, 0), false, false), None);
+    }
+
+    #[test]
+    fn the_background_task_plans_each_step_once() {
+        let mut op = service::Op::sample("op1", Kind::Commerce, "Port", Some(3), utc(5, 16, 30));
+        assert_eq!(plan(&op, utc(5, 12, 0)), []);
+        assert_eq!(plan(&op, utc(5, 13, 0)), [Step::Phase(PhaseKind::Encheres)]);
+        op.phase_notified = Some("encheres".to_owned());
+        assert_eq!(plan(&op, utc(5, 15, 30)), [Step::Remind(Reminder::Hour), Step::Phase(PhaseKind::Pause)]);
+        op.reminded_hour_at = Some(utc(5, 15, 30));
+        op.phase_notified = Some("pause".to_owned());
+        assert_eq!(plan(&op, utc(5, 16, 0)), [Step::OpenVoice]);
+        op.voice_channel_id = Some("555".to_owned());
+        op.voice_opened_at = Some(utc(5, 16, 0));
+        assert_eq!(plan(&op, utc(5, 16, 15)), [Step::Remind(Reminder::Quarter)]);
+        op.reminded_quarter_at = Some(utc(5, 16, 15));
+        assert_eq!(plan(&op, utc(5, 16, 30)), [Step::Phase(PhaseKind::Combat)]);
+        op.phase_notified = Some("combat".to_owned());
+        assert_eq!(plan(&op, utc(5, 18, 0)), []);
+        assert_eq!(plan(&op, utc(5, 22, 30)), [Step::RemoveVoice]);
     }
 
     #[test]

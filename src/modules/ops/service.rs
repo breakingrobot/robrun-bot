@@ -623,7 +623,7 @@ mod tests {
             create(&db, new_op("g1", DbTime(at(14, 23).0 + chrono::Duration::minutes(30))), at(9, 15)).await.unwrap();
         assert!(statuses(&db, "g1", &next_day.id).await.is_empty());
 
-        assert_eq!(absences(&db, "g1", "u1", day(10)).await.unwrap(), [absence.clone()]);
+        assert_eq!(absences(&db, "g1", "u1", day(10)).await.unwrap(), std::slice::from_ref(&absence));
         assert!(absences(&db, "g1", "u1", day(15)).await.unwrap().is_empty());
         assert!(absences(&db, "g2", "u1", day(10)).await.unwrap().is_empty());
         std::fs::remove_dir_all(dir).ok();
