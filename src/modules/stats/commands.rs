@@ -14,7 +14,7 @@ use crate::{
     },
     modules::{
         audit::{self, Action, Entry},
-        cycle::JAIL_YEARS_MAX,
+        cycle::{JAIL_YEARS_MAX, service::Cycle},
         permissions::{self, Perm},
     },
     util::{
@@ -122,7 +122,7 @@ async fn leaderboard(ix: &Ix, category: Category, all_time: bool) -> Result<()> 
     }
     let (db, guild, now) = (&ix.ctx.db, guild_id.to_string(), DbTime::now());
     let cycles = service::cycles(db, &guild, CYCLES_READ).await?;
-    let cycle = if all_time { None } else { default_cycle(&cycles) };
+    let cycle = shown_cycle(category, all_time, &cycles);
     let period = cycle.map_or_else(|| Period::all_time(now), |cycle| Period::cycle(cycle, now));
     let figures = service::figures(db, &guild, &period).await?;
     let members = service::clan_of(&ix.ctx, guild_id).await?;
@@ -131,6 +131,13 @@ async fn leaderboard(ix: &Ix, category: Category, all_time: bool) -> Result<()> 
     let text = board_text(category, &service::period_label(cycle), &board, &ix.user_id().to_string(), &collective);
     let row = site::row_for(&ix.ctx, guild_id, site::Page::Classements);
     ix.reply(Reply::ephemeral(text).with_components(row)).await
+}
+
+/// Cycle d'un classement : aucun (tous les temps) sur demande, ou pour une
+/// catégorie qui vaut pour tous les temps (titre et résultats du clan
+/// suivent) ; sinon le cycle par défaut.
+fn shown_cycle(category: Category, all_time: bool, cycles: &[Cycle]) -> Option<&Cycle> {
+    if all_time || category.all_time_only() { None } else { default_cycle(cycles) }
 }
 
 /// Fiche d'un membre : cycle par défaut et tous les temps.
@@ -150,7 +157,13 @@ async fn sheet(ix: &Ix, target: Id<UserMarker>) -> Result<()> {
         Some(cycle) => service::figures(db, &guild, &Period::cycle(cycle, now)).await?.remove(&user),
         None => None,
     };
-    let ever = service::figures(db, &guild, &Period::all_time(now)).await?.remove(&user).unwrap_or_default();
+    let mut ever = service::figures(db, &guild, &Period::all_time(now)).await?.remove(&user).unwrap_or_default();
+    // Sa propre fiche : son temps total Steam, même masqué aux autres (comme `/steam profil` et le site).
+    if target == ix.user_id()
+        && let Some(reading) = crate::modules::steam::playtime::reading(db, &guild, &user).await?
+    {
+        ever.steam_total = service::steam_total(&reading, true);
+    }
     let cycle_part = cycle.map(|cycle| (service::period_label(Some(cycle)), on_cycle.unwrap_or_default()));
     let text = sheet_text(&user, cycle_part.as_ref().map(|(label, figures)| (label.as_str(), figures)), &ever);
     let row = site::row_for(&ix.ctx, guild_id, site::Page::Classements);
@@ -303,6 +316,16 @@ mod tests {
         let empty = board_text(Category::Prison, "Tous les temps", &[], "u1", &Collective::default());
         assert!(empty.contains("Personne n'est encore classé"), "{empty}");
         assert!(empty.contains("Tu n'es pas classé ici."), "{empty}");
+    }
+
+    #[test]
+    fn the_steam_board_and_its_clan_results_are_all_time() {
+        use crate::modules::cycle::service::{Cycle, WipeSource};
+        let opened = crate::util::time::utc(2026, 12, 1, 18, 0, 0);
+        let cycles = [Cycle::sample("EU-0", WipeSource::Computed, opened, crate::modules::cycle::wipe_after(opened))];
+        assert_eq!(shown_cycle(Category::TempsDeJeu, false, &cycles).map(|c| c.id.as_str()), Some("c-EU-0"));
+        assert!(shown_cycle(Category::TempsDeJeu, true, &cycles).is_none(), "tous les temps demandé");
+        assert!(shown_cycle(Category::TempsSteam, false, &cycles).is_none(), "temps total Steam : tous les temps");
     }
 
     #[test]

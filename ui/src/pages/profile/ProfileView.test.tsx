@@ -60,7 +60,7 @@ describe('fiche d’un membre', () => {
       steamPlaytime: { totalMinutes: 1234, recentMinutes: 56, private: false, checkedAt: '2026-12-05T09:30:00Z' },
     }
     renderInGuild(<ProfileView sheet={linked} />)
-    expect(screen.getByText('Temps total Steam').nextSibling).toHaveTextContent('20 h 34')
+    expect(screen.getByText('Temps total Steam').nextSibling).toHaveTextContent('20 h 34 min')
     expect(screen.getByText('2 dernières semaines (Steam)').nextSibling).toHaveTextContent('56 min')
     expect(screen.getByText('7 derniers jours')).toBeInTheDocument()
   })
@@ -77,5 +77,6 @@ describe('fiche d’un membre', () => {
     expect(screen.getByText('Détails de jeu privés sur Steam')).toBeInTheDocument()
     expect(screen.getByText(/Paramètres de confidentialité/u)).toHaveTextContent('« Détails du jeu » sur Public')
     expect(screen.queryByText('Temps total Steam')).not.toBeInTheDocument()
+    expect(screen.getByText(/^Relevé /u)).toBeInTheDocument()
   })
 })

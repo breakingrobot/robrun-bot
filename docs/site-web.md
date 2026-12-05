@@ -375,8 +375,9 @@ Un compte masqué ou non lié n'est visible que du staff (Lieutenants et au-dess
 équipes des cycles en cours et temps de jeu des 30 derniers jours (graphique et tableau des valeurs).
 
 - Sous le temps mesuré par le bot : **Temps total Steam** et **2 dernières semaines (Steam)**, relevés une fois par
-  jour sur le compte lié (avec la date du relevé). Des détails de jeu privés sur Steam affichent « Détails de jeu
-  privés sur Steam » et la marche à suivre pour les rendre publics ; « pas encore relevé » avant le premier relevé.
+  jour sur le compte lié (avec la date du relevé, aussi quand les détails sont privés). Des détails de jeu privés sur
+  Steam affichent « Détails de jeu privés sur Steam » et la marche à suivre pour les rendre publics ; « pas encore
+  relevé » avant le premier relevé.
 
 - **Lier mon compte Steam** passe par la connexion Steam (compte prouvé). On peut **masquer** son compte aux autres
   membres ou le **délier** (le temps de jeu enregistré est effacé).

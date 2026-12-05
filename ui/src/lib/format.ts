@@ -131,11 +131,11 @@ export const formatDuration = (seconds: number): string => {
   return `${Math.floor(minutes / 1440)} j ${Math.floor((minutes % 1440) / 60)} h`
 }
 
-/** Long temps de jeu en heures, comme Steam : « 45 min », « 312 h 05 ». */
+/** Long temps de jeu en heures, comme Steam et le bot : « 45 min », « 312 h 05 min ». */
 export const formatHours = (seconds: number): string => {
   const minutes = Math.max(0, Math.round(seconds / 60))
   if (minutes < 60) return `${minutes} min`
-  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`
 }
 
 /** Taille de fichier : « 18 Mo », « 512 ko ». */

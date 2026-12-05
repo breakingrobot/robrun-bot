@@ -157,11 +157,21 @@ pub async fn figures(db: &SqlitePool, guild: &str, period: &Period) -> Result<Ha
     // Temps total relevé sur Steam : le dernier relevé, quelle que soit la
     // période ; ni détails de jeu privés, ni compte masqué aux autres membres.
     for (user, reading) in crate::modules::steam::playtime::readings(db, guild).await? {
-        if let (Some(minutes), false) = (reading.total_minutes, reading.hidden) {
-            all.entry(user).or_default().steam_total = Some(minutes * 60);
+        if let Some(total) = steam_total(&reading, false) {
+            all.entry(user).or_default().steam_total = Some(total);
         }
     }
     Ok(all)
+}
+
+/// Temps total Steam d'un relevé, en secondes : rien si les détails de jeu
+/// sont privés, ni pour un compte masqué aux autres, sauf sur sa propre fiche
+/// (`own`).
+pub fn steam_total(reading: &crate::modules::steam::playtime::Reading, own: bool) -> Option<i64> {
+    if reading.private || (reading.hidden && !own) {
+        return None;
+    }
+    reading.total_minutes.map(|minutes| minutes * 60)
 }
 
 /// Résultats du clan sur une période : ops closes et alertes closes par issue.
@@ -487,6 +497,22 @@ mod tests {
         let all = figures(&db, "g1", &period(at(2, 12), at(3, 0))).await.unwrap();
         assert_eq!(all["u1"].playtime, 3 * 3600);
         assert_eq!(all.len(), 1);
+    }
+
+    #[test]
+    fn a_hidden_account_shows_its_steam_total_to_its_owner_only() {
+        use crate::modules::steam::playtime::Reading;
+        let reading = |total, private, hidden| Reading {
+            total_minutes: total,
+            recent_minutes: total,
+            private,
+            hidden,
+            checked_at: at(1, 0),
+        };
+        assert_eq!(steam_total(&reading(Some(600), false, false), false), Some(600 * 60));
+        assert_eq!(steam_total(&reading(Some(600), false, true), false), None, "masqué aux autres");
+        assert_eq!(steam_total(&reading(Some(600), false, true), true), Some(600 * 60), "sa propre fiche");
+        assert_eq!(steam_total(&reading(None, true, false), true), None, "détails de jeu privés");
     }
 
     #[tokio::test]

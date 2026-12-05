@@ -11,6 +11,10 @@ CREATE TABLE IF NOT EXISTS "SteamPlaytime" (
     "recentMinutes" INTEGER,
     -- 1 : Steam ne renvoie rien, les détails de jeu du profil sont privés.
     "private" BOOLEAN NOT NULL DEFAULT 0,
-    "checkedAt" DATETIME NOT NULL,
+    -- Dernier relevé réussi ; NULL tant qu'aucun n'a abouti pour ce compte.
+    "checkedAt" DATETIME,
+    -- Dernier échec depuis le dernier relevé réussi (réponse illisible, erreur
+    -- de Steam) : le compte passe en fin de file et sera retenté plus tard.
+    "failedAt" DATETIME,
     PRIMARY KEY ("guildId", "userId")
 );

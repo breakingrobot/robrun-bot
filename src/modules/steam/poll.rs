@@ -101,8 +101,9 @@ async fn playtime_loop(ctx: Context, key: String) {
 }
 
 /// Relève le temps total des membres du clan qui n'ont pas été relevés depuis
-/// un jour, au plus [`PLAYTIME_PER_TICK`] par passage. Steam en erreur : le
-/// passage s'arrête, le suivant reprend.
+/// un jour, au plus [`PLAYTIME_PER_TICK`] par passage. Un compte en échec passe
+/// en fin de file ; clé refusée ou limite d'appels : le passage s'arrête, le
+/// suivant reprend. Le direct n'est prévenu que si un relevé a changé.
 async fn read_playtimes(ctx: &Ctx, key: &str) -> Result<()> {
     let now = DbTime::now();
     let mut room = PLAYTIME_PER_TICK;
@@ -114,22 +115,21 @@ async fn read_playtimes(ctx: &Ctx, key: &str) -> Result<()> {
         if !ctx.config.is_guild_allowed(guild_id) {
             continue;
         }
-        let due = playtime::due(&ctx.db, &guild, now).await?;
-        if due.is_empty() {
-            continue;
-        }
         // Membres du clan seulement : rien n'est relevé pour qui n'en est pas (ou plus).
         let clan = crate::modules::stats::service::clan_of(ctx, guild_id).await?;
-        let picked = playtime::pick(due, &clan, room);
-        room -= picked.len();
-        let mut changed = false;
-        for (user, steam_id) in picked {
-            let owned = api::owned_playtime(key, &steam_id).await?;
-            changed |= playtime::record(&ctx.db, &guild, &user, &steam_id, owned, DbTime::now()).await?;
+        // Appels espacés : quelques comptes par minute, loin de la limite de Steam.
+        let fetch = |steam_id: String| async move {
             tokio::time::sleep(PLAYTIME_GAP).await;
-        }
-        if changed {
+            api::owned_playtime(key, &steam_id).await
+        };
+        let pass = playtime::read_due(&ctx.db, &guild, &clan, room, now, fetch).await?;
+        room = room.saturating_sub(pass.asked);
+        if pass.changed {
             ctx.events.publish(&guild, crate::events::Topic::Steam);
+        }
+        if pass.halted {
+            tracing::warn!(%guild, "temps total Steam : clé refusée ou limite d'appels, repris au passage suivant");
+            break;
         }
     }
     Ok(())

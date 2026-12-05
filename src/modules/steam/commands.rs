@@ -261,7 +261,7 @@ pub async fn show_profile(ix: &Ix, guild_id: Id<GuildMarker>, target: Id<UserMar
     }
     // Relevé Steam quotidien, à côté du temps mesuré par le bot.
     let reading = super::playtime::reading(db, &guild, &user).await?;
-    for (name, value) in super::playtime::fields(reading.as_ref(), &profile_url(&link.steam_id)) {
+    for (name, value) in super::playtime::fields(reading.as_ref(), &profile_url(&link.steam_id), own) {
         let inline = !value.contains('\n');
         fields.push(field(name, value, inline));
     }

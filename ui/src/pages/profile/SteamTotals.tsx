@@ -16,6 +16,7 @@ export const SteamTotals = ({ reading, me }: SteamTotalsProps) => {
   if (!reading) {
     return <p className="text-xs text-ink-subtle">Temps total Steam : pas encore relevé (une fois par jour).</p>
   }
+  const checked = `Relevé ${formatRelative(reading.checkedAt)}`
   if (reading.private || reading.totalMinutes === null) {
     const who = me ? 'Sur votre profil Steam' : 'Sur son profil Steam, le membre doit ouvrir'
     return (
@@ -24,10 +25,10 @@ export const SteamTotals = ({ reading, me }: SteamTotalsProps) => {
         <p className="mt-1 text-ink-muted">
           {`${who} : Modifier le profil → Paramètres de confidentialité, puis mettre « Mon profil » et « Détails du jeu » sur Public. Le temps total revient au relevé suivant (une fois par jour).`}
         </p>
+        <p className="mt-1 text-xs text-ink-subtle">{checked}</p>
       </div>
     )
   }
-  const checked = `Relevé ${formatRelative(reading.checkedAt)}`
   return (
     <StatGrid>
       <StatCard label="Temps total Steam" value={formatHours(reading.totalMinutes * 60)} hint={checked} />

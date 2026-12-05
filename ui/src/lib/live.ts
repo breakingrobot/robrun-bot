@@ -39,8 +39,9 @@ export const TOPIC_DOMAINS: Record<LiveTopic, readonly (readonly string[])[]> = 
   vocaux: [['accueil']],
   // Les classements suivent aussi les cycles (années de prison déclarées, clôture), les ops et les alertes.
   cycles: [['cycles'], ['accueil'], ['equipes'], ['stats']],
-  // Présence Steam : qui est en jeu, temps de jeu, carte de chaleur, trios en jeu.
-  steam: [['accueil'], ['membres'], ['activite'], ['equipes'], ['cycles', 'detail']],
+  // Présence Steam : qui est en jeu, temps de jeu, carte de chaleur, trios en jeu ; temps total relevé sur Steam
+  // (fiche d'un membre, classement « Temps total Steam »). Les sessions font aussi le classement du temps de jeu.
+  steam: [['accueil'], ['membres'], ['activite'], ['equipes'], ['cycles', 'detail'], ['stats']],
   journal: [['journal']],
   // Les défauts des notifications sont des réglages du serveur.
   config: [['config'], ['permissions'], ['health'], ['notifications']],
