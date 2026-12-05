@@ -242,7 +242,7 @@ pub async fn component(ix: &Ix, custom_id: &CustomId<'_>, data: &MessageComponen
         "install" => {
             sessions().remove(&key);
             ix.defer_update().await?;
-            let report = install(&ix.ctx, guild_id, &plan).await?;
+            let report = install(&ix.ctx, guild_id, &plan).await;
             audit::record(ix, Entry::new(Action::Config, None, format!("**installer** — {}", report.summary()))).await;
             ix.edit(Reply::ephemeral(report.message())).await
         }
@@ -259,11 +259,15 @@ struct Report {
 
 impl Report {
     fn summary(&self) -> String {
-        if self.created.is_empty() {
+        let mut text = if self.created.is_empty() {
             "rien créé".to_owned()
         } else {
             format!("créés : {}", self.created.join(", "))
+        };
+        if !self.problems.is_empty() {
+            text.push_str(&format!(" ; {} problème(s)", self.problems.len()));
         }
+        text
     }
 
     fn message(&self) -> String {
@@ -273,7 +277,9 @@ impl Report {
         } else {
             text.push_str(&format!("Créés : {}.\n", self.created.join(", ")));
         }
-        text.push_str("Réglages enregistrés et panneaux publiés.");
+        if self.problems.is_empty() {
+            text.push_str("Réglages enregistrés et panneaux publiés.");
+        }
         for problem in &self.problems {
             text.push_str(&format!("\n⚠️ {problem}"));
         }
@@ -282,8 +288,9 @@ impl Report {
     }
 }
 
-/// Crée ce qui manque, règle les modules, publie les panneaux.
-async fn install(ctx: &Ctx, guild_id: Id<GuildMarker>, plan: &Plan) -> Result<Report> {
+/// Crée ce qui manque, règle les modules, publie les panneaux. Ne s'interrompt jamais : une erreur
+/// devient un problème du rapport, pour que les créations déjà faites soient journalisées.
+async fn install(ctx: &Ctx, guild_id: Id<GuildMarker>, plan: &Plan) -> Report {
     let guild = guild_id.to_string();
     let mut report = Report::default();
     let mut ids: HashMap<&'static str, String> = HashMap::new();
@@ -311,6 +318,19 @@ async fn install(ctx: &Ctx, guild_id: Id<GuildMarker>, plan: &Plan) -> Result<Re
             Some(Choice::Skip) | None => {}
         }
     }
+    if let Err(error) = configure(ctx, &guild, &ids, &mut report).await {
+        tracing::warn!(?error, %guild, "installation : réglages");
+        report.problems.push(
+            "Les réglages n'ont pas tous été enregistrés : relance `/config installer` ou règle le reste avec `/config`."
+                .to_owned(),
+        );
+    }
+    report
+}
+
+/// Règle les modules avec les éléments créés ou rattachés.
+async fn configure(ctx: &Ctx, guild: &str, ids: &HashMap<&'static str, String>, report: &mut Report) -> Result<()> {
+    let guild = guild.to_owned();
     let id = |key: &str| ids.get(key).cloned();
 
     // Rangs.
@@ -353,15 +373,9 @@ async fn install(ctx: &Ctx, guild_id: Id<GuildMarker>, plan: &Plan) -> Result<Re
         report.problems.push("Le panneau « Qui est en jeu » n'a pas pu être publié.".to_owned());
     }
 
-    // Équipes : le salon du panneau sert aussi aux fils d'équipe.
+    // Équipes.
     let mut teams = equipes::config::get(&ctx.db, &guild).await?;
-    if let Some(channel) = id("equipes") {
-        teams.panel_channel_id = Some(channel.clone());
-        teams.thread_channel_id = Some(channel);
-    }
-    if let Some(category) = id("cat_vocaux_equipe") {
-        teams.voice_category_id = Some(category);
-    }
+    set_teams(&mut teams, id("equipes"), id("cat_vocaux_equipe"));
     equipes::config::set(&ctx.db, &guild, &teams).await?;
     equipes::panel::refresh(ctx, &guild).await;
 
@@ -374,7 +388,19 @@ async fn install(ctx: &Ctx, guild_id: Id<GuildMarker>, plan: &Plan) -> Result<Re
         voice.category_id = Some(category);
     }
     vocaux::service::set_config(&ctx.db, &guild, &voice).await?;
-    Ok(report)
+    Ok(())
+}
+
+/// Salon du panneau et catégorie des vocaux d'équipe. Le salon du panneau sert aussi aux fils
+/// d'équipe, sauf si un autre salon est déjà réglé pour eux (`/config equipes salon_fils`).
+fn set_teams(teams: &mut equipes::config::TeamConfig, panel: Option<String>, category: Option<String>) {
+    if let Some(channel) = panel {
+        teams.thread_channel_id.get_or_insert_with(|| channel.clone());
+        teams.panel_channel_id = Some(channel);
+    }
+    if let Some(category) = category {
+        teams.voice_category_id = Some(category);
+    }
 }
 
 /// Crée un rôle ou un salon et rend son identifiant.
@@ -401,6 +427,29 @@ async fn create(ctx: &Ctx, guild_id: Id<GuildMarker>, kind: Kind, name: &str, pa
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_thread_channel_already_set_is_kept() {
+        let mut teams = equipes::config::TeamConfig::default();
+        set_teams(&mut teams, Some("10".into()), Some("20".into()));
+        assert_eq!(teams.panel_channel_id.as_deref(), Some("10"));
+        assert_eq!(teams.thread_channel_id.as_deref(), Some("10"), "par défaut, le salon du panneau");
+        assert_eq!(teams.voice_category_id.as_deref(), Some("20"));
+
+        teams.thread_channel_id = Some("11".into());
+        set_teams(&mut teams, Some("12".into()), None);
+        assert_eq!(teams.panel_channel_id.as_deref(), Some("12"));
+        assert_eq!(teams.thread_channel_id.as_deref(), Some("11"), "le salon des fils réglé reste");
+        assert_eq!(teams.voice_category_id.as_deref(), Some("20"), "rien de décoché n'est effacé");
+    }
+
+    #[test]
+    fn a_report_with_problems_does_not_claim_success() {
+        let report = Report { created: vec!["Lead".into()], problems: vec!["Réglages incomplets".into()] };
+        assert!(!report.message().contains("Réglages enregistrés"));
+        assert!(report.message().contains("⚠️ Réglages incomplets"));
+        assert_eq!(report.summary(), "créés : Lead ; 1 problème(s)");
+    }
 
     #[test]
     fn the_wizard_screens_stay_within_discord_limits() {
