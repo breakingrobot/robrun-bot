@@ -81,8 +81,14 @@ fn state_label(presence: &Presence) -> String {
     }
 }
 
-fn member_line(presence: &Presence) -> String {
-    format!("{} <@{}> — {}", emoji(&presence.state), presence.link.user_id, state_label(presence))
+/// « · 🔊 <#salon> » pour un membre en vocal, rien sinon.
+fn voice_suffix(voice: &HashMap<String, String>, user: &str) -> String {
+    voice.get(user).map(|channel| format!(" · 🔊 <#{channel}>")).unwrap_or_default()
+}
+
+fn member_line(presence: &Presence, voice: &HashMap<String, String>) -> String {
+    let user = &presence.link.user_id;
+    format!("{} <@{user}> — {}{}", emoji(&presence.state), state_label(presence), voice_suffix(voice, user))
 }
 
 /// Rang d'affichage : en jeu, en ligne, privé, hors ligne.
@@ -108,7 +114,8 @@ pub fn watch_button() -> Component {
 }
 
 /// Rendu du panneau : données → composants, sans accès à Discord ni à la base.
-pub fn render(presences: &[Presence], teams: &[TeamView]) -> Vec<Component> {
+/// `voice` : salon vocal de chaque membre qui est en vocal.
+pub fn render(presences: &[Presence], teams: &[TeamView], voice: &HashMap<String, String>) -> Vec<Component> {
     let visible: HashMap<&str, &Presence> =
         presences.iter().filter(|p| !p.link.hidden).map(|p| (p.link.user_id.as_str(), p)).collect();
     let playing: HashSet<&str> =
@@ -117,6 +124,10 @@ pub fn render(presences: &[Presence], teams: &[TeamView]) -> Vec<Component> {
 
     let mut header = format!("## 🎮 Qui est en jeu\n**{}** en jeu · **{online}** en ligne", playing.len());
     header.push_str(&format!(" · {} compte{} lié{}", visible.len(), plural(visible.len()), plural(visible.len())));
+    let talking = visible.keys().filter(|user| voice.contains_key(**user)).count();
+    if talking > 0 {
+        header.push_str(&format!(" · 🔊 **{talking}** en vocal"));
+    }
 
     let mut blocks = Vec::new();
     let mut in_team: HashSet<&str> = HashSet::new();
@@ -137,7 +148,7 @@ pub fn render(presences: &[Presence], teams: &[TeamView]) -> Vec<Component> {
         }
         blocks.push(ListBlock {
             header: title,
-            lines: members.into_iter().map(member_line).collect(),
+            lines: members.into_iter().map(|p| member_line(p, voice)).collect(),
             empty: String::new(),
         });
     }
@@ -151,9 +162,13 @@ pub fn render(presences: &[Presence], teams: &[TeamView]) -> Vec<Component> {
         let lines: Vec<String> = rest
             .iter()
             .filter(|p| rank(&p.state) == state_rank)
-            .map(|p| match &p.state {
-                State::InGame | State::Other(_) => format!("<@{}> — {}", p.link.user_id, state_label(p)),
-                _ => format!("<@{}>", p.link.user_id),
+            .map(|p| {
+                let user = &p.link.user_id;
+                let suffix = voice_suffix(voice, user);
+                match &p.state {
+                    State::InGame | State::Other(_) => format!("<@{user}> — {}{suffix}", state_label(p)),
+                    _ => format!("<@{user}>{suffix}"),
+                }
             })
             .collect();
         if !lines.is_empty() {
@@ -208,7 +223,8 @@ pub async fn refresh(ctx: &Ctx, guild: &str, force: bool) -> Result<()> {
         let teams = crate::modules::equipes::service::board(&ctx.db, guild, &cycle.id).await?;
         cycles.push((cycle.server_id, teams));
     }
-    let mut components = render(&presences, &team_views(&cycles));
+    let voice = parse_id(guild).map(|guild_id| super::in_voice(ctx, guild_id)).unwrap_or_default();
+    let mut components = render(&presences, &team_views(&cycles), &voice);
     site::attach_page(ctx, guild, site::Page::Membres, &mut components);
     let message = Outgoing::components_v2(components);
     let print = fingerprint(&message);
@@ -265,7 +281,7 @@ mod tests {
             presence("8", State::Other("Rust".into())),
         ];
         let teams = [team("Les Rats", &["1", "2", "3"]), team("Les Loups", &["4", "5"])];
-        let text = v2_text(&render(&presences, &teams));
+        let text = v2_text(&render(&presences, &teams, &HashMap::new()));
 
         assert!(text.contains("**4** en jeu · **2** en ligne · 8 comptes liés"), "{text}");
         assert!(text.contains("**Les Rats** · 🔥 trio complet en jeu"), "{text}");
@@ -285,7 +301,7 @@ mod tests {
         hidden.link.hidden = true;
         let presences = [hidden, presence("1", State::InGame), presence("2", State::InGame)];
         // Le membre masqué ne complète pas le trio.
-        let text = v2_text(&render(&presences, &[team("Rats", &["1", "2", "9"])]));
+        let text = v2_text(&render(&presences, &[team("Rats", &["1", "2", "9"])], &HashMap::new()));
         assert!(!text.contains("<@9>"), "{text}");
         assert!(!text.contains("trio complet"));
         assert!(text.contains("**2** en jeu"));
@@ -293,9 +309,9 @@ mod tests {
 
     #[test]
     fn without_cycle_or_link_the_panel_still_reads_well() {
-        let text = v2_text(&render(&[], &[]));
+        let text = v2_text(&render(&[], &[], &HashMap::new()));
         assert!(text.contains("Personne n'a encore lié son compte Steam."));
-        let text = v2_text(&render(&[presence("1", State::Online)], &[]));
+        let text = v2_text(&render(&[presence("1", State::Online)], &[], &HashMap::new()));
         assert!(text.contains("🟢 En ligne (1)\n<@1>"), "pas de « sans équipe » sans cycle : {text}");
     }
 
@@ -312,11 +328,23 @@ mod tests {
                 TeamView { name: format!("Équipe numéro {t}"), server: Some("EU-0 1810".into()), members: ids }
             })
             .collect();
-        let components = render(&presences, &teams);
+        let components = render(&presences, &teams, &HashMap::new());
         let (bytes, count) = v2_usage(&components);
         assert!(bytes <= V2_TEXT_LIMIT, "{bytes} octets");
         assert!(count <= V2_COMPONENT_LIMIT, "{count} composants");
         assert!(v2_text(&components).contains("… et"), "le surplus est résumé");
+    }
+
+    #[test]
+    fn members_in_voice_are_marked_with_their_channel() {
+        let presences = [presence("1", State::InGame), presence("2", State::Offline), presence("3", State::Online)];
+        let voice = HashMap::from([("1".to_owned(), "555".to_owned()), ("2".to_owned(), "666".to_owned())]);
+        let text = v2_text(&render(&presences, &[team("Rats", &["1"])], &voice));
+        assert!(text.contains("🎮 <@1> — en jeu depuis <t:1796493600:R> · 🔊 <#555>"), "{text}");
+        // Hors ligne sur Steam mais en vocal : marqué aussi.
+        assert!(text.contains("<@2> · 🔊 <#666>"), "{text}");
+        assert!(!text.contains("<@3> · 🔊"), "{text}");
+        assert!(text.contains("🔊 **2** en vocal"), "{text}");
     }
 
     #[test]

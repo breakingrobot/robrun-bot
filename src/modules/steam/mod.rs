@@ -24,6 +24,7 @@ pub mod welcome;
 pub use poll::spawn;
 
 use crate::context::Ctx;
+use std::collections::HashMap;
 use twilight_model::id::{Id, marker::GuildMarker};
 
 /// Adresse de la connexion Steam du site pour ce serveur ; `None` si la
@@ -42,6 +43,21 @@ pub async fn changed(ctx: &Ctx, guild: &str) {
     if let Err(error) = panel::refresh(ctx, guild, false).await {
         tracing::warn!(?error, %guild, "panneau « Qui est en jeu » impossible à mettre à jour");
     }
+}
+
+/// Salon vocal de chaque membre du serveur en vocal (identifiants en texte),
+/// d'après le cache des états vocaux.
+pub fn in_voice(ctx: &Ctx, guild_id: Id<GuildMarker>) -> HashMap<String, String> {
+    let Some(users) = ctx.cache.guild_voice_states(guild_id) else {
+        return HashMap::new();
+    };
+    users
+        .iter()
+        .filter_map(|user| {
+            let state = ctx.cache.voice_state(*user, guild_id)?;
+            Some((user.to_string(), state.channel_id().to_string()))
+        })
+        .collect()
 }
 
 /// Identifiant Steam de ROB RUN.

@@ -1423,13 +1423,25 @@
                 "description": "Son équipe dans un cycle en cours (titulaire d'abord)."
               }
             ]
+          },
+          "voice": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VoiceTag",
+                "description": "Salon vocal où il se trouve, s'il est en vocal dans un salon que la\npersonne connectée voit sur Discord."
+              }
+            ]
           }
         },
         "required": [
           "member",
           "steam",
           "since",
-          "team"
+          "team",
+          "voice"
         ],
         "type": "object"
       },
@@ -2075,6 +2087,22 @@
         },
         "required": [
           "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "VoiceTag": {
+        "description": "Salon vocal où se trouve un membre.",
+        "properties": {
+          "channelId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "channelId",
           "name"
         ],
         "type": "object"
