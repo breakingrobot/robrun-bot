@@ -31,6 +31,7 @@ const PERSONAL: &[&str] = &[
     "OpResponse",
     "OpAbsence",
     "RaidResponder",
+    "CibleVote",
 ];
 
 /// Équipes touchées par un effacement : leurs salons et les panneaux suivent.
@@ -116,7 +117,7 @@ pub async fn on_member_remove(ctx: &Ctx, guild_id: Id<GuildMarker>, user_id: Id<
 /// Membres qui ont des données personnelles sur `guild` (liaison, vote,
 /// créneau, abonnement, réponse à une op, absence, « J'arrive » sur une
 /// alerte raid, place en équipe ou en
-/// réserve d'un cycle en cours).
+/// réserve d'un cycle en cours, vote d'intérêt sur une cible).
 pub async fn traced_users(db: &SqlitePool, guild: &str) -> Result<Vec<String>> {
     let rows: Vec<(String,)> = sqlx::query_as(
         r#"SELECT "userId" FROM "SteamLink" WHERE "guildId" = ?1
@@ -130,6 +131,7 @@ pub async fn traced_users(db: &SqlitePool, guild: &str) -> Result<Vec<String>> {
                  WHERE c."guildId" = ?1 AND c."closedAt" IS NULL
            UNION SELECT r."userId" FROM "TeamReserve" r JOIN "Cycle" c ON c."id" = r."cycleId"
                  WHERE c."guildId" = ?1 AND c."closedAt" IS NULL
+           UNION SELECT "userId" FROM "CibleVote" WHERE "guildId" = ?1
            ORDER BY 1"#,
     )
     .bind(guild)
@@ -190,6 +192,7 @@ async fn catch_up(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::modules::cibles::service as cibles;
     use crate::modules::cycle::service::{self as cycles, NewCycle, Opened, WipeSource};
     use crate::modules::equipes::service::{NewTeam, Role};
     use crate::modules::ops::service as ops;
@@ -277,6 +280,18 @@ mod tests {
         ops::respond(db, guild, &op.id, user, crate::modules::ops::Status::Present, at(2, 12)).await.unwrap();
         let day = jiff::civil::date(2026, 12, 20);
         ops::add_absence(db, guild, user, day, day, None, at(2, 12)).await.unwrap();
+        let cycle_id = cycle(db, guild, "EU-0 1810").await;
+        let details = crate::modules::cibles::Details {
+            name: "Entrepôt".to_owned(),
+            district: 3,
+            colony: 12,
+            plot: None,
+            clan: None,
+            notes: None,
+        };
+        let new = cibles::NewCible { guild, cycle_id: &cycle_id, details: &details, captures: &[], by: "lead" };
+        let cible = cibles::create(db, new, at(2, 13)).await.unwrap();
+        cibles::vote(db, guild, &cible.id, user, at(2, 13)).await.unwrap();
     }
 
     #[tokio::test]

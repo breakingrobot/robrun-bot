@@ -190,6 +190,10 @@ pub async fn config_status(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Result<Confi
     // Lot 2 : ops, alerte raid.
     modules.push(super::status_lot2::ops(&crate::modules::ops::config::get(db, &guild).await?, &channel));
     modules.push(super::status_lot2::raid(&crate::modules::raid::config::get(db, &guild).await?, &channel, &role));
+    modules.push(crate::modules::cibles::config::status(
+        &crate::modules::cibles::config::get(db, &guild).await?,
+        &channel,
+    ));
 
     // Tickets : seulement si le module est configuré.
     if let Some(modmail) = &ctx.modmail {

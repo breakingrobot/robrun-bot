@@ -139,6 +139,7 @@ async fn run(errors: Arc<health::ErrorLog>) -> Result<()> {
     modules::steam::spawn(Arc::clone(&ctx));
     modules::vocaux::spawn_sweeper(Arc::clone(&ctx));
     modules::depart::spawn_catch_up(Arc::clone(&ctx));
+    modules::cibles::cron::spawn(Arc::clone(&ctx));
 
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
     let tasks: Vec<_> = shards
