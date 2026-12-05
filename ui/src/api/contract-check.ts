@@ -72,4 +72,8 @@ export type ContractChecks = [
   Fits<T.RaidAlertCreate, G.RaidAlertCreate>,
   Fits<T.RaidAlertClose, G.RaidAlertClose>,
   Fits<T.RaidDefense, G.RaidDefense>,
+  // Annonces Steam.
+  Fits<G.GetAnnoncesResponse, T.AnnoncesBoard>,
+  Fits<G.SummarizeAnnonceResponse, T.AnnonceView>,
+  Fits<T.AnnonceSummaryInput, G.AnnonceSummaryInput>,
 ]

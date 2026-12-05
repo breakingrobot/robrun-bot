@@ -141,6 +141,8 @@ export const ALL_PERMS: Perm[] = [
   'raid.alerter',
   'raid.gerer',
   'ticket.candidature',
+  'annonces.voir',
+  'annonces.gerer',
 ]
 
 export const GUILDS: GuildAccess[] = [
@@ -196,6 +198,8 @@ export const ACTIONS: ActionDef[] = [
     'grade',
   ),
   action('ticket.candidature', 'Tickets', 'Accepter ou refuser une candidature', 'lead'),
+  action('annonces.voir', 'Annonces', 'Voir les annonces Steam du jeu et leur historique', 'membre'),
+  action('annonces.gerer', 'Annonces', "Rédiger le résumé d'une annonce, vérifier Steam sans attendre", 'lead'),
 ]
 
 export const permissionLevels = new Map<Perm, Level>([['site.stats', 'lead']])

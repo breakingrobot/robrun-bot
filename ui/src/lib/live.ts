@@ -21,6 +21,7 @@ export const LIVE_TOPICS: readonly LiveTopic[] = [
   'config',
   'ops',
   'raid',
+  'annonces',
 ]
 
 /** Domaines (`['guild', id, …domaine]`) rechargés pour chaque sujet. */
@@ -38,6 +39,8 @@ export const TOPIC_DOMAINS: Record<LiveTopic, readonly (readonly string[])[]> = 
   ops: [['ops']],
   // Bases, alertes et défenseurs (le bot le publie aussi quand les équipes changent).
   raid: [['raid']],
+  // Annonces relevées, publiées ou résumées.
+  annonces: [['annonces']],
 }
 
 export const isLiveMessage = (value: string): value is LiveMessage =>
