@@ -115,6 +115,9 @@ pub async fn button(ix: &Ix, custom_id: &CustomId<'_>) -> Result<()> {
             ])];
             ix.reply(reply).await
         }
+        "cand-accept" | "cand-refuse" => {
+            crate::modules::candidature::decide(ix, modmail, &thread, custom_id.action == "cand-accept").await
+        }
         "close-confirm" | "close-silent" => {
             ix.defer_update().await?;
             let name = moderator(ix).map(|m| modmail.display_name(&m.user)).unwrap_or_else(|| ix.username());
@@ -150,11 +153,16 @@ async fn claim(ix: &Ix, modmail: &Modmail, thread: &Thread) -> Result<()> {
     };
 
     if let Some(message) = &ix.interaction.message {
-        ix.ctx
-            .http
-            .update_message(message.channel_id, message.id)
-            .components(Some(&controls(&thread.id, claim.as_ref())))
-            .await?;
+        // La rangée de candidature, si la décision n'est pas encore prise, reste en place.
+        let mut rows = controls(&thread.id, claim.as_ref());
+        rows.extend(
+            message
+                .components
+                .iter()
+                .filter(|row| crate::modules::candidature::has_row(std::slice::from_ref(row)))
+                .cloned(),
+        );
+        ix.ctx.http.update_message(message.channel_id, message.id).components(Some(&rows)).await?;
     }
     modmail.post_system_message(&ix.ctx, thread, &text).await?;
     Ok(())

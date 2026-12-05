@@ -92,6 +92,7 @@ mêmes effets que les commandes ([pages du site](site-web.md#présences)).
 | `membre.fiche` | Membres | Fiche d'un membre (présences, cotisations, coffres…) | Gradés |
 | `site.stats` | Site | Statistiques du serveur sur le site | « Gérer le serveur » |
 | `site.journal` | Site | Journal du staff sur le site | « Gérer le serveur » |
+| `ticket.candidature` | Tickets | Accepter ou refuser une candidature depuis le ticket ([Tickets](tickets.md#candidatures)) | Leads |
 | `m2t.utiliser` | Divers | Relancer la personne visée avec `/m2t` | Gradés |
 | `clasico.jouer` | Clásico | `/halamadrid` (cri, pronostics, paris, classement) et `/putabarca` | Membres du groupe |
 | `clasico.gerer` | Clásico | Ouvrir un match, `/golazo`, résultat, homme du match, réponses automatiques, mode automatique | Gradés |

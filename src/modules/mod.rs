@@ -1,4 +1,5 @@
 pub mod audit;
+pub mod candidature;
 pub mod cycle;
 pub mod depart;
 pub mod equipes;

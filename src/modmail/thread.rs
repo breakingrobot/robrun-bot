@@ -1117,7 +1117,12 @@ impl Modmail {
         } else {
             Mentions::None
         };
-        let controls = super::buttons::controls(&thread.id, None);
+        let mut controls = super::buttons::controls(&thread.id, None);
+        match crate::modules::candidature::offered(ctx, self, user.id).await {
+            Ok(true) => controls.push(crate::modules::candidature::row(super::buttons::NAMESPACE, &thread.id)),
+            Ok(false) => {}
+            Err(error) => tracing::warn!(?error, "candidature : rôles du clan illisibles"),
+        }
         let header_message = self
             .post_system_message_full(
                 ctx,
