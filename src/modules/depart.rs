@@ -2,9 +2,9 @@
 //! serveur sont effacées.
 //!
 //! Liaison Steam, présence, sessions de jeu, accueil, alertes, vote, créneau,
-//! places en équipe et en réserve des cycles en cours partent ensemble, en une
-//! transaction. Le journal du staff reste tel quel, ainsi que la composition
-//! des cycles archivés. La simple perte du rôle Soldat n'efface rien.
+//! réponses aux ops, absences, places en équipe et en réserve des cycles en
+//! cours partent ensemble, en une transaction. Le journal du staff reste tel
+//! quel, ainsi que la composition des cycles archivés. La simple perte du rôle Soldat n'efface rien.
 
 use crate::context::Ctx;
 use crate::modules::equipes::{
@@ -20,8 +20,17 @@ use twilight_model::id::{
 };
 
 /// Tables où une ligne appartient à un membre (`"guildId"`, `"userId"`).
-const PERSONAL: &[&str] =
-    &["SteamLink", "SteamPresence", "PlaySession", "SteamWelcome", "SteamWatch", "CycleVote", "MemberSlot"];
+const PERSONAL: &[&str] = &[
+    "SteamLink",
+    "SteamPresence",
+    "PlaySession",
+    "SteamWelcome",
+    "SteamWatch",
+    "CycleVote",
+    "MemberSlot",
+    "OpResponse",
+    "OpAbsence",
+];
 
 /// Équipes touchées par un effacement : leurs salons et les panneaux suivent.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -177,6 +186,7 @@ mod tests {
     use super::*;
     use crate::modules::cycle::service::{self as cycles, NewCycle, Opened, WipeSource};
     use crate::modules::equipes::service::{NewTeam, Role};
+    use crate::modules::ops::service as ops;
     use crate::modules::steam::{State, service as steam, store};
     use crate::util::time::DbTime;
     use chrono::TimeZone as _;
@@ -248,6 +258,19 @@ mod tests {
         assert!(equipes::set_slot(db, guild, user, "21 h - 1 h").await.unwrap());
         let proposal = cycles::propose(db, guild, "EU-0 2000", None, user, at(2, 10)).await.unwrap();
         assert!(cycles::vote(db, guild, user, &proposal).await.unwrap());
+        let new_op = ops::NewOp {
+            guild,
+            cycle_id: None,
+            kind: crate::modules::ops::Kind::Raid,
+            title: "Raid",
+            size: None,
+            starts_at: at(3, 20),
+            by: "lead",
+        };
+        let op = ops::create(db, new_op, at(2, 11)).await.unwrap();
+        ops::respond(db, guild, &op.id, user, crate::modules::ops::Status::Present, at(2, 12)).await.unwrap();
+        let day = chrono::NaiveDate::from_ymd_opt(2026, 12, 20).unwrap();
+        ops::add_absence(db, guild, user, day, day, None, at(2, 12)).await.unwrap();
     }
 
     #[tokio::test]
