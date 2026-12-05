@@ -1,5 +1,5 @@
 //! Stats en base : chiffres de chaque membre sur une période, années de prison,
-//! résultats collectifs. Tout est lu dans les tables des autres modules
+//! temps total relevé sur Steam, résultats collectifs. Tout est lu dans les tables des autres modules
 //! (sessions de jeu, ops, alertes raid), borné au serveur et à la période.
 
 use super::{Figures, may_declare, parse_years};
@@ -152,6 +152,14 @@ pub async fn figures(db: &SqlitePool, guild: &str, period: &Period) -> Result<Ha
     };
     for (user, years) in jail {
         all.entry(user).or_default().jail_years = years;
+    }
+
+    // Temps total relevé sur Steam : le dernier relevé, quelle que soit la
+    // période ; ni détails de jeu privés, ni compte masqué aux autres membres.
+    for (user, reading) in crate::modules::steam::playtime::readings(db, guild).await? {
+        if let (Some(minutes), false) = (reading.total_minutes, reading.hidden) {
+            all.entry(user).or_default().steam_total = Some(minutes * 60);
+        }
     }
     Ok(all)
 }
@@ -479,6 +487,34 @@ mod tests {
         let all = figures(&db, "g1", &period(at(2, 12), at(3, 0))).await.unwrap();
         assert_eq!(all["u1"].playtime, 3 * 3600);
         assert_eq!(all.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn the_steam_total_is_the_last_readable_reading_whatever_the_period() {
+        use crate::modules::steam::{api::Owned, playtime, service as steam};
+        let (db, _dir) = temp_db().await;
+        for (guild, user, steam_id) in [
+            ("g1", "u1", "76561198000000001"),
+            ("g1", "prive", "76561198000000002"),
+            ("g1", "masque", "76561198000000003"),
+            ("g2", "u1", "76561198000000001"),
+        ] {
+            let new = steam::NewLink { guild, user, steam_id, verified: true, by: user };
+            steam::link(&db, new).await.unwrap();
+        }
+        let played = |total_minutes| Owned::Played { total_minutes, recent_minutes: 30 };
+        playtime::record(&db, "g1", "u1", "76561198000000001", played(600), at(1, 0)).await.unwrap();
+        playtime::record(&db, "g1", "prive", "76561198000000002", Owned::Private, at(1, 0)).await.unwrap();
+        playtime::record(&db, "g1", "masque", "76561198000000003", played(900), at(1, 0)).await.unwrap();
+        playtime::record(&db, "g2", "u1", "76561198000000001", played(9000), at(1, 0)).await.unwrap();
+        steam::set_hidden(&db, "g1", "masque", true).await.unwrap();
+
+        // Une période sans aucune session : le relevé Steam compte quand même.
+        let all = figures(&db, "g1", &period(at(5, 0), at(6, 0))).await.unwrap();
+        assert_eq!(all["u1"].steam_total, Some(600 * 60), "borné au serveur");
+        assert_eq!(all["u1"].playtime, 0);
+        assert!(!all.contains_key("prive"), "détails de jeu privés : rien à classer");
+        assert!(!all.contains_key("masque"), "compte masqué aux autres membres : pas classé");
     }
 
     #[tokio::test]

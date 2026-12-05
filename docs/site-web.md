@@ -325,8 +325,10 @@ Discord ([Stats et classements](modules.md#stats-et-classements)) : seuls les me
   alertes.
 - **Distinctions** du cycle : le premier de chaque catégorie, ex æquo compris ; provisoires tant que le cycle est en
   cours. Elles sont recalculées à chaque visite : le bilan du wipe garde celles du moment de la clôture.
-- **Classements** : temps de jeu, assiduité aux ops, défenses rejointes, temps de réponse, années de prison ; votre
-  ligne est mise en avant et votre place rappelée.
+- **Classements** : temps de jeu, assiduité aux ops, défenses rejointes, temps de réponse, années de prison, temps
+  total Steam ; votre ligne est mise en avant et votre place rappelée. Le **temps total Steam** est le dernier relevé
+  quotidien du compte, le même quelle que soit la période choisie, sans distinction ; les détails de jeu privés et
+  les comptes masqués n'y figurent pas.
 - **Années de prison** : les membres du clan déclarent les leurs pour le cycle montré, jusqu'à 48 h après le wipe ;
   avec `stats.gerer`, le staff choisit un membre et corrige sa déclaration, même hors délai. Journalisé.
 
@@ -371,6 +373,10 @@ Un compte masqué ou non lié n'est visible que du staff (Lieutenants et au-dess
 
 **Ma fiche** dans le menu, ou un nom dans la liste des membres (staff). Compte Steam, présence, créneau habituel,
 équipes des cycles en cours et temps de jeu des 30 derniers jours (graphique et tableau des valeurs).
+
+- Sous le temps mesuré par le bot : **Temps total Steam** et **2 dernières semaines (Steam)**, relevés une fois par
+  jour sur le compte lié (avec la date du relevé). Des détails de jeu privés sur Steam affichent « Détails de jeu
+  privés sur Steam » et la marche à suivre pour les rendre publics ; « pas encore relevé » avant le premier relevé.
 
 - **Lier mon compte Steam** passe par la connexion Steam (compte prouvé). On peut **masquer** son compte aux autres
   membres ou le **délier** (le temps de jeu enregistré est effacé).

@@ -271,7 +271,7 @@ pub async fn unlink(db: &SqlitePool, guild: &str, user: &str) -> Result<bool> {
         .execute(&mut *tx)
         .await?
         .rows_affected();
-    for table in ["SteamPresence", "PlaySession", "SteamWelcome", "SteamWatch"] {
+    for table in ["SteamPresence", "PlaySession", "SteamWelcome", "SteamWatch", "SteamPlaytime"] {
         sqlx::query(sqlx::AssertSqlSafe(format!(r#"DELETE FROM "{table}" WHERE "guildId" = ? AND "userId" = ?"#)))
             .bind(guild)
             .bind(user)

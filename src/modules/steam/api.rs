@@ -1,7 +1,9 @@
 //! Appels à l'API web de Steam (clé `STEAM_API_KEY`).
 //!
 //! `GetPlayerSummaries` accepte 100 comptes par appel et ne renvoie le jeu en
-//! cours que pour les profils publics.
+//! cours que pour les profils publics. `GetOwnedGames` donne le temps de jeu
+//! du compte sur ROB RUN, un compte par appel, si les « détails de jeu » du
+//! profil sont publics.
 
 use super::{APP_ID, State};
 use crate::util::http;
@@ -117,6 +119,68 @@ pub async fn resolve_vanity(key: &str, name: &str) -> Result<Option<String>> {
     parse_vanity(&body)
 }
 
+/// Temps de jeu de ROB RUN sur le compte, selon `GetOwnedGames`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Owned {
+    /// Minutes de jeu depuis toujours et sur les 2 dernières semaines.
+    Played { total_minutes: i64, recent_minutes: i64 },
+    /// Jeu jamais lancé : un jeu gratuit n'apparaît qu'une fois joué.
+    Absent,
+    /// Réponse vide : les détails de jeu du profil sont privés.
+    Private,
+}
+
+#[derive(Deserialize)]
+struct OwnedEnvelope {
+    response: OwnedBody,
+}
+
+#[derive(Deserialize)]
+struct OwnedBody {
+    #[serde(default)]
+    game_count: Option<i64>,
+    #[serde(default)]
+    games: Vec<OwnedGame>,
+}
+
+#[derive(Deserialize)]
+struct OwnedGame {
+    appid: u64,
+    #[serde(default)]
+    playtime_forever: i64,
+    /// Absent quand le jeu n'a pas été lancé depuis 2 semaines.
+    #[serde(default)]
+    playtime_2weeks: i64,
+}
+
+pub fn parse_owned_games(body: &str) -> Result<Owned> {
+    let envelope: OwnedEnvelope = serde_json::from_str(body).context("réponse de Steam illisible")?;
+    let body = envelope.response;
+    if body.game_count.is_none() && body.games.is_empty() {
+        return Ok(Owned::Private);
+    }
+    Ok(body.games.iter().find(|game| game.appid.to_string() == APP_ID).map_or(Owned::Absent, |game| Owned::Played {
+        total_minutes: game.playtime_forever.max(0),
+        recent_minutes: game.playtime_2weeks.max(0),
+    }))
+}
+
+/// Temps de jeu de ROB RUN sur un compte (jeu gratuit : `include_played_free_games`).
+pub async fn owned_playtime(key: &str, steam_id: &str) -> Result<Owned> {
+    let body = http::client()
+        .get(format!("{BASE}/IPlayerService/GetOwnedGames/v1/"))
+        .query(&[("key", key), ("steamid", steam_id), ("appids_filter[0]", APP_ID), ("include_played_free_games", "1")])
+        .timeout(TIMEOUT)
+        .send()
+        .await
+        .context("Steam injoignable")?
+        .error_for_status()
+        .context("Steam a refusé la requête (clé STEAM_API_KEY ?)")?
+        .text()
+        .await?;
+    parse_owned_games(&body)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -159,5 +223,32 @@ mod tests {
         assert_eq!(parse_vanity(found).unwrap().as_deref(), Some("76561198000000001"));
         let missing = r#"{"response":{"success":42,"message":"No match"}}"#;
         assert_eq!(parse_vanity(missing).unwrap(), None);
+    }
+
+    #[test]
+    fn reads_the_playtime_of_rob_run() {
+        let body = r#"{"response":{"game_count":1,"games":[{"appid":4262460,"playtime_forever":1234,
+            "playtime_2weeks":56,"playtime_windows_forever":1234,"rtime_last_played":1764950400}]}}"#;
+        assert_eq!(parse_owned_games(body).unwrap(), Owned::Played { total_minutes: 1234, recent_minutes: 56 });
+    }
+
+    #[test]
+    fn no_recent_playtime_means_zero_for_two_weeks() {
+        let body = r#"{"response":{"game_count":1,"games":[{"appid":4262460,"playtime_forever":600}]}}"#;
+        assert_eq!(parse_owned_games(body).unwrap(), Owned::Played { total_minutes: 600, recent_minutes: 0 });
+    }
+
+    #[test]
+    fn a_game_never_launched_is_absent() {
+        assert_eq!(parse_owned_games(r#"{"response":{"game_count":0}}"#).unwrap(), Owned::Absent);
+        // Filtre ignoré par Steam : un autre jeu seul ne compte pas.
+        let other = r#"{"response":{"game_count":1,"games":[{"appid":252490,"playtime_forever":9000}]}}"#;
+        assert_eq!(parse_owned_games(other).unwrap(), Owned::Absent);
+    }
+
+    #[test]
+    fn an_empty_answer_means_private_game_details() {
+        assert_eq!(parse_owned_games(r#"{"response":{}}"#).unwrap(), Owned::Private);
+        assert!(parse_owned_games("<html>").is_err());
     }
 }

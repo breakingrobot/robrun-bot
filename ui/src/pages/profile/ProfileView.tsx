@@ -16,6 +16,7 @@ import { TeamDot } from '@/molecules/TeamDot'
 import { PlaytimeChart } from '@/pages/profile/PlaytimeChart'
 import { SlotCard } from '@/pages/profile/SlotCard'
 import { SteamCard } from '@/pages/profile/SteamCard'
+import { SteamTotals } from '@/pages/profile/SteamTotals'
 
 export type ProfileViewProps = { sheet: MemberSheet }
 
@@ -70,7 +71,10 @@ export const ProfileView = ({ sheet }: ProfileViewProps) => {
             </Card>
           )}
         </Section>
-        <Section title="Temps de jeu" description="30 derniers jours, jour de Paris.">
+        <Section
+          title="Temps de jeu"
+          description="Mesuré par le bot sur les 30 derniers jours (jour de Paris) ; temps total relevé sur Steam chaque jour."
+        >
           {sheet.steam ? (
             <>
               <StatGrid className="mb-4">
@@ -78,9 +82,10 @@ export const ProfileView = ({ sheet }: ProfileViewProps) => {
                 <StatCard label="30 derniers jours" value={formatDuration(total)} />
                 <StatCard label="Jours joués" value={`${played} / 30`} />
               </StatGrid>
-              <Card className="px-4 py-3">
+              <Card className="mb-4 px-4 py-3">
                 <PlaytimeChart days={sheet.playtimeByDay} />
               </Card>
+              <SteamTotals reading={sheet.steamPlaytime} me={sheet.me} />
             </>
           ) : (
             <EmptyState title="Temps de jeu inconnu">
