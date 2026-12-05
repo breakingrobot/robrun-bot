@@ -57,15 +57,16 @@ export const registerWelcomeRoutes = ({ route, requireGuild, fail }: WelcomeDeps
     const checked = checkWelcome(body as WelcomeUpdate)
     if (!checked.ok) throw fail(422, checked.error)
     const known = new Set(CHANNELS.map((channel) => channel.id))
-    const chosen = [
-      checked.value.channelId,
-      checked.value.rulesChannelId,
-      checked.value.applyChannelId,
-      checked.value.generalChannelId,
-      checked.value.leaveChannelId,
+    const chosen: [string, string][] = [
+      ['Salon de bienvenue', checked.value.channelId],
+      ['Salon du règlement', checked.value.rulesChannelId],
+      ['Salon des candidatures', checked.value.applyChannelId],
+      ['Salon de discussion', checked.value.generalChannelId],
+      ['Salon des départs', checked.value.leaveChannelId],
     ]
-    if (chosen.some((id) => id && !known.has(id))) {
-      throw fail(422, 'Salon introuvable sur ce serveur : choisis un salon textuel dans la liste.')
+    const missing = chosen.find(([, id]) => id && !known.has(id))
+    if (missing) {
+      throw fail(422, `${missing[0]} introuvable sur ce serveur (supprimé ?) : choisis un salon textuel dans la liste.`)
     }
     const saved = { ...current(guild), ...checked.value, updatedAt: new Date(NOW).toISOString() }
     settings.set(guild.id, saved)

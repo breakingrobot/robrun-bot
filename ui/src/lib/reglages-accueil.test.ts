@@ -80,7 +80,13 @@ describe('checkWelcome', () => {
     expect(checkWelcome({ ...settings, text: 'é'.repeat(TEXT_MAX) }).ok).toBe(true)
     expect(checkWelcome({ ...settings, text: 'x'.repeat(TEXT_MAX + 1) })).toMatchObject({ ok: false })
     expect(checkWelcome({ ...settings, text: 'Salut‮' })).toMatchObject({ ok: false })
-    for (const bad of ['http://exemple.fr/a.png', 'ftp://exemple.fr/a.png', 'https://', 'https://a b.png']) {
+    for (const bad of [
+      'http://exemple.fr/a.png',
+      'ftp://exemple.fr/a.png',
+      'https://',
+      'https:///a.png',
+      'https://a b.png',
+    ]) {
       expect(checkWelcome({ ...settings, imageUrl: bad })).toMatchObject({ ok: false })
     }
   })

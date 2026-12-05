@@ -80,4 +80,11 @@ describe('réglages de l’accueil', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('https://')
     expect(fetchMock).not.toHaveBeenCalled()
   })
+
+  it('signale un salon réglé puis supprimé', () => {
+    renderInGuild(
+      <WelcomeSettingsForm guildId={TEST_GUILD.id} settings={{ ...SETTINGS, rulesChannelId: '999' }} viewer={VIEWER} />,
+    )
+    expect(screen.getByRole('combobox', { name: 'Salon du règlement' })).toHaveTextContent('#salon supprimé')
+  })
 })

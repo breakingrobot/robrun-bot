@@ -34,7 +34,7 @@ export type WelcomePreview = {
 }
 
 const channelName = (channels: WelcomeChannel[], id: string): string =>
-  `#${channels.find((channel) => channel.id === id)?.name ?? 'salon-introuvable'}`
+  `#${channels.find((channel) => channel.id === id)?.name ?? 'salon supprimé'}`
 
 /** Aperçu d'après la saisie en cours, pour un arrivant nommé `name`. */
 export const welcomePreview = (settings: WelcomeSettings, name: string): WelcomePreview => {
@@ -64,8 +64,17 @@ export const welcomePreview = (settings: WelcomeSettings, name: string): Welcome
 
 export type Checked = { ok: true; value: WelcomeUpdate } | { ok: false; error: string }
 
-const httpsUrl = (url: string) =>
-  url.length <= URL_MAX && !FORBIDDEN_URL.test(url) && url.startsWith('https://') && url.length > 'https://'.length
+/** Lien https avec un hôte écrit (l'analyseur d'URL tolère `https:///a.png`), comme le bot. */
+const httpsUrl = (url: string) => {
+  if (url.length > URL_MAX || FORBIDDEN_URL.test(url) || !url.startsWith('https://')) return false
+  if (/^[/\\?#]/u.test(url.slice('https://'.length))) return false
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:' && parsed.hostname !== ''
+  } catch {
+    return false
+  }
+}
 
 /** Vérifie la saisie et ne garde que les champs envoyés au bot. */
 export const checkWelcome = (draft: WelcomeUpdate): Checked => {

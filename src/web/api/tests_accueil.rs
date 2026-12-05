@@ -113,12 +113,17 @@ async fn a_server_manager_outside_the_clan_may_set_the_welcome() {
 async fn foreign_channels_and_bad_input_are_refused() {
     let app = app().await;
     app.grant_manage_guild(46);
-    for (key, value) in [("channelId", "601"), ("rulesChannelId", "505"), ("leaveChannelId", "999")] {
+    // Le message nomme le champ fautif (un salon supprimé depuis, par exemple).
+    for (key, value, field) in [
+        ("channelId", "601", "Salon de bienvenue"),
+        ("rulesChannelId", "505", "Salon du règlement"),
+        ("leaveChannelId", "999", "Salon des départs"),
+    ] {
         let mut body = update();
         body[key] = json!(value);
         let (status, error) = app.write(46, Method::PUT, &uri(PATH), body).await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{key} : {error}");
-        assert!(error["error"].as_str().unwrap().contains("Salon"), "{error}");
+        assert!(error["error"].as_str().unwrap().starts_with(&format!("{field} introuvable")), "{error}");
     }
     let mut body = update();
     body["imageUrl"] = json!("http://exemple.fr/a.png");

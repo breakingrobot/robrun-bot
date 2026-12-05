@@ -133,21 +133,26 @@ async fn build(ctx: &Ctx, guild_id: Id<GuildMarker>) -> ApiResult<WelcomeSetting
     })
 }
 
-/// Chaque salon réglé est un salon textuel ou d'annonces du serveur.
+/// Chaque salon réglé est un salon textuel ou d'annonces du serveur ; l'erreur nomme le champ fautif.
 fn check_channels(ctx: &Ctx, guild_id: Id<GuildMarker>, settings: &Settings) -> ApiResult<()> {
     let known = text_channels(ctx, guild_id);
     let chosen = [
-        &settings.channel_id,
-        &settings.rules_channel_id,
-        &settings.apply_channel_id,
-        &settings.general_channel_id,
-        &settings.leave_channel_id,
+        ("Salon de bienvenue", &settings.channel_id),
+        ("Salon du règlement", &settings.rules_channel_id),
+        ("Salon des candidatures", &settings.apply_channel_id),
+        ("Salon de discussion", &settings.general_channel_id),
+        ("Salon des départs", &settings.leave_channel_id),
     ];
-    if chosen.into_iter().flatten().all(|id| known.iter().any(|channel| channel.id == *id)) {
-        Ok(())
-    } else {
-        Err(ApiError::invalid("Salon introuvable sur ce serveur : choisis un salon textuel dans la liste."))
+    for (label, id) in chosen {
+        if let Some(id) = id
+            && !known.iter().any(|channel| channel.id == *id)
+        {
+            return Err(ApiError::invalid(format!(
+                "{label} introuvable sur ce serveur (supprimé ?) : choisis un salon textuel dans la liste."
+            )));
+        }
     }
+    Ok(())
 }
 
 /// Réglages de l'accueil (`accueil.regler`).

@@ -64,6 +64,10 @@ const ChannelSelect = ({ label, none, value, channels, onChange }: ChannelSelect
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={NONE}>{none}</SelectItem>
+          {/* Salon réglé puis supprimé : montré tel quel, à remplacer. */}
+          {value && !channels.some((channel) => channel.id === value) && (
+            <SelectItem value={value}>#salon supprimé</SelectItem>
+          )}
           {channels.map((channel) => (
             <SelectItem key={channel.id} value={channel.id}>
               #{channel.name}
