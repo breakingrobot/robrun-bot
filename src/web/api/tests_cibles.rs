@@ -6,27 +6,32 @@ use super::{
     tests_lot1::{App, GUILD, OTHER_GUILD, other_uri, uri},
     *,
 };
-use crate::modules::cibles::{
-    Details,
-    service::{self as cibles, NewCible},
+use crate::modules::{
+    cibles::{
+        Details,
+        service::{self as cibles, NewCible},
+    },
+    raid::districts::{Input, Named, service as districts},
 };
 use axum::body::Body;
 use serde_json::{Value, json};
 use tower::ServiceExt as _;
 
-/// Cible repérée par `author` sur le cycle en cours, avec deux captures.
+/// District du serveur `guild`, ajouté au référentiel s'il est nouveau.
+async fn district(app: &App, guild: &str, name: &str, tier: i64) -> Named {
+    let input = Input { name: name.to_owned(), tier: Some(tier) };
+    districts::resolve(app.db(), guild, &input, "lead", DbTime::now()).await.unwrap().unwrap()
+}
+
+/// Cible repérée par `author` sur le cycle en cours, dans Fall Rock T2 colonie 12, avec deux captures.
 async fn spot(app: &App, cycle: &str, author: u64, name: &str) -> String {
-    let details = Details {
-        name: name.to_owned(),
-        district: 3,
-        colony: 12,
-        plot: Some("7B".to_owned()),
-        clan: Some("[KRA]".to_owned()),
-        notes: None,
-    };
+    let details =
+        Details { name: name.to_owned(), district: None, colony: 12, clan: Some("[KRA]".to_owned()), notes: None };
     let captures = [("image/png", vec![137, 80, 78, 71]), ("image/webp", vec![82, 73, 70, 70])];
     let (gid, by) = (GUILD.to_string(), author.to_string());
-    let new = NewCible { guild: &gid, cycle_id: cycle, details: &details, captures: &captures, by: &by };
+    let rock = district(app, &gid, "Fall Rock", 2).await;
+    let new =
+        NewCible { guild: &gid, cycle_id: cycle, details: &details, district: &rock, captures: &captures, by: &by };
     cibles::create(app.db(), new, DbTime::now()).await.unwrap().id
 }
 
@@ -61,7 +66,12 @@ async fn targets_and_their_captures_are_for_the_clan_of_this_server() {
     assert_eq!(status, StatusCode::OK, "{board}");
     assert_eq!(names(&board), ["Entrepôt"]);
     let target = &board["cibles"][0];
-    assert_eq!(target["label"], "District 3 · colonie 12 · terrain 7B");
+    assert_eq!(target["label"], "Fall Rock T2 · colonie 12");
+    assert_eq!(
+        (target["district"]["name"].as_str(), target["district"]["tier"].as_i64()),
+        (Some("Fall Rock"), Some(2))
+    );
+    assert_eq!(target.get("plot"), None, "plus de numéro de terrain");
     assert_eq!((target["status"].as_str(), target["clan"].as_str()), (Some("reperee"), Some("[KRA]")));
     assert_eq!(target["captures"], json!([1, 2]));
     assert_eq!(target["serverId"], "EU-0 1810");
@@ -82,9 +92,9 @@ async fn targets_and_their_captures_are_for_the_clan_of_this_server() {
     assert_eq!(raw(&app, 47, &uri(&format!("/cibles/{id}/captures/1"))).await.0, StatusCode::FORBIDDEN);
     // Une cible d'un autre serveur n'est pas visible d'ici, même par son identifiant.
     let other = {
-        let details =
-            Details { name: "Ailleurs".to_owned(), district: 1, colony: 1, plot: None, clan: None, notes: None };
+        let details = Details { name: "Ailleurs".to_owned(), district: None, colony: 1, clan: None, notes: None };
         let gid = OTHER_GUILD.to_string();
+        let rock = district(&app, &gid, "Fall Rock", 2).await;
         let cycle = crate::modules::cycle::service::open(
             app.db(),
             crate::modules::cycle::service::NewCycle {
@@ -101,7 +111,8 @@ async fn targets_and_their_captures_are_for_the_clan_of_this_server() {
         .await
         .unwrap();
         let crate::modules::cycle::service::Opened::New(cycle) = cycle else { panic!("cycle") };
-        let new = NewCible { guild: &gid, cycle_id: &cycle.id, details: &details, captures: &[], by: "x" };
+        let new =
+            NewCible { guild: &gid, cycle_id: &cycle.id, details: &details, district: &rock, captures: &[], by: "x" };
         cibles::create(app.db(), new, DbTime::now()).await.unwrap().id
     };
     assert_eq!(names(&app.get(44, &uri("/cibles")).await.1), ["Entrepôt"]);
@@ -118,18 +129,26 @@ async fn the_author_or_a_lieutenant_corrects_a_target_and_the_journal_keeps_it()
     let app = App::new().await;
     let (_, id) = setup(&app).await;
     let path = uri(&format!("/cibles/{id}"));
-    let fixed = json!({ "name": "Entrepôt rouge", "district": 4, "colony": 2, "plot": "", "clan": "[KRA]",
+    let fixed = json!({ "name": "Entrepôt rouge", "district": "Iron Gate", "tier": 1, "colony": 2, "clan": "[KRA]",
                         "notes": "Tourelles au nord" });
     let (status, body) = app.write(44, Method::PUT, &path, fixed.clone()).await;
     assert_eq!(status, StatusCode::FORBIDDEN, "un autre soldat ne corrige pas : {body}");
-    let wrong = json!({ "name": "A", "district": 11, "colony": 2, "plot": "", "clan": "", "notes": "" });
+    let wrong = json!({ "name": "A", "district": "Iron Gate T1", "colony": 52, "clan": "", "notes": "" });
     let (status, body) = app.write(42, Method::PUT, &path, wrong).await;
-    assert_eq!((status, body["error"].as_str()), (StatusCode::UNPROCESSABLE_ENTITY, Some("Le district va de 1 à 10.")));
+    assert_eq!((status, body["error"].as_str()), (StatusCode::UNPROCESSABLE_ENTITY, Some("La colonie va de 1 à 51.")));
+    let clash = json!({ "name": "A", "district": "Fall Rock T1", "colony": 2, "clan": "", "notes": "" });
+    let (status, body) = app.write(42, Method::PUT, &path, clash).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "le niveau d'un district connu ne change pas ici");
+    assert!(body["error"].as_str().unwrap().starts_with("Fall Rock est un district T2, pas T1"), "{body}");
     assert_eq!(app.write_without_csrf(42, Method::PUT, &path, fixed.clone()).await, StatusCode::FORBIDDEN);
     let (status, saved) = app.write(42, Method::PUT, &path, fixed).await;
     assert_eq!(status, StatusCode::OK, "{saved}");
-    assert_eq!((saved["label"].as_str(), saved["plot"].clone()), (Some("District 4 · colonie 2"), Value::Null));
+    assert_eq!(saved["label"].as_str(), Some("Iron Gate T1 · colonie 2"));
     assert_eq!(saved["updatedBy"]["id"], "42");
+    // District vide : celui de la fiche reste.
+    let kept = json!({ "name": "Entrepôt rouge", "district": "", "colony": 5, "clan": "", "notes": "" });
+    let (status, saved) = app.write(42, Method::PUT, &path, kept).await;
+    assert_eq!((status, saved["label"].as_str()), (StatusCode::OK, Some("Iron Gate T1 · colonie 5")), "{saved}");
 
     let status_path = uri(&format!("/cibles/{id}/statut"));
     assert_eq!(app.write(44, Method::PUT, &status_path, json!({ "status": "raidee" })).await.0, StatusCode::FORBIDDEN);
@@ -137,7 +156,7 @@ async fn the_author_or_a_lieutenant_corrects_a_target_and_the_journal_keeps_it()
     assert_eq!((status, raided["status"].as_str()), (StatusCode::OK, Some("raidee")), "{raided}");
     // Même statut : rien à journaliser.
     assert_eq!(app.write(45, Method::PUT, &status_path, json!({ "status": "raidee" })).await.0, StatusCode::OK);
-    assert_eq!(app.journal().await, vec!["cible.status", "cible.update"]);
+    assert_eq!(app.journal().await, vec!["cible.status", "cible.update", "cible.update"]);
 }
 
 #[tokio::test]
@@ -224,10 +243,10 @@ async fn the_export_is_for_the_staff_and_journaled() {
     assert_eq!(
         lines.next(),
         Some(
-            "\u{feff}Nom;Serveur;District;Colonie;Terrain;Clan;Statut;Intéressés;Repérée par;Repérée le;Close le;Notes"
+            "\u{feff}Nom;Serveur;District;Niveau;Colonie;Clan;Statut;Intéressés;Repérée par;Repérée le;Close le;Notes"
         )
     );
     let row = lines.next().unwrap();
-    assert!(row.starts_with("Entrepôt;EU-0 1810;3;12;7B;[KRA];Repérée;0;Elodie;"), "{row}");
+    assert!(row.starts_with("Entrepôt;EU-0 1810;Fall Rock;T2;12;[KRA];Repérée;0;Elodie;"), "{row}");
     assert_eq!(app.journal().await, vec!["cible.export"]);
 }

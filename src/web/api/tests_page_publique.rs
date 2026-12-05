@@ -70,7 +70,7 @@ async fn the_public_page_shows_nothing_sensitive() {
     // Données du clan : cycle (serveur de jeu), équipe, base d'équipe.
     let cycle = app.cycle("EU-0 1810").await;
     let team = app.team(&cycle, "Alpha", 42, &[43]).await;
-    let spot = json!({ "district": 3, "colony": 12, "plot": "7B" });
+    let spot = json!({ "district": "Fall Rock T2", "colony": 12 });
     assert_eq!(app.write(42, Method::PUT, &uri(&format!("/raid/bases/{team}")), spot).await.0, StatusCode::OK);
     app.grant_manage_guild(46);
     let mut hidden = page(true);
@@ -85,7 +85,8 @@ async fn the_public_page_shows_nothing_sensitive() {
     assert_eq!(keys, vec!["applyUrl", "headcount", "logoUrl", "name", "text"]);
     assert_eq!((public["name"].as_str(), &public["headcount"]), (Some("Clan"), &Value::Null));
     let raw = public.to_string();
-    for secret in ["EU-0 1810", "Burning Peak", "Alpha", "7B", "42", "43", "46", "Elodie", "Marc", &team, &cycle] {
+    for secret in ["EU-0 1810", "Burning Peak", "Alpha", "Fall Rock", "42", "43", "46", "Elodie", "Marc", &team, &cycle]
+    {
         assert!(!raw.contains(secret), "« {secret} » ne doit pas paraître : {raw}");
     }
 }

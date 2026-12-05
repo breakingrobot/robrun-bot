@@ -770,9 +770,8 @@
             "type": "integer"
           },
           "district": {
-            "description": "1 à 10.",
-            "format": "int64",
-            "type": "integer"
+            "description": "District tel qu'affiché en jeu (« Fall Rock », ou « Fall Rock T2 ») ; vide : inchangé.",
+            "type": "string"
           },
           "name": {
             "description": "60 caractères au plus.",
@@ -782,14 +781,17 @@
             "description": "1000 caractères au plus.",
             "type": "string"
           },
-          "plot": {
-            "description": "20 caractères au plus.",
-            "type": "string"
+          "tier": {
+            "description": "Niveau, 1 à 3 : obligatoire pour un district nouveau, ignoré s'il est connu (un écart est refusé).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
           "name",
-          "district",
           "colony"
         ],
         "type": "object"
@@ -887,14 +889,21 @@
             "$ref": "#/components/schemas/MemberRef"
           },
           "district": {
-            "format": "int64",
-            "type": "integer"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DistrictView",
+                "description": "District nommé ; `null` pour une cible repérée avant les districts nommés (voir `label`)."
+              }
+            ]
           },
           "id": {
             "type": "string"
           },
           "label": {
-            "description": "« District 3 · colonie 12 · terrain 7B ».",
+            "description": "« Fall Rock T2 · colonie 12 » (« District 3 · colonie 12 » pour une ancienne cible).",
             "type": "string"
           },
           "mine": {
@@ -912,12 +921,6 @@
           },
           "opId": {
             "description": "Op née de la cible.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "plot": {
             "type": [
               "string",
               "null"
@@ -956,7 +959,6 @@
           "name",
           "district",
           "colony",
-          "plot",
           "clan",
           "notes",
           "label",
@@ -1720,6 +1722,127 @@
         "required": [
           "day",
           "seconds"
+        ],
+        "type": "object"
+      },
+      "DistrictCorrection": {
+        "description": "District après correction.",
+        "properties": {
+          "district": {
+            "$ref": "#/components/schemas/DistrictView"
+          },
+          "merged": {
+            "description": "Le nom était celui d'un autre district : bases et cibles y sont passées, le doublon a disparu.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "district",
+          "merged"
+        ],
+        "type": "object"
+      },
+      "DistrictEntry": {
+        "description": "District du référentiel avec ce qui s'en sert.",
+        "properties": {
+          "bases": {
+            "description": "Bases d'équipe (tous cycles) placées dans ce district.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "cibles": {
+            "description": "Cibles placées dans ce district.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tier": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tier",
+          "label",
+          "bases",
+          "cibles"
+        ],
+        "type": "object"
+      },
+      "DistrictInput": {
+        "description": "Correction d'un district.",
+        "properties": {
+          "name": {
+            "description": "Nom tel qu'affiché en jeu, 40 caractères au plus ; celui d'un autre district les fusionne.",
+            "type": "string"
+          },
+          "tier": {
+            "description": "1 à 3 (T1 à T3).",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "tier"
+        ],
+        "type": "object"
+      },
+      "DistrictList": {
+        "description": "Référentiel des districts du serveur.",
+        "properties": {
+          "canManage": {
+            "description": "`raid.districts` : corriger, fusionner, retirer.",
+            "type": "boolean"
+          },
+          "districts": {
+            "description": "Par nom.",
+            "items": {
+              "$ref": "#/components/schemas/DistrictEntry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "districts",
+          "canManage"
+        ],
+        "type": "object"
+      },
+      "DistrictView": {
+        "description": "District nommé : nom et niveau tels qu'affichés en jeu.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "description": "« Fall Rock T2 ».",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tier": {
+            "description": "1 à 3 (T1 à T3).",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tier",
+          "label"
         ],
         "type": "object"
       },
@@ -3721,7 +3844,8 @@
           "stats.voir",
           "stats.declarer",
           "stats.gerer",
-          "site.page_publique"
+          "site.page_publique",
+          "raid.districts"
         ],
         "type": "string"
       },
@@ -4291,7 +4415,7 @@
         "type": "object"
       },
       "RaidBaseInput": {
-        "description": "Emplacement d'une base.",
+        "description": "Emplacement d'une base : district nommé et colonie (le numéro de terrain n'est pas visible en jeu).",
         "properties": {
           "colony": {
             "description": "1 à 51.",
@@ -4299,19 +4423,21 @@
             "type": "integer"
           },
           "district": {
-            "description": "1 à 10.",
-            "format": "int64",
-            "type": "integer"
-          },
-          "plot": {
-            "description": "Numéro de terrain, 20 caractères au plus.",
+            "description": "Nom du district tel qu'affiché en jeu (« Fall Rock », ou « Fall Rock T2 »), 40 caractères au plus.",
             "type": "string"
+          },
+          "tier": {
+            "description": "Niveau, 1 à 3 : obligatoire pour un district nouveau, ignoré s'il est connu (un écart est refusé).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
           "district",
-          "colony",
-          "plot"
+          "colony"
         ],
         "type": "object"
       },
@@ -4323,17 +4449,21 @@
             "type": "integer"
           },
           "district": {
-            "format": "int64",
-            "type": "integer"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DistrictView",
+                "description": "District nommé ; `null` pour une base déclarée avant les districts nommés (voir `label`)."
+              }
+            ]
           },
           "id": {
             "type": "string"
           },
           "label": {
-            "description": "« District 3 · colonie 12 · terrain 7 ».",
-            "type": "string"
-          },
-          "plot": {
+            "description": "« Fall Rock T2 · colonie 12 » (« District 3 · colonie 12 » pour une ancienne base).",
             "type": "string"
           },
           "teamId": {
@@ -4355,7 +4485,6 @@
           "teamName",
           "district",
           "colony",
-          "plot",
           "label",
           "updatedBy",
           "updatedAt"
@@ -12678,6 +12807,211 @@
           }
         },
         "summary": "Active (`raid.alerter`, membre du clan) ou coupe (tout membre du serveur) le rôle Défense de la personne connectée.",
+        "tags": [
+          "raid"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/raid/districts": {
+      "get": {
+        "operationId": "getDistricts",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DistrictList"
+                }
+              }
+            },
+            "description": "Référentiel des districts"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Districts du serveur (`raid.alerter` ou `cible.voir` : pour saisir une base ou une cible).",
+        "tags": [
+          "raid"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/raid/districts/{district}": {
+      "delete": {
+        "operationId": "removeDistrict",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du district",
+            "in": "path",
+            "name": "district",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "District retiré"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "District inconnu sur ce serveur"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "District encore utilisé par une base ou une cible"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Retire un district que plus aucune base ni cible n'utilise (`raid.districts`).",
+        "tags": [
+          "raid"
+        ]
+      },
+      "put": {
+        "operationId": "correctDistrict",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du district",
+            "in": "path",
+            "name": "district",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DistrictInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DistrictCorrection"
+                }
+              }
+            },
+            "description": "District corrigé (ou fusionné)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "District inconnu sur ce serveur"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nom ou niveau invalide, ou hors du clan"
+          }
+        },
+        "summary": "Corrige le nom et le niveau d'un district (`raid.districts`).",
         "tags": [
           "raid"
         ]

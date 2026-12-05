@@ -156,6 +156,7 @@ perms! {
     StatsDeclarer => "stats.declarer", "Stats", "Déclarer ses années de prison du cycle", Membre, false;
     StatsGerer => "stats.gerer", "Stats", "Corriger les années de prison déclarées par un autre membre", Grade, false;
     PagePublique => "site.page_publique", "Site", "Activer et rédiger la page publique du clan", Admin, false;
+    RaidDistricts => "raid.districts", "Alerte raid", "Corriger le nom ou le niveau d'un district, fusionner un doublon, le retirer", Lead, false;
 }
 
 impl Perm {

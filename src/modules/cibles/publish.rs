@@ -74,7 +74,7 @@ async fn try_post_card(
             Attachment::from_bytes(name, data.clone(), position)
         })
         .collect();
-    let title = thread_title(&cible.name, cible.district, cible.colony, false);
+    let title = thread_title(&cible.name, &cible.short_place(), false);
     // Nom, clan et notes sont saisis par les membres : aucune mention (ni « @everyone », ni l'auteur).
     let silent = Mentions::None.to_allowed();
     let post = ctx
@@ -164,7 +164,7 @@ async fn try_refresh_card(ctx: &Ctx, guild: &str, id: &str) -> Result<()> {
         return Err(error);
     }
     // Après le contenu : un renommage refusé n'empêche pas la fiche d'être à jour.
-    rename(ctx, thread, &thread_title(&cible.name, cible.district, cible.colony, !cible.is_open())).await;
+    rename(ctx, thread, &thread_title(&cible.name, &cible.short_place(), !cible.is_open())).await;
     if !cible.is_open() {
         // Close au wipe : fil archivé et verrouillé, l'historique reste lisible.
         ctx.http.update_thread(thread).archived(true).locked(true).await?;

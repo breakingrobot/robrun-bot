@@ -6,7 +6,8 @@
 //! sont journalisés (données sensibles).
 
 use super::{
-    ApiError, ApiResult, JsonBody, MemberRef, Members, Session, clan::record, created, iso_db, json, require_member,
+    ApiError, ApiResult, JsonBody, MemberRef, Members, Session, clan::record, created, districts::DistrictView, iso_db,
+    json, require_member,
 };
 use crate::{
     context::{Context, Ctx},
@@ -19,6 +20,7 @@ use crate::{
         },
         ops,
         permissions::Perm,
+        raid::districts,
     },
     util::time::DbTime,
 };
@@ -75,15 +77,15 @@ impl From<CibleStatus> for Status {
 pub struct CibleView {
     pub id: String,
     pub name: String,
-    pub district: i64,
-    pub colony: i64,
+    /// District nommé ; `null` pour une cible repérée avant les districts nommés (voir `label`).
     #[schema(required = true)]
-    pub plot: Option<String>,
+    pub district: Option<DistrictView>,
+    pub colony: i64,
     #[schema(required = true)]
     pub clan: Option<String>,
     #[schema(required = true)]
     pub notes: Option<String>,
-    /// « District 3 · colonie 12 · terrain 7B ».
+    /// « Fall Rock T2 · colonie 12 » (« District 3 · colonie 12 » pour une ancienne cible).
     pub label: String,
     pub status: CibleStatus,
     /// Serveur de jeu du cycle où la base a été repérée.
@@ -150,9 +152,8 @@ impl<'a> Viewer<'a> {
         CibleView {
             id: cible.id.clone(),
             name: cible.name.clone(),
-            district: cible.district,
+            district: cible.named_district().as_ref().map(DistrictView::from),
             colony: cible.colony,
-            plot: cible.plot.clone(),
             clan: cible.clan.clone(),
             notes: cible.notes.clone(),
             label: cible.place(),
@@ -257,13 +258,14 @@ fn refused(message: String) -> ApiError {
 pub struct CibleInput {
     /// 60 caractères au plus.
     pub name: String,
-    /// 1 à 10.
-    pub district: i64,
+    /// District tel qu'affiché en jeu (« Fall Rock », ou « Fall Rock T2 ») ; vide : inchangé.
+    #[serde(default)]
+    pub district: String,
+    /// Niveau, 1 à 3 : obligatoire pour un district nouveau, ignoré s'il est connu (un écart est refusé).
+    #[serde(default)]
+    pub tier: Option<i64>,
     /// 1 à 51.
     pub colony: i64,
-    /// 20 caractères au plus.
-    #[serde(default)]
-    pub plot: String,
     /// 60 caractères au plus.
     #[serde(default)]
     pub clan: String,
@@ -298,9 +300,9 @@ pub async fn update(
     require_member(&ctx, guild_id, session.viewer.id).await?;
     let form = Form {
         name: &body.name,
-        district: Some(body.district),
+        district: Some(body.district.as_str()).filter(|d| !d.trim().is_empty()),
+        tier: body.tier,
         colony: Some(body.colony),
-        plot: &body.plot,
         clan: &body.clan,
         notes: &body.notes,
     };
@@ -466,16 +468,16 @@ pub async fn export(
     let members = Members::new(&ctx, guild_id);
     let listed = service::list(&ctx.db, &guild_id.to_string(), EXPORT_LIMIT).await?;
     let mut csv = String::from(
-        "\u{feff}Nom;Serveur;District;Colonie;Terrain;Clan;Statut;Intéressés;Repérée par;Repérée le;Close le;Notes\r\n",
+        "\u{feff}Nom;Serveur;District;Niveau;Colonie;Clan;Statut;Intéressés;Repérée par;Repérée le;Close le;Notes\r\n",
     );
     for entry in &listed {
         let cible = &entry.cible;
         let fields = [
             cible.name.clone(),
             entry.server_id.clone().unwrap_or_default(),
-            cible.district.to_string(),
+            cible.named_district().map_or_else(|| format!("District {}", cible.district), |d| d.name),
+            cible.named_district().map(|d| districts::tier_label(d.tier)).unwrap_or_default(),
             cible.colony.to_string(),
-            cible.plot.clone().unwrap_or_default(),
             cible.clan.clone().unwrap_or_default(),
             cible.status().label().to_owned(),
             entry.votes.to_string(),

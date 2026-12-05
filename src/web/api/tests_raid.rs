@@ -17,7 +17,7 @@ async fn alpha(app: &App) -> String {
 
 /// Base d'Alpha déclarée par Elodie ; renvoie son identifiant.
 async fn base(app: &App, team: &str) -> String {
-    let body = json!({ "district": 3, "colony": 12, "plot": "7B" });
+    let body = json!({ "district": "Fall Rock T2", "colony": 12 });
     let (status, base) = app.write(42, Method::PUT, &uri(&format!("/raid/bases/{team}")), body).await;
     assert_eq!(status, StatusCode::OK, "{base}");
     base["id"].as_str().unwrap().to_owned()
@@ -48,26 +48,38 @@ async fn a_starter_declares_the_base_of_their_team_and_a_lieutenant_corrects_it(
     let app = App::new().await;
     let team = alpha(&app).await;
     let path = uri(&format!("/raid/bases/{team}"));
-    let spot = json!({ "district": 3, "colony": 12, "plot": "7B" });
-    // Hors de l'équipe : refusé ; emplacement hors bornes : refus explicite.
+    let spot = json!({ "district": "Fall Rock", "tier": 2, "colony": 12 });
+    // Hors de l'équipe : refusé ; emplacement invalide : refus explicite.
     let (status, body) = app.write(44, Method::PUT, &path, spot.clone()).await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
-    let wrong = json!({ "district": 11, "colony": 12, "plot": "7B" });
-    assert_eq!(app.write(42, Method::PUT, &path, wrong).await.0, StatusCode::UNPROCESSABLE_ENTITY);
+    let wrong = json!({ "district": "Fall Rock T2", "colony": 52 });
+    let (status, body) = app.write(42, Method::PUT, &path, wrong).await;
+    assert_eq!((status, body["error"].as_str()), (StatusCode::UNPROCESSABLE_ENTITY, Some("La colonie va de 1 à 51.")));
+    let untiered = json!({ "district": "Fall Rock", "colony": 12 });
+    let (status, body) = app.write(42, Method::PUT, &path, untiered).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "un nouveau district demande son niveau");
+    assert!(body["error"].as_str().unwrap().contains("précise son niveau (T1, T2 ou T3)"), "{body}");
     assert_eq!(app.write_without_csrf(42, Method::PUT, &path, spot.clone()).await, StatusCode::FORBIDDEN);
 
     let (status, saved) = app.write(43, Method::PUT, &path, spot).await;
     assert_eq!(status, StatusCode::OK, "{saved}");
-    assert_eq!(saved["label"], "District 3 · colonie 12 · terrain 7B");
+    assert_eq!(saved["label"], "Fall Rock T2 · colonie 12");
+    assert_eq!((saved["district"]["name"].as_str(), saved["district"]["tier"].as_i64()), (Some("Fall Rock"), Some(2)));
+    assert_eq!(saved.get("plot"), None, "plus de numéro de terrain");
     assert_eq!(saved["updatedBy"]["id"], "43");
-    let fixed = json!({ "district": 4, "colony": 1, "plot": "2" });
-    let (status, saved) = app.write(45, Method::PUT, &path, fixed).await;
-    assert_eq!((status, saved["district"].as_i64()), (StatusCode::OK, Some(4)), "{saved}");
+    // District connu : le niveau n'est pas redemandé ; un niveau différent est signalé.
+    let known = json!({ "district": "fall rock", "colony": 3 });
+    let (status, saved) = app.write(45, Method::PUT, &path, known).await;
+    assert_eq!((status, saved["label"].as_str()), (StatusCode::OK, Some("Fall Rock T2 · colonie 3")), "{saved}");
+    let clash = json!({ "district": "Fall Rock T3", "colony": 3 });
+    let (status, body) = app.write(45, Method::PUT, &path, clash).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(body["error"].as_str().unwrap().starts_with("Fall Rock est un district T2, pas T3"), "{body}");
     let (_, board) = app.get(44, &uri("/raid")).await;
     assert_eq!(board["bases"].as_array().unwrap().len(), 1, "une base par équipe");
     assert_eq!(app.journal().await, vec!["raid.base", "raid.base"]);
 
-    let unknown = json!({ "district": 4, "colony": 1, "plot": "2" });
+    let unknown = json!({ "district": "Fall Rock", "colony": 1 });
     assert_eq!(
         app.write(45, Method::PUT, &uri("/raid/bases/inconnue"), unknown).await.0,
         StatusCode::UNPROCESSABLE_ENTITY
@@ -148,7 +160,7 @@ async fn an_admin_outside_the_clan_raises_nothing_in_their_name() {
     assert_eq!(raise(&app, 44, &base).await.0, StatusCode::CREATED);
     assert_eq!(app.get(47, &uri("/raid")).await.1["open"][0]["canClose"], false);
     assert_eq!(app.get(45, &uri("/raid")).await.1["open"][0]["canClose"], true);
-    let spot = json!({ "district": 1, "colony": 1, "plot": "1" });
+    let spot = json!({ "district": "Fall Rock T2", "colony": 1 });
     let path = uri(&format!("/raid/bases/{team}"));
     assert_eq!(app.write(47, Method::PUT, &path, spot).await.0, StatusCode::UNPROCESSABLE_ENTITY);
     let defense = json!({ "active": true });

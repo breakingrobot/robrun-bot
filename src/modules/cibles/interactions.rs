@@ -3,7 +3,7 @@
 //! notes, conversion en op depuis chaque fiche.
 
 use super::{
-    CLAN_MAX, Form, MAX_CAPTURES, MIN_CAPTURES, NAME_MAX, NOTES_MAX, PLOT_MAX, Status, actions, commands, may_edit,
+    CLAN_MAX, Form, MAX_CAPTURES, MIN_CAPTURES, NAME_MAX, NOTES_MAX, Status, actions, commands, may_edit,
     service::{self, Cible},
     views::{self, cid},
 };
@@ -32,6 +32,10 @@ use twilight_model::{
 };
 
 /// Champ texte, avec une valeur de départ.
+/// Champ du district : nom et niveau (« Fall Rock T2 »).
+const DISTRICT_HINT: &str = "Nom et niveau tels qu'affichés en jeu (niveau inutile si le district est connu)";
+const DISTRICT_MAX: u16 = crate::modules::raid::districts::NAME_MAX as u16 + 3;
+
 fn field(id: &str, placeholder: &str, value: Option<String>, max: u16, required: bool) -> Component {
     let style = if max > 100 { TextInputStyle::Paragraph } else { TextInputStyle::Short };
     let mut input = text_input(id, style);
@@ -92,9 +96,8 @@ async fn creation_modal(ix: &Ix, cycle: &str) -> Result<()> {
         vec![
             label("Captures", Some("1 à 4 images de la base, 5 Mo chacune"), upload),
             label("Nom", Some("Titre de la fiche"), field("nom", "Entrepôt du port", None, NAME_MAX as u16, true)),
-            label("District", Some("1 à 10"), field("district", "3", None, 2, true)),
+            label("District", Some(DISTRICT_HINT), field("district", "Fall Rock T2", None, DISTRICT_MAX, true)),
             label("Colonie", Some("1 à 51"), field("colonie", "12", None, 2, true)),
-            label("Terrain", Some("Facultatif"), field("terrain", "7B", None, PLOT_MAX as u16, false)),
         ],
     )
     .await
@@ -126,9 +129,12 @@ async fn edit_modal(ix: &Ix, id: &str) -> Result<()> {
         truncate(&format!("Modifier : {}", cible.name), 45),
         vec![
             label("Nom", None, field("nom", "", Some(cible.name.clone()), NAME_MAX as u16, true)),
-            label("District", Some("1 à 10"), field("district", "", Some(cible.district.to_string()), 2, true)),
+            label(
+                "District",
+                Some("Nom et niveau tels qu'affichés en jeu ; vide : inchangé"),
+                field("district", &cible.place(), cible.named_district().map(|d| d.label()), DISTRICT_MAX, false),
+            ),
             label("Colonie", Some("1 à 51"), field("colonie", "", Some(cible.colony.to_string()), 2, true)),
-            label("Terrain", Some("Facultatif"), field("terrain", "", cible.plot.clone(), PLOT_MAX as u16, false)),
         ],
     )
     .await
@@ -205,12 +211,12 @@ pub async fn modal(ix: &Ix, custom_id: &CustomId<'_>, data: &ModalInteractionDat
     let number = |id: &str| modal_text(data, id).trim().parse::<i64>().ok();
     match custom_id.action {
         "new-modal" => {
-            let (name, plot) = (modal_text(data, "nom"), modal_text(data, "terrain"));
+            let (name, district) = (modal_text(data, "nom"), modal_text(data, "district"));
             let form = Form {
                 name: &name,
-                district: number("district"),
+                district: Some(&district),
+                tier: None,
                 colony: number("colonie"),
-                plot: &plot,
                 clan: "",
                 notes: "",
             };
@@ -225,16 +231,18 @@ pub async fn modal(ix: &Ix, custom_id: &CustomId<'_>, data: &ModalInteractionDat
             // n'est pas dans le formulaire garde sa valeur.
             let editing = custom_id.action == "edit-modal";
             let text = |id: &str, old: &Option<String>| {
-                let in_form = editing == matches!(id, "nom" | "terrain");
+                let in_form = editing == (id == "nom");
                 if in_form { modal_text(data, id) } else { old.clone().unwrap_or_default() }
             };
-            let (name, plot) = (text("nom", &Some(cible.name.clone())), text("terrain", &cible.plot));
+            let name = text("nom", &Some(cible.name.clone()));
             let (clan, notes) = (text("clan", &cible.clan), text("notes", &cible.notes));
+            // District vide (ou formulaire « Clan et notes ») : celui de la fiche reste.
+            let district = if editing { modal_text(data, "district") } else { String::new() };
             let form = Form {
                 name: &name,
-                district: if editing { number("district") } else { Some(cible.district) },
+                district: Some(district.as_str()).filter(|d| !d.trim().is_empty()),
+                tier: None,
                 colony: if editing { number("colonie") } else { Some(cible.colony) },
-                plot: &plot,
                 clan: &clan,
                 notes: &notes,
             };

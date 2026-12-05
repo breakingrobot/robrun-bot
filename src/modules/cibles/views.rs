@@ -233,9 +233,7 @@ mod tests {
         let panel = panel(&open);
         let text = texts(&panel);
         assert!(
-            text.contains(
-                "🔎 **[Entrepôt](https://discord.com/channels/g1/7)** — District 3 · colonie 12 · terrain 7B · 👍 4"
-            ),
+            text.contains("🔎 **[Entrepôt](https://discord.com/channels/g1/7)** — Fall Rock T2 · colonie 12 · 👍 4"),
             "{text}"
         );
         assert!(text.contains("📅 **Silo** — "), "{text}");
@@ -259,7 +257,7 @@ mod tests {
         let link = "https://discord.com/channels/g1/7".to_owned();
         assert_eq!(
             creation_reply(&cible, &Posted::Card(link)),
-            "🎯 Cible repérée : **Entrepôt** (District 3 · colonie 12 · terrain 7B).\n\
+            "🎯 Cible repérée : **Entrepôt** (Fall Rock T2 · colonie 12).\n\
              Fiche : https://discord.com/channels/g1/7 — ajoute le clan et tes notes depuis la fiche."
         );
         assert!(

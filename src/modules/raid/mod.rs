@@ -11,6 +11,7 @@ pub mod actions;
 pub mod commands;
 pub mod config;
 pub mod cron;
+pub mod districts;
 pub mod interactions;
 pub mod publish;
 pub mod service;
@@ -20,11 +21,8 @@ use crate::{modules::permissions::Roles, util::time::DbTime};
 use jiff::SignedDuration;
 use std::collections::HashSet;
 
-/// Districts de la carte, colonies par district (voir `docs/recherche-rob-run.md`).
-pub const DISTRICTS: i64 = 10;
+/// Colonies par district (voir `docs/recherche-rob-run.md`).
 pub const COLONIES: i64 = 51;
-/// Numéro de terrain : texte libre, court.
-pub const PLOT_MAX: usize = 20;
 /// Délai sans « J'arrive » avant l'appel à tout le rôle Défense.
 pub const ESCALATION_SECONDS: i64 = 60;
 /// Une alerte sans clôture est close d'office au bout de ce délai.
@@ -37,33 +35,39 @@ pub const HOURLY_LIMIT_MAX: i64 = 20;
 /// Clan attaquant saisi à la clôture.
 pub const ATTACKER_MAX: usize = 60;
 
-/// Emplacement d'une base : district, colonie, terrain.
+/// Emplacement enregistré d'une base : district nommé et colonie.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Spot {
-    pub district: i64,
+    /// District nommé ; `None` pour une base déclarée avant les districts nommés.
+    pub district: Option<districts::Named>,
+    /// Numéro de district des anciennes lignes (0 sur les nouvelles).
+    pub legacy_district: i64,
     pub colony: i64,
-    pub plot: String,
 }
 
 impl Spot {
+    /// « Fall Rock T2 · colonie 12 » (« District 3 · colonie 12 » pour une ancienne ligne).
     pub fn label(&self) -> String {
-        format!("District {} · colonie {} · terrain {}", self.district, self.colony, self.plot)
+        districts::place(self.district.as_ref().map(|d| (d.name.as_str(), d.tier)), self.legacy_district, self.colony)
     }
 }
 
-/// Vérifie une saisie de base.
-pub fn parse_spot(district: i64, colony: i64, plot: &str) -> Result<Spot, String> {
-    if !(1..=DISTRICTS).contains(&district) {
-        return Err(format!("Le district va de 1 à {DISTRICTS}."));
-    }
-    if !(1..=COLONIES).contains(&colony) {
-        return Err(format!("La colonie va de 1 à {COLONIES}."));
-    }
-    let plot = plot.trim();
-    if plot.is_empty() || plot.chars().count() > PLOT_MAX {
-        return Err(format!("Indique le terrain ({PLOT_MAX} caractères au plus)."));
-    }
-    Ok(Spot { district, colony, plot: plot.to_owned() })
+/// Saisie d'un emplacement : district (nom, niveau s'il est nouveau) et colonie.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SpotInput {
+    pub district: districts::Input,
+    pub colony: i64,
+}
+
+pub fn colony_range() -> String {
+    format!("La colonie va de 1 à {COLONIES}.")
+}
+
+/// Vérifie une saisie d'emplacement. Pas de numéro de terrain : il n'est pas visible en jeu.
+pub fn parse_spot(district: &str, tier: Option<i64>, colony: Option<i64>) -> Result<SpotInput, String> {
+    let district = districts::parse(district, tier)?;
+    let Some(colony) = colony.filter(|c| (1..=COLONIES).contains(c)) else { return Err(colony_range()) };
+    Ok(SpotInput { district, colony })
 }
 
 /// Issue d'une alerte close à la main.
@@ -232,13 +236,19 @@ mod tests {
     }
 
     #[test]
-    fn a_base_is_a_district_a_colony_and_a_free_plot() {
-        let spot = parse_spot(3, 12, " 7B ").unwrap();
-        assert_eq!(spot.label(), "District 3 · colonie 12 · terrain 7B");
-        assert_eq!(parse_spot(0, 12, "7").unwrap_err(), "Le district va de 1 à 10.");
-        assert_eq!(parse_spot(3, 52, "7").unwrap_err(), "La colonie va de 1 à 51.");
-        assert!(parse_spot(3, 12, "  ").is_err());
-        assert!(parse_spot(3, 12, &"x".repeat(21)).is_err());
+    fn a_base_is_a_named_district_and_a_colony_without_plot() {
+        let typed = parse_spot(" Fall Rock T2 ", None, Some(12)).unwrap();
+        assert_eq!(typed.district, districts::Input { name: "Fall Rock".to_owned(), tier: Some(2) });
+        assert_eq!(typed.colony, 12);
+        assert_eq!(parse_spot("Fall Rock", Some(2), Some(12)), Ok(typed));
+        assert_eq!(parse_spot("Fall Rock", None, Some(52)).unwrap_err(), "La colonie va de 1 à 51.");
+        assert_eq!(parse_spot("Fall Rock", None, None).unwrap_err(), "La colonie va de 1 à 51.");
+        assert!(parse_spot("  ", None, Some(12)).is_err());
+        let rock = districts::Named { id: "d1".to_owned(), name: "Fall Rock".to_owned(), tier: 2 };
+        let spot = Spot { district: Some(rock), legacy_district: 0, colony: 12 };
+        assert_eq!(spot.label(), "Fall Rock T2 · colonie 12");
+        let old = Spot { district: None, legacy_district: 3, colony: 12 };
+        assert_eq!(old.label(), "District 3 · colonie 12", "une base d'avant les districts nommés reste lisible");
     }
 
     #[test]

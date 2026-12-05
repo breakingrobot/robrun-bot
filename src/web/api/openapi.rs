@@ -252,6 +252,9 @@ pub struct ConfigStatus {
         super::page_publique::show,
         super::page_publique::settings,
         super::page_publique::update,
+        super::districts::list,
+        super::districts::correct,
+        super::districts::remove,
     ),
     components(schemas(PermKey, LevelKey, RoleRef, ConfigStatus)),
     tags(

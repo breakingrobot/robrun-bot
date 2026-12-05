@@ -4,8 +4,8 @@
 //! (`interactions.rs`).
 
 use super::{
-    CLAN_MAX, COLONIES, DISTRICTS, Form, NAME_MAX, NOTES_MAX, PLOT_MAX, Status, Upload, actions, check_captures,
-    config, parse_form, publish,
+    CLAN_MAX, COLONIES, Form, NAME_MAX, NOTES_MAX, Status, Upload, actions, check_captures, config, parse_form,
+    publish,
     service::{self, Cible},
     views,
 };
@@ -18,6 +18,7 @@ use crate::{
         audit::{self, Action, Entry},
         ops,
         permissions::{self, Perm},
+        raid::commands::{district_choices, district_option, tier_option},
     },
     util::{
         format::{MESSAGE_LIMIT, truncate},
@@ -60,16 +61,14 @@ pub fn definition() -> Command {
                     .required(true)
                     .max_length(NAME_MAX as u16),
             )
-            .option(
-                IntegerBuilder::new("district", "District (1 à 10)").required(true).min_value(1).max_value(DISTRICTS),
-            )
+            .option(district_option("District tel qu'affiché en jeu, par exemple Fall Rock T2").required(true))
             .option(
                 IntegerBuilder::new("colonie", "Numéro de colonie (1 à 51)")
                     .required(true)
                     .min_value(1)
                     .max_value(COLONIES),
             )
-            .option(StringBuilder::new("terrain", "Numéro de terrain, s'il est connu").max_length(PLOT_MAX as u16))
+            .option(tier_option("Niveau du district s'il est nouveau (sinon il est déjà connu)"))
             .option(StringBuilder::new("clan", "Clan supposé (tag ou nom)").max_length(CLAN_MAX as u16))
             .option(StringBuilder::new("notes", "Défenses vues, accès, horaires").max_length(NOTES_MAX as u16))
             .option(
@@ -90,9 +89,9 @@ pub fn definition() -> Command {
         SubCommandBuilder::new("modifier", "Corrige une fiche (seules les options données changent)")
             .option(target_option())
             .option(StringBuilder::new("nom", "Nom de la cible").max_length(NAME_MAX as u16))
-            .option(IntegerBuilder::new("district", "District (1 à 10)").min_value(1).max_value(DISTRICTS))
+            .option(district_option("District tel qu'affiché en jeu, par exemple Fall Rock T2"))
+            .option(tier_option("Niveau du district s'il est nouveau"))
             .option(IntegerBuilder::new("colonie", "Colonie (1 à 51)").min_value(1).max_value(COLONIES))
-            .option(StringBuilder::new("terrain", "Numéro de terrain").max_length(PLOT_MAX as u16))
             .option(StringBuilder::new("clan", "Clan supposé").max_length(CLAN_MAX as u16))
             .option(StringBuilder::new("notes", "Notes").max_length(NOTES_MAX as u16)),
     )
@@ -111,12 +110,12 @@ pub async fn handle(ix: &Ix, options: &Options) -> Result<()> {
         "nouvelle" => {
             let uploads: Vec<Attachment> =
                 ["capture", "capture2", "capture3", "capture4"].iter().filter_map(|n| options.attachment(n)).collect();
-            let (name, plot, clan, notes) = (text("nom"), text("terrain"), text("clan"), text("notes"));
+            let (name, district, clan, notes) = (text("nom"), text("district"), text("clan"), text("notes"));
             let form = Form {
                 name: &name,
-                district: options.integer("district"),
+                district: Some(&district),
+                tier: options.integer("niveau"),
                 colony: options.integer("colonie"),
-                plot: &plot,
                 clan: &clan,
                 notes: &notes,
             };
@@ -134,17 +133,18 @@ pub async fn handle(ix: &Ix, options: &Options) -> Result<()> {
                 return say(ix, actions::NO_CIBLE).await;
             };
             let keep = |name: &str, old: &Option<String>| options.string(name).or_else(|| old.clone());
-            let (name, plot, clan, notes) = (
+            let (name, district, clan, notes) = (
                 options.string("nom").unwrap_or_else(|| cible.name.clone()),
-                keep("terrain", &cible.plot).unwrap_or_default(),
+                options.string("district"),
                 keep("clan", &cible.clan).unwrap_or_default(),
                 keep("notes", &cible.notes).unwrap_or_default(),
             );
             let form = Form {
                 name: &name,
-                district: options.integer("district").or(Some(cible.district)),
+                // Sans option `district` : celui de la fiche reste.
+                district: district.as_deref(),
+                tier: options.integer("niveau"),
                 colony: options.integer("colonie").or(Some(cible.colony)),
-                plot: &plot,
                 clan: &clan,
                 notes: &notes,
             };
@@ -158,7 +158,7 @@ pub async fn handle(ix: &Ix, options: &Options) -> Result<()> {
     }
 }
 
-/// Cibles ouvertes (`cible`) et serveurs de jeu en cours (`serveur`).
+/// Cibles ouvertes (`cible`), serveurs de jeu en cours (`serveur`), districts connus (`district`).
 pub async fn autocomplete(ix: &Ix, options: &Options) -> Result<()> {
     let Some(guild_id) = ix.guild_id() else {
         return ix.autocomplete(Vec::new()).await;
@@ -170,6 +170,7 @@ pub async fn autocomplete(ix: &Ix, options: &Options) -> Result<()> {
     let typed = options.focused.as_ref().map(|(_, value)| value.to_lowercase()).unwrap_or_default();
     let labelled: Vec<(String, String)> = match options.focused.as_ref().map(|(name, _)| name.as_str()) {
         Some("serveur") => cycle_choices(ix, &guild).await?.into_iter().map(|(id, label)| (label, id)).collect(),
+        Some("district") => district_choices(&ix.ctx.db, &guild, false).await?,
         _ => service::list(&ix.ctx.db, &guild, 100)
             .await?
             .into_iter()
@@ -199,7 +200,7 @@ pub async fn cycle_choices(ix: &Ix, guild: &str) -> Result<Vec<(String, String)>
         .collect())
 }
 
-/// Libellé d'une cible hors Markdown : « 🔎 Entrepôt — District 3 · colonie 12 ».
+/// Libellé d'une cible hors Markdown : « 🔎 Entrepôt — Fall Rock T2 · colonie 12 ».
 pub fn label(cible: &Cible) -> String {
     format!("{} {} — {}", cible.status().emoji(), cible.name, cible.place())
 }

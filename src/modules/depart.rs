@@ -254,6 +254,12 @@ mod tests {
         crate::util::time::utc(2026, 12, day, hour, 0, 0)
     }
 
+    /// District « Fall Rock T2 » du serveur.
+    async fn rock(db: &SqlitePool, guild: &str) -> crate::modules::raid::districts::Named {
+        let input = crate::modules::raid::districts::Input { name: "Fall Rock".to_owned(), tier: Some(2) };
+        crate::modules::raid::districts::service::resolve(db, guild, &input, "lead", at(2, 9)).await.unwrap().unwrap()
+    }
+
     async fn cycle(db: &SqlitePool, guild: &str, server_id: &str) -> String {
         let new = NewCycle {
             guild,
@@ -327,13 +333,20 @@ mod tests {
         let cycle_id = cycle(db, guild, "EU-0 1810").await;
         let details = crate::modules::cibles::Details {
             name: "Entrepôt".to_owned(),
-            district: 3,
+            district: None,
             colony: 12,
-            plot: None,
             clan: None,
             notes: None,
         };
-        let new = cibles::NewCible { guild, cycle_id: &cycle_id, details: &details, captures: &[], by: "lead" };
+        let rock = rock(db, guild).await;
+        let new = cibles::NewCible {
+            guild,
+            cycle_id: &cycle_id,
+            details: &details,
+            district: &rock,
+            captures: &[],
+            by: "lead",
+        };
         let cible = cibles::create(db, new, at(2, 13)).await.unwrap();
         cibles::vote(db, guild, &cible.id, user, at(2, 13)).await.unwrap();
         // Minuteur et améliorations mémorisées.
@@ -411,14 +424,20 @@ mod tests {
         for name in ["Entrepôt", "Silo", "Tour"] {
             let details = crate::modules::cibles::Details {
                 name: name.to_owned(),
-                district: 3,
+                district: None,
                 colony: 12,
-                plot: None,
                 clan: None,
                 notes: None,
             };
-            let new =
-                cibles::NewCible { guild: "g1", cycle_id: &cycle_id, details: &details, captures: &[], by: "lead" };
+            let rock = rock(&db, "g1").await;
+            let new = cibles::NewCible {
+                guild: "g1",
+                cycle_id: &cycle_id,
+                details: &details,
+                district: &rock,
+                captures: &[],
+                by: "lead",
+            };
             spotted.push(cibles::create(&db, new, at(2, 13)).await.unwrap().id);
         }
         cibles::vote(&db, "g1", &spotted[0], "u1", at(2, 14)).await.unwrap();
@@ -487,8 +506,8 @@ mod tests {
         let alpha = team(&db, "g1", &c, "Alpha", "u3").await;
         fill(&db, "g2", "u4", "76561190000000004").await;
         // Un « J'arrive » sur une alerte raid suffit à être suivi.
-        let spot = crate::modules::raid::Spot { district: 1, colony: 1, plot: "1".to_owned() };
-        let base = raid::save_base(&db, "g1", &alpha.id, &spot, "u3", at(2, 10)).await.unwrap().unwrap();
+        let rock = rock(&db, "g1").await;
+        let base = raid::save_base(&db, "g1", &alpha.id, (&rock, 1), "u3", at(2, 10)).await.unwrap().unwrap();
         let raid::Raised::New(alert) = raid::raise(&db, "g1", &base, "u3", at(2, 10)).await.unwrap() else {
             panic!("alerte")
         };

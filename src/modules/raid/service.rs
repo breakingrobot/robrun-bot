@@ -1,7 +1,7 @@
 //! Base de l'alerte raid : bases des équipes du cycle, alertes, défenseurs.
 //! Toute requête est bornée au serveur (`"guildId"`).
 
-use super::{Outcome, Recent, Spot};
+use super::{Outcome, Recent, Spot, districts::Named};
 use crate::util::ids::new_id;
 use crate::util::time::DbTime;
 use anyhow::Result;
@@ -9,7 +9,10 @@ use jiff::SignedDuration;
 use sqlx::SqlitePool;
 
 const BASE_COLUMNS: &str = r#"b."id", b."teamId", t."name" AS "teamName", b."cycleId", b."district", b."colony",
-    b."plot", b."updatedById", b."updatedAt""#;
+    b."districtId", d."name" AS "districtName", d."tier" AS "districtTier", b."updatedById", b."updatedAt""#;
+
+/// District nommé d'une base (absent sur une base d'avant les districts nommés).
+const DISTRICT_JOIN: &str = r#"LEFT JOIN "District" d ON d."id" = b."districtId" AND d."guildId" = b."guildId""#;
 
 const ALERT_COLUMNS: &str = r#""id", "guildId", "cycleId", "baseId", "teamName", "baseLabel", "raisedById",
     "raisedAt", "warnedCount", "escalatedAt", "messageId", "voiceChannelId", "closedAt", "closedById", "outcome",
@@ -25,9 +28,15 @@ pub struct Base {
     pub team_name: String,
     #[sqlx(rename = "cycleId")]
     pub cycle_id: String,
+    /// Numéro de district des bases d'avant les districts nommés (0 ensuite).
     pub district: i64,
     pub colony: i64,
-    pub plot: String,
+    #[sqlx(rename = "districtId")]
+    pub district_id: Option<String>,
+    #[sqlx(rename = "districtName")]
+    pub district_name: Option<String>,
+    #[sqlx(rename = "districtTier")]
+    pub district_tier: Option<i64>,
     #[sqlx(rename = "updatedById")]
     pub updated_by: String,
     #[sqlx(rename = "updatedAt")]
@@ -36,7 +45,11 @@ pub struct Base {
 
 impl Base {
     pub fn spot(&self) -> Spot {
-        Spot { district: self.district, colony: self.colony, plot: self.plot.clone() }
+        let district = match (&self.district_id, &self.district_name, self.district_tier) {
+            (Some(id), Some(name), Some(tier)) => Some(Named { id: id.clone(), name: name.clone(), tier }),
+            _ => None,
+        };
+        Spot { district, legacy_district: self.district, colony: self.colony }
     }
 }
 
@@ -91,7 +104,7 @@ impl Alert {
             cycle_id: None,
             base_id: Some("b1".to_owned()),
             team_name: "Alpha".to_owned(),
-            base_label: "District 3 · colonie 12 · terrain 7".to_owned(),
+            base_label: "Fall Rock T2 · colonie 12".to_owned(),
             raised_by: "u1".to_owned(),
             raised_at,
             warned_count: 0,
@@ -130,31 +143,34 @@ pub enum Responded {
     NoAlert,
 }
 
-/// Déclare ou corrige la base d'une équipe. `None` si l'équipe n'est pas de ce serveur.
+/// Déclare ou corrige la base d'une équipe : district (du référentiel du
+/// serveur) et colonie. Plusieurs équipes peuvent partager une colonie. `None`
+/// si l'équipe n'est pas de ce serveur ou son cycle est clos.
 pub async fn save_base(
     db: &SqlitePool,
     guild: &str,
     team_id: &str,
-    spot: &Spot,
+    (district, colony): (&Named, i64),
     by: &str,
     now: DbTime,
 ) -> Result<Option<Base>> {
+    // Anciennes colonnes "district" (numéro) et "plot" (terrain) : remplies par défaut.
     let done = sqlx::query(
-        r#"INSERT INTO "RaidBase" ("id", "guildId", "teamId", "cycleId", "district", "colony", "plot",
+        r#"INSERT INTO "RaidBase" ("id", "guildId", "teamId", "cycleId", "district", "colony", "plot", "districtId",
                                    "updatedById", "updatedAt")
-           SELECT ?1, t."guildId", t."id", t."cycleId", ?4, ?5, ?6, ?7, ?8
+           SELECT ?1, t."guildId", t."id", t."cycleId", 0, ?5, '', ?4, ?6, ?7
            FROM "Team" t JOIN "Cycle" c ON c."id" = t."cycleId" AND c."closedAt" IS NULL
+           JOIN "District" d ON d."id" = ?4 AND d."guildId" = t."guildId"
            WHERE t."id" = ?3 AND t."guildId" = ?2
            ON CONFLICT ("teamId") DO UPDATE SET
-               "district" = excluded."district", "colony" = excluded."colony", "plot" = excluded."plot",
+               "district" = 0, "colony" = excluded."colony", "plot" = '', "districtId" = excluded."districtId",
                "updatedById" = excluded."updatedById", "updatedAt" = excluded."updatedAt""#,
     )
     .bind(new_id())
     .bind(guild)
     .bind(team_id)
-    .bind(spot.district)
-    .bind(spot.colony)
-    .bind(&spot.plot)
+    .bind(&district.id)
+    .bind(colony)
     .bind(by)
     .bind(now)
     .execute(db)
@@ -163,7 +179,7 @@ pub async fn save_base(
         return Ok(None);
     }
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        r#"SELECT {BASE_COLUMNS} FROM "RaidBase" b JOIN "Team" t ON t."id" = b."teamId"
+        r#"SELECT {BASE_COLUMNS} FROM "RaidBase" b JOIN "Team" t ON t."id" = b."teamId" {DISTRICT_JOIN}
            WHERE b."guildId" = ? AND b."teamId" = ?"#
     )))
     .bind(guild)
@@ -176,7 +192,7 @@ pub async fn save_base(
 pub async fn bases(db: &SqlitePool, guild: &str) -> Result<Vec<Base>> {
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT {BASE_COLUMNS} FROM "RaidBase" b
-           JOIN "Team" t ON t."id" = b."teamId"
+           JOIN "Team" t ON t."id" = b."teamId" {DISTRICT_JOIN}
            JOIN "Cycle" c ON c."id" = b."cycleId" AND c."closedAt" IS NULL
            WHERE b."guildId" = ? ORDER BY t."createdAt", t."id""#
     )))
@@ -203,7 +219,7 @@ pub async fn titular_teams(db: &SqlitePool, guild: &str, user: &str) -> Result<V
 pub async fn my_bases(db: &SqlitePool, guild: &str, user: &str) -> Result<Vec<Base>> {
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT {BASE_COLUMNS} FROM "RaidBase" b
-           JOIN "Team" t ON t."id" = b."teamId"
+           JOIN "Team" t ON t."id" = b."teamId" {DISTRICT_JOIN}
            JOIN "TeamMember" m ON m."teamId" = t."id" AND m."userId" = ?
            JOIN "Cycle" c ON c."id" = b."cycleId" AND c."closedAt" IS NULL
            WHERE b."guildId" = ? ORDER BY t."createdAt", t."id""#
@@ -492,28 +508,56 @@ mod tests {
         (cycle, team.id)
     }
 
-    fn spot(plot: &str) -> Spot {
-        Spot { district: 3, colony: 12, plot: plot.to_owned() }
+    async fn district(db: &SqlitePool, guild: &str, name: &str, tier: i64) -> Named {
+        let input = crate::modules::raid::districts::Input { name: name.to_owned(), tier: Some(tier) };
+        crate::modules::raid::districts::service::resolve(db, guild, &input, "u1", at(1, 20, 0)).await.unwrap().unwrap()
     }
 
     #[tokio::test]
     async fn a_team_declares_one_base_and_can_correct_it() {
         let (db, dir) = temp_db().await;
         let (cycle, team) = alpha(&db, "g1").await;
+        let (rock, gate) = (district(&db, "g1", "Fall Rock", 2).await, district(&db, "g1", "Iron Gate", 1).await);
         assert_eq!(titular_teams(&db, "g1", "u2").await.unwrap(), vec![(team.clone(), "Alpha".to_owned())]);
         assert!(titular_teams(&db, "g1", "u3").await.unwrap().is_empty(), "un remplaçant ne déclare pas");
-        let base = save_base(&db, "g1", &team, &spot("7"), "u2", at(2, 10, 0)).await.unwrap().unwrap();
-        assert_eq!((base.team_name.as_str(), base.cycle_id.as_str(), base.plot.as_str()), ("Alpha", &*cycle, "7"));
-        let fixed = save_base(&db, "g1", &team, &spot("8"), "u1", at(2, 11, 0)).await.unwrap().unwrap();
-        assert_eq!((fixed.id.as_str(), fixed.plot.as_str(), fixed.updated_by.as_str()), (&*base.id, "8", "u1"));
+        let base = save_base(&db, "g1", &team, (&rock, 12), "u2", at(2, 10, 0)).await.unwrap().unwrap();
+        assert_eq!((base.team_name.as_str(), base.cycle_id.as_str()), ("Alpha", &*cycle));
+        assert_eq!(base.spot().label(), "Fall Rock T2 · colonie 12");
+        let fixed = save_base(&db, "g1", &team, (&gate, 3), "u1", at(2, 11, 0)).await.unwrap().unwrap();
+        assert_eq!((fixed.id.as_str(), fixed.updated_by.as_str()), (&*base.id, "u1"));
+        assert_eq!(fixed.spot().label(), "Iron Gate T1 · colonie 3");
         assert_eq!(bases(&db, "g1").await.unwrap(), vec![fixed.clone()]);
         assert_eq!(my_bases(&db, "g1", "u3").await.unwrap(), vec![fixed.clone()]);
-        // Un autre serveur ne voit ni ne déclare rien sur cette équipe.
+        // Un autre serveur ne voit ni ne déclare rien sur cette équipe, ni avec un district d'ici.
         assert!(bases(&db, "g2").await.unwrap().is_empty());
-        assert_eq!(save_base(&db, "g2", &team, &spot("9"), "x", at(2, 12, 0)).await.unwrap(), None);
+        assert_eq!(save_base(&db, "g2", &team, (&rock, 9), "x", at(2, 12, 0)).await.unwrap(), None);
+        let elsewhere = district(&db, "g2", "Fall Rock", 2).await;
+        assert_eq!(save_base(&db, "g1", &team, (&elsewhere, 9), "u2", at(2, 12, 0)).await.unwrap(), None);
         // Cycle clos : plus de base à déclarer (elle n'apparaîtrait nulle part).
         cycles::close(&db, "g1", &cycle, at(3, 10, 0)).await.unwrap();
-        assert_eq!(save_base(&db, "g1", &team, &spot("9"), "u2", at(3, 11, 0)).await.unwrap(), None);
+        assert_eq!(save_base(&db, "g1", &team, (&rock, 9), "u2", at(3, 11, 0)).await.unwrap(), None);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[tokio::test]
+    async fn two_teams_may_share_a_colony_and_old_bases_stay_readable() {
+        let (db, dir) = temp_db().await;
+        let (cycle, alpha) = alpha(&db, "g1").await;
+        let team = NewTeam { guild: "g1", cycle_id: &cycle, name: "Bravo", color: None, captain: "u4" };
+        let Created::Team(bravo) = equipes::create(&db, team, at(1, 19, 0)).await.unwrap() else { panic!("équipe") };
+        let rock = district(&db, "g1", "Fall Rock", 2).await;
+        save_base(&db, "g1", &alpha, (&rock, 12), "u1", at(2, 10, 0)).await.unwrap().unwrap();
+        save_base(&db, "g1", &bravo.id, (&rock, 12), "u4", at(2, 10, 0)).await.unwrap().unwrap();
+        let labels: Vec<_> = bases(&db, "g1").await.unwrap().iter().map(|b| b.spot().label()).collect();
+        assert_eq!(labels, ["Fall Rock T2 · colonie 12", "Fall Rock T2 · colonie 12"]);
+        // Base déclarée avant les districts nommés : district numéroté, terrain, pas de "districtId".
+        sqlx::query(r#"UPDATE "RaidBase" SET "district" = 3, "plot" = '7', "districtId" = NULL WHERE "teamId" = ?"#)
+            .bind(&bravo.id)
+            .execute(&db)
+            .await
+            .unwrap();
+        let old = bases(&db, "g1").await.unwrap().into_iter().find(|b| b.team_id == bravo.id).unwrap();
+        assert_eq!(old.spot().label(), "District 3 · colonie 12");
         std::fs::remove_dir_all(dir).ok();
     }
 
@@ -521,12 +565,10 @@ mod tests {
     async fn one_alert_at_a_time_per_base_with_its_defenders_until_it_closes() {
         let (db, dir) = temp_db().await;
         let (_, team) = alpha(&db, "g1").await;
-        let base = save_base(&db, "g1", &team, &spot("7"), "u2", at(2, 10, 0)).await.unwrap().unwrap();
+        let rock = district(&db, "g1", "Fall Rock", 2).await;
+        let base = save_base(&db, "g1", &team, (&rock, 12), "u2", at(2, 10, 0)).await.unwrap().unwrap();
         let Raised::New(alert) = raise(&db, "g1", &base, "u3", at(2, 20, 0)).await.unwrap() else { panic!("alerte") };
-        assert_eq!(
-            (alert.team_name.as_str(), alert.base_label.as_str()),
-            ("Alpha", "District 3 · colonie 12 · terrain 7")
-        );
+        assert_eq!((alert.team_name.as_str(), alert.base_label.as_str()), ("Alpha", "Fall Rock T2 · colonie 12"));
         let Raised::AlreadyOpen(same) = raise(&db, "g1", &base, "u1", at(2, 20, 0)).await.unwrap() else {
             panic!("une seule alerte ouverte par base")
         };
@@ -564,7 +606,8 @@ mod tests {
     async fn the_background_task_escalates_once_and_tracks_the_voice_until_it_is_gone() {
         let (db, dir) = temp_db().await;
         let (_, team) = alpha(&db, "g1").await;
-        let base = save_base(&db, "g1", &team, &spot("7"), "u2", at(2, 10, 0)).await.unwrap().unwrap();
+        let rock = district(&db, "g1", "Fall Rock", 2).await;
+        let base = save_base(&db, "g1", &team, (&rock, 12), "u2", at(2, 10, 0)).await.unwrap().unwrap();
         let Raised::New(alert) = raise(&db, "g1", &base, "u1", at(2, 20, 0)).await.unwrap() else { panic!("alerte") };
         set_warned(&db, "g1", &alert.id, 2, None).await.unwrap();
         set_message(&db, "g1", &alert.id, "m1").await.unwrap();

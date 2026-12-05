@@ -101,6 +101,8 @@ actions! {
     AnnonceResume => "annonces.resume", "📝 Résumé d'annonce";
     StatsPrison => "stats.prison", "⛓️ Années de prison déclarées";
     PagePublique => "page.publique", "🌐 Page publique modifiée";
+    RaidDistrict => "raid.district", "🗺️ District corrigé";
+    RaidDistrictRemove => "raid.district_remove", "🗺️ District retiré";
 }
 
 /// Une action à journaliser.

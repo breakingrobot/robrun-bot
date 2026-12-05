@@ -5,7 +5,7 @@
 //! à l'appelant (interaction ou requête).
 
 use super::{
-    ATTACKER_MAX, Outcome, clan_defenders, config, first_wave, may_close, may_raise, parse_spot, publish,
+    ATTACKER_MAX, Outcome, clan_defenders, config, districts, first_wave, may_close, may_raise, parse_spot, publish,
     service::{self, Alert, Base, Raised, Responded},
     views,
 };
@@ -43,27 +43,81 @@ pub fn escalation_role<'a>(defense: Option<&'a str>, member: Option<&'a str>) ->
     defense.or(member)
 }
 
+/// Emplacement saisi : district (« Fall Rock T2 », ou nom et niveau à part), colonie.
+pub struct SpotForm<'a> {
+    pub district: &'a str,
+    pub tier: Option<i64>,
+    pub colony: Option<i64>,
+}
+
 /// Déclare ou corrige la base d'une équipe. Un titulaire déclare la sienne ; le staff, n'importe laquelle.
+/// Un district nouveau rejoint le référentiel du serveur avec son niveau.
 pub async fn save_base(
     ctx: &Ctx,
     guild: &str,
     team_id: &str,
-    (district, colony, plot): (i64, i64, &str),
+    form: &SpotForm<'_>,
     by: &str,
     manager: bool,
 ) -> Result<Result<Base, String>> {
-    let spot = match parse_spot(district, colony, plot) {
+    let spot = match parse_spot(form.district, form.tier, form.colony) {
         Ok(spot) => spot,
         Err(message) => return Ok(Err(message)),
     };
     if !manager && !service::titular_teams(&ctx.db, guild, by).await?.iter().any(|(id, _)| id == team_id) {
         return Ok(Err(NOT_TITULAR.to_owned()));
     }
-    let Some(base) = service::save_base(&ctx.db, guild, team_id, &spot, by, DbTime::now()).await? else {
+    let now = DbTime::now();
+    let district = match districts::service::resolve(&ctx.db, guild, &spot.district, by, now).await? {
+        Ok(district) => district,
+        Err(message) => return Ok(Err(message)),
+    };
+    let Some(base) = service::save_base(&ctx.db, guild, team_id, (&district, spot.colony), by, now).await? else {
         return Ok(Err("Cette équipe n'existe pas (ou plus) sur ce serveur.".to_owned()));
     };
     publish::refresh_panel(ctx, guild).await;
     Ok(Ok(base))
+}
+
+pub const NO_DISTRICT: &str = "Ce district n'existe pas (ou plus) sur ce serveur : choisis-le dans la liste proposée.";
+
+/// Corrige un district (nom, niveau) ; le nom d'un autre district fusionne les
+/// deux. Bases et cibles suivent : panneau d'alerte et fiches des cibles ouvertes
+/// sont remis à jour.
+pub async fn correct_district(
+    ctx: &Ctx,
+    guild: &str,
+    id: &str,
+    (name, tier): (Option<&str>, Option<i64>),
+    by: &str,
+) -> Result<Result<districts::service::Corrected, String>> {
+    let Some(current) = districts::service::get(&ctx.db, guild, id).await? else {
+        return Ok(Err(NO_DISTRICT.to_owned()));
+    };
+    let input = match districts::parse(name.unwrap_or(&current.name), tier) {
+        Ok(input) => input,
+        Err(message) => return Ok(Err(message)),
+    };
+    let tier = input.tier.unwrap_or(current.tier);
+    let corrected = districts::service::correct(&ctx.db, guild, id, &input.name, tier, by, DbTime::now()).await?;
+    let target = match &corrected {
+        districts::service::Corrected::Updated(district)
+        | districts::service::Corrected::Merged { into: district, .. } => district.id.clone(),
+        districts::service::Corrected::NotFound => return Ok(Err(NO_DISTRICT.to_owned())),
+    };
+    publish::refresh_panel(ctx, guild).await;
+    let cibles = crate::modules::cibles::service::open_in_district(&ctx.db, guild, &target).await?;
+    crate::modules::cibles::publish::refresh_many(ctx, guild, &cibles).await;
+    Ok(Ok(corrected))
+}
+
+/// Retire un district que plus aucune base ni cible n'utilise.
+pub async fn remove_district(ctx: &Ctx, guild: &str, id: &str) -> Result<Result<districts::Named, String>> {
+    Ok(match districts::service::remove(&ctx.db, guild, id).await? {
+        districts::service::Removed::Done(district) => Ok(district),
+        districts::service::Removed::NotFound => Err(NO_DISTRICT.to_owned()),
+        districts::service::Removed::InUse(listed) => Err(views::district_in_use(&listed)),
+    })
 }
 
 /// Lance une alerte : anti-abus, message, vocal, premiers prévenus (selon leurs

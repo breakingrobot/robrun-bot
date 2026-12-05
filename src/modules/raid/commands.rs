@@ -3,8 +3,9 @@
 //! passent par le panneau et les boutons de chaque alerte (`interactions.rs`).
 
 use super::{
-    ATTACKER_MAX, COLONIES, COOLDOWN_MAX_MINUTES, DISTRICTS, HOURLY_LIMIT_MAX, Outcome, PLOT_MAX, actions, config,
-    publish,
+    ATTACKER_MAX, COLONIES, COOLDOWN_MAX_MINUTES, HOURLY_LIMIT_MAX, Outcome,
+    actions::{self, SpotForm},
+    config, districts, publish,
     service::{self, Alert},
     views,
 };
@@ -48,29 +49,30 @@ pub fn definition() -> Command {
         )
         .option(
             SubCommandBuilder::new("base", "Déclare ou corrige la base de ton équipe")
-                .option(
-                    IntegerBuilder::new("district", "District (1 à 10)")
-                        .required(true)
-                        .min_value(1)
-                        .max_value(DISTRICTS),
-                )
+                .option(district_option("District tel qu'affiché en jeu, par exemple Fall Rock T2").required(true))
                 .option(
                     IntegerBuilder::new("colonie", "Numéro de colonie (1 à 51)")
                         .required(true)
                         .min_value(1)
                         .max_value(COLONIES),
                 )
-                .option(
-                    StringBuilder::new("terrain", "Numéro de terrain, tel que vous le notez")
-                        .required(true)
-                        .max_length(PLOT_MAX as u16),
-                )
+                .option(tier_option("Niveau du district s'il est nouveau (sinon il est déjà connu)"))
                 .option(
                     StringBuilder::new("equipe", "Équipe (si tu en as plusieurs ; staff : toute équipe)")
                         .autocomplete(true),
                 ),
         )
         .option(SubCommandBuilder::new("bases", "Bases des équipes du cycle et alertes en cours"))
+        .option(
+            SubCommandBuilder::new("district", "Staff : corrige le nom ou le niveau d'un district, ou le retire")
+                .option(district_option("District à corriger").required(true))
+                .option(
+                    StringBuilder::new("nom", "Nom corrigé ; celui d'un autre district les fusionne")
+                        .max_length(districts::NAME_MAX as u16),
+                )
+                .option(tier_option("Niveau corrigé"))
+                .option(BooleanBuilder::new("supprimer", "Oui : retire le district (s'il ne sert plus)")),
+        )
         .option(SubCommandBuilder::new("defense", "Active ou coupe ton rôle Défense (être prévenu des raids)"))
         .option(
             SubCommandBuilder::new("clore", "Clôt une alerte avec son issue")
@@ -81,19 +83,51 @@ pub fn definition() -> Command {
         .build()
 }
 
+/// Option du district, avec l'autocomplétion des districts connus du serveur.
+pub fn district_option(description: &str) -> StringBuilder {
+    StringBuilder::new("district", description).autocomplete(true).max_length(districts::NAME_MAX as u16 + 3)
+}
+
+/// Districts connus du serveur pour l'autocomplétion : libellé, et valeur
+/// « Fall Rock T2 » (relue par `districts::parse`) ou identifiant (`by_id`).
+pub async fn district_choices(db: &sqlx::SqlitePool, guild: &str, by_id: bool) -> Result<Vec<(String, String)>> {
+    Ok(districts::service::list(db, guild)
+        .await?
+        .into_iter()
+        .map(|entry| {
+            let label = entry.district.label();
+            let value = if by_id { entry.district.id } else { label.clone() };
+            (label, value)
+        })
+        .collect())
+}
+
+/// Niveau d'un district : T1 à T3.
+pub fn tier_option(description: &str) -> IntegerBuilder {
+    IntegerBuilder::new("niveau", description)
+        .choices((1..=districts::TIER_MAX).map(|tier| (districts::tier_label(tier), tier)))
+}
+
 pub async fn handle(ix: &Ix, options: &Options) -> Result<()> {
     let text = |name: &str| options.string(name);
     match options.sub() {
         "alerte" => alert(ix, text("base").as_deref()).await,
         "base" => {
-            let spot = (
-                options.integer("district").unwrap_or_default(),
-                options.integer("colonie").unwrap_or_default(),
-                text("terrain").unwrap_or_default(),
-            );
-            save_base(ix, text("equipe").as_deref(), (spot.0, spot.1, &spot.2)).await
+            let district = text("district").unwrap_or_default();
+            let form =
+                SpotForm { district: &district, tier: options.integer("niveau"), colony: options.integer("colonie") };
+            save_base(ix, text("equipe").as_deref(), &form).await
         }
         "bases" => list(ix).await,
+        "district" => {
+            let fix = DistrictFix {
+                district: text("district").unwrap_or_default(),
+                name: text("nom"),
+                tier: options.integer("niveau"),
+                remove: options.boolean("supprimer").unwrap_or(false),
+            };
+            correct_district(ix, &fix).await
+        }
         "defense" => toggle_defense(ix).await,
         "clore" => {
             let outcome = text("issue").as_deref().and_then(Outcome::from_code).unwrap_or(Outcome::Repousse);
@@ -103,7 +137,8 @@ pub async fn handle(ix: &Ix, options: &Options) -> Result<()> {
     }
 }
 
-/// Bases du cycle (`alerte`), équipes où l'on peut déclarer (`equipe`), alertes ouvertes (`clore`).
+/// Bases du cycle (`alerte`), équipes où l'on peut déclarer (`equipe`), districts connus (`district`),
+/// alertes ouvertes (`clore`).
 pub async fn autocomplete(ix: &Ix, options: &Options) -> Result<()> {
     let Some(guild_id) = ix.guild_id() else {
         return ix.autocomplete(Vec::new()).await;
@@ -115,6 +150,8 @@ pub async fn autocomplete(ix: &Ix, options: &Options) -> Result<()> {
     let db = &ix.ctx.db;
     let typed = options.focused.as_ref().map(|(_, value)| value.to_lowercase()).unwrap_or_default();
     let labelled: Vec<(String, String)> = match options.focused.as_ref().map(|(name, _)| name.as_str()) {
+        // `/raid base` reçoit « Fall Rock T2 » (relu par `districts::parse`) ; `/raid district`, l'identifiant.
+        Some("district") => district_choices(db, &guild, options.sub() == "district").await?,
         Some("base") => service::bases(db, &guild)
             .await?
             .into_iter()
@@ -228,7 +265,7 @@ pub async fn alert(ix: &Ix, base_id: Option<&str>) -> Result<()> {
 }
 
 /// Déclare ou corrige une base. Sans équipe précisée : celle où la personne est titulaire.
-pub async fn save_base(ix: &Ix, team: Option<&str>, spot: (i64, i64, &str)) -> Result<()> {
+pub async fn save_base(ix: &Ix, team: Option<&str>, spot: &SpotForm<'_>) -> Result<()> {
     let Some(guild) = guild_of(ix).await? else { return Ok(()) };
     if !may_act(ix).await? {
         return Ok(());
@@ -250,6 +287,66 @@ pub async fn save_base(ix: &Ix, team: Option<&str>, spot: (i64, i64, &str)) -> R
     };
     audit::record(ix, Entry::new(Action::RaidBase, None, views::journal_base(&base.team_name, &base.spot()))).await;
     say(ix, format!("🏠 Base de **{}** : {}. L'alerte partira sans saisie.", base.team_name, base.spot().label())).await
+}
+
+/// `/raid district` : district visé (identifiant proposé, ou nom tapé) et ce qui change.
+pub struct DistrictFix {
+    pub district: String,
+    pub name: Option<String>,
+    pub tier: Option<i64>,
+    pub remove: bool,
+}
+
+/// Corrige ou retire un district (`raid.districts`).
+pub async fn correct_district(ix: &Ix, fix: &DistrictFix) -> Result<()> {
+    let Some(guild) = guild_of(ix).await? else { return Ok(()) };
+    if !(permissions::require(ix, Perm::RaidDistricts).await?
+        && permissions::require_member(ix, ix.user_id(), &ix.username()).await?)
+    {
+        return Ok(());
+    }
+    let db = &ix.ctx.db;
+    let typed = fix.district.trim();
+    let known = match districts::service::get(db, &guild, typed).await? {
+        Some(district) => Some(district),
+        None => match districts::parse(typed, None) {
+            Ok(input) => districts::service::find(db, &guild, &input.name).await?,
+            Err(_) => None,
+        },
+    };
+    let Some(district) = known else { return say(ix, actions::NO_DISTRICT).await };
+    let before = district.label();
+    if fix.remove {
+        ix.defer(true).await?;
+        return match actions::remove_district(&ix.ctx, &guild, &district.id).await? {
+            Ok(removed) => {
+                audit::record(ix, Entry::new(Action::RaidDistrictRemove, None, format!("**{}**", removed.label())))
+                    .await;
+                say(ix, format!("🗺️ District retiré : **{}**.", removed.label())).await
+            }
+            Err(message) => say(ix, message).await,
+        };
+    }
+    if fix.name.is_none() && fix.tier.is_none() {
+        return say(
+            ix,
+            format!(
+                "🗺️ **{before}**. Pour le corriger : `/raid district district:{} nom:… niveau:…` ; pour le retirer : `supprimer:Oui`.",
+                district.name
+            ),
+        )
+        .await;
+    }
+    ix.defer(true).await?;
+    let me = ix.user_id().to_string();
+    match actions::correct_district(&ix.ctx, &guild, &district.id, (fix.name.as_deref(), fix.tier), &me).await? {
+        Ok(corrected) => {
+            let journal = views::journal_district(&corrected, &before);
+            audit::record(ix, Entry::new(Action::RaidDistrict, None, journal.clone())).await;
+            say(ix, format!("🗺️ District corrigé : {journal}.")).await
+        }
+        Err(message) => say(ix, message).await,
+    }
 }
 
 /// Bases du cycle et alertes en cours.

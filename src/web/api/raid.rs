@@ -6,7 +6,8 @@
 //! clôture sont journalisées.
 
 use super::{
-    ApiError, ApiResult, JsonBody, MemberRef, Members, Session, clan::record, created, iso_db, json, require_member,
+    ApiError, ApiResult, JsonBody, MemberRef, Members, Session, clan::record, created, districts::DistrictView, iso_db,
+    json, require_member,
 };
 use crate::{
     context::{Context, Ctx},
@@ -96,10 +97,11 @@ pub struct RaidBaseView {
     pub id: String,
     pub team_id: String,
     pub team_name: String,
-    pub district: i64,
+    /// District nommé ; `null` pour une base déclarée avant les districts nommés (voir `label`).
+    #[schema(required = true)]
+    pub district: Option<DistrictView>,
     pub colony: i64,
-    pub plot: String,
-    /// « District 3 · colonie 12 · terrain 7 ».
+    /// « Fall Rock T2 · colonie 12 » (« District 3 · colonie 12 » pour une ancienne base).
     pub label: String,
     pub updated_by: MemberRef,
     pub updated_at: String,
@@ -210,9 +212,8 @@ impl<'a> Viewer<'a> {
             id: base.id.clone(),
             team_id: base.team_id.clone(),
             team_name: base.team_name.clone(),
-            district: base.district,
+            district: base.spot().district.as_ref().map(DistrictView::from),
             colony: base.colony,
-            plot: base.plot.clone(),
             label: base.spot().label(),
             updated_by: self.members.get(&base.updated_by),
             updated_at: iso_db(base.updated_at),
@@ -311,16 +312,17 @@ async fn one(ctx: &Ctx, session: &Session, guild_id: Id<GuildMarker>, alert: &Al
     Viewer::new(ctx, session, guild_id).await?.alert(alert).await
 }
 
-/// Emplacement d'une base.
+/// Emplacement d'une base : district nommé et colonie (le numéro de terrain n'est pas visible en jeu).
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RaidBaseInput {
-    /// 1 à 10.
-    pub district: i64,
+    /// Nom du district tel qu'affiché en jeu (« Fall Rock », ou « Fall Rock T2 »), 40 caractères au plus.
+    pub district: String,
+    /// Niveau, 1 à 3 : obligatoire pour un district nouveau, ignoré s'il est connu (un écart est refusé).
+    #[serde(default)]
+    pub tier: Option<i64>,
     /// 1 à 51.
     pub colony: i64,
-    /// Numéro de terrain, 20 caractères au plus.
-    pub plot: String,
 }
 
 /// Déclare ou corrige la base d'une équipe : titulaire de l'équipe, ou `raid.gerer`.
@@ -347,15 +349,16 @@ pub async fn save_base(
     require_member(&ctx, guild_id, session.viewer.id).await?;
     let manager = session.can(guild_id, Perm::RaidGerer);
     let me = session.viewer.id.to_string();
-    let spot = (body.district, body.colony, body.plot.as_str());
-    let base =
-        actions::save_base(&ctx, &guild_id.to_string(), team.trim(), spot, &me, manager).await?.map_err(|message| {
+    let spot = actions::SpotForm { district: &body.district, tier: body.tier, colony: Some(body.colony) };
+    let base = actions::save_base(&ctx, &guild_id.to_string(), team.trim(), &spot, &me, manager).await?.map_err(
+        |message| {
             if message == actions::NOT_TITULAR {
                 ApiError::new(StatusCode::FORBIDDEN, message)
             } else {
                 ApiError::invalid(message)
             }
-        })?;
+        },
+    )?;
     record(
         &ctx,
         &session,
