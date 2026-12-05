@@ -72,6 +72,8 @@ actions! {
     RaidBase => "raid.base", "🏠 Base d'équipe déclarée";
     RaidAlert => "raid.alert", "🚨 Alerte raid lancée";
     RaidClose => "raid.close", "🏁 Alerte raid close";
+    MatesSearch => "mates.search", "🎮 Recherche de mates lancée";
+    MatesClose => "mates.close", "🏁 Recherche de mates close";
 }
 
 /// Une action à journaliser.

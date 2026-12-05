@@ -190,6 +190,13 @@ pub async fn config_status(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Result<Confi
     // Lot 2 : ops, alerte raid.
     modules.push(super::status_lot2::ops(&crate::modules::ops::config::get(db, &guild).await?, &channel));
     modules.push(super::status_lot2::raid(&crate::modules::raid::config::get(db, &guild).await?, &channel, &role));
+    // Recherche de mates : son salon, et la catégorie des vocaux à la demande pour les vocaux de groupe.
+    let voice_category = crate::modules::vocaux::service::config(db, &guild).await?.category_id;
+    modules.push(crate::modules::mates::config::status(
+        &crate::modules::mates::config::get(db, &guild).await?,
+        voice_category.as_deref(),
+        &channel,
+    ));
 
     // Tickets : seulement si le module est configuré.
     if let Some(modmail) = &ctx.modmail {

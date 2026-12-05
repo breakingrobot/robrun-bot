@@ -22,6 +22,7 @@ pub fn definitions(with_tickets: bool) -> Vec<Command> {
     commands.push(crate::modules::equipes::commands::definition());
     commands.push(crate::modules::ops::commands::definition());
     commands.push(crate::modules::raid::commands::definition());
+    commands.push(crate::modules::mates::commands::definition());
     commands.push(crate::modules::aide::definition());
     commands
 }
@@ -89,6 +90,7 @@ async fn route(ix: &Ix) -> Result<()> {
                 "equipe" => crate::modules::equipes::commands::handle(ix, &options).await,
                 "op" => crate::modules::ops::commands::handle(ix, &options).await,
                 "raid" => crate::modules::raid::commands::handle(ix, &options).await,
+                "mates" => crate::modules::mates::commands::handle(ix, &options).await,
                 "aide" => crate::modules::aide::handle(ix).await,
                 _ => Ok(()),
             }
@@ -103,6 +105,7 @@ async fn route(ix: &Ix) -> Result<()> {
                 "equipe" => crate::modules::equipes::commands::autocomplete(ix, &options).await,
                 "op" => crate::modules::ops::commands::autocomplete(ix, &options).await,
                 "raid" => crate::modules::raid::commands::autocomplete(ix, &options).await,
+                "mates" => crate::modules::mates::commands::autocomplete(ix, &options).await,
                 _ => ix.autocomplete(Vec::new()).await,
             }
         }
@@ -130,6 +133,9 @@ async fn route(ix: &Ix) -> Result<()> {
                 crate::modules::raid::views::NAMESPACE => {
                     crate::modules::raid::interactions::component(ix, &custom_id, component).await
                 }
+                crate::modules::mates::views::NAMESPACE => {
+                    crate::modules::mates::interactions::component(ix, &custom_id, component).await
+                }
                 _ => Ok(()),
             }
         }
@@ -152,6 +158,9 @@ async fn route(ix: &Ix) -> Result<()> {
                 }
                 (crate::modules::raid::views::NAMESPACE, _) => {
                     crate::modules::raid::interactions::modal(ix, &custom_id, modal).await
+                }
+                (crate::modules::mates::views::NAMESPACE, _) => {
+                    crate::modules::mates::interactions::modal(ix, &custom_id, modal).await
                 }
                 _ => Ok(()),
             }

@@ -46,6 +46,24 @@ impl Search {
         self.is_open() && self.filled_at.is_none()
     }
 
+    #[cfg(test)]
+    pub fn sample(id: &str, created_at: DbTime) -> Self {
+        Self {
+            id: id.to_owned(),
+            guild_id: "g1".to_owned(),
+            activity: "braquage".to_owned(),
+            size: 3,
+            note: Some("banque".to_owned()),
+            host_id: "host".to_owned(),
+            created_at,
+            filled_at: None,
+            message_id: None,
+            voice_channel_id: None,
+            closed_at: None,
+            closed_by: None,
+        }
+    }
+
     pub fn slot<'a>(&self, members: &'a [String]) -> Slot<'a> {
         Slot { size: self.size, members, open: self.is_open() }
     }

@@ -7,7 +7,14 @@
 //! Ce fichier tient les règles pures ; la base, Discord et le site sont dans
 //! les sous-modules.
 
+pub mod actions;
+pub mod commands;
+pub mod config;
+pub mod cron;
+pub mod interactions;
+pub mod publish;
 pub mod service;
+pub mod views;
 
 use crate::util::time::DbTime;
 use jiff::SignedDuration;

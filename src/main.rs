@@ -136,6 +136,7 @@ async fn run(errors: Arc<health::ErrorLog>) -> Result<()> {
     modules::cycle::cron::spawn(Arc::clone(&ctx));
     modules::ops::cron::spawn(Arc::clone(&ctx));
     modules::raid::cron::spawn(Arc::clone(&ctx));
+    modules::mates::cron::spawn(Arc::clone(&ctx));
     modules::steam::spawn(Arc::clone(&ctx));
     modules::vocaux::spawn_sweeper(Arc::clone(&ctx));
     modules::depart::spawn_catch_up(Arc::clone(&ctx));
