@@ -160,8 +160,35 @@ pub async fn convert(
 /// Clôt les cibles des cycles terminés (wipe) et verrouille leurs fiches.
 pub async fn close_wiped(ctx: &Ctx) -> Result<()> {
     let closed = service::close_wiped(&ctx.db, DbTime::now()).await?;
-    for cible in &closed {
-        publish::refresh(ctx, &cible.guild_id, &cible.id).await;
+    for (guild, ids) in by_guild(&closed) {
+        publish::refresh_many(ctx, guild, &ids).await;
     }
     Ok(())
+}
+
+/// Cibles regroupées par serveur : un panneau à rafraîchir par serveur, pas un par cible.
+fn by_guild(cibles: &[Cible]) -> std::collections::BTreeMap<&str, Vec<String>> {
+    let mut grouped: std::collections::BTreeMap<&str, Vec<String>> = std::collections::BTreeMap::new();
+    for cible in cibles {
+        grouped.entry(&cible.guild_id).or_default().push(cible.id.clone());
+    }
+    grouped
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wiped_targets_refresh_one_panel_per_server() {
+        let mut elsewhere = Cible::sample("c3", "Tour", Status::Reperee, true);
+        elsewhere.guild_id = "g2".to_owned();
+        let closed = [
+            Cible::sample("c1", "Entrepôt", Status::Reperee, true),
+            elsewhere,
+            Cible::sample("c2", "Silo", Status::Raidee, true),
+        ];
+        let grouped: Vec<(&str, Vec<String>)> = by_guild(&closed).into_iter().collect();
+        assert_eq!(grouped, [("g1", vec!["c1".to_owned(), "c2".to_owned()]), ("g2", vec!["c3".to_owned()])]);
+    }
 }
