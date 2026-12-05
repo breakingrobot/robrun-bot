@@ -23,6 +23,7 @@ pub fn definitions(with_tickets: bool) -> Vec<Command> {
     commands.push(crate::modules::ops::commands::definition());
     commands.push(crate::modules::raid::commands::definition());
     commands.push(crate::modules::aide::definition());
+    commands.push(crate::modules::stats::commands::definition());
     commands
 }
 
@@ -90,6 +91,7 @@ async fn route(ix: &Ix) -> Result<()> {
                 "op" => crate::modules::ops::commands::handle(ix, &options).await,
                 "raid" => crate::modules::raid::commands::handle(ix, &options).await,
                 "aide" => crate::modules::aide::handle(ix).await,
+                "stats" => crate::modules::stats::commands::handle(ix, &options).await,
                 _ => Ok(()),
             }
         }

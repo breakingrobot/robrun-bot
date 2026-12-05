@@ -870,6 +870,52 @@
         ],
         "type": "object"
       },
+      "JailDeclare": {
+        "description": "Déclaration d'années de prison.",
+        "properties": {
+          "cycleId": {
+            "type": "string"
+          },
+          "userId": {
+            "description": "Staff (`stats.gerer`) : membre dont on corrige la déclaration ; absent : soi.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "years": {
+            "description": "0 à 40 ; 0 efface la déclaration.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cycleId",
+          "years"
+        ],
+        "type": "object"
+      },
+      "JailDeclared": {
+        "description": "Déclaration enregistrée.",
+        "properties": {
+          "cycleId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "years": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cycleId",
+          "userId",
+          "years"
+        ],
+        "type": "object"
+      },
       "JournalAction": {
         "properties": {
           "key": {
@@ -1913,7 +1959,10 @@
           "op.assiduite",
           "raid.alerter",
           "raid.gerer",
-          "ticket.candidature"
+          "ticket.candidature",
+          "stats.voir",
+          "stats.declarer",
+          "stats.gerer"
         ],
         "type": "string"
       },
@@ -2583,6 +2632,278 @@
         },
         "required": [
           "slot"
+        ],
+        "type": "object"
+      },
+      "StatsAward": {
+        "description": "Distinction du cycle : les premiers d'une catégorie.",
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/StatsCategory"
+          },
+          "display": {
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberRef"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "« Rempart », « Éclair »…",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "title",
+          "members",
+          "display"
+        ],
+        "type": "object"
+      },
+      "StatsBoardView": {
+        "description": "Classement d'une catégorie.",
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/StatsCategory"
+          },
+          "label": {
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/StatsLine"
+            },
+            "type": "array"
+          },
+          "lowerIsBetter": {
+            "description": "Le plus petit est le meilleur (temps de réponse).",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "category",
+          "label",
+          "lowerIsBetter",
+          "lines"
+        ],
+        "type": "object"
+      },
+      "StatsCategory": {
+        "description": "Catégorie de classement.",
+        "enum": [
+          "temps_de_jeu",
+          "assiduite",
+          "defenses",
+          "reactivite",
+          "prison"
+        ],
+        "type": "string"
+      },
+      "StatsCollective": {
+        "description": "Résultats du clan sur la période.",
+        "properties": {
+          "alertsRaided": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "alertsRepelled": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "falseAlarms": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "opsLost": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "opsWon": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "opsWon",
+          "opsLost",
+          "alertsRepelled",
+          "alertsRaided",
+          "falseAlarms"
+        ],
+        "type": "object"
+      },
+      "StatsCycle": {
+        "description": "Cycle au choix de la période.",
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "description": "« Cycle EU-0 1810 · Burning Peak ».",
+            "type": "string"
+          },
+          "openedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "openedAt",
+          "active"
+        ],
+        "type": "object"
+      },
+      "StatsJail": {
+        "description": "Déclaration de la personne connectée pour le cycle montré.",
+        "properties": {
+          "cycleId": {
+            "type": "string"
+          },
+          "open": {
+            "description": "Encore déclarable (cycle en cours ou clos depuis moins de 48 h).",
+            "type": "boolean"
+          },
+          "years": {
+            "description": "Années déclarées ; `null` : rien.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "cycleId",
+          "years",
+          "open"
+        ],
+        "type": "object"
+      },
+      "StatsLine": {
+        "description": "Ligne d'un classement.",
+        "properties": {
+          "display": {
+            "description": "Valeur lisible : « 12 h 05 min », « 4 ops », « 45 s ».",
+            "type": "string"
+          },
+          "member": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "rank": {
+            "description": "Rang, partagé par les ex æquo (1, 1, 3).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "value": {
+            "description": "Secondes (temps de jeu, temps de réponse), ops, défenses ou années.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rank",
+          "member",
+          "value",
+          "display"
+        ],
+        "type": "object"
+      },
+      "StatsResponse": {
+        "description": "Classements d'une période.",
+        "properties": {
+          "awards": {
+            "description": "Distinctions du cycle (provisoires tant qu'il est en cours) ; vide pour tous les temps.",
+            "items": {
+              "$ref": "#/components/schemas/StatsAward"
+            },
+            "type": "array"
+          },
+          "awardsFinal": {
+            "description": "Le cycle est clos : ses distinctions sont définitives.",
+            "type": "boolean"
+          },
+          "boards": {
+            "items": {
+              "$ref": "#/components/schemas/StatsBoardView"
+            },
+            "type": "array"
+          },
+          "canDeclare": {
+            "description": "`stats.declarer` et membre du clan.",
+            "type": "boolean"
+          },
+          "canManage": {
+            "description": "`stats.gerer` : corriger la déclaration d'un membre, hors délai.",
+            "type": "boolean"
+          },
+          "collective": {
+            "$ref": "#/components/schemas/StatsCollective"
+          },
+          "cycleId": {
+            "description": "Cycle montré ; `null` : tous les temps.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cycles": {
+            "description": "Cycles au choix : en cours, puis les derniers clos.",
+            "items": {
+              "$ref": "#/components/schemas/StatsCycle"
+            },
+            "type": "array"
+          },
+          "from": {
+            "description": "Début de la période ; `null` : depuis toujours.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "jail": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StatsJail",
+                "description": "Déclaration de prison pour le cycle montré ; `null` pour tous les temps."
+              }
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "minDefensesForSpeed": {
+            "description": "Défenses qu'il faut pour entrer au classement du temps de réponse.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cycleId",
+          "label",
+          "from",
+          "to",
+          "cycles",
+          "boards",
+          "awards",
+          "awardsFinal",
+          "collective",
+          "jail",
+          "canDeclare",
+          "canManage",
+          "minDefensesForSpeed"
         ],
         "type": "object"
       },
@@ -6582,6 +6903,159 @@
         ]
       }
     },
+    "/api/guilds/{guild}/stats": {
+      "get": {
+        "operationId": "getStats",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du cycle, ou `tout` pour tous les temps (défaut : cycle en cours, sinon le dernier clos).",
+            "in": "query",
+            "name": "cycle",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsResponse"
+                }
+              }
+            },
+            "description": "Classements"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cycle inconnu sur ce serveur"
+          }
+        },
+        "summary": "Classements d'un cycle ou de tous les temps (`stats.voir`).",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/stats/prison": {
+      "put": {
+        "operationId": "declareJailYears",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JailDeclare"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JailDeclared"
+                }
+              }
+            },
+            "description": "Déclaration enregistrée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant (pour un autre : `stats.gerer`)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cycle inconnu sur ce serveur"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Cycle clos depuis plus de 48 h"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Années hors bornes, ou membre hors du clan"
+          }
+        },
+        "summary": "Déclare ses années de prison d'un cycle (`stats.declarer`), ou corrige\ncelles d'un membre (`stats.gerer`).",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
     "/api/logs/{thread}": {
       "get": {
         "operationId": "getTicketLog",
@@ -6846,6 +7320,10 @@
     {
       "description": "Alerte raid : bases des équipes, alertes, défenseurs",
       "name": "raid"
+    },
+    {
+      "description": "Classements, distinctions de fin de cycle, années de prison déclarées",
+      "name": "stats"
     }
   ]
 }

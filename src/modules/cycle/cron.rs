@@ -9,7 +9,7 @@ use crate::{
 };
 use anyhow::{Context as _, Result};
 use sqlx::SqlitePool;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::Duration;
 
 const INTERVAL: Duration = Duration::from_secs(60);
@@ -17,6 +17,8 @@ const INTERVAL: Duration = Duration::from_secs(60);
 /// Publication d'un message dans un salon (Discord en vrai, un relevé en test).
 trait Announcer {
     async fn post(&self, channel_id: &str, message: Outgoing) -> Result<()>;
+    /// Membres actuels du clan : seuls eux reçoivent une distinction.
+    async fn clan(&self, guild: &str) -> Result<HashSet<String>>;
 }
 
 struct Discord<'a>(&'a Ctx);
@@ -26,6 +28,11 @@ impl Announcer for Discord<'_> {
         let channel_id = parse_id(channel_id).context("salon d'annonce du cycle invalide")?;
         messages::send(self.0, channel_id, &message).await?;
         Ok(())
+    }
+
+    async fn clan(&self, guild: &str) -> Result<HashSet<String>> {
+        let guild_id = parse_id(guild).context("serveur invalide")?;
+        crate::modules::stats::service::clan_of(self.0, guild_id).await
     }
 }
 
@@ -91,7 +98,7 @@ async fn close(
     if !service::close(db, guild, &cycle.id, now).await? {
         return Ok(false);
     }
-    let bilan = summary::build(db, guild, cycle).await?;
+    let bilan = summary::build(db, guild, cycle, &out.clan(guild).await?, now).await?;
     summary::archive_goals(db, guild, &cycle.id, &bilan.goals, now).await?;
     if let Some(channel) = config::get(db, guild).await?.announce_channel_id {
         // Le bilan ne part qu'une fois : un envoi refusé est tracé, pas retenté.
@@ -161,6 +168,7 @@ mod tests {
     use super::*;
     use crate::discord::components::v2_text;
     use crate::modules::cycle::service::{NewCycle, Opened, WipeSource};
+    use std::collections::HashSet;
     use std::sync::Mutex;
 
     /// Relève les messages au lieu de les envoyer.
@@ -168,6 +176,8 @@ mod tests {
     struct Recorder {
         sent: Mutex<Vec<(String, String)>>,
         fail: bool,
+        /// Membres actuels du clan.
+        clan: HashSet<String>,
     }
 
     impl Recorder {
@@ -184,6 +194,10 @@ mod tests {
             let text = message.content.clone().unwrap_or_else(|| v2_text(&message.components));
             self.sent.lock().unwrap().push((channel_id.to_owned(), text));
             Ok(())
+        }
+
+        async fn clan(&self, _guild: &str) -> Result<HashSet<String>> {
+            Ok(self.clan.clone())
         }
     }
 
@@ -305,7 +319,18 @@ mod tests {
             .await
             .unwrap();
         }
-        let out = Recorder::default();
+        // u1 est du clan ; u2, qui a quitté le rang, a joué plus mais n'apparaît pas.
+        sqlx::query(
+            r#"INSERT INTO "PlaySession" ("guildId", "userId", "startedAt", "lastSeenAt", "endedAt")
+               VALUES ('g1', 'u2', ?, ?, ?)"#,
+        )
+        .bind(at(3, 10))
+        .bind(at(3, 20))
+        .bind(at(3, 20))
+        .execute(&db)
+        .await
+        .unwrap();
+        let out = Recorder { clan: HashSet::from(["u1".to_owned()]), ..Default::default() };
 
         // Avant le wipe : rien à clore (seul le rappel de l'heure part).
         assert!(tick(&db, at(8, 16), &out).await.unwrap().closed.is_empty());
@@ -319,6 +344,9 @@ mod tests {
         assert!(bilan.contains("Bilan du cycle — EU-0 1810 · Burning Peak"));
         assert!(bilan.contains("1. <@u1> — 2 h 00 min"), "seul le temps du cycle compte : {bilan}");
         assert!(bilan.contains("J1 — Base posée"));
+        assert!(bilan.contains("🏅 Distinctions"), "{bilan}");
+        assert!(bilan.contains("⏱️ **Pilier du serveur** — <@u1> (2 h 00 min)"), "{bilan}");
+        assert!(!bilan.contains("**Pilier du serveur** — <@u2>"), "seuls les membres du clan : {bilan}");
 
         // Le vote est vidé, le cycle archivé avec ses objectifs, et rien ne repart.
         assert!(service::tally(&db, "g1").await.unwrap().is_empty());

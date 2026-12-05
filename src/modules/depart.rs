@@ -2,7 +2,7 @@
 //! serveur sont effacées.
 //!
 //! Liaison Steam, présence, sessions de jeu, accueil, alertes, vote, créneau,
-//! réponses aux ops, absences, places en équipe et en réserve des cycles en
+//! réponses aux ops, absences, années de prison déclarées, places en équipe et en réserve des cycles en
 //! cours partent ensemble, en une transaction. Le journal du staff reste tel
 //! quel, ainsi que la composition des cycles archivés. La simple perte du rôle Soldat n'efface rien.
 
@@ -31,6 +31,7 @@ const PERSONAL: &[&str] = &[
     "OpResponse",
     "OpAbsence",
     "RaidResponder",
+    "JailDeclaration",
 ];
 
 /// Équipes touchées par un effacement : leurs salons et les panneaux suivent.
@@ -116,7 +117,7 @@ pub async fn on_member_remove(ctx: &Ctx, guild_id: Id<GuildMarker>, user_id: Id<
 /// Membres qui ont des données personnelles sur `guild` (liaison, vote,
 /// créneau, abonnement, réponse à une op, absence, « J'arrive » sur une
 /// alerte raid, place en équipe ou en
-/// réserve d'un cycle en cours).
+/// réserve d'un cycle en cours, années de prison déclarées).
 pub async fn traced_users(db: &SqlitePool, guild: &str) -> Result<Vec<String>> {
     let rows: Vec<(String,)> = sqlx::query_as(
         r#"SELECT "userId" FROM "SteamLink" WHERE "guildId" = ?1
@@ -126,6 +127,7 @@ pub async fn traced_users(db: &SqlitePool, guild: &str) -> Result<Vec<String>> {
            UNION SELECT "userId" FROM "OpResponse" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "OpAbsence" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "RaidResponder" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "JailDeclaration" WHERE "guildId" = ?1
            UNION SELECT m."userId" FROM "TeamMember" m JOIN "Cycle" c ON c."id" = m."cycleId"
                  WHERE c."guildId" = ?1 AND c."closedAt" IS NULL
            UNION SELECT r."userId" FROM "TeamReserve" r JOIN "Cycle" c ON c."id" = r."cycleId"
@@ -194,6 +196,7 @@ mod tests {
     use crate::modules::equipes::service::{NewTeam, Role};
     use crate::modules::ops::service as ops;
     use crate::modules::raid::service as raid;
+    use crate::modules::stats::service as stats;
     use crate::modules::steam::{State, service as steam, store};
     use crate::util::time::DbTime;
 
@@ -277,6 +280,9 @@ mod tests {
         ops::respond(db, guild, &op.id, user, crate::modules::ops::Status::Present, at(2, 12)).await.unwrap();
         let day = jiff::civil::date(2026, 12, 20);
         ops::add_absence(db, guild, user, day, day, None, at(2, 12)).await.unwrap();
+        let cycle_id = cycle(db, guild, "EU-0 3000").await;
+        let declaration = stats::Declaration { guild, cycle_id: &cycle_id, user, years: 12, by: user };
+        stats::declare(db, declaration, at(8, 18)).await.unwrap();
     }
 
     #[tokio::test]
@@ -291,6 +297,8 @@ mod tests {
         assert_eq!(erase(&db, "g1", "u1").await.unwrap(), Erased::default());
 
         assert_eq!(traces(&db, "g1", "u1").await, 0);
+        let jail = r#"SELECT COUNT(*) FROM "JailDeclaration" WHERE "guildId" = ? AND "userId" = ?"#;
+        assert_eq!(count(&db, jail, "g1", "u1").await, 0, "années de prison déclarées");
         // Le même membre ailleurs et les autres membres d'ici gardent tout.
         assert_eq!(traces(&db, "g2", "u1").await, elsewhere);
         assert_eq!(traces(&db, "g1", "u2").await, neighbour);

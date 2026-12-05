@@ -133,6 +133,9 @@ perms! {
     RaidAlerter => "raid.alerter", "Alerte raid", "Voir les bases, déclarer celle de son équipe, alerter, répondre « J'arrive »", Membre, false;
     RaidGerer => "raid.gerer", "Alerte raid", "Corriger toute base, clore toute alerte, passer outre le délai anti-abus", Grade, false;
     TicketCandidature => "ticket.candidature", "Tickets", "Accepter ou refuser une candidature", Lead, false;
+    StatsVoir => "stats.voir", "Stats", "Voir les classements, les distinctions et les résultats du clan", Membre, false;
+    StatsDeclarer => "stats.declarer", "Stats", "Déclarer ses années de prison du cycle", Membre, false;
+    StatsGerer => "stats.gerer", "Stats", "Corriger les années de prison déclarées par un autre membre", Grade, false;
 }
 
 impl Perm {

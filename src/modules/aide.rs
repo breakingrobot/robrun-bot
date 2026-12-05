@@ -121,6 +121,14 @@ pub const CATALOGUE: &[Entry] = &[
         "Salons des panneaux et réglages",
         Admin,
     ),
+    entry(
+        "🏆 Classements",
+        "/stats classement · fiche",
+        "Classements par cycle et de tous les temps, résultats du clan",
+        P(Perm::StatsVoir),
+    ),
+    entry("🏆 Classements", "/stats prison", "Déclarer tes années de prison du cycle", P(Perm::StatsDeclarer)),
+    entry("🏆 Classements", "/stats prison membre:", "Corriger la déclaration d'un membre", P(Perm::StatsGerer)),
 ];
 
 /// Sections et lignes visibles : `can` dit si la personne a un droit, `admin`

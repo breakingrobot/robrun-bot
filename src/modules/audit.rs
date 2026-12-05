@@ -72,6 +72,7 @@ actions! {
     RaidBase => "raid.base", "🏠 Base d'équipe déclarée";
     RaidAlert => "raid.alert", "🚨 Alerte raid lancée";
     RaidClose => "raid.close", "🏁 Alerte raid close";
+    StatsPrison => "stats.prison", "⛓️ Années de prison déclarées";
 }
 
 /// Une action à journaliser.
