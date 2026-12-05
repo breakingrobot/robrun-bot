@@ -50,6 +50,17 @@ fn trimmed(raw: &str) -> Option<String> {
     Some(raw.trim().to_owned()).filter(|s| !s.is_empty())
 }
 
+/// Caractère invisible ou qui retourne l'affichage (contrôles, marques bidirectionnelles) ;
+/// `multiline` : retours à la ligne et tabulations permis.
+fn hidden_char(c: char, multiline: bool) -> bool {
+    if multiline && matches!(c, '\n' | '\r' | '\t') {
+        return false;
+    }
+    c.is_control() || matches!(c, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+}
+
+const HIDDEN: &str = "Retirez les caractères invisibles ou de contrôle (copiés avec le texte, par exemple).";
+
 /// Adresse sans espace ni caractère de contrôle, avec un chemin après le préfixe.
 fn url_with_prefix(url: &str, prefixes: &[&str]) -> bool {
     url.chars().count() <= URL_MAX
@@ -58,8 +69,11 @@ fn url_with_prefix(url: &str, prefixes: &[&str]) -> bool {
 }
 
 impl Draft {
-    /// Vérifie la saisie ; erreur : message affichable tel quel (vouvoiement du site).
+    /// Vérifie la saisie ; erreur : message affichable tel quel sur le site.
     pub fn check(&self) -> Result<Settings, String> {
+        if self.name.chars().any(|c| hidden_char(c, false)) || self.text.chars().any(|c| hidden_char(c, true)) {
+            return Err(HIDDEN.to_owned());
+        }
         let name = trimmed(&self.name);
         if name.as_ref().is_some_and(|n| n.chars().count() > NAME_MAX) {
             return Err(format!("Le nom tient en {NAME_MAX} caractères au plus."));
@@ -136,6 +150,16 @@ mod tests {
         assert!(Draft { name: "é".repeat(NAME_MAX), ..draft() }.check().is_ok());
         assert!(Draft { name: "é".repeat(NAME_MAX + 1), ..draft() }.check().unwrap_err().contains("nom"));
         assert!(Draft { text: "x".repeat(TEXT_MAX + 1), ..draft() }.check().unwrap_err().contains("texte"));
+    }
+
+    #[test]
+    fn invisible_and_reversing_characters_are_refused() {
+        // Contrôles bidirectionnels : un nom affiché à l'envers sur une page publique.
+        assert!(Draft { name: "Robots\u{202E}stoboR".into(), ..draft() }.check().unwrap_err().contains("invisibles"));
+        assert!(Draft { text: "Bonjour\u{0007}".into(), ..draft() }.check().is_err());
+        assert!(Draft { name: "Ligne\nsuivante".into(), ..draft() }.check().is_err());
+        // Retours à la ligne et tabulations restent permis dans le texte.
+        assert!(Draft { text: "Un\n\n\tDeux\r\n".into(), ..draft() }.check().is_ok());
     }
 
     #[test]

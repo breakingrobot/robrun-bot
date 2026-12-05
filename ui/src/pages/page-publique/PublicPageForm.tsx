@@ -121,7 +121,7 @@ export const PublicPageForm = ({ guildId, settings, canSave }: PublicPageFormPro
         title="Aperçu"
         description={draft.enabled ? 'Publiée après enregistrement.' : 'Non publiée.'}
       >
-        <PublicClanCard page={previewOf({ ...settings, ...draft })} />
+        <PublicClanCard page={previewOf({ ...settings, ...draft })} heading="h2" />
       </Section>
     </div>
   )

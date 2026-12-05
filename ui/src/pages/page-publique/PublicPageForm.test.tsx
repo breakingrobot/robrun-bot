@@ -34,7 +34,7 @@ describe('éditeur de la page publique', () => {
     await user.type(screen.getByLabelText(/Lien « Postuler »/u), 'https://discord.gg/robots')
     await user.click(screen.getByRole('switch', { name: 'Publier la page' }))
     // L'aperçu suit la saisie : nom du serveur par défaut, effectif, bouton.
-    expect(screen.getByRole('heading', { name: 'ROB RUN' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'ROB RUN', level: 2 })).toBeVisible()
     expect(screen.getByText('24 membres')).toBeVisible()
     expect(screen.getByRole('link', { name: /Postuler/u })).toHaveAttribute('href', 'https://discord.gg/robots')
 

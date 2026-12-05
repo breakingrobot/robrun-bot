@@ -15,7 +15,7 @@ export const PublicPageEditorPage = () => {
   const { guild } = useGuild()
   const allowed = hasPerm(guild, 'site.page_publique')
   const query = useQuery({ ...publicPageSettingsQuery(guild.id), enabled: allowed })
-  if (!allowed) return <Forbidden>La page publique se règle par les admins du serveur.</Forbidden>
+  if (!allowed) return <Forbidden>La page publique est réservée aux admins du serveur.</Forbidden>
   return (
     <>
       <PageHeader

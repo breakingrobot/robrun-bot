@@ -23,6 +23,12 @@ describe('checkPublicPage', () => {
     expect(checkPublicPage({ ...draft, text: 'x'.repeat(TEXT_MAX + 1) })).toMatchObject({ ok: false })
   })
 
+  it('refuse les caractères invisibles ou qui retournent le texte', () => {
+    expect(checkPublicPage({ ...draft, name: 'Robots\u202Estobor' })).toMatchObject({ ok: false })
+    expect(checkPublicPage({ ...draft, text: 'Bonjour\u0007' })).toMatchObject({ ok: false })
+    expect(checkPublicPage({ ...draft, text: 'Un\n\n\tDeux' }).ok).toBe(true)
+  })
+
   it("n'accepte qu'un logo hébergé par Discord", () => {
     expect(checkPublicPage({ ...draft, logoUrl: 'https://cdn.discordapp.com/icons/1/a.png' }).ok).toBe(true)
     for (const bad of ['https://exemple.fr/a.png', 'http://cdn.discordapp.com/a.png', 'https://cdn.discordapp.com/']) {

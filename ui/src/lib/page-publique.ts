@@ -13,6 +13,12 @@ const INVITE_PREFIXES = ['https://discord.gg/', 'https://discord.com/invite/', '
 // oxlint-disable-next-line no-control-regex -- refuse aussi les caractères de contrôle
 const FORBIDDEN = /[\s\u0000-\u001F"'<>\\]/u
 
+// Contrôles et marques bidirectionnelles (texte affiché à l'envers), comme le bot.
+// oxlint-disable-next-line no-control-regex -- c'est justement ce qu'on refuse
+const HIDDEN_NAME = /[\u0000-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]/u
+// oxlint-disable-next-line no-control-regex -- retours à la ligne et tabulations permis dans le texte
+const HIDDEN_TEXT = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]/u
+
 const urlWithPrefix = (url: string, prefixes: string[]) =>
   url.length <= URL_MAX &&
   !FORBIDDEN.test(url) &&
@@ -21,6 +27,9 @@ const urlWithPrefix = (url: string, prefixes: string[]) =>
 export type Checked = { ok: true; value: PublicPageUpdate } | { ok: false; error: string }
 
 export const checkPublicPage = (draft: PublicPageUpdate): Checked => {
+  if (HIDDEN_NAME.test(draft.name) || HIDDEN_TEXT.test(draft.text)) {
+    return { ok: false, error: 'Retirez les caractères invisibles ou de contrôle (copiés avec le texte, par exemple).' }
+  }
   const value = {
     ...draft,
     name: draft.name.trim(),
