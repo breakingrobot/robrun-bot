@@ -7,7 +7,7 @@ use twilight_model::{
     },
     id::{
         Id,
-        marker::{ChannelMarker, GenericMarker, RoleMarker, UserMarker},
+        marker::{ChannelMarker, RoleMarker, UserMarker},
     },
 };
 
@@ -18,12 +18,6 @@ pub struct Options {
     /// Option en cours de saisie (autocomplétion).
     pub focused: Option<(String, String)>,
     resolved: Option<InteractionDataResolved>,
-}
-
-/// Cible d'une option « mentionnable » : membre ou rôle.
-pub enum Mentionable {
-    User(Id<UserMarker>),
-    Role(Id<RoleMarker>),
 }
 
 impl Options {
@@ -48,10 +42,6 @@ impl Options {
         }
     }
 
-    pub fn group(&self) -> Option<&str> {
-        (self.path.len() > 1).then(|| self.path[0].as_str())
-    }
-
     pub fn sub(&self) -> &str {
         self.path.last().map(String::as_str).unwrap_or_default()
     }
@@ -74,14 +64,6 @@ impl Options {
         }
     }
 
-    pub fn number(&self, name: &str) -> Option<f64> {
-        match self.get(name)? {
-            CommandOptionValue::Number(value) => Some(*value),
-            CommandOptionValue::Integer(value) => Some(*value as f64),
-            _ => None,
-        }
-    }
-
     pub fn boolean(&self, name: &str) -> Option<bool> {
         match self.get(name)? {
             CommandOptionValue::Boolean(value) => Some(*value),
@@ -99,11 +81,6 @@ impl Options {
     /// Nom d'utilisateur d'une option `user`, résolu par Discord.
     pub fn user_name(&self, id: Id<UserMarker>) -> String {
         self.resolved.as_ref().and_then(|r| r.users.get(&id)).map(|u| u.name.clone()).unwrap_or_else(|| id.to_string())
-    }
-
-    /// Utilisateur complet d'une option `user` (avatar, nom…), résolu par Discord.
-    pub fn resolved_user(&self, id: Id<UserMarker>) -> Option<twilight_model::user::User> {
-        self.resolved.as_ref().and_then(|r| r.users.get(&id)).cloned()
     }
 
     pub fn role(&self, name: &str) -> Option<Id<RoleMarker>> {
@@ -141,17 +118,5 @@ impl Options {
             .filter(|s| !s.is_empty())
             .collect::<Vec<_>>()
             .join(", ")
-    }
-
-    /// Discord indique dans `resolved` si l'identifiant mentionné est un rôle.
-    pub fn mentionable(&self, name: &str) -> Option<Mentionable> {
-        let id: Id<GenericMarker> = match self.get(name)? {
-            CommandOptionValue::Mentionable(value) => *value,
-            CommandOptionValue::User(value) => return Some(Mentionable::User(*value)),
-            CommandOptionValue::Role(value) => return Some(Mentionable::Role(*value)),
-            _ => return None,
-        };
-        let is_role = self.resolved.as_ref().is_some_and(|r| r.roles.contains_key(&id.cast()));
-        Some(if is_role { Mentionable::Role(id.cast()) } else { Mentionable::User(id.cast()) })
     }
 }

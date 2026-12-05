@@ -178,7 +178,8 @@ pub async fn close(db: &SqlitePool, guild: &str, id: &str, now: DbTime) -> Resul
     Ok(true)
 }
 
-/// Cycles clos, le plus récent d'abord.
+/// Cycles clos, le plus récent d'abord (vérifications des tests ; le site pagine à part).
+#[cfg(test)]
 pub async fn archive(db: &SqlitePool, guild: &str, limit: i64) -> Result<Vec<Cycle>> {
     Ok(sqlx::query_as(&format!(
         r#"SELECT {COLUMNS} FROM "Cycle" WHERE "guildId" = ? AND "closedAt" IS NOT NULL ORDER BY "closedAt" DESC LIMIT ?"#
@@ -391,8 +392,6 @@ pub async fn tally(db: &SqlitePool, guild: &str) -> Result<Vec<Tally>> {
     .await?)
 }
 
-/// Vide le vote : propositions et voix.
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -432,7 +431,7 @@ mod tests {
         assert_eq!(cycle.server_name.as_deref(), Some("Burning Peak"));
         assert_eq!((cycle.opened_at, cycle.wipe_at), (at(1, 17), at(8, 17)));
         assert_eq!(cycle.source(), WipeSource::Computed);
-        assert_eq!(active(&db, "g1").await.unwrap(), [cycle.clone()]);
+        assert_eq!(active(&db, "g1").await.unwrap(), std::slice::from_ref(&cycle));
         // Borné au serveur Discord.
         assert!(active(&db, "g2").await.unwrap().is_empty());
 

@@ -35,7 +35,7 @@ use crate::{
     context::{Context, Ctx},
     discord::members as discord_members,
     modules::permissions::{Perm, denied},
-    util::time::{DbTime, TIMEZONE},
+    util::time::DbTime,
 };
 use axum::{
     Router,
@@ -249,11 +249,6 @@ pub fn iso(time: DateTime<Utc>) -> String {
 
 pub fn iso_db(time: DbTime) -> String {
     iso(time.0)
-}
-
-/// Jour de Paris (`YYYY-MM-DD`).
-pub fn paris_day(time: DbTime) -> String {
-    time.0.with_timezone(&TIMEZONE).format("%Y-%m-%d").to_string()
 }
 
 // ---------------------------------------------------------------------------

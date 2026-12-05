@@ -5,8 +5,8 @@ use crate::util::format::TEXT_DISPLAY_LIMIT;
 use twilight_model::channel::message::{
     Component, EmojiReactionType,
     component::{
-        ActionRow, Button, ButtonStyle, Container, Label, Section, SelectMenu, SelectMenuOption, SelectMenuType,
-        Separator, SeparatorSpacingSize, TextDisplay, TextInput, TextInputStyle,
+        ActionRow, Button, ButtonStyle, Container, Label, SelectMenu, SelectMenuOption, SelectMenuType, Separator,
+        SeparatorSpacingSize, TextDisplay, TextInput, TextInputStyle,
     },
 };
 
@@ -33,17 +33,11 @@ pub fn button(custom_id: String, label: impl Into<String>, style: ButtonStyle) -
 
 pub trait ButtonExt {
     fn with_emoji(self, unicode: &str) -> Self;
-    fn disabled(self, disabled: bool) -> Self;
 }
 
 impl ButtonExt for Button {
     fn with_emoji(mut self, unicode: &str) -> Self {
         self.emoji = Some(emoji(unicode));
-        self
-    }
-
-    fn disabled(mut self, disabled: bool) -> Self {
-        self.disabled = disabled;
         self
     }
 }
@@ -131,15 +125,6 @@ pub fn separator() -> Component {
 /// Encadré regroupant un message V2, avec une barre de couleur optionnelle.
 pub fn container(accent_color: Option<u32>, components: Vec<Component>) -> Component {
     Component::Container(Container { id: None, accent_color: Some(accent_color), spoiler: None, components })
-}
-
-/// Un à trois textes accompagnés d'un accessoire à droite (bouton ou vignette).
-pub fn section(texts: Vec<String>, accessory: Component) -> Component {
-    Component::Section(Section {
-        id: None,
-        components: texts.into_iter().map(text_display).collect(),
-        accessory: Box::new(accessory),
-    })
 }
 
 /// Usage des limites V2 pour les tests : (octets de texte, nombre de

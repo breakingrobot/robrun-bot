@@ -52,7 +52,7 @@ pub async fn erase(db: &SqlitePool, guild: &str, user: &str) -> Result<Erased> {
         match equipes::leave_in(&mut tx, guild, &team_id, user).await? {
             Left::NotMember => {}
             Left::Disbanded(team) => erased.disbanded.push(team),
-            Left::Left | Left::CaptainNow(_) => erased.teams.push(team_id),
+            Left::Removed | Left::CaptainNow(_) => erased.teams.push(team_id),
         }
     }
     sqlx::query(

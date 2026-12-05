@@ -168,7 +168,8 @@ pub async fn create(db: &SqlitePool, new: NewTeam<'_>, now: DbTime) -> Result<Cr
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Joined {
-    Joined,
+    /// Inscrit à la place demandée.
+    Added,
     /// Les trois places de titulaire sont prises.
     Full,
     /// Le membre est déjà titulaire d'une autre équipe de ce cycle.
@@ -203,7 +204,7 @@ pub async fn join(db: &SqlitePool, guild: &str, team_id: &str, user: &str, role:
             .fetch_optional(&mut *tx)
             .await?;
     if current == Some((role,)) {
-        return Ok(Joined::Joined);
+        return Ok(Joined::Added);
     }
     if role == Role::Titulaire {
         if is_titulaire(&mut tx, &cycle_id, user).await? {
@@ -220,12 +221,13 @@ pub async fn join(db: &SqlitePool, guild: &str, team_id: &str, user: &str, role:
     }
     add_member(&mut tx, team_id, &cycle_id, user, role, now).await?;
     tx.commit().await?;
-    Ok(Joined::Joined)
+    Ok(Joined::Added)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Left {
-    Left,
+    /// Retiré ; l'équipe garde son capitaine.
+    Removed,
     /// Le capitaine est parti : ce membre prend sa suite.
     CaptainNow(String),
     /// Le dernier membre est parti : l'équipe est supprimée.
@@ -288,7 +290,7 @@ pub async fn leave_in(tx: &mut Transaction<'_, Sqlite>, guild: &str, team_id: &s
             .execute(&mut **tx)
             .await?
             .rows_affected();
-            if handed > 0 { Left::CaptainNow(heir) } else { Left::Left }
+            if handed > 0 { Left::CaptainNow(heir) } else { Left::Removed }
         }
     };
     Ok(outcome)
@@ -704,12 +706,12 @@ mod tests {
             async move { super::join(&db, "g1", &id, user, role, at(2, hour)).await.unwrap() }
         };
 
-        assert_eq!(join(&a, "u2", Titulaire, 10).await, Joined::Joined);
-        assert_eq!(join(&a, "u3", Titulaire, 11).await, Joined::Joined);
+        assert_eq!(join(&a, "u2", Titulaire, 10).await, Joined::Added);
+        assert_eq!(join(&a, "u3", Titulaire, 11).await, Joined::Added);
         // Trio complet : plus de place de titulaire, mais autant de remplaçants qu'on veut.
         assert_eq!(join(&a, "u4", Titulaire, 12).await, Joined::Full);
-        assert_eq!(join(&a, "u4", Remplacant, 12).await, Joined::Joined);
-        assert_eq!(join(&a, "u5", Remplacant, 13).await, Joined::Joined);
+        assert_eq!(join(&a, "u4", Remplacant, 12).await, Joined::Added);
+        assert_eq!(join(&a, "u5", Remplacant, 13).await, Joined::Added);
         assert_eq!(
             members_of(&db, &c, "Alpha").await,
             roles(&[("u1", Titulaire), ("u2", Titulaire), ("u3", Titulaire), ("u4", Remplacant), ("u5", Remplacant)])
@@ -717,11 +719,11 @@ mod tests {
 
         // Titulaire d'une seule équipe par cycle, remplaçant d'autant qu'on veut.
         assert_eq!(join(&b, "u2", Titulaire, 14).await, Joined::AlreadyTitulaire);
-        assert_eq!(join(&b, "u2", Remplacant, 14).await, Joined::Joined);
-        assert_eq!(join(&b, "u4", Remplacant, 14).await, Joined::Joined);
+        assert_eq!(join(&b, "u2", Remplacant, 14).await, Joined::Added);
+        assert_eq!(join(&b, "u4", Remplacant, 14).await, Joined::Added);
         // Un remplaçant passe titulaire s'il reste une place ; redemander sa place ne change rien.
-        assert_eq!(join(&b, "u4", Titulaire, 15).await, Joined::Joined);
-        assert_eq!(join(&b, "u4", Titulaire, 15).await, Joined::Joined);
+        assert_eq!(join(&b, "u4", Titulaire, 15).await, Joined::Added);
+        assert_eq!(join(&b, "u4", Titulaire, 15).await, Joined::Added);
         assert_eq!(
             members_of(&db, &c, "Bravo").await,
             roles(&[("u9", Titulaire), ("u4", Titulaire), ("u2", Remplacant)])
@@ -763,7 +765,7 @@ mod tests {
         assert_eq!(leave("g1", "u3").await, Left::CaptainNow("u2".to_owned()));
         // Un simple membre part sans rien changer d'autre.
         join(&db, "g1", &team.id, "u4", Titulaire, at(2, 12)).await.unwrap();
-        assert_eq!(leave("g1", "u4").await, Left::Left);
+        assert_eq!(leave("g1", "u4").await, Left::Removed);
         // Le dernier membre part : l'équipe disparaît.
         assert!(matches!(leave("g1", "u2").await, Left::Disbanded(gone) if gone.id == team.id));
         assert!(board(&db, "g1", &c).await.unwrap().is_empty());
@@ -806,7 +808,7 @@ mod tests {
         assert!(team(&db, "g1", &alpha.id).await.unwrap().is_none());
         // Ses anciens titulaires sont libres d'en rejoindre une autre.
         let bravo = &board(&db, "g1", &c).await.unwrap()[0];
-        assert_eq!(join(&db, "g1", &bravo.id, "u1", Role::Titulaire, at(2, 12)).await.unwrap(), Joined::Joined);
+        assert_eq!(join(&db, "g1", &bravo.id, "u1", Role::Titulaire, at(2, 12)).await.unwrap(), Joined::Added);
 
         // Cycle clos : l'équipe est figée pour l'archive, seul le staff peut encore la supprimer.
         cycles::close(&db, "g1", &c, at(8, 17)).await.unwrap();
@@ -851,7 +853,7 @@ mod tests {
         let charlie = founded(&db, &c, "Charlie", "u8").await;
         join(&db, "g1", &charlie.id, "x1", Role::Remplacant, at(3, 8)).await.unwrap();
         assert!(reserve_join(&db, "g1", &c, "x1", at(3, 0)).await.unwrap());
-        assert_eq!(join(&db, "g1", &charlie.id, "x1", Titulaire, at(3, 9)).await.unwrap(), Joined::Joined);
+        assert_eq!(join(&db, "g1", &charlie.id, "x1", Titulaire, at(3, 9)).await.unwrap(), Joined::Added);
         assert_eq!(reserve(&db, "g1", &c).await.unwrap(), ["r1", "r2", "r4"]);
         delete(&db, "g1", &charlie.id).await.unwrap();
 

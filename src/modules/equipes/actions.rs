@@ -177,7 +177,7 @@ pub async fn join(ix: &Ix, team_id: &str, role: Role) -> Result<()> {
         return Ok(());
     };
     match service::join(&ix.ctx.db, &guild, team_id, &user, role, DbTime::now()).await? {
-        Joined::Joined => {
+        Joined::Added => {
             let place = if role == Role::Titulaire { "titulaire" } else { "remplaçant" };
             say(ix, format!("Tu es {place} de **{}**.", team.name)).await?;
             after_change(ix, &guild, team_id).await;
@@ -213,7 +213,7 @@ pub async fn leave(ix: &Ix, team_id: Option<&str>) -> Result<()> {
     let left = service::leave(&ix.ctx.db, &guild, &team_id, &user).await?;
     let message = match &left {
         Left::NotMember => return say(ix, "Tu ne fais pas partie de cette équipe (ou son cycle est clos).").await,
-        Left::Left => "Tu as quitté l'équipe.".to_owned(),
+        Left::Removed => "Tu as quitté l'équipe.".to_owned(),
         Left::CaptainNow(heir) => format!("Tu as quitté l'équipe ; {} en est le nouveau capitaine.", mention(heir)),
         Left::Disbanded(team) => format!("Tu étais le dernier membre : l'équipe **{}** est dissoute.", team.name),
     };
@@ -385,7 +385,7 @@ pub async fn remove(ix: &Ix, team_id: &str, user: &str) -> Result<()> {
     let left = service::leave(&ix.ctx.db, &guild, team_id, user).await?;
     let message = match &left {
         Left::NotMember => return say(ix, "Ce membre ne fait pas partie de l'équipe.").await,
-        Left::Left => format!("{} a été retiré de **{}**.", mention(user), team.name),
+        Left::Removed => format!("{} a été retiré de **{}**.", mention(user), team.name),
         Left::CaptainNow(heir) => {
             format!("{} a été retiré de **{}** ; {} en est le capitaine.", mention(user), team.name, mention(heir))
         }
