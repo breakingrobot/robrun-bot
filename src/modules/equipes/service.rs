@@ -240,13 +240,21 @@ const SENIORITY: &str = r#""role" = 'TITULAIRE' DESC, "joinedAt", "userId""#;
 /// plus ancien titulaire, à défaut au plus ancien remplaçant.
 pub async fn leave(db: &SqlitePool, guild: &str, team_id: &str, user: &str) -> Result<Left> {
     let mut tx = db.begin_with("BEGIN IMMEDIATE").await?;
-    let Some(_) = open_team_cycle(&mut tx, guild, team_id).await? else {
+    let outcome = leave_in(&mut tx, guild, team_id, user).await?;
+    tx.commit().await?;
+    Ok(outcome)
+}
+
+/// `leave` dans une transaction ouverte par l'appelant (départ du serveur :
+/// toutes les données du membre partent ensemble).
+pub async fn leave_in(tx: &mut Transaction<'_, Sqlite>, guild: &str, team_id: &str, user: &str) -> Result<Left> {
+    let Some(_) = open_team_cycle(tx, guild, team_id).await? else {
         return Ok(Left::NotMember);
     };
     let removed = sqlx::query(r#"DELETE FROM "TeamMember" WHERE "teamId" = ? AND "userId" = ?"#)
         .bind(team_id)
         .bind(user)
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await?
         .rows_affected();
     if removed == 0 {
@@ -256,7 +264,7 @@ pub async fn leave(db: &SqlitePool, guild: &str, team_id: &str, user: &str) -> R
         r#"SELECT "userId" FROM "TeamMember" WHERE "teamId" = ? ORDER BY {SENIORITY} LIMIT 1"#
     ))
     .bind(team_id)
-    .fetch_optional(&mut *tx)
+    .fetch_optional(&mut **tx)
     .await?;
     let outcome = match heir {
         None => {
@@ -265,7 +273,7 @@ pub async fn leave(db: &SqlitePool, guild: &str, team_id: &str, user: &str) -> R
                 sqlx::query_as(&format!(r#"DELETE FROM "Team" WHERE "guildId" = ? AND "id" = ? RETURNING {COLUMNS}"#))
                     .bind(guild)
                     .bind(team_id)
-                    .fetch_one(&mut *tx)
+                    .fetch_one(&mut **tx)
                     .await?;
             Left::Disbanded(gone)
         }
@@ -277,13 +285,12 @@ pub async fn leave(db: &SqlitePool, guild: &str, team_id: &str, user: &str) -> R
             .bind(guild)
             .bind(team_id)
             .bind(user)
-            .execute(&mut *tx)
+            .execute(&mut **tx)
             .await?
             .rows_affected();
             if handed > 0 { Left::CaptainNow(heir) } else { Left::Left }
         }
     };
-    tx.commit().await?;
     Ok(outcome)
 }
 

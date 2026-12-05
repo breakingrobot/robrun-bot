@@ -1,5 +1,6 @@
 pub mod audit;
 pub mod cycle;
+pub mod depart;
 pub mod equipes;
 pub mod panneaux;
 pub mod permissions;
