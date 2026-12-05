@@ -21,6 +21,7 @@ export const LIVE_TOPICS: readonly LiveTopic[] = [
   'config',
   'ops',
   'raid',
+  'clans',
 ]
 
 /** Domaines (`['guild', id, …domaine]`) rechargés pour chaque sujet. */
@@ -37,7 +38,9 @@ export const TOPIC_DOMAINS: Record<LiveTopic, readonly (readonly string[])[]> = 
   // Ops, réponses et absences (la composition suit les équipes : le bot publie aussi ce sujet).
   ops: [['ops']],
   // Bases, alertes et défenseurs (le bot le publie aussi quand les équipes changent).
-  raid: [['raid']],
+  raid: [['raid'], ['clans']],
+  // Fiches, notes et affrontements des clans adverses (une alerte raid close peut en ajouter un).
+  clans: [['clans']],
 }
 
 export const isLiveMessage = (value: string): value is LiveMessage =>

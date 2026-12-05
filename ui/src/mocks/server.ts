@@ -19,6 +19,7 @@ import type {
 import type { GuildHealth } from '@/api/types-site'
 
 import { registerClanRoutes } from './clan'
+import { registerClansRoutes } from './clans'
 import {
   ACTIONS,
   GUILDS,
@@ -291,6 +292,8 @@ registerClanRoutes({
 registerOpsRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 // Alerte raid : raid.ts.
 registerRaidRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Clans adverses : clans.ts.
+registerClansRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 
 const delay = (ms: number) =>
   // oxlint-disable-next-line promise/avoid-new -- seule façon d'attendre un minuteur

@@ -141,6 +141,9 @@ export const ALL_PERMS: Perm[] = [
   'raid.alerter',
   'raid.gerer',
   'ticket.candidature',
+  'clan.voir',
+  'clan.gerer',
+  'clan.statut',
 ]
 
 export const GUILDS: GuildAccess[] = [
@@ -196,6 +199,24 @@ export const ACTIONS: ActionDef[] = [
     'grade',
   ),
   action('ticket.candidature', 'Tickets', 'Accepter ou refuser une candidature', 'lead'),
+  action(
+    'clan.voir',
+    'Clans adverses',
+    "Voir les clans adverses, les notes du staff et l'historique des affrontements",
+    'membre',
+  ),
+  action(
+    'clan.gerer',
+    'Clans adverses',
+    'Ajouter ou modifier un clan, écrire ou retirer une note, noter un affrontement',
+    'grade',
+  ),
+  action(
+    'clan.statut',
+    'Clans adverses',
+    "Changer le statut d'un clan (allié, trêve, neutre, hostile), supprimer sa fiche",
+    'lead',
+  ),
 ]
 
 export const permissionLevels = new Map<Perm, Level>([['site.stats', 'lead']])
