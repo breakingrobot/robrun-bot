@@ -4,8 +4,7 @@
 use super::{ACTIVITIES, Activity, GROUP_MAX, GROUP_MIN, NOTE_MAX, expires_at, service::Search};
 use crate::{
     discord::components::{
-        self, ButtonExt as _, container, label, row, select_option, separator, string_select, text_display,
-        text_input,
+        self, ButtonExt as _, container, label, row, select_option, separator, string_select, text_display, text_input,
     },
     util::{
         format::{TEXT_DISPLAY_LIMIT, bounded_lines, truncate},
@@ -177,7 +176,11 @@ pub fn launch_fields() -> Vec<Component> {
     note.max_length = Some(NOTE_MAX as u16);
     note.required = Some(false);
     vec![
-        label("Activité", None, Component::SelectMenu(string_select("activite".to_owned(), "Activité", activity_options()))),
+        label(
+            "Activité",
+            None,
+            Component::SelectMenu(string_select("activite".to_owned(), "Activité", activity_options())),
+        ),
         label(
             "Joueurs",
             Some("Toi compris ; sans choix : la taille habituelle de l'activité"),

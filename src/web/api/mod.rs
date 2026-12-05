@@ -35,11 +35,11 @@ mod tests;
 #[cfg(test)]
 mod tests_lot1;
 #[cfg(test)]
+mod tests_mates;
+#[cfg(test)]
 mod tests_ops;
 #[cfg(test)]
 mod tests_raid;
-#[cfg(test)]
-mod tests_mates;
 
 use super::{Access, MaybeViewer, Viewer, auth};
 use crate::{

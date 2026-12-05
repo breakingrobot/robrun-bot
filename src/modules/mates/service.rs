@@ -81,7 +81,9 @@ pub enum Launched {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Joined {
     /// `complete` : cette place complète le groupe.
-    Added { complete: bool },
+    Added {
+        complete: bool,
+    },
     Refused(String),
     NoSearch,
 }
@@ -360,13 +362,15 @@ pub async fn toggle_subscription(db: &SqlitePool, guild: &str, user: &str, code:
     if removed.rows_affected() > 0 {
         return Ok(false);
     }
-    sqlx::query(r#"INSERT INTO "MatesSubscription" ("guildId", "userId", "activity", "createdAt") VALUES (?, ?, ?, ?)"#)
-        .bind(guild)
-        .bind(user)
-        .bind(code)
-        .bind(now)
-        .execute(db)
-        .await?;
+    sqlx::query(
+        r#"INSERT INTO "MatesSubscription" ("guildId", "userId", "activity", "createdAt") VALUES (?, ?, ?, ?)"#,
+    )
+    .bind(guild)
+    .bind(user)
+    .bind(code)
+    .bind(now)
+    .execute(db)
+    .await?;
     Ok(true)
 }
 
