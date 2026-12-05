@@ -130,6 +130,20 @@ pub async fn busy_users(db: &SqlitePool, guild: &str) -> Result<HashSet<String>>
     Ok(rows.into_iter().map(|(user,)| user).collect())
 }
 
+/// Dates des recherches lancées par `host` depuis `since` (anti-abus).
+pub async fn launched_since(db: &SqlitePool, guild: &str, host: &str, since: DbTime) -> Result<Vec<DbTime>> {
+    let rows: Vec<(DbTime,)> = sqlx::query_as(
+        r#"SELECT "createdAt" FROM "MatesSearch" WHERE "guildId" = ? AND "hostId" = ? AND "createdAt" > ?
+           ORDER BY "createdAt""#,
+    )
+    .bind(guild)
+    .bind(host)
+    .bind(since)
+    .fetch_all(db)
+    .await?;
+    Ok(rows.into_iter().map(|(at,)| at).collect())
+}
+
 /// Lance une recherche, le lanceur y prend la première place.
 pub async fn launch(db: &SqlitePool, guild: &str, new: &NewSearch, host: &str, now: DbTime) -> Result<Launched> {
     let mut tx = db.begin_with("BEGIN IMMEDIATE").await?;
@@ -485,6 +499,9 @@ mod tests {
         assert_eq!(history(&db, "g1", 10).await.unwrap(), vec![closed]);
         // Close : le lanceur peut chercher à nouveau.
         assert!(matches!(launch(&db, "g1", &trio(), "host", at(20, 8)).await.unwrap(), Launched::New(_)));
+        // Lancements de l'heure écoulée, pour l'anti-abus ; un autre serveur ne compte pas.
+        assert_eq!(launched_since(&db, "g1", "host", at(19, 30)).await.unwrap(), [at(20, 0), at(20, 8)]);
+        assert!(launched_since(&db, "g2", "host", at(19, 30)).await.unwrap().is_empty());
         std::fs::remove_dir_all(dir).ok();
     }
 

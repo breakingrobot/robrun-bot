@@ -4,7 +4,7 @@
 //! vérification des droits et le journal restent à l'appelant.
 
 use super::{
-    Activity, lonely_players, may_close, parse_search,
+    Activity, LAUNCH_LIMITED, lonely_players, may_close, may_launch, parse_search,
     publish::{self, NoticeKind},
     service::{self, Joined, Launched, Left, Search},
     to_call, views,
@@ -18,6 +18,10 @@ pub const NOT_CLOSER: &str = "Seuls la personne qui a lancé la recherche ou un 
 pub const BUSY: &str =
     "Tu es déjà dans une recherche en cours : attends qu'elle se remplisse ou quitte-la (`/mates quitter`).";
 pub const ALREADY_CLOSED: &str = "Cette recherche est déjà close.";
+/// Les refus de l'anti-abus commencent ainsi (le site en fait un 409).
+pub fn is_limited(message: &str) -> bool {
+    message.starts_with(LAUNCH_LIMITED)
+}
 pub const NOT_IN_SEARCH: &str = "Tu n'es dans aucune recherche en cours.";
 
 /// Lance une recherche : publication, appel des abonnés de l'activité.
@@ -31,7 +35,12 @@ pub async fn launch(
         Ok(new) => new,
         Err(message) => return Ok(Err(message)),
     };
-    let search = match service::launch(&ctx.db, guild, &new, host, DbTime::now()).await? {
+    let now = DbTime::now();
+    let since = DbTime(now.0 - jiff::SignedDuration::from_hours(1));
+    if let Err(message) = may_launch(&service::launched_since(&ctx.db, guild, host, since).await?, now) {
+        return Ok(Err(message));
+    }
+    let search = match service::launch(&ctx.db, guild, &new, host, now).await? {
         Launched::New(search) => *search,
         Launched::Busy(_) => return Ok(Err(BUSY.to_owned())),
     };

@@ -5428,7 +5428,7 @@
                 }
               }
             },
-            "description": "Déjà dans une recherche en cours"
+            "description": "Déjà dans une recherche en cours, ou trois recherches lancées dans l'heure"
           },
           "422": {
             "content": {

@@ -29,6 +29,11 @@ pub const NOTE_MAX: usize = 100;
 pub const OPEN_MINUTES: i64 = 60;
 /// Un groupe formé quitte le tableau au bout de ce délai.
 pub const FORMED_HOURS: i64 = 3;
+/// Anti-abus : recherches lancées par une même personne sur une heure glissante
+/// (chacune appelle les abonnés de son activité).
+pub const LAUNCHES_PER_HOUR: usize = 3;
+/// Début du refus de l'anti-abus.
+pub const LAUNCH_LIMITED: &str = "Tu as lancé";
 
 /// Activité prédéfinie : code stable (base, API, `custom_id`), libellé, taille par défaut.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -90,6 +95,23 @@ pub fn parse_search(activity: &str, size: Option<i64>, note: Option<&str>) -> Re
         return Err(format!("La précision tient en {NOTE_MAX} caractères."));
     }
     Ok(NewSearch { activity, size, note: note.map(str::to_owned) })
+}
+
+/// Anti-abus : `launched` = recherches lancées par la personne depuis une heure.
+pub fn may_launch(launched: &[DbTime], now: DbTime) -> Result<(), String> {
+    let hour_ago = now.0 - SignedDuration::from_hours(1);
+    let mut recent: Vec<&DbTime> = launched.iter().filter(|at| at.0 > hour_ago).collect();
+    if recent.len() < LAUNCHES_PER_HOUR {
+        return Ok(());
+    }
+    recent.sort();
+    let free = recent.first().map_or(now.0, |oldest| oldest.0 + SignedDuration::from_hours(1));
+    Err(format!(
+        "{LAUNCH_LIMITED} {} recherches en une heure : nouvelle recherche possible <t:{}:R>. Rejoins plutôt un groupe en \
+         cours.",
+        recent.len(),
+        free.as_second()
+    ))
 }
 
 /// Places d'une recherche, vues au moment d'agir.
@@ -311,6 +333,17 @@ mod tests {
         let excluded: HashSet<String> = ["busy", "me"].map(str::to_owned).into();
         assert_eq!(lonely_players(&in_game, &teammates, &excluded), ["bravo1", "solo"]);
         assert!(lonely_players(&[], &teammates, &excluded).is_empty());
+    }
+
+    #[test]
+    fn a_person_launches_three_searches_an_hour_at_most() {
+        let now = at(20, 0);
+        assert_eq!(may_launch(&[at(19, 10), at(19, 40)], now), Ok(()));
+        let refused = may_launch(&[at(19, 40), at(19, 10), at(19, 50)], now).unwrap_err();
+        // La plus ancienne sort de l'heure à 20 h 10.
+        assert!(refused.contains(&format!("<t:{}:R>", at(20, 10).unix())), "{refused}");
+        assert!(refused.starts_with(LAUNCH_LIMITED));
+        assert_eq!(may_launch(&[at(18, 59), at(19, 10), at(19, 40)], now), Ok(()), "plus d'une heure");
     }
 
     #[test]

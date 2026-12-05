@@ -253,7 +253,7 @@ pub struct MatesSearchCreate {
     responses(
         (status = 201, description = "Recherche lancée", body = MatesSearchView),
         (status = 403, description = "Droit insuffisant", body = super::ErrorBody),
-        (status = 409, description = "Déjà dans une recherche en cours", body = super::ErrorBody),
+        (status = 409, description = "Déjà dans une recherche en cours, ou trois recherches lancées dans l'heure", body = super::ErrorBody),
         (status = 422, description = "Activité, taille ou précision invalide, ou hors du clan", body = super::ErrorBody),
     )
 )]
@@ -268,7 +268,11 @@ pub async fn launch(
     let me = session.viewer.id.to_string();
     let input = (body.activity.as_str(), body.size, body.note.as_deref());
     let search = actions::launch(&ctx, &guild_id.to_string(), input, &me).await?.map_err(|message| {
-        if message == actions::BUSY { ApiError::new(StatusCode::CONFLICT, message) } else { ApiError::invalid(message) }
+        if message == actions::BUSY || actions::is_limited(&message) {
+            ApiError::new(StatusCode::CONFLICT, super::raid::plain_times(&message))
+        } else {
+            ApiError::invalid(message)
+        }
     })?;
     record(&ctx, &session, guild_id, Entry::new(Action::MatesSearch, None, views::journal_launched(&search))).await;
     Ok(created(&one(&ctx, &session, guild_id, &search).await?))

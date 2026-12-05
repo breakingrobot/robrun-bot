@@ -191,3 +191,19 @@ async fn every_mates_write_needs_csrf_and_the_right_guild() {
     assert_eq!(app.journal().await, vec!["mates.search"]);
     assert_eq!(app.get(45, &uri("/mates")).await.1["subscriptions"], json!([]));
 }
+
+#[tokio::test]
+async fn a_member_launches_three_searches_an_hour_at_most() {
+    let app = App::new().await;
+    for _ in 0..3 {
+        let id = heist(&app).await;
+        assert_eq!(app.write(42, Method::POST, &closing(&id), json!({})).await.0, StatusCode::OK);
+    }
+    let (status, body) = launch(&app, 42, json!({ "activity": "cargo" })).await;
+    let error = body["error"].as_str().unwrap_or_default();
+    assert_eq!(
+        (status, error.contains("<t:"), error.contains("possible à ")),
+        (StatusCode::CONFLICT, false, true),
+        "{body}"
+    );
+}

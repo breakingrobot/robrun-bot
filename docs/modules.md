@@ -241,6 +241,7 @@ cours, avec les boutons **Chercher des mates** et **Mes abonnements**, et chaque
   des vocaux à la demande (`/config vocal categorie:…`) ; les membres déjà en vocal y sont déplacés. Comme tout vocal
   à la demande, il disparaît quand il se vide. Le groupe formé reste au tableau 3 h, puis en sort seul.
 - **Fin d'office** : une recherche qui ne se remplit pas en **1 h** se clôt seule.
+- **Anti-abus** : 3 recherches lancées par heure et par personne au plus (chacune appelle les abonnés).
 - **Abonnements** : chaque nouvelle recherche mentionne, dans le salon, les membres du clan abonnés à son activité
   (sauf qui y est déjà). Sans salon réglé, personne n'est appelé.
 - **Joueurs seuls en jeu** : membres vus en jeu (compte Steam lié et visible, comme « Qui est en jeu ») dont aucun
