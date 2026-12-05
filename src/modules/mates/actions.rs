@@ -9,7 +9,11 @@ use super::{
     service::{self, Joined, Launched, Left, Search},
     to_call, views,
 };
-use crate::{context::Ctx, modules::steam, util::time::DbTime};
+use crate::{
+    context::{Context, Ctx},
+    modules::steam,
+    util::time::DbTime,
+};
 use anyhow::Result;
 use std::collections::HashSet;
 
@@ -24,9 +28,10 @@ pub fn is_limited(message: &str) -> bool {
 }
 pub const NOT_IN_SEARCH: &str = "Tu n'es dans aucune recherche en cours.";
 
-/// Lance une recherche : publication, appel des abonnés de l'activité.
+/// Lance une recherche : publication, appel des abonnés de l'activité (en
+/// tâche de fond).
 pub async fn launch(
-    ctx: &Ctx,
+    ctx: &Context,
     guild: &str,
     (activity, size, note): (&str, Option<i64>, Option<&str>),
     host: &str,
@@ -53,9 +58,14 @@ pub async fn launch(
     if !called.is_empty() {
         let channel = super::config::get(&ctx.db, guild).await?.channel_id;
         let link = publish::link(channel.as_deref(), &search);
-        let text = |batch: &[String]| views::subscribers_call(&search, batch, link.as_deref());
         let dm = views::subscriber_dm(&search, link.as_deref());
-        publish::notify(ctx, guild, NoticeKind::NewSearch { dm: &dm }, &called, text).await;
+        // Appel en tâche de fond : avec beaucoup d'abonnés en message privé,
+        // la réponse (site ou Discord) n'attend pas les envois.
+        let (ctx, guild, search) = (ctx.clone(), guild.to_owned(), search.clone());
+        tokio::spawn(async move {
+            let text = |batch: &[String]| views::subscribers_call(&search, batch, link.as_deref());
+            publish::notify(&ctx, &guild, NoticeKind::NewSearch { dm: &dm }, &called, text).await;
+        });
     }
     publish::refresh_panel(ctx, guild).await;
     Ok(Ok(search))
