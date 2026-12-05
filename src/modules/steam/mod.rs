@@ -4,6 +4,8 @@
 //! par le staff). Le bot interroge ensuite Steam chaque minute : il sait qui
 //! joue à ROB RUN, tient le panneau « Qui est en jeu » et enregistre les
 //! sessions de jeu, d'où vient le temps de jeu par cycle.
+//! Une fois par jour, le temps de jeu total du compte est relevé à part
+//! (`playtime`) : il s'affiche à côté, sans remplacer le temps mesuré.
 //!
 //! Steam ne dit rien d'un profil privé : le membre apparaît alors « profil
 //! privé » et reçoit la marche à suivre.
@@ -15,6 +17,7 @@ pub mod dm;
 pub mod interactions;
 pub mod link_panel;
 pub mod panel;
+pub mod playtime;
 pub mod poll;
 pub mod service;
 pub mod stats;

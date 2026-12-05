@@ -30,12 +30,14 @@ Relevé du 4 décembre 2026. Le jeu change vite : chaque chiffre porte sa proven
 | Steam `ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=4262460` | Joueurs en ligne | Sans clé |
 | Steam `ISteamNews/GetNewsForApp/v2/?appid=4262460&feeds=steam_community_announcements` | Annonces et patch notes, en anglais seulement | Sans clé. Sans le filtre `feeds`, des articles de presse s'y mêlent |
 | Steam `ISteamUser/GetPlayerSummaries` | État en ligne et jeu en cours d'un profil public | Clé d'API Steam |
+| Steam `IPlayerService/GetOwnedGames/v1/?steamid=…&appids_filter[0]=4262460&include_played_free_games=1` | Temps de jeu du compte sur ROB RUN : `playtime_forever` et `playtime_2weeks` (minutes, ce dernier absent sans partie récente) | Clé d'API Steam, détails de jeu du profil publics (sinon réponse vide). Jeu gratuit : absent tant qu'il n'a pas été lancé |
 | `robrunstatus.com/api/status.json`, `/api/ccu.json`, `/api/server-estimate?id=…` | État des serveurs, ouverture et wipe estimés d'un serveur de jeu | CC BY 4.0, crédit « Data: ROB RUN Status (robrunstatus.com) », 1 requête par minute. `server-estimate` répond `not_reported` pour un serveur inconnu |
 | `robrunstatus.com/data/kefir-notices.csv`, `/incidents.xml` | Avis de redémarrage et incidents | CC BY 4.0 |
 | `robrunwiki.com/data/items.csv`, `weapons.csv`, `map-points.csv` | 563 objets avec prix de revente, 46 armes, 927 points sans coordonnées | Usage permis en citant « ROB RUN Wiki » avec lien. Interdit de copier ou d'intégrer leur carte et leurs calculateurs |
 
-Aucune statistique de joueur n'est publique : ni succès, ni stats, ni classements Steam. Tout ce qui touche aux
-performances en jeu est donc déclaratif ou mesuré par le bot (temps de jeu, activité). Aucune API officielle Kefir.
+Aucune statistique de joueur n'est publique : ni succès, ni stats, ni classements Steam. Seul le temps de jeu du
+compte est lisible (`GetOwnedGames`). Tout ce qui touche aux performances en jeu est donc déclaratif ou mesuré par
+le bot (temps de jeu par session, activité). Aucune API officielle Kefir.
 D'autres API de fans existent sans licence ni documentation : ne pas en dépendre sans l'accord de leurs auteurs.
 Les dépôts GitHub nommés « rob run » sont presque tous des triches ou des malwares : ne rien réutiliser.
 

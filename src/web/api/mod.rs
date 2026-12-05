@@ -12,6 +12,7 @@ mod absences;
 mod accueil;
 mod activite;
 mod annonces;
+mod annonces_staff;
 mod bonsplans;
 mod cibles;
 mod clan;
@@ -21,6 +22,7 @@ mod districts;
 mod donnees;
 mod encyclopedie;
 mod equipes;
+mod infos;
 mod journal;
 mod live;
 mod lot1;
@@ -55,6 +57,8 @@ mod tests_clans;
 mod tests_districts;
 #[cfg(test)]
 mod tests_encyclopedie;
+#[cfg(test)]
+mod tests_infos;
 #[cfg(test)]
 mod tests_lot1;
 #[cfg(test)]
@@ -119,6 +123,8 @@ pub fn router() -> Router<Context> {
         .merge(annonces::routes())
         // Page publique du clan : lecture sans connexion, réglages des admins.
         .merge(page_publique::routes())
+        // Panneaux d'information : règlement, aide, recrutement.
+        .merge(infos::routes())
         // Districts nommés : référentiel du serveur, corrections du staff.
         .merge(districts::routes())
         .fallback(not_found)

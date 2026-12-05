@@ -44,6 +44,7 @@ const LABELS: Record<StatsCategory, string> = {
   defenses: 'Défenses rejointes',
   reactivite: 'Temps de réponse aux alertes',
   prison: 'Années de prison',
+  temps_steam: 'Temps total Steam',
 }
 
 const hours = (seconds: number) =>
@@ -55,6 +56,7 @@ const DISPLAY: Record<StatsCategory, (value: number) => string> = {
   defenses: (n) => plural(n, 'défense', 'défenses'),
   reactivite: (n) => (n < 60 ? `${n} s` : `${Math.floor(n / 60)} min ${String(n % 60).padStart(2, '0')} s`),
   prison: (n) => plural(n, 'an', 'ans'),
+  temps_steam: hours,
 }
 
 /** Chiffres par membre (index dans CLAN) et par période : multiplicateur des valeurs de base. */
@@ -64,6 +66,8 @@ const BASE: Record<StatsCategory, number[]> = {
   defenses: [3, 2, 4, 0, 1],
   reactivite: [42, 75, 38, 0, 0],
   prison: [40, 25, 0, 12, 0],
+  // Relevé Steam : le même quelle que soit la période ; le 3ᵉ a ses détails de jeu privés.
+  temps_steam: [1_123_200, 2_469_600, 0, 345_600, 72_000],
 }
 
 /** Années déclarées en mémoire : cycle → membre → années. */
@@ -87,6 +91,7 @@ const board = (category: StatsCategory, factor: number, cycleId: string | null):
       return { member: who, value: years }
     }
     const base = BASE[category][index] ?? 0
+    if (category === 'temps_steam') return { member: who, value: base }
     return { member: who, value: lowerIsBetter ? base : base * factor }
   })
     .filter((line) => line.value > 0)
@@ -109,6 +114,7 @@ const TITLES: Record<StatsCategory, string> = {
   defenses: 'Rempart',
   reactivite: 'Éclair',
   prison: 'Taulard',
+  temps_steam: '',
 }
 
 export const registerStatsRoutes = ({ route, requireGuild, fail }: StatsDeps) => {
@@ -133,7 +139,8 @@ export const registerStatsRoutes = ({ route, requireGuild, fail }: StatsDeps) =>
         ? boards.flatMap((item) => {
             const first = item.lines.filter((line) => line.rank === 1)
             const [top] = first
-            if (!top) return []
+            // Le temps relevé sur Steam ne fait pas de distinction, comme le bot.
+            if (!top || item.category === 'temps_steam') return []
             return [
               {
                 category: item.category,

@@ -252,6 +252,9 @@ pub struct ConfigStatus {
         super::page_publique::show,
         super::page_publique::settings,
         super::page_publique::update,
+        super::annonces_staff::publish,
+        super::infos::show,
+        super::infos::update,
         super::districts::list,
         super::districts::correct,
         super::districts::remove,
@@ -276,9 +279,10 @@ pub struct ConfigStatus {
         (name = "sanctions", description = "Sanctions : avertissements, notes, levées"),
         (name = "encyclopedie", description = "Encyclopédie : fiches du jeu et barème des calculateurs"),
         (name = "bonsplans", description = "Bons plans : propositions, relecture du staff, votes"),
-        (name = "annonces", description = "Annonces Steam du jeu et résumés du staff"),
+        (name = "annonces", description = "Annonces Steam du jeu, résumés et annonces du staff"),
         (name = "stats", description = "Classements, distinctions de fin de cycle, années de prison déclarées"),
         (name = "public", description = "Page publique du clan, lisible sans connexion"),
+        (name = "infos", description = "Panneaux d'information : règlement, aide, recrutement, acceptations"),
     )
 )]
 pub struct ApiDoc;

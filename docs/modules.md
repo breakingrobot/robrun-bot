@@ -19,8 +19,9 @@
 | `/sanction …` | Staff et rôle Modo, voir [Sanctions](#sanctions) | Avertir, noter, lever, historique d'un membre. |
 | `/encyclopedie …` | `encyclopedie.consulter`, voir [Encyclopédie](#encyclopédie) | Braquages (et « Lancer en op »), fiches, revente, calculateurs. |
 | `/bonplan …` | Selon l'action, voir [Bons plans](#bons-plans) | Proposer, parcourir, voter ; relire pour le staff. |
-| `/annonces …` | Selon l'action, voir [Annonces](#annonces) | Dernières annonces Steam du jeu, résumé du staff, relevé immédiat. |
+| `/annonces …` | Selon l'action, voir [Annonces](#annonces) | Dernières annonces Steam du jeu, résumé du staff, relevé immédiat, annonce libre du staff. |
 | `/stats …` | Selon l'action, voir [Stats et classements](#stats-et-classements) | Classements, fiche d'un membre, années de prison. |
+| `/infos …` | `infos.regler`, voir [Panneaux d'information](#panneaux-dinformation) | Modifier le règlement, l'aide ou le recrutement (formulaire), ouvrir ou fermer le recrutement, acceptations du règlement. |
 | Clic droit → *Applications* | Voir [plus bas](#actions-au-clic-droit) | Raccourcis des tickets sur un membre ou un message. |
 
 L'usage courant passe par les **panneaux** permanents (boutons et menus) ; les commandes en sont le doublon, avec
@@ -110,6 +111,14 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `stats.declarer` | Stats | Déclarer ses années de prison du cycle | Soldats |
 | `stats.gerer` | Stats | Corriger les années de prison déclarées par un autre membre, même hors délai | Lieutenants |
 | `site.page_publique` | Site | Activer et rédiger la [page publique](#page-publique) du clan (site) ; il faut aussi le rôle membre du clan pour enregistrer | « Gérer le serveur » |
+| `annonces.publier` | Annonces | Publier une [annonce du staff](#annonce-libre-du-staff) dans un salon, au nom du bot (membre du clan, journalisé) ; l'auteur doit voir le salon, et pouvoir lui-même mentionner @everyone, @here ou le rôle qu'il pingue | Leads |
+| `infos.regler` | Panneaux d'information | Rédiger le [règlement, l'aide et le recrutement](#panneaux-dinformation), ouvrir ou fermer le recrutement, voir qui a accepté le règlement ; il faut aussi le rôle membre du clan pour enregistrer | « Gérer le serveur » |
+
+Le bouton **« J'accepte »** sous le règlement n'a pas de niveau : il est cliquable par **toute personne présente sur
+le serveur**, car le règlement concerne tout le monde. Il pose le rôle d'acceptation (s'il est réglé et sûr) pour
+tout le monde, mais le rôle membre reste le passage obligé pour l'enregistrement : la date d'acceptation n'est notée
+que pour un **membre du clan** (et effacée à son départ du serveur). Une personne extérieure qui devient membre
+reclique pour que sa date soit notée.
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
 
@@ -142,11 +151,20 @@ défaut) ; bilan publié au wipe, puis le cycle passe à l'archive, consultable 
 Liaison du compte Steam, panneau « Qui est en jeu » et temps de jeu. La relève interroge Steam chaque minute si
 `STEAM_API_KEY` est réglée (sans clé : liaison possible, mais ni présence ni temps de jeu).
 
+**Temps total Steam** : Steam ne publie aucune statistique de ROB RUN, seulement le temps de jeu du compte. Une fois
+par jour, chaque membre du clan lié est relevé (`GetOwnedGames`, étalé sur la journée : quelques comptes par minute,
+bien sous la limite de l'API) : temps total et temps des 2 dernières semaines, gardés au dernier relevé. Il faut que
+les **détails de jeu** du profil soient publics ; sinon le membre apparaît « détails de jeu privés sur Steam ». Ce
+relevé s'affiche à côté du temps mesuré par le bot, qui reste la source des cycles, des jours, des classements par
+période et de la carte de chaleur. Rien sans `STEAM_API_KEY`. Un compte dont le relevé échoue (réponse illisible,
+erreur de Steam) est retenté une heure plus tard, après les autres ; si Steam refuse la clé ou limite les appels, le
+relevé reprend à la minute suivante. Le site n'est prévenu que lorsqu'un chiffre change.
+
 | Commande | Pour qui | Contenu |
 |---|---|---|
 | `/steam lier` | Soldats | Lien vers la connexion Steam du site (compte prouvé). Avec `profil:` (adresse, SteamID64, code ami ou nom personnalisé) et `membre:` : saisie par le staff (`steam.lier_autrui`), journalisée. |
-| `/steam delier [membre]` | Chacun le sien ; `steam.lier_autrui` pour les autres (journalisé) | Efface la liaison, la présence et le temps de jeu. |
-| `/steam profil [membre]` | `steam.voir` | Compte, état, temps de jeu sur 7 jours et sur le cycle en cours. Un compte masqué n'est montré qu'à son titulaire et à `membre.fiche`. |
+| `/steam delier [membre]` | Chacun le sien ; `steam.lier_autrui` pour les autres (journalisé) | Efface la liaison, la présence, le temps de jeu et le temps total relevé. |
+| `/steam profil [membre]` | `steam.voir` | Compte, état, temps de jeu sur 7 jours et sur le cycle en cours, temps total Steam et 2 dernières semaines (Steam). Détails de jeu privés : la marche à suivre sur son propre profil, l'état seul sur celui d'un autre. Un compte masqué n'est montré qu'à son titulaire et à `membre.fiche`. |
 | `/steam visible actif:` | Soldats | Masque ou montre son compte aux autres membres (absent du panneau une fois masqué). |
 | `/steam alerte actif:` | Soldats | Prévenu quand un coéquipier (équipe d'un cycle en cours) lance ROB RUN : message privé par défaut, ou mention dans le fil de l'équipe selon ses [notifications](#notifications-personnelles) ; une fois par coéquipier, pas de second message dans l'heure. |
 | `/config steam` | « Gérer le serveur » | Salons des panneaux « Qui est en jeu » et « Lier ton compte Steam », accueil en message privé. |
@@ -159,7 +177,7 @@ Panneau « Qui est en jeu » : membres liés regroupés par équipe des cycles e
 n'y figurent pas.
 
 **Départ du serveur** : quand un membre quitte le serveur Discord, ses données de ce serveur sont effacées d'un coup
-(liaison Steam, présence, sessions et temps de jeu, accueil, alertes, vote du prochain serveur, créneau, années de prison déclarées, places en
+(liaison Steam, présence, sessions et temps de jeu, temps total relevé sur Steam, accueil, alertes, vote du prochain serveur, créneau, années de prison déclarées, places en
 équipe et en réserve des cycles en cours, places et abonnements de la recherche de mates ; ses recherches encore ouvertes sont closes, les autres membres
 libérés). L'historique des recherches garde le nom de qui les a lancées, comme le journal. Un capitaine qui part laisse sa place comme s'il quittait l'équipe (plus
 ancien titulaire, à défaut plus ancien remplaçant) ; une équipe vidée est dissoute avec son vocal et son fil. Le
@@ -527,6 +545,7 @@ rédigé par un Lead. `/config annonces salon:#annonces` règle le salon ; le bo
 | `/annonces resume annonce:` | `annonces.gerer` (membre du clan) | Ouvre un formulaire prérempli : rédige, corrige ou retire (champ vide) le résumé. Le message de l'annonce se met à jour. Journalisé. |
 | `/annonces verifier` | `annonces.gerer` | Relève Steam tout de suite et publie les nouvelles annonces. |
 | `/config annonces [salon:] [arreter:]` | « Gérer le serveur » | Salon de publication (texte ou annonces) ; `arreter:true` arrête la publication, l'historique reste. |
+| `/annonces publier salon: [couleur:] [image:] [mention:] [role:]` | `annonces.publier` (membre du clan) | Ouvre un formulaire titre + texte, puis publie l'annonce au nom du bot dans le salon choisi. Voir [Annonce libre du staff](#annonce-libre-du-staff). Journalisé. |
 
 - **Message** : titre (lien vers Steam), date et auteur, le résumé du staff en tête (« 📝 En bref »), puis la patch
   note convertie du BBCode de Steam (titres, gras, listes, liens) et sa première image. Une patch note trop longue
@@ -539,6 +558,30 @@ rédigé par un Lead. `/config annonces salon:#annonces` règle le salon ; le bo
   7 jours n'est jamais publiée (bot arrêté longtemps, par exemple).
 - Si Discord refuse le message (droits du salon), l'annonce reste en attente et est retentée aux relevés suivants
   (quand Steam répond), pendant 7 jours ; au-delà, elle passe à l'historique sans message.
+
+### Annonce libre du staff
+
+`/annonces publier salon:#…` (droit `annonces.publier`, Leads par défaut, et rôle membre du clan) publie un message
+du staff **au nom du bot** : un embed avec un titre et un texte, saisis dans un formulaire.
+
+- **Formulaire** : titre (256 caractères), texte en Markdown Discord (4000 caractères, la limite des formulaires
+  Discord), image (prérempli avec `image:`). Un émoji ou une lettre accentuée compte pour plusieurs caractères dans
+  la limite totale de l'embed : un texte très chargé en émojis peut être refusé, raccourcis-le.
+- **Couleur** (`couleur:`) : bleu (par défaut), vert, jaune, orange, rouge, violet, rose, gris (proposées pendant la
+  saisie), ou un code hexadécimal `#RRGGBB`.
+- **Image** (`image:`) : une adresse `https://…`, affichée sous le texte.
+- **Mention** : **personne n'est pinguée par défaut**, même si le texte contient « @everyone » ou un rôle.
+  `mention:@here` / `mention:@everyone`, ou `role:@…`, ajoute la mention au-dessus de l'embed et ne pingue qu'elle.
+  **Toi comme le bot** devez avoir « Mentionner @everyone, @here et tous les rôles » dans le salon (sauf pour un
+  rôle mentionnable) : le bot ne pingue jamais à ta place ce que tu ne pourrais pas pinguer toi-même. Sinon, la
+  commande le dit avant d'ouvrir le formulaire.
+- **Salon** : texte ou annonces, **que tu vois**, où le bot a « Voir le salon », « Envoyer des messages » et
+  « Intégrer des liens » (toi, tu n'as pas besoin d'y écrire). Un salon que tu ne vois pas est refusé comme
+  introuvable. Sinon, la commande dit quelle permission donner au bot. Tout est revérifié à l'envoi du formulaire.
+  Si la publication échoue après le formulaire, le bot te renvoie ton texte pour que tu ne le perdes pas ; une fois
+  le message publié, l'annonce compte comme publiée (journal compris), même si son historique n'a pas pu être gardé.
+- **Journal** : titre, salon et mention, avec l'auteur. L'annonce rejoint l'historique « Annonces du staff » du site.
+- Même formulaire sur le site (page Annonces), mêmes règles, même journal.
 
 ## Stats et classements
 
@@ -554,6 +597,7 @@ des classements sans rien effacer.
 | Défenses rejointes | « J'arrive » sur les alertes raid de la période, **fausses alertes exclues**. |
 | Temps de réponse | **Médiane** des délais entre le lancement de l'alerte et « J'arrive » ; à partir de **2 défenses**. Le plus rapide en tête. |
 | Années de prison | Années déclarées pour le cycle (0 à 40, le maximum d'un wipe) ; leur somme pour tous les temps. |
+| Temps total Steam | Dernier relevé quotidien du temps de jeu du compte Steam ([Steam](#steam)), **le même quelle que soit la période**. Ni détails de jeu privés, ni compte masqué. Pas de distinction de fin de cycle. |
 
 Les ex æquo partagent leur rang (1, 1, 3). Les **résultats du clan** accompagnent chaque classement : ops réussies ou
 échouées, raids repoussés, bases raidées, fausses alertes. Un cycle court de son ouverture à son wipe (ou à sa
@@ -561,8 +605,8 @@ clôture par le staff).
 
 | Commande | Pour qui | Contenu |
 |---|---|---|
-| `/stats classement [categorie:] [periode:]` | `stats.voir` | Les dix premiers d'une catégorie (temps de jeu par défaut), sa propre place, les résultats du clan. Période : cycle en cours (sinon le dernier clos) ou tous les temps. |
-| `/stats fiche [membre:]` | `stats.voir` | Chiffres d'un membre du clan sur le cycle et de tous les temps. |
+| `/stats classement [categorie:] [periode:]` | `stats.voir` | Les dix premiers d'une catégorie (temps de jeu par défaut), sa propre place, les résultats du clan. Période : cycle en cours (sinon le dernier clos) ou tous les temps ; le temps total Steam est toujours de tous les temps, résultats du clan compris. |
+| `/stats fiche [membre:]` | `stats.voir` | Chiffres d'un membre du clan sur le cycle et de tous les temps (temps total Steam avec ceux de tous les temps ; sur sa propre fiche, même si son compte est masqué). |
 | `/stats prison annees: [membre:] [cycle:]` | `stats.declarer` (membre du clan) ; `membre:` : `stats.gerer` | Déclare ses années de prison d'un cycle en cours ou clos depuis moins de **48 h** ; 0 efface. S'il y en a plusieurs (le cycle vient de finir et le suivant est ouvert), `cycle:` dit lequel. Le staff corrige la déclaration d'un membre, même hors délai. Journalisé. |
 
 - **Distinctions de fin de cycle** : le premier de chaque catégorie (ex æquo compris) reçoit une distinction —
@@ -618,11 +662,62 @@ site, page **Page publique** des réglages ([Site web](site-web.md#page-publique
 Chaque enregistrement est journalisé (« 🌐 Page publique modifiée »). La page ne montre **aucune donnée sensible** :
 ni bases, ni cibles, ni notes, ni serveur de jeu du cycle, ni identifiant de membre (un test de l'API le vérifie).
 
+## Panneaux d'information
+
+Trois panneaux permanents, publiés et tenus à jour par le bot (un message édité à chaque changement, republié s'il
+a disparu), chacun dans son salon :
+
+```
+/config infos reglement:#règlement aide:#aide recrutement:#recrutement
+/config infos role_acceptation:@Règlement-accepté     ← facultatif
+/config infos sans_role:true                          ← « J'accepte » ne pose plus de rôle
+```
+
+| Panneau | Contenu | Bouton |
+|---|---|---|
+| **Règlement** | Titre, texte, image, pied de page (par défaut « En restant sur le serveur, tu acceptes ce règlement. ») | « J'accepte » |
+| **🎫 Besoin d'aide ?** | Invite à écrire au bot en message privé : un [ticket](tickets.md) s'ouvre | Lien « Ouvrir un ticket » vers la conversation privée avec le bot |
+| **Recrutement** | « 📝 Le clan recrute ! » et les consignes (par défaut : pseudo et Steam, âge, temps de jeu, disponibilités) ; fermé : « 🔒 Recrutement fermé », sans bouton | Lien « Candidater (MP au bot) » |
+
+**« J'accepte »** (cliquable par toute personne du serveur, voir [Permissions](#permissions)) répond en privé. Si
+un admin a réglé un **rôle d'acceptation**, le bot le pose (sauf si la personne l'a déjà) ; il faut pour cela que le
+rôle du bot soit placé au-dessus de lui avec « Gérer les rôles », sinon la réponse le dit et invite à prévenir un
+admin. Pour un **membre du clan**, la date de la première acceptation est notée : `/infos acceptations` (ou la page
+du site) liste les dernières, et l'acceptation est effacée au départ de la personne. Hors du clan, rien n'est noté :
+la réponse remercie sans dire le contraire. Pas de réaction ✅ : tout passe par le bouton.
+
+Le bouton étant public, le **rôle d'acceptation** doit rester anodin. `/config infos` refuse @everyone, un rôle géré
+par une intégration, le rôle membre, Lieutenant, Lead ou Modo (le bouton contournerait la candidature) et tout rôle
+qui donne Administrateur, Gérer le serveur, les rôles, les salons, les webhooks, les messages ou les pseudos,
+Expulser, Bannir, Exclure temporairement, Mentionner @everyone ou Voir les logs du serveur. La vérification est
+refaite à chaque clic : un rôle devenu dangereux n'est plus posé, la réponse invite à prévenir un admin, et
+`/config etat` signale le problème. Changer le salon d'un panneau supprime l'ancien message.
+
+**Textes modifiables sans redéploiement**, droit `infos.regler` (« Gérer le serveur » par défaut, et membre du clan) :
+
+| Commande | Effet |
+|---|---|
+| `/infos modifier panneau:` | Formulaire prérempli : titre (200 caractères), texte (4 000, Markdown Discord), image (lien https), pied de page (règlement) ou état ouvert / fermé (recrutement). Un champ vidé reprend le texte par défaut. |
+| `/infos recrutement etat:` | Ouvre ou ferme le recrutement. |
+| `/infos acceptations` | Nombre d'acceptations du règlement et les 25 plus récentes (mentions sans notification). |
+| `/infos publier` | Republie les trois panneaux dans leurs salons. |
+
+Les mêmes textes se rédigent sur le site, page **Panneaux d'information** des réglages
+([Site web](site-web.md#panneaux-dinformation)). Chaque modification est journalisée (« 📌 Panneau d'information
+modifié »), le panneau suit aussitôt sur Discord. Les panneaux sont des embeds : un texte trop long pour Discord est
+tronqué (« … »), jamais refusé. Ils ne mentionnent ni ne notifient personne.
+
+Le bouton « Ouvrir un ticket » est un lien vers le profil du bot (`https://discord.com/users/<application>`) : le
+module ticket ne s'ouvre qu'à partir d'un message privé (c'est ce message qui démarre le ticket), il n'y a donc pas
+de bouton qui ouvre un ticket vide. Sans module ticket configuré, `/config etat` le signale. Le recrutement n'est pas
+relié aux [candidatures](#candidatures) : celles-ci se décident dans le ticket, qui n'a pas de notion d'ouverture ou
+de fermeture.
+
 ## Journal du staff
 
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`, assistant d'installation), compte Steam
 lié ou délié pour un autre membre, cycle ouvert, modifié ou clos, équipe modifiée, supprimée, reconduite ou complétée
-par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close, notification par défaut changée, avertissement, note ou levée d'une sanction, fiche de l'encyclopédie ajoutée, corrigée ou supprimée, barème de l'encyclopédie corrigé, bon plan validé, refusé ou retiré, résumé d'annonce rédigé ou retiré, années de prison déclarées, page publique modifiée. Même journal pour les gestes faits depuis Discord et depuis le site.
+par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close, notification par défaut changée, avertissement, note ou levée d'une sanction, fiche de l'encyclopédie ajoutée, corrigée ou supprimée, barème de l'encyclopédie corrigé, bon plan validé, refusé ou retiré, résumé d'annonce rédigé ou retiré, années de prison déclarées, page publique modifiée, panneau d'information modifié, annonce du staff publiée. Même journal pour les gestes faits depuis Discord et depuis le site.
 Minuteurs : durée de référence modifiée (`/minuteur reglage`, page Minuteurs).
 
 - Sur le site : `/serveurs/<serveur>/journal`, filtrable par action (`site.journal`, « Gérer le serveur » par
@@ -679,6 +774,7 @@ exemple :
 | Recherche de mates | Salon des recherches, catégorie des vocaux à la demande pour les vocaux de groupe (facultative) |
 | Bons plans | Salon du panneau |
 | Annonces | Salon des annonces |
+| Panneaux d'information | Salon de chaque panneau, rôle d'acceptation du règlement (facultatif, mais bloquant s'il n'est plus sûr), module ticket si l'aide ou le recrutement est publié (facultatifs) |
 | Tickets | Serveur relié au module, salon des logs (si le module est configuré) |
 
 Un salon ou un rôle réglé puis supprimé est signalé. Les réglages facultatifs (▫️) n'empêchent pas un

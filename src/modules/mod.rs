@@ -10,6 +10,7 @@ pub mod depart;
 pub mod encyclopedie;
 pub mod equipes;
 pub mod guerre;
+pub mod infos;
 pub mod installation;
 pub mod mates;
 pub mod minuteurs;

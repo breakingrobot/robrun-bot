@@ -8,7 +8,8 @@
 
 import type { MemberRef } from './types'
 
-export type StatsCategory = 'temps_de_jeu' | 'assiduite' | 'defenses' | 'reactivite' | 'prison'
+/** `temps_steam` : temps total relevé sur Steam, quelle que soit la période, sans distinction. */
+export type StatsCategory = 'temps_de_jeu' | 'assiduite' | 'defenses' | 'reactivite' | 'prison' | 'temps_steam'
 
 export type StatsCycle = {
   id: string
@@ -22,7 +23,7 @@ export type StatsLine = {
   /** Rang, partagé par les ex æquo (1, 1, 3). */
   rank: number
   member: MemberRef
-  /** Secondes (temps de jeu, temps de réponse), ops, défenses ou années. */
+  /** Secondes (temps de jeu, temps de réponse, temps total Steam), ops, défenses ou années. */
   value: number
   /** « 12 h 05 min », « 4 ops », « 45 s ». */
   display: string

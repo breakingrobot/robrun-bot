@@ -5,6 +5,7 @@ import {
   formatCompactMoney,
   formatDay,
   formatDuration,
+  formatHours,
   formatMoney,
   formatMonth,
   formatNumber,
@@ -100,6 +101,12 @@ describe('durées et tailles', () => {
     expect(formatDuration(12 * 60)).toBe('12 min')
     expect(formatDuration(3 * 3600 + 5 * 60)).toBe('3 h 05')
     expect(formatDuration(2 * 86_400 + 4 * 3600)).toBe('2 j 4 h')
+  })
+
+  it('un long temps de jeu en heures, comme Steam et le bot', () => {
+    expect(formatHours(45 * 60)).toBe('45 min')
+    expect(formatHours(1234 * 60)).toBe('20 h 34 min')
+    expect(formatHours(312 * 3600 + 5 * 60)).toBe('312 h 05 min')
   })
 
   it('tailles en ko et Mo', () => {

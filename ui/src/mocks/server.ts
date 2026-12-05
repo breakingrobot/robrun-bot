@@ -39,6 +39,7 @@ import {
   TICKETS,
   ticketLogEntries,
 } from './fixtures'
+import { registerInfosRoutes } from './infos'
 import { registerMatesRoutes } from './mates'
 import { registerMinuteursRoutes } from './minuteurs'
 import { registerNotificationsRoutes } from './notifications'
@@ -325,6 +326,8 @@ registerAnnoncesRoutes({ route, requireGuild, fail: (status, message) => new Htt
 registerStatsRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 // Page publique du clan : page-publique.ts.
 registerPublicPageRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Panneaux d'information : infos.ts.
+registerInfosRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 // Districts nommés : districts.ts (référentiel partagé par les bases et les cibles).
 registerDistrictsRoutes({
   route,

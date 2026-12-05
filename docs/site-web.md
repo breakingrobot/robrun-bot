@@ -23,7 +23,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/sanctions` | [Sanctions](#sanctions) : membres sanctionnés, historique, avertir, noter, lever | `sanction.voir` (Leads par défaut, ou rôle Modo ; avertir, noter, lever : `sanction.gerer`) |
 | `/serveurs/<serveur>/encyclopedie` | [Encyclopédie](#encyclopédie) : braquages, revente et calculateur de sac, trocs de Lenny, clés, cartes, calculateurs | `encyclopedie.consulter` (Soldats par défaut ; corriger : `encyclopedie.modifier` ; lancer en op : `op.creer`) |
 | `/serveurs/<serveur>/bons-plans` | [Bons plans](#bons-plans) : liste classée, propositions, relecture | `bonplan.proposer` (Soldats par défaut ; relire, retirer : `bonplan.valider`) |
-| `/serveurs/<serveur>/annonces` | [Annonces](#annonces) : historique des annonces Steam du jeu, résumés du staff | `annonces.voir` (Soldats par défaut ; résumer : `annonces.gerer`, Leads) |
+| `/serveurs/<serveur>/annonces` | [Annonces](#annonces) : historique des annonces Steam du jeu, résumés et annonces du staff | `annonces.voir` (Soldats par défaut ; résumer : `annonces.gerer`, Leads ; publier : `annonces.publier`, Leads) |
 | `/serveurs/<serveur>/classements` | [Classements](#classements) : classements par cycle ou de tous les temps, distinctions, résultats du clan, années de prison | `stats.voir` (Soldats par défaut ; déclarer : `stats.declarer` ; corriger un membre : `stats.gerer`) |
 | `/serveurs/<serveur>/membres` | [Membres](#membres) : comptes Steam, présence, filtre d'inactivité | `steam.voir` (Soldats par défaut) |
 | `/serveurs/<serveur>/membres/<id>` | [Fiche d'un membre](#fiche-dun-membre) | Soi-même, ou `membre.fiche` (Lieutenants par défaut) |
@@ -35,6 +35,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/guerre?op=<op>` | [Écran de guerre](#écran-de-guerre) : vue plein écran d'une op pour un second moniteur | `op.repondre` (alertes : `raid.alerter` ; en jeu : `steam.voir`, membres du clan) |
 | `/serveurs/<serveur>/page-publique` | [Page publique](#page-publique) : activer, rédiger, aperçu | `site.page_publique` (« Gérer le serveur » par défaut) |
 | `/clan/<serveur>` | [Page publique](#page-publique) du clan, si elle est activée | Tout le monde, sans connexion |
+| `/serveurs/<serveur>/infos` | [Panneaux d'information](#panneaux-dinformation) : règlement, aide, recrutement, acceptations | `infos.regler` (« Gérer le serveur » par défaut) |
 | `/tickets`, `/tickets/staff` | Liste et recherche des tickets, statistiques du staff sur 30 jours | Staff des tickets |
 | `/logs/<id>` | [Log d'un ticket](#log-dun-ticket) (`?raw=1` : texte brut au format modmailbot) | Staff des tickets (ou lien seul, voir plus bas) |
 | `/healthz` | Répond `ok` (health check de la plateforme) | Tout le monde |
@@ -85,7 +86,7 @@ Flèches pour choisir, Entrée pour ouvrir, Échap pour fermer ; plein écran su
 ### Mise à jour en direct
 
 Dans un serveur, les pages se mettent à jour seules quand quelque chose change (équipes, vocaux, cycles et votes,
-présence Steam, journal, réglages, bons plans), sur Discord comme sur le site. La pastille **En direct** (menu latéral, ou barre
+présence Steam, journal, réglages, bons plans, panneaux d'information), sur Discord comme sur le site. La pastille **En direct** (menu latéral, ou barre
 du haut sur téléphone) le confirme ; **Reconnexion…** signale une coupure, le site retente seul et recharge tout à la
 reprise.
 
@@ -323,6 +324,14 @@ Les cinquante dernières annonces Steam du jeu, la plus récente d'abord ([Annon
 - Le résumé du staff s'affiche en tête (« En bref »), avec son auteur.
 - Avec `annonces.gerer` (Leads) et membre du clan : **Rédiger un résumé** / **Modifier le résumé** (1000 caractères ;
   vider le champ le retire). Le message Discord suit ; journalisé.
+- **Publier une annonce** (`annonces.publier`, Leads, et membre du clan) : le même message que `/annonces publier`
+  ([Annonce libre du staff](modules.md#annonce-libre-du-staff)). Salon (seuls ceux où le bot peut écrire et que vous
+  voyez sont proposés), titre, texte en Markdown Discord, couleur (pastilles ou code `#RRGGBB`), image `https://`
+  facultative, mention (aucune par défaut, @here, @everyone ou un rôle mentionnable ; @here et @everyone demandent que
+  vous ayez vous-même le droit de les mentionner dans le salon). L'**aperçu** à côté montre le bandeau, le
+  titre, le texte brut et la mention ; les images hébergées ailleurs que sur Discord y restent un lien. Journalisé.
+- **Annonces du staff** : les vingt dernières publiées (depuis Discord ou le site), dans les salons que vous voyez,
+  avec l'auteur, le salon, la date et le lien vers le message.
 
 ### Classements
 
@@ -334,8 +343,10 @@ Discord ([Stats et classements](modules.md#stats-et-classements)) : seuls les me
   alertes.
 - **Distinctions** du cycle : le premier de chaque catégorie, ex æquo compris ; provisoires tant que le cycle est en
   cours. Elles sont recalculées à chaque visite : le bilan du wipe garde celles du moment de la clôture.
-- **Classements** : temps de jeu, assiduité aux ops, défenses rejointes, temps de réponse, années de prison ; votre
-  ligne est mise en avant et votre place rappelée.
+- **Classements** : temps de jeu, assiduité aux ops, défenses rejointes, temps de réponse, années de prison, temps
+  total Steam ; votre ligne est mise en avant et votre place rappelée. Le **temps total Steam** est le dernier relevé
+  quotidien du compte, le même quelle que soit la période choisie, sans distinction ; les détails de jeu privés et
+  les comptes masqués n'y figurent pas.
 - **Années de prison** : les membres du clan déclarent les leurs pour le cycle montré, jusqu'à 48 h après le wipe ;
   avec `stats.gerer`, le staff choisit un membre et corrige sa déclaration, même hors délai. Journalisé.
 
@@ -380,6 +391,11 @@ Un compte masqué ou non lié n'est visible que du staff (Lieutenants et au-dess
 
 **Ma fiche** dans le menu, ou un nom dans la liste des membres (staff). Compte Steam, présence, créneau habituel,
 équipes des cycles en cours et temps de jeu des 30 derniers jours (graphique et tableau des valeurs).
+
+- Sous le temps mesuré par le bot : **Temps total Steam** et **2 dernières semaines (Steam)**, relevés une fois par
+  jour sur le compte lié (avec la date du relevé, aussi quand les détails sont privés). Des détails de jeu privés sur
+  Steam affichent « Détails de jeu privés sur Steam » et la marche à suivre pour les rendre publics ; « pas encore
+  relevé » avant le premier relevé.
 
 - **Lier mon compte Steam** passe par la connexion Steam (compte prouvé). On peut **masquer** son compte aux autres
   membres ou le **délier** (le temps de jeu enregistré est effacé).
@@ -427,6 +443,16 @@ La page `/clan/<serveur>` se lit **sans connexion** (`GET /api/public/<serveur>`
 nombre) et bouton « Postuler », rien d'autre. Désactivée, jamais réglée ou serveur inconnu : « page introuvable »
 (404). Comme tout le site, elle s'[installe sur téléphone](#installation-sur-téléphone) et n'est pas indexée par les
 moteurs de recherche.
+
+### Panneaux d'information
+
+Dans la section Réglages, pour `infos.regler` (« Gérer le serveur » par défaut) : un formulaire par panneau
+([règlement, « Besoin d'aide ? », recrutement](modules.md#panneaux-dinformation)) avec le titre, le texte, l'image,
+le pied de page (règlement) ou l'interrupteur **Recrutement ouvert**, et un **aperçu** qui suit la saisie (textes par
+défaut si un champ est vide, recrutement fermé sans bouton). Chaque panneau indique son salon, ou la commande
+`/config infos …` pour le publier. **Enregistrer** journalise et met le panneau à jour sur Discord ; il faut aussi le
+rôle membre du clan. En bas, les **acceptations du règlement** : rôle posé par « J'accepte », nombre et dernières
+personnes (date notée pour les membres du clan).
 
 ### Tickets
 
