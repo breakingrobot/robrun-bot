@@ -40,6 +40,7 @@ import { registerMinuteursRoutes } from './minuteurs'
 import { registerNotificationsRoutes } from './notifications'
 import { registerOpsRoutes } from './ops'
 import { registerRaidRoutes } from './raid'
+import { registerSanctionRoutes } from './sanctions'
 
 class HttpError extends Error {
   readonly status: number
@@ -306,6 +307,8 @@ registerMinuteursRoutes({ route, requireGuild, fail: (status, message) => new Ht
 registerMatesRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 // Notifications personnelles : notifications.ts.
 registerNotificationsRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Sanctions : sanctions.ts.
+registerSanctionRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 
 const delay = (ms: number) =>
   // oxlint-disable-next-line promise/avoid-new -- seule façon d'attendre un minuteur

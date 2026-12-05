@@ -2955,7 +2955,9 @@
           "mates.chercher",
           "mates.gerer",
           "notifications.regler",
-          "notifications.defauts"
+          "notifications.defauts",
+          "sanction.voir",
+          "sanction.gerer"
         ],
         "type": "string"
       },
@@ -3628,6 +3630,191 @@
           "id",
           "name",
           "color"
+        ],
+        "type": "object"
+      },
+      "SanctionBoard": {
+        "description": "Page des sanctions.",
+        "properties": {
+          "canManage": {
+            "description": "Avertir, noter, lever (`sanction.gerer` ou rôle Modo, membre du clan).",
+            "type": "boolean"
+          },
+          "candidates": {
+            "description": "Membres du clan qu'on peut sanctionner (soi-même exclu), par nom ; vide sans droit de gérer.",
+            "items": {
+              "$ref": "#/components/schemas/MemberRef"
+            },
+            "type": "array"
+          },
+          "members": {
+            "description": "Membres sanctionnés, du plus récemment sanctionné au plus ancien. Aucune exclusion automatique.",
+            "items": {
+              "$ref": "#/components/schemas/SanctionMemberView"
+            },
+            "type": "array"
+          },
+          "sanctions": {
+            "description": "Sanctions du membre demandé, sinon les plus récentes du serveur.",
+            "items": {
+              "$ref": "#/components/schemas/SanctionView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "canManage",
+          "members",
+          "sanctions",
+          "candidates"
+        ],
+        "type": "object"
+      },
+      "SanctionCreate": {
+        "description": "Sanction à enregistrer.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/SanctionKind"
+          },
+          "notify": {
+            "description": "Avertissement : prévenir le membre en message privé. Ignoré pour une note.",
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "Motif, 1 000 caractères au plus.",
+            "type": "string"
+          },
+          "userId": {
+            "description": "Identifiant Discord du membre (du clan).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "kind",
+          "reason",
+          "notify"
+        ],
+        "type": "object"
+      },
+      "SanctionKind": {
+        "description": "Nature d'une sanction.",
+        "enum": [
+          "avertissement",
+          "note"
+        ],
+        "type": "string"
+      },
+      "SanctionLift": {
+        "description": "Levée d'une sanction.",
+        "properties": {
+          "reason": {
+            "description": "Pourquoi, 500 caractères au plus (facultatif).",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "SanctionMemberView": {
+        "description": "Décompte d'un membre sanctionné.",
+        "properties": {
+          "activeWarnings": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lastAt": {
+            "type": "string"
+          },
+          "lifted": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "member": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "notes": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "member",
+          "activeWarnings",
+          "notes",
+          "lifted",
+          "lastAt"
+        ],
+        "type": "object"
+      },
+      "SanctionView": {
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "canLift": {
+            "description": "La personne connectée peut lever cette sanction.",
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SanctionKind"
+          },
+          "liftReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "liftedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "liftedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MemberRef"
+              }
+            ]
+          },
+          "member": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "notified": {
+            "description": "Avertissement : message privé remis (`true`), refusé (`false`), pas envoyé (`null`).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "member",
+          "kind",
+          "reason",
+          "author",
+          "createdAt",
+          "notified",
+          "liftedAt",
+          "liftedBy",
+          "liftReason",
+          "canLift"
         ],
         "type": "object"
       },
@@ -10332,6 +10519,218 @@
         ]
       }
     },
+    "/api/guilds/{guild}/sanctions": {
+      "get": {
+        "operationId": "getSanctions",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant Discord d'un membre : tout son historique.",
+            "in": "query",
+            "name": "membre",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SanctionBoard"
+                }
+              }
+            },
+            "description": "Sanctions"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Historique des sanctions (`sanction.voir` ou rôle Modo).",
+        "tags": [
+          "sanctions"
+        ]
+      },
+      "post": {
+        "operationId": "createSanction",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SanctionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SanctionView"
+                }
+              }
+            },
+            "description": "Sanction enregistrée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Motif invalide, soi-même, ou hors du clan"
+          }
+        },
+        "summary": "Avertit ou note un membre du clan (`sanction.gerer` ou rôle Modo).",
+        "tags": [
+          "sanctions"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/sanctions/{sanction}/levee": {
+      "post": {
+        "operationId": "liftSanction",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la sanction",
+            "in": "path",
+            "name": "sanction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SanctionLift"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SanctionView"
+                }
+              }
+            },
+            "description": "Sanction levée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant, ou sanction qui te vise"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Sanction introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Déjà levée"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Motif trop long, ou hors du clan"
+          }
+        },
+        "summary": "Lève une sanction active (`sanction.gerer` ou rôle Modo) ; jamais celle qui vise la personne connectée.",
+        "tags": [
+          "sanctions"
+        ]
+      }
+    },
     "/api/logs/{thread}": {
       "get": {
         "operationId": "getTicketLog",
@@ -10616,6 +11015,10 @@
     {
       "description": "Notifications personnelles, heures de silence, défauts du staff",
       "name": "notifications"
+    },
+    {
+      "description": "Sanctions : avertissements, notes, levées",
+      "name": "sanctions"
     }
   ]
 }

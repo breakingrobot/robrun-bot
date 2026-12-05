@@ -50,6 +50,7 @@ export type Perm =
   | 'minuteur.utiliser' | 'minuteur.regler'
   | 'mates.chercher' | 'mates.gerer'
   | 'notifications.regler' | 'notifications.defauts'
+  | 'sanction.voir' | 'sanction.gerer'
 
 // ---------------------------------------------------------------------------
 // Session — GET /api/me (toujours 200, même sans connexion)
@@ -219,3 +220,5 @@ export type * from './types-mates'
 
 // Notifications personnelles : types-notifications.ts.
 export type * from './types-notifications'
+// Sanctions : types-sanctions.ts.
+export type * from './types-sanctions'

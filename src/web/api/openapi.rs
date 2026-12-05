@@ -229,6 +229,9 @@ pub struct ConfigStatus {
         super::notifications::set_quiet,
         super::notifications::clear_quiet,
         super::notifications::set_default,
+        super::sanctions::show,
+        super::sanctions::create,
+        super::sanctions::lift,
     ),
     components(schemas(PermKey, LevelKey, RoleRef, ConfigStatus)),
     tags(
@@ -247,6 +250,7 @@ pub struct ConfigStatus {
         (name = "minuteurs", description = "Minuteurs de production, améliorations et durées de référence"),
         (name = "mates", description = "Recherche de mates : recherches de groupe, abonnements, joueurs seuls en jeu"),
         (name = "notifications", description = "Notifications personnelles, heures de silence, défauts du staff"),
+        (name = "sanctions", description = "Sanctions : avertissements, notes, levées"),
     )
 )]
 pub struct ApiDoc;

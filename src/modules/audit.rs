@@ -89,6 +89,9 @@ actions! {
     MatesSearch => "mates.search", "🎮 Recherche de mates lancée";
     MatesClose => "mates.close", "🏁 Recherche de mates close";
     NotificationDefault => "notifications.default", "🔔 Notification par défaut changée";
+    SanctionWarn => "sanction.warn", "⚠️ Avertissement donné";
+    SanctionNote => "sanction.note", "📝 Note du staff";
+    SanctionLift => "sanction.lift", "↩️ Sanction levée";
 }
 
 /// Une action à journaliser.

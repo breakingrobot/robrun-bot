@@ -152,6 +152,8 @@ export const ALL_PERMS: Perm[] = [
   'mates.gerer',
   'notifications.regler',
   'notifications.defauts',
+  'sanction.voir',
+  'sanction.gerer',
 ]
 
 export const GUILDS: GuildAccess[] = [
@@ -253,6 +255,13 @@ export const ACTIONS: ActionDef[] = [
     'membre',
   ),
   action('notifications.defauts', 'Notifications', 'Fixer les notifications par défaut du serveur', 'lead'),
+  action('sanction.voir', 'Sanctions', "Voir l'historique des sanctions (le rôle Modo y donne aussi accès)", 'lead'),
+  action(
+    'sanction.gerer',
+    'Sanctions',
+    'Avertir un membre, noter un fait, lever une sanction (rôle Modo aussi)',
+    'lead',
+  ),
 ]
 
 export const permissionLevels = new Map<Perm, Level>([['site.stats', 'lead']])

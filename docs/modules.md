@@ -15,6 +15,7 @@
 | `/minuteur …` | Selon l'action, voir [Minuteurs](#minuteurs-de-production) | Minuteurs de production, améliorations, tableau du clan, durées de référence. |
 | `/mates …` | Selon l'action, voir [Recherche de mates](#recherche-de-mates) | Chercher des mates, rejoindre, quitter, clore, abonnements. |
 | `/notifications …` | Selon l'action, voir [Notifications personnelles](#notifications-personnelles) | Message privé, mention ou rien pour chaque type ; heures de silence ; défauts du serveur. |
+| `/sanction …` | Staff et rôle Modo, voir [Sanctions](#sanctions) | Avertir, noter, lever, historique d'un membre. |
 | Clic droit → *Applications* | Voir [plus bas](#actions-au-clic-droit) | Raccourcis des tickets sur un membre ou un message. |
 | `/cible …` | Selon l'action, voir [Cibles de raid](#cibles-de-raid) | Repérer une base adverse, statut, intérêt, op de raid. |
 
@@ -92,8 +93,14 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `minuteur.regler` | Minuteurs | Modifier les durées de référence des minuteurs du serveur (journalisé) | Leads |
 | `notifications.regler` | Notifications | Régler ses notifications personnelles et ses heures de silence | Soldats |
 | `notifications.defauts` | Notifications | Fixer les notifications par défaut du serveur (journalisé) | Leads |
+| `sanction.voir` | Sanctions | Voir l'historique des sanctions ([Sanctions](#sanctions)) ; le rôle Modo y donne aussi accès | Leads |
+| `sanction.gerer` | Sanctions | Avertir un membre, noter un fait, lever une sanction ; le rôle Modo y donne aussi accès | Leads |
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
+
+Le **rôle Modo** est un rôle à part, hors des rangs : réglé avec `/config sanctions role_modo:@…`, il ouvre
+`sanction.voir` et `sanction.gerer` à ses porteurs **du clan**, quel que soit leur rang, et rien d'autre
+([Sanctions](#sanctions)). L'accès aux tickets se règle dans le module ticket (`inboxServerPermission`).
 
 ## Cycle
 
@@ -388,6 +395,28 @@ Les types **à venir** n'apparaissent ni dans `/notifications` ni sur le site ta
 - **Pour un module** : `notifications::send::deliver(ctx, guild, Kind::…, &destinataires, &notice)` applique les
   réglages de chacun (`notifications::decide`, pur et testé) ; le module ne fait plus ses envois lui-même.
 
+## Sanctions
+
+Avertir un membre, noter un fait à son sujet, lever une sanction. L'historique est réservé au staff
+(`sanction.voir`, Leads par défaut) et au **rôle Modo** (`/config sanctions role_modo:@…`), rôle à part qui ouvre les
+sanctions à ses porteurs du clan sans rien leur ouvrir d'autre. **Aucune exclusion automatique** : le bot compte les
+avertissements actifs, le staff décide.
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/sanction avertir membre: motif: [prevenir:]` | `sanction.gerer` ou rôle Modo | Avertit un membre du clan (motif de 1 000 caractères au plus). Le membre reçoit le motif en message privé, sans le nom de l'auteur ; `prevenir:false` ne lui envoie rien. Journalisé. |
+| `/sanction noter membre: texte:` | `sanction.gerer` ou rôle Modo | Note un fait sur un membre du clan. Une note n'est jamais montrée au membre. Journalisé. |
+| `/sanction lever sanction: [motif:]` | `sanction.gerer` ou rôle Modo | Lève un avertissement ou une note (autocomplétion parmi les sanctions actives, sauf celles qui te visent ; il faut aussi `sanction.voir`). Rien n'est effacé : la sanction reste dans l'historique, marquée levée, avec qui, quand et pourquoi. Journalisé. |
+| `/sanction historique membre:` | `sanction.voir` ou rôle Modo | Décompte (avertissements actifs, notes, levées) et les 25 dernières sanctions du membre ; tout l'historique sur le site. |
+| `/config sanctions [role_modo:] [sans_modo:]` | « Gérer le serveur » | Rôle Modo, un rôle à part : @everyone, un rôle géré par une intégration et les rôles des rangs sont refusés. `sans_modo:true` le retire (seuls les niveaux comptent alors). |
+
+- **Qui peut être sanctionné** : un membre du clan (rôle Soldat, Lieutenant ou Lead), jamais soi-même. L'auteur doit
+  lui aussi faire partie du clan : « Gérer le serveur » sans rang voit l'historique, sans rien enregistrer.
+- **Levée** : une seule fois, et jamais par la personne visée (un autre membre du staff s'en charge).
+- **Message privé** : si Discord le refuse (messages privés fermés), la réponse le dit et le site l'affiche ; à
+  prévenir autrement.
+- **Départ du serveur** : les sanctions restent, comme le journal du staff.
+
 ## Vocaux à la demande
 
 `/config vocal entree:… categorie:…` : rejoindre le salon d'entrée crée un vocal dans la catégorie et y déplace le
@@ -405,7 +434,7 @@ Soldat et lance l'accueil Steam ; refuser note la décision. Les deux sont journ
 
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`, assistant d'installation), compte Steam
 lié ou délié pour un autre membre, cycle ouvert, modifié ou clos, équipe modifiée, supprimée, reconduite ou complétée
-par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close, notification par défaut changée. Même journal pour les gestes faits depuis Discord et depuis le site.
+par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close, notification par défaut changée, avertissement, note ou levée d'une sanction. Même journal pour les gestes faits depuis Discord et depuis le site.
 Minuteurs : durée de référence modifiée (`/minuteur reglage`, page Minuteurs).
 
 - Sur le site : `/serveurs/<serveur>/journal`, filtrable par action (`site.journal`, « Gérer le serveur » par

@@ -18,6 +18,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/raid` | [Alerte raid](#alerte-raid) : alertes en cours, bases du cycle, historique, rôle Défense | `raid.alerter` (Soldats par défaut ; corriger toute base, clore toute alerte : `raid.gerer`) |
 | `/serveurs/<serveur>/clans` | [Clans](#clans) adverses : statut, bilan, notes du staff, affrontements | `clan.voir` (Soldats par défaut ; ajouter, noter : `clan.gerer` ; statut, suppression : `clan.statut`) |
 | `/serveurs/<serveur>/minuteurs` | [Minuteurs](#minuteurs) : lancer, mes minuteurs, minuteurs du clan, améliorations, durées de référence | `minuteur.utiliser` (Soldats par défaut ; durées de référence : `minuteur.regler`, Leads) |
+| `/serveurs/<serveur>/sanctions` | [Sanctions](#sanctions) : membres sanctionnés, historique, avertir, noter, lever | `sanction.voir` (Leads par défaut, ou rôle Modo ; avertir, noter, lever : `sanction.gerer`) |
 | `/serveurs/<serveur>/membres` | [Membres](#membres) : comptes Steam, présence, filtre d'inactivité | `steam.voir` (Soldats par défaut) |
 | `/serveurs/<serveur>/membres/<id>` | [Fiche d'un membre](#fiche-dun-membre) | Soi-même, ou `membre.fiche` (Lieutenants par défaut) |
 | `/serveurs/<serveur>/activite` | [Heures de jeu](#heures-de-jeu) du clan | `steam.voir` |
@@ -246,6 +247,20 @@ abonnés et le vocal de groupe suivent chaque geste fait ici.
 - Avec `notifications.defauts` (Leads), une section **Défauts du serveur** règle le défaut de chaque type, ou le
   remet au défaut d'usine. Journalisé.
 - Un admin hors du clan voit la page sans pouvoir enregistrer de réglage personnel.
+
+### Sanctions
+
+Pour le staff (`sanction.voir`) et le rôle Modo. Mêmes règles et mêmes effets que sur Discord
+([Sanctions](modules.md#sanctions)) : journal du staff, message privé de l'avertissement, mise à jour en direct.
+
+- **Membres sanctionnés** : avertissements actifs, notes et levées de chacun, du plus récemment sanctionné au plus
+  ancien. Un clic ouvre tout son historique (`?membre=<id>` dans l'adresse) ; le bouton 🌐 de `/sanction historique`
+  y mène aussi. Aucune exclusion automatique.
+- **Dernières sanctions** : les cinquante plus récentes du serveur, levées comprises (barrées, avec qui les a levées
+  et pourquoi). Pour un avertissement : prévenu en message privé, message refusé par Discord, ou pas prévenu.
+- **Nouvelle sanction** (`sanction.gerer` ou rôle Modo, membre du clan ; « Gérer le serveur » sans rang lit sans rien enregistrer) : un membre du clan, avertissement ou note,
+  motif (1 000 caractères) ; pour un avertissement, prévenir le membre en message privé ou non.
+- **Lever** : motif facultatif ; jamais une sanction qui vous vise.
 
 ### Membres
 

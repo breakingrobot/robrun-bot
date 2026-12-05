@@ -47,6 +47,10 @@ pub enum Page<'a> {
     },
     Clans,
     Notifications,
+    /// `membre` : historique d'un membre.
+    Sanctions {
+        membre: Option<Id<UserMarker>>,
+    },
 }
 
 /// Encode une valeur de paramètre (tout sauf les caractères non réservés).
@@ -88,6 +92,9 @@ pub fn path(guild_id: Id<GuildMarker>, page: Page) -> String {
         Page::Cibles { cible } => format!("{base}/cibles{}", query(&[("cible", owned(cible))])),
         Page::Clans => format!("{base}/clans"),
         Page::Notifications => format!("{base}/notifications"),
+        Page::Sanctions { membre } => {
+            format!("{base}/sanctions{}", query(&[("membre", membre.map(|id| id.to_string()))]))
+        }
     }
 }
 

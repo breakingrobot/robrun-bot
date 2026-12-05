@@ -14,6 +14,7 @@ pub mod ops;
 pub mod panneaux;
 pub mod permissions;
 pub mod raid;
+pub mod sanctions;
 pub mod status;
 pub mod status_lot1;
 pub mod status_lot2;

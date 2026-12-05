@@ -1,8 +1,8 @@
 //! Routes des pages du lot 2 : ops et présences, alerte raid, cibles de raid, clans adverses, recherche de mates,
-//! notifications.
+//! notifications, sanctions.
 //! Fusionnées dans le routeur de l'API (même garde, même CSRF, mêmes erreurs).
 
-use super::{absences, cibles, clans, mates, minuteurs, notifications, ops, raid};
+use super::{absences, cibles, clans, mates, minuteurs, notifications, ops, raid, sanctions};
 use crate::context::Context;
 use axum::{
     Router,
@@ -63,4 +63,7 @@ pub fn routes() -> Router<Context> {
             put(notifications::set_quiet).delete(notifications::clear_quiet),
         )
         .route("/guilds/{guild}/notifications/defauts/{kind}", put(notifications::set_default))
+        // Sanctions : historique, avertissement ou note, levée.
+        .route("/guilds/{guild}/sanctions", get(sanctions::show).post(sanctions::create))
+        .route("/guilds/{guild}/sanctions/{sanction}/levee", post(sanctions::lift))
 }

@@ -25,6 +25,7 @@ pub fn definitions(with_tickets: bool) -> Vec<Command> {
     commands.push(crate::modules::minuteurs::commands::definition());
     commands.push(crate::modules::mates::commands::definition());
     commands.push(crate::modules::notifications::commands::definition());
+    commands.push(crate::modules::sanctions::commands::definition());
     commands.push(crate::modules::aide::definition());
     commands.push(crate::modules::cibles::commands::definition());
     commands.push(crate::modules::clans::commands::definition());
@@ -97,6 +98,7 @@ async fn route(ix: &Ix) -> Result<()> {
                 "minuteur" => crate::modules::minuteurs::commands::handle(ix, &options).await,
                 "mates" => crate::modules::mates::commands::handle(ix, &options).await,
                 "notifications" => crate::modules::notifications::commands::handle(ix, &options).await,
+                "sanction" => crate::modules::sanctions::commands::handle(ix, &options).await,
                 "aide" => crate::modules::aide::handle(ix).await,
                 "cible" => crate::modules::cibles::commands::handle(ix, &options).await,
                 "clan" => crate::modules::clans::commands::handle(ix, &options).await,
@@ -117,6 +119,7 @@ async fn route(ix: &Ix) -> Result<()> {
                 "clan" => crate::modules::clans::commands::autocomplete(ix, &options).await,
                 "minuteur" => crate::modules::minuteurs::commands::autocomplete(ix, &options).await,
                 "mates" => crate::modules::mates::commands::autocomplete(ix, &options).await,
+                "sanction" => crate::modules::sanctions::commands::autocomplete(ix, &options).await,
                 _ => ix.autocomplete(Vec::new()).await,
             }
         }

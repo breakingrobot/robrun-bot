@@ -121,4 +121,10 @@ export type ContractChecks = [
   Fits<G.SetNotificationDefaultResponse, T.NotificationSettings>,
   Fits<T.NotificationChoiceInput, G.NotificationChoiceInput>,
   Fits<T.QuietHoursView, G.QuietHoursView>,
+  // Sanctions.
+  Fits<G.GetSanctionsResponse, T.SanctionBoard>,
+  Fits<G.CreateSanctionResponse, T.SanctionView>,
+  Fits<G.LiftSanctionResponse, T.SanctionView>,
+  Fits<T.SanctionCreate, G.SanctionCreate>,
+  Fits<T.SanctionLift, G.SanctionLift>,
 ]
