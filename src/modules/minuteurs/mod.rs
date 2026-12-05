@@ -8,7 +8,17 @@
 //! Ce fichier tient les règles pures (durées, améliorations, noms) ; la base,
 //! Discord et le site sont dans les sous-modules.
 
+pub mod actions;
+pub mod commands;
+pub mod config;
+pub mod cron;
+pub mod interactions;
+pub mod publish;
 pub mod service;
+pub mod views;
+
+/// Seul envoi de message privé du module (les notifications personnelles s'y brancheront).
+pub use publish::notify_due;
 
 use crate::util::time::DbTime;
 use jiff::SignedDuration;
@@ -286,11 +296,15 @@ pub fn duration(kind: Kind, upgrades: &Upgrades, durations: &Durations) -> Signe
     let minutes = |setting| durations.get(setting) * 60;
     let seconds = match kind {
         Kind::Culture => {
-            let gain: i64 = [(upgrades.fan, Setting::Ventilateur), (upgrades.pump, Setting::Pompe)]
-                .into_iter()
-                .chain([(upgrades.uv_lamp, Setting::LampeUv)])
-                .filter_map(|(on, setting)| on.then(|| durations.get(setting)))
-                .sum();
+            let gain: i64 = [
+                (upgrades.fan, Setting::Ventilateur),
+                (upgrades.pump, Setting::Pompe),
+                (upgrades.uv_lamp, Setting::LampeUv),
+            ]
+            .into_iter()
+            .filter(|(on, _)| *on)
+            .map(|(_, setting)| durations.get(setting))
+            .sum();
             (minutes(Setting::Culture) * 100 + (100 + gain) / 2) / (100 + gain)
         }
         Kind::Labo => minutes(match upgrades.reactor {

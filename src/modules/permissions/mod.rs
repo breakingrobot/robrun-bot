@@ -133,6 +133,8 @@ perms! {
     RaidAlerter => "raid.alerter", "Alerte raid", "Voir les bases, déclarer celle de son équipe, alerter, répondre « J'arrive »", Membre, false;
     RaidGerer => "raid.gerer", "Alerte raid", "Corriger toute base, clore toute alerte, passer outre le délai anti-abus", Grade, false;
     TicketCandidature => "ticket.candidature", "Tickets", "Accepter ou refuser une candidature", Lead, false;
+    MinuteurUtiliser => "minuteur.utiliser", "Minuteurs", "Lancer ses minuteurs, mémoriser ses améliorations, voir le tableau du clan", Membre, false;
+    MinuteurRegler => "minuteur.regler", "Minuteurs", "Modifier les durées de référence des minuteurs du serveur", Lead, false;
 }
 
 impl Perm {
