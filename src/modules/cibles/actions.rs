@@ -6,7 +6,7 @@
 
 use super::{
     Details, Posted, Status, may_edit, pick_cycle, publish,
-    service::{self, Cible, NewCible, Voted},
+    service::{self, Cible, Claim, NewCible, Voted},
 };
 use crate::{
     context::Ctx,
@@ -17,6 +17,7 @@ use anyhow::Result;
 
 pub const NO_CIBLE: &str = "Cette cible n'existe pas (ou plus) sur ce serveur.";
 pub const OP_OPEN: &str = "Une op est déjà prévue sur cette cible : clos-la ou annule-la avant d'en lancer une autre.";
+pub const CONVERTING: &str = "Cette cible est déjà en train d'être lancée en op : regarde les ops dans un instant.";
 
 /// Repère une cible : enregistre saisie et captures, ouvre sa fiche dans le
 /// forum, rafraîchit le panneau. `cycle` : serveur de jeu choisi s'il y en a
@@ -129,15 +130,29 @@ pub async fn convert(
     (date, time): (Option<&str>, &str),
     by: &str,
 ) -> Result<Result<Converted, String>> {
+    // Réservée avant de créer l'op : de deux conversions simultanées, une seule crée une op.
+    match service::claim_op(&ctx.db, guild, id, DbTime::now()).await? {
+        Claim::Claimed => {}
+        Claim::NoCible => return Ok(Err(NO_CIBLE.to_owned())),
+        Claim::Closed => return Ok(Err(super::CLOSED.to_owned())),
+        Claim::OpOpen => return Ok(Err(OP_OPEN.to_owned())),
+        Claim::Busy => return Ok(Err(CONVERTING.to_owned())),
+    }
+    let converted = convert_claimed(ctx, guild, id, (date, time), by).await;
+    if !matches!(converted, Ok(Ok(_))) {
+        service::release_op(&ctx.db, guild, id).await?;
+    }
+    converted
+}
+
+async fn convert_claimed(
+    ctx: &Ctx,
+    guild: &str,
+    id: &str,
+    (date, time): (Option<&str>, &str),
+    by: &str,
+) -> Result<Result<Converted, String>> {
     let Some(cible) = service::get(&ctx.db, guild, id).await? else { return Ok(Err(NO_CIBLE.to_owned())) };
-    if !cible.is_open() {
-        return Ok(Err(super::CLOSED.to_owned()));
-    }
-    if let Some(op_id) = &cible.op_id
-        && ops::service::get(&ctx.db, guild, op_id).await?.is_some_and(|op| op.is_open())
-    {
-        return Ok(Err(OP_OPEN.to_owned()));
-    }
     let form = OpForm {
         kind: Some(ops::Kind::Raid),
         title: Some(super::op_title(&cible.name)),

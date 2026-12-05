@@ -330,7 +330,64 @@ pub async fn my_votes(db: &SqlitePool, guild: &str, user: &str) -> Result<Vec<St
     Ok(rows.into_iter().map(|(id,)| id).collect())
 }
 
-/// Rattache l'op créée à partir d'une cible ouverte, qui passe « planifiée ».
+/// Issue d'une réservation de conversion en op.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Claim {
+    Claimed,
+    NoCible,
+    Closed,
+    /// Une op ouverte est déjà née de la cible.
+    OpOpen,
+    /// Une autre conversion est en cours.
+    Busy,
+}
+
+/// Une réservation abandonnée (redémarrage en pleine conversion) se reprend après ce délai.
+const CLAIM_MINUTES: i64 = 10;
+
+/// Réserve la conversion d'une cible ouverte en op, avant de créer l'op : mise à jour conditionnelle, si
+/// bien que de deux conversions simultanées une seule passe. Refusée si une op ouverte en est déjà née.
+pub async fn claim_op(db: &SqlitePool, guild: &str, id: &str, now: DbTime) -> Result<Claim> {
+    let stale = DbTime(now.0 - jiff::SignedDuration::from_mins(CLAIM_MINUTES));
+    let done = sqlx::query(
+        r#"UPDATE "Cible" AS c SET "opClaimedAt" = ?
+           WHERE c."guildId" = ? AND c."id" = ? AND c."closedAt" IS NULL
+             AND (c."opClaimedAt" IS NULL OR c."opClaimedAt" <= ?)
+             AND NOT EXISTS (
+                 SELECT 1 FROM "Op" o WHERE o."id" = c."opId" AND o."guildId" = c."guildId" AND o."closedAt" IS NULL
+             )"#,
+    )
+    .bind(now)
+    .bind(guild)
+    .bind(id)
+    .bind(stale)
+    .execute(db)
+    .await?;
+    if done.rows_affected() == 1 {
+        return Ok(Claim::Claimed);
+    }
+    let Some(cible) = get(db, guild, id).await? else { return Ok(Claim::NoCible) };
+    if !cible.is_open() {
+        return Ok(Claim::Closed);
+    }
+    let op_open = match &cible.op_id {
+        Some(op_id) => crate::modules::ops::service::get(db, guild, op_id).await?.is_some_and(|op| op.is_open()),
+        None => false,
+    };
+    Ok(if op_open { Claim::OpOpen } else { Claim::Busy })
+}
+
+/// Rend la réservation d'une conversion qui n'a pas abouti.
+pub async fn release_op(db: &SqlitePool, guild: &str, id: &str) -> Result<()> {
+    sqlx::query(r#"UPDATE "Cible" SET "opClaimedAt" = NULL WHERE "guildId" = ? AND "id" = ?"#)
+        .bind(guild)
+        .bind(id)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+/// Rattache l'op créée à partir d'une cible ouverte, qui passe « planifiée », et rend la réservation.
 pub async fn link_op(
     db: &SqlitePool,
     guild: &str,
@@ -340,7 +397,7 @@ pub async fn link_op(
     now: DbTime,
 ) -> Result<Option<Cible>> {
     let done = sqlx::query(
-        r#"UPDATE "Cible" SET "opId" = ?, "status" = ?, "updatedById" = ?, "updatedAt" = ?
+        r#"UPDATE "Cible" SET "opId" = ?, "status" = ?, "updatedById" = ?, "updatedAt" = ?, "opClaimedAt" = NULL
            WHERE "guildId" = ? AND "id" = ? AND "closedAt" IS NULL"#,
     )
     .bind(op_id)
@@ -528,6 +585,59 @@ mod tests {
         assert_eq!(vote(&db, "g1", &quiet.id, "u2", at(8, 18, 0)).await.unwrap(), Voted::Closed);
         std::fs::remove_dir_all(dir).ok();
     }
+    #[tokio::test]
+    async fn two_simultaneous_conversions_create_a_single_op() {
+        let (db, dir) = temp_db().await;
+        let eu = cycle(&db, "g1", "EU-0 1810").await;
+        let target = spot(&db, "g1", &eu, "Entrepôt", "u1", at(2, 10, 0)).await;
+        assert_eq!(claim_op(&db, "g2", &target.id, at(2, 13, 0)).await.unwrap(), Claim::NoCible);
+        // Le premier réserve la conversion ; le second, arrivé avant la création de l'op, est refusé.
+        assert_eq!(claim_op(&db, "g1", &target.id, at(2, 13, 0)).await.unwrap(), Claim::Claimed);
+        assert_eq!(claim_op(&db, "g1", &target.id, at(2, 13, 0)).await.unwrap(), Claim::Busy);
+        // Création de l'op refusée (heure passée…) : la réservation est rendue.
+        release_op(&db, "g1", &target.id).await.unwrap();
+        assert_eq!(claim_op(&db, "g1", &target.id, at(2, 13, 1)).await.unwrap(), Claim::Claimed);
+
+        let op = crate::modules::ops::service::create(
+            &db,
+            crate::modules::ops::service::NewOp {
+                guild: "g1",
+                cycle_id: Some(&eu),
+                kind: crate::modules::ops::Kind::Raid,
+                title: "Raid · Entrepôt",
+                size: None,
+                starts_at: at(3, 21, 0),
+                by: "lead",
+            },
+            at(2, 13, 1),
+        )
+        .await
+        .unwrap();
+        link_op(&db, "g1", &target.id, &op.id, "lead", at(2, 13, 2)).await.unwrap().unwrap();
+        // Op ouverte : pas de seconde conversion, même longtemps après.
+        assert_eq!(claim_op(&db, "g1", &target.id, at(4, 13, 0)).await.unwrap(), Claim::OpOpen);
+        crate::modules::ops::service::close(
+            &db,
+            "g1",
+            &op.id,
+            crate::modules::ops::Outcome::Annulee,
+            None,
+            "lead",
+            at(3, 22, 0),
+        )
+        .await
+        .unwrap();
+        assert_eq!(claim_op(&db, "g1", &target.id, at(4, 13, 0)).await.unwrap(), Claim::Claimed);
+        // Réservation abandonnée (redémarrage en pleine conversion) : reprise au bout de dix minutes.
+        assert_eq!(claim_op(&db, "g1", &target.id, at(4, 13, 9)).await.unwrap(), Claim::Busy);
+        assert_eq!(claim_op(&db, "g1", &target.id, at(4, 13, 11)).await.unwrap(), Claim::Claimed);
+
+        cycles::close(&db, "g1", &eu, at(8, 17, 0)).await.unwrap();
+        close_wiped(&db, at(8, 17, 1)).await.unwrap();
+        assert_eq!(claim_op(&db, "g1", &target.id, at(8, 18, 0)).await.unwrap(), Claim::Closed);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
     #[tokio::test]
     async fn a_member_who_leaves_takes_their_votes_away_not_the_targets() {
         let (db, dir) = temp_db().await;

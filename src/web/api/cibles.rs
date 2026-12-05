@@ -246,7 +246,7 @@ fn refused(message: String) -> ApiError {
     match message.as_str() {
         actions::NO_CIBLE => ApiError::not_found(message),
         NOT_EDITOR => ApiError::forbidden(message),
-        CLOSED | actions::OP_OPEN => ApiError::new(StatusCode::CONFLICT, message),
+        CLOSED | actions::OP_OPEN | actions::CONVERTING => ApiError::new(StatusCode::CONFLICT, message),
         _ => ApiError::invalid(message),
     }
 }
