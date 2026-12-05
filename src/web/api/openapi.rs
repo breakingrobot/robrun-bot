@@ -179,6 +179,16 @@ pub struct ConfigStatus {
         super::membres::link_for,
         super::membres::set_slot,
         super::activite::heatmap,
+        // Lot 2 : ops et présences.
+        super::ops::show,
+        super::ops::create,
+        super::ops::answer,
+        super::ops::close,
+        super::ops::calendar,
+        super::absences::mine,
+        super::absences::create,
+        super::absences::delete,
+        super::absences::attendance,
     ),
     components(schemas(PermKey, LevelKey, RoleRef, ConfigStatus)),
     tags(
@@ -190,6 +200,7 @@ pub struct ConfigStatus {
         (name = "cycles", description = "Cycles, objectifs du jour et vote du prochain serveur de jeu"),
         (name = "equipes", description = "Équipes, réserve et créneaux"),
         (name = "membres", description = "Membres, comptes Steam et temps de jeu"),
+        (name = "ops", description = "Ops du clan, réponses, absences et assiduité"),
     )
 )]
 pub struct ApiDoc;

@@ -179,7 +179,7 @@ pub async fn create(ix: &Ix, form: &OpForm) -> Result<()> {
     };
     let op = &created.op;
     let at = op.starts_at.unix();
-    audit::record(ix, Entry::new(Action::OpCreate, None, format!("**{}** · <t:{at}:f>", views::op_title(op)))).await;
+    audit::record(ix, Entry::new(Action::OpCreate, None, views::journal_created(op))).await;
     let mut message = format!("📅 Op créée : **{}**, <t:{at}:F> (<t:{at}:R>).", views::op_title(op));
     match publish::link(&ix.ctx, op).await? {
         Some(link) if created.published => message.push_str(&format!("\n{link}")),
@@ -225,11 +225,7 @@ pub async fn close(ix: &Ix, op_id: &str, outcome: Outcome, note: Option<&str>) -
         Outcome::Annulee => (Action::OpCancel, "annulée"),
         _ => (Action::OpClose, "close"),
     };
-    let mut details = format!("**{}** · {} {}", views::op_title(&op), outcome.emoji(), outcome.label());
-    if let Some(note) = &op.result_note {
-        details.push_str(&format!(" — {note}"));
-    }
-    audit::record(ix, Entry::new(action, None, details)).await;
+    audit::record(ix, Entry::new(action, None, views::journal_closed(&op, outcome))).await;
     say(ix, format!("{} Op {done} : **{}**.", outcome.emoji(), views::op_title(&op))).await
 }
 

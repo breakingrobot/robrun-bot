@@ -2,7 +2,7 @@
 //! (Components V2), menus et réponses éphémères.
 
 use super::{
-    Kind, Phase, Status,
+    Kind, Outcome, Phase, Status,
     compose::Composition,
     current_phase, phases,
     service::{Absence, Op, Response},
@@ -212,6 +212,20 @@ fn op_buttons(op_id: &str) -> Vec<Component> {
     ])]
 }
 
+/// Détail du journal pour une op créée (Discord et site).
+pub fn journal_created(op: &Op) -> String {
+    format!("**{}** · <t:{}:f>", op_title(op), op.starts_at.unix())
+}
+
+/// Détail du journal pour une op close ou annulée (Discord et site).
+pub fn journal_closed(op: &Op, outcome: Outcome) -> String {
+    let mut details = format!("**{}** · {} {}", op_title(op), outcome.emoji(), outcome.label());
+    if let Some(note) = &op.result_note {
+        details.push_str(&format!(" — {note}"));
+    }
+    details
+}
+
 /// Lien vers le message d'une op publiée.
 pub fn message_link(guild: &str, channel: &str, message: &str) -> String {
     format!("https://discord.com/channels/{guild}/{channel}/{message}")
@@ -405,7 +419,7 @@ mod tests {
     #[test]
     fn a_closed_op_shows_its_outcome_and_loses_its_buttons() {
         let mut op = op(Kind::Braquage, "Banque");
-        op.close_for_test(super::super::Outcome::Reussie, Some("424 000 $"));
+        op.close_for_test(Outcome::Reussie, Some("424 000 $"));
         let card = OpCard { op: &op, responses: &[], composition: None, cycle_label: None, now: utc(5, 18, 0) };
         let components = op_message(&card);
         let text = v2_text(&components);

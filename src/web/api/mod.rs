@@ -8,6 +8,7 @@
 //! - CSRF : toute écriture exige `Content-Type: application/json` et
 //!   `X-Requested-With: fetch` (en plus du cookie `SameSite=Lax`).
 
+mod absences;
 mod accueil;
 mod activite;
 mod clan;
@@ -17,9 +18,11 @@ mod equipes;
 mod journal;
 mod live;
 mod lot1;
+mod lot2;
 mod me;
 mod membres;
 pub mod openapi;
+mod ops;
 mod permissions;
 mod reglages;
 mod sante;
@@ -29,6 +32,8 @@ pub(crate) mod tickets;
 mod tests;
 #[cfg(test)]
 mod tests_lot1;
+#[cfg(test)]
+mod tests_ops;
 
 use super::{Access, MaybeViewer, Viewer, auth};
 use crate::{
@@ -68,6 +73,8 @@ pub fn router() -> Router<Context> {
         .route("/logs/{thread}", get(tickets::log))
         // Lot 1 : accueil en direct, cycles, équipes, membres.
         .merge(lot1::routes())
+        // Lot 2 : ops et présences.
+        .merge(lot2::routes())
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)
         .layer(middleware::from_fn(csrf))

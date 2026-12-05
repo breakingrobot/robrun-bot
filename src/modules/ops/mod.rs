@@ -8,6 +8,7 @@
 //! enchères et de la pause.
 
 pub mod actions;
+pub mod calendar;
 pub mod commands;
 pub mod compose;
 pub mod config;
