@@ -74,6 +74,11 @@ async fn targets_and_their_captures_are_for_the_clan_of_this_server() {
     let (status, kind, bytes) = raw(&app, 44, &uri(&format!("/cibles/{id}/captures/2"))).await;
     assert_eq!((status, kind.as_str(), bytes), (StatusCode::OK, "image/webp", vec![82, 73, 70, 70]));
     assert_eq!(raw(&app, 44, &uri(&format!("/cibles/{id}/captures/3"))).await.0, StatusCode::NOT_FOUND);
+    // Position illisible : même 404 en français, pas le 400 texte d'axum.
+    let (status, kind, bytes) = raw(&app, 44, &uri(&format!("/cibles/{id}/captures/abc"))).await;
+    assert_eq!((status, kind.as_str()), (StatusCode::NOT_FOUND, "application/json; charset=utf-8"));
+    let body: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(body["error"], "Cette capture n'existe pas (ou plus) sur ce serveur.");
     assert_eq!(raw(&app, 47, &uri(&format!("/cibles/{id}/captures/1"))).await.0, StatusCode::FORBIDDEN);
     // Une cible d'un autre serveur n'est pas visible d'ici, même par son identifiant.
     let other = {

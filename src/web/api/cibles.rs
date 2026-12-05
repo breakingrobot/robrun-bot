@@ -212,12 +212,15 @@ pub async fn show(State(ctx): State<Context>, session: Session, Path(guild): Pat
 pub async fn capture(
     State(ctx): State<Context>,
     session: Session,
-    Path((guild, cible, position)): Path<(String, String, i64)>,
+    Path((guild, cible, position)): Path<(String, String, String)>,
 ) -> ApiResult<HttpResponse> {
+    const NO_CAPTURE: &str = "Cette capture n'existe pas (ou plus) sur ce serveur.";
     let guild_id = session.require(&guild, Perm::CibleVoir)?;
+    // Position lue à la main : une adresse illisible reçoit le même 404 en français qu'une capture absente.
+    let position: i64 = position.trim().parse().map_err(|_| ApiError::not_found(NO_CAPTURE))?;
     let capture = service::capture(&ctx.db, &guild_id.to_string(), cible.trim(), position)
         .await?
-        .ok_or_else(|| ApiError::not_found("Cette capture n'existe pas (ou plus) sur ce serveur."))?;
+        .ok_or_else(|| ApiError::not_found(NO_CAPTURE))?;
     Ok((
         [
             (header::CONTENT_TYPE, capture.content_type),
