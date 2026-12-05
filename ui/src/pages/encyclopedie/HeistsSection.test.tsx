@@ -46,6 +46,8 @@ describe('braquages', () => {
     renderInGuild(<HeistsSection guildId={TEST_GUILD.id} fiches={[BANK]} canEdit={false} canLaunchOp />)
 
     await user.click(screen.getByRole('button', { name: /Lancer en op/u }))
+    expect(screen.getByLabelText('Titre')).toHaveValue('Looty Bay Bank')
+    await user.type(screen.getByLabelText('Titre'), ' (nuit)')
     await user.type(screen.getByLabelText('Heure de début'), '21:00')
     await user.click(screen.getByRole('button', { name: 'Créer l’op' }))
 
@@ -53,7 +55,7 @@ describe('braquages', () => {
     expect(post).toBeDefined()
     expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({
       kind: 'braquage',
-      title: 'Looty Bay Bank',
+      title: 'Looty Bay Bank (nuit)',
       time: '21:00',
     })
   })

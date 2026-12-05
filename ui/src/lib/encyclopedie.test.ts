@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { FicheView } from '@/api/types'
 import {
   bagTotal,
+  DEFENSE_MAX,
   decoderPlan,
   defenseTotal,
   heistDuration,
@@ -62,9 +63,17 @@ describe('autres calculateurs', () => {
 
   it('décodeurs : le moins possible, en gardant les plus forts', () => {
     expect(defenseTotal(4, [1, 0, 2], [1, 3, 5])).toBe(15)
-    expect(decoderPlan(11, null, [1, 3, 5], 12)).toStrictEqual({ counts: [0, 2, 1], removed: 11, seconds: 36 })
+    const all = [null, null, null]
+    expect(decoderPlan(11, all, [1, 3, 5], 12)).toStrictEqual({ counts: [0, 2, 1], removed: 11, seconds: 36 })
     expect(decoderPlan(11, [5, 2, 0], [1, 3, 5], 12)?.counts).toStrictEqual([5, 2, 0])
     expect(decoderPlan(11, [1, 1, 1], [1, 3, 5], 12)).toBeNull()
+    // Palier vide : sans limite, même si un autre est rempli.
+    expect(decoderPlan(11, [null, null, 1], [1, 3, 5], 12)?.counts).toStrictEqual([0, 2, 1])
+  })
+
+  it('décodeurs : une défense démesurée est refusée au lieu de figer la page', () => {
+    expect(decoderPlan(DEFENSE_MAX + 1, [null, null, null], [1, 1, 1], 12)).toBeNull()
+    expect(decoderPlan(DEFENSE_MAX, [null, null, null], [1, 3, 5], 12)?.removed).toBe(DEFENSE_MAX)
   })
 
   it('blanchiment : durée et montant', () => {

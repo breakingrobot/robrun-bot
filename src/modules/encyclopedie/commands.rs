@@ -22,7 +22,9 @@ use twilight_model::{
     },
     channel::message::{Component, component::ButtonStyle},
 };
-use twilight_util::builder::command::{CommandBuilder, IntegerBuilder, StringBuilder, SubCommandBuilder};
+use twilight_util::builder::command::{
+    BooleanBuilder, CommandBuilder, IntegerBuilder, StringBuilder, SubCommandBuilder,
+};
 
 /// Argent saisi : 10 milliards au plus.
 const MONEY_MAX: i64 = 10_000_000_000;
@@ -49,9 +51,8 @@ pub fn definition() -> Command {
         SubCommandBuilder::new("revente", "Prix de revente d'un objet selon ta notoriété")
             .option(StringBuilder::new("objet", "Objet").required(true).autocomplete(true))
             .option(IntegerBuilder::new("quantite", "Quantité (défaut 1)").min_value(1).max_value(1000))
-            .option(
-                IntegerBuilder::new("notoriete", "Niveau de notoriété, 1 à 5 (défaut 1)").min_value(1).max_value(5),
-            ),
+            .option(IntegerBuilder::new("notoriete", "Niveau de notoriété, 1 à 5 (défaut 1)").min_value(1).max_value(5))
+            .option(BooleanBuilder::new("cargo", "Oui : multiplicateur du cargo (défaut : objets volés)")),
     )
     .option(
         SubCommandBuilder::new("prison", "Années de prison pour l'argent que tu auras au wipe").option(
@@ -106,7 +107,8 @@ pub async fn handle(ix: &Ix, options: &Options) -> Result<()> {
             let Some(fiche) = find(ix, &guild, &id, Some(Kind::Objet)).await? else { return say(ix, NOT_FOUND).await };
             let bareme = service::bareme(db, &guild).await?.bareme;
             let quantity = options.integer("quantite").unwrap_or(1);
-            views::resale(&fiche, quantity, options.integer("notoriete").unwrap_or(1), &bareme)
+            let cargo = options.boolean("cargo").unwrap_or(false);
+            views::resale(&fiche, quantity, options.integer("notoriete").unwrap_or(1), cargo, &bareme)
         }
         "prison" => {
             let money = options.integer("argent").unwrap_or_default();
@@ -117,9 +119,8 @@ pub async fn handle(ix: &Ix, options: &Options) -> Result<()> {
             let n = |name: &str| options.integer(name);
             let fuses = [n("fusibles_1"), n("fusibles_2"), n("fusibles_3")].map(Option::unwrap_or_default);
             let defense = defense_total(n("defense").unwrap_or_default(), fuses, &bareme);
-            let owned = [n("decodeurs_1"), n("decodeurs_2"), n("decodeurs_3")];
-            // Un seul nombre saisi suffit à borner : les autres valent alors 0.
-            let available = owned.iter().any(Option::is_some).then(|| owned.map(Option::unwrap_or_default));
+            // Palier laissé vide : sans limite.
+            let available = [n("decodeurs_1"), n("decodeurs_2"), n("decodeurs_3")];
             views::decoders(defense, decoder_plan(defense, available, &bareme))
         }
         "blanchiment" => {
@@ -144,9 +145,14 @@ async fn find(ix: &Ix, guild: &str, typed: &str, kind: Option<Kind>) -> Result<O
         .find(|f| f.id == typed || f.name.eq_ignore_ascii_case(typed)))
 }
 
+/// Fiche d'un braquage ; « Lancer en op » seulement avec `op.creer`, comme sur le site.
 async fn show_heist(ix: &Ix, guild: &str, fiche: &service::Fiche, players: i64) -> Result<()> {
-    let launch = button(views::cid("op", &fiche.id), "Lancer en op", ButtonStyle::Primary).with_emoji("📅");
-    reply_with_site(ix, guild, views::heist(fiche, players), vec![Component::Button(launch)]).await
+    let mut buttons = Vec::new();
+    if permissions::can(ix, Perm::OpCreer).await? {
+        let launch = button(views::cid("op", &fiche.id), "Lancer en op", ButtonStyle::Primary).with_emoji("📅");
+        buttons.push(Component::Button(launch));
+    }
+    reply_with_site(ix, guild, views::heist(fiche, players), buttons).await
 }
 
 /// Réponse éphémère avec ses boutons et « Ouvrir sur le site ».

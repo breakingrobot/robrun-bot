@@ -121,6 +121,15 @@ fn paris_day(at: DbTime) -> Date {
 /// Amorce le serveur à sa première lecture : barème de départ et fiches de
 /// `seed`. Une seule fois : une fiche supprimée ensuite n'est pas recréée.
 pub async fn ensure_seeded(db: &SqlitePool, guild: &str, now: DbTime) -> Result<()> {
+    // Lecture d'abord : pas de transaction d'écriture à chaque consultation.
+    let seeded = sqlx::query(r#"SELECT 1 FROM "EncyclopedieConfig" WHERE "guildId" = ?"#)
+        .bind(guild)
+        .fetch_optional(db)
+        .await?
+        .is_some();
+    if seeded {
+        return Ok(());
+    }
     let mut tx = db.begin().await?;
     let created = sqlx::query(
         r#"INSERT INTO "EncyclopedieConfig" ("guildId", "checkedOn", "updatedAt", "seededAt")

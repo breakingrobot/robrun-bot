@@ -5,7 +5,7 @@ import { useState } from 'react'
 import type { BaremeView, FicheView } from '@/api/types'
 import { Input } from '@/atoms/Input'
 import { ToggleGroup, ToggleGroupItem } from '@/atoms/ToggleGroup'
-import { bagTotal, levelPercent } from '@/lib/encyclopedie'
+import { bagTotal, heistsUsing, levelPercent } from '@/lib/encyclopedie'
 import { formatMoney, plural } from '@/lib/format'
 import { EmptyState } from '@/molecules/EmptyState'
 import { Section } from '@/molecules/Section'
@@ -102,6 +102,9 @@ export const ResaleSection = ({ guildId, fiches, bareme, canEdit }: ResaleSectio
                   {item.price === null ? 'Prix inconnu' : `${formatMoney(item.price)} pièce`}
                   {item.notes ? ` · ${item.notes}` : ''}
                 </p>
+                {heistsUsing(fiches, item.name).length > 0 && (
+                  <p className="text-sm text-ink-muted">Sert pour : {heistsUsing(fiches, item.name).join(', ')}</p>
+                )}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <FicheMeta fiche={item} />
                   {canEdit && <FicheDialog guildId={guildId} kind="objet" fiche={item} />}

@@ -5,7 +5,15 @@ import type { ReactNode } from 'react'
 
 import type { BaremeView } from '@/api/types'
 import { Input } from '@/atoms/Input'
-import { decoderPlan, defenseTotal, heistDuration, jail, launderedIn, launderingMinutes } from '@/lib/encyclopedie'
+import {
+  DEFENSE_MAX,
+  decoderPlan,
+  defenseTotal,
+  heistDuration,
+  jail,
+  launderedIn,
+  launderingMinutes,
+} from '@/lib/encyclopedie'
 import { formatMoney } from '@/lib/format'
 import { Field } from '@/molecules/Field'
 import { Section } from '@/molecules/Section'
@@ -66,7 +74,8 @@ const DecoderCard = ({ bareme }: { bareme: BaremeView }) => {
           fuses.map((f) => read(f) ?? 0),
           bareme.fuses,
         )
-  const available = owned.some((o) => o.trim()) ? owned.map((o) => read(o) ?? 0) : null
+  // Palier laissé vide : sans limite.
+  const available = owned.map((o) => read(o))
   const plan = defense === null ? undefined : decoderPlan(defense, available, bareme.decoders, bareme.decoderSeconds)
   return (
     <Card title="Décodeurs">
@@ -100,7 +109,13 @@ const DecoderCard = ({ bareme }: { bareme: BaremeView }) => {
           </Field>
         ))}
       </div>
-      {plan === null && <p className="text-sm text-danger">Vos décodeurs ne suffisent pas (ils ne s’achètent pas).</p>}
+      {plan === null && (
+        <p className="text-sm text-danger">
+          {defense !== null && defense > DEFENSE_MAX
+            ? `Défense trop élevée pour le calcul (${DEFENSE_MAX} au plus).`
+            : 'Vos décodeurs ne suffisent pas (ils ne s’achètent pas).'}
+        </p>
+      )}
       {plan && defense !== null && (
         <p className="text-sm text-ink" role="status">
           Défense {defense} :{' '}

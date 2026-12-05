@@ -177,10 +177,11 @@ d'alerte et les appels suivent chaque geste fait ici.
 Les fiches du jeu et les calculateurs, les mêmes que `/encyclopedie` sur Discord ([Encyclopédie](modules.md#encyclopédie)).
 
 - **Braquages** : butin, temps pour tout ouvrir, matériel et rentabilité ($ par minute et part de chacun) selon le
-  groupe (solo, duo, trio). **Lancer en op** (`op.creer`) crée une op de braquage à son nom, publiée comme toute op.
+  groupe (solo, duo, trio). **Lancer en op** (`op.creer`) crée une op de braquage à son nom (titre modifiable), publiée comme toute op.
 - **Revente** : prix de base de chaque objet ; en saisissant des quantités, le **sac** s'additionne au multiplicateur
   du niveau de notoriété choisi (objets volés ou cargo). Un objet sans prix connu est signalé, pas compté.
-- **Trocs de Lenny**, **Clés** (avec les braquages qui les demandent) et **Cartes** (liens externes).
+- Chaque outil et chaque clé indique les braquages qui le demandent.
+- **Trocs de Lenny**, **Clés** et **Cartes** (liens externes).
 - **Calculateurs** : années de prison (règle du cycle), décodeurs (défense nue + fusibles, décodeurs en poche),
   blanchiment (durée pour un montant, montant blanchi en un temps donné).
 - Avec `encyclopedie.modifier` (Lieutenants, membres du clan) : **Ajouter**, **Corriger** et **Supprimer** une fiche,

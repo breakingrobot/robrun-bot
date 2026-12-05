@@ -229,15 +229,17 @@ Une fiche supprimée ne revient pas.
 |---|---|---|
 | `/encyclopedie braquage cible: [joueurs:]` | `encyclopedie.consulter` | Butin, temps pour tout ouvrir, matériel, rentabilité ($ par minute, part de chacun) ; bouton **Lancer en op**. |
 | `/encyclopedie fiche nom:` | `encyclopedie.consulter` | Fiche d'un objet, d'un troc, d'une clé (avec les braquages qui la demandent) ou d'une carte (lien). |
-| `/encyclopedie revente objet: [quantite:] [notoriete:]` | `encyclopedie.consulter` | Prix de revente au niveau de notoriété choisi, et à chaque niveau. Le site additionne tout un sac. |
+| `/encyclopedie revente objet: [quantite:] [notoriete:] [cargo:]` | `encyclopedie.consulter` | Prix de revente au niveau de notoriété choisi, et à chaque niveau ; `cargo:true` applique le multiplicateur du cargo. Le site additionne tout un sac. |
 | `/encyclopedie prison argent:` | `encyclopedie.consulter` | Années de prison au wipe, avec la règle du [cycle](#cycle) (1 an par 500 000 $, 40 ans au plus), et ce qui manque pour l'année suivante. |
 | `/encyclopedie decodeurs defense: [fusibles_1..3:] [decodeurs_1..3:]` | `encyclopedie.consulter` | Défense totale (valeur nue + fusibles) et le moins de décodeurs à poser, parmi ceux qu'on a (vide : sans limite), avec le temps de pose. |
 | `/encyclopedie blanchiment montant:` | `encyclopedie.consulter` | Temps de blanchiment au bureau nu. |
 | `/encyclopedie rentabilite [joueurs:]` | `encyclopedie.consulter` | Braquages classés par dollars par minute. |
 
-- **Lancer en op** ouvre le formulaire de création d'op ([Ops](#ops)), type braquage et titre pré-rempli : même
-  droit (`op.creer`), même publication et même journal que `/op creer`.
-- **Décodeurs** : à nombre égal, le calcul garde les décodeurs les plus forts (ils ne s'achètent pas).
+- **Lancer en op** n'apparaît qu'avec `op.creer`. Il ouvre le formulaire de création d'op ([Ops](#ops)), type
+  braquage et titre pré-rempli : même droit, même publication et même journal que `/op creer`. Sur le site, le
+  formulaire demande titre, jour, heure et serveur de jeu (pas d'effectif).
+- **Décodeurs** : un palier laissé vide est sans limite. À nombre égal, le calcul garde les décodeurs les plus forts
+  (ils ne s'achètent pas). Au-delà d'une défense de 2 000, le calcul est refusé.
 - **Rentabilité** : butin ÷ temps pour tout ouvrir ; le coût du matériel n'est pas déduit (prix inconnus).
 
 ## Vocaux à la demande

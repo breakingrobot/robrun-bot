@@ -272,15 +272,27 @@ pub struct DecoderPlan {
     pub seconds: i64,
 }
 
+/// Défense au-delà de laquelle le calcul est refusé (il serait trop long).
+pub const DEFENSE_MAX: i64 = 2000;
+
+/// Décodeurs en poche : `None` pour un palier, autant qu'il en faut.
+#[cfg(test)]
+pub const UNLIMITED: [Option<i64>; 3] = [None, None, None];
+
 /// Le moins de décodeurs possible pour retirer `defense`, parmi ceux qu'on a
-/// (`None` : autant qu'il en faut). À nombre égal : le moins de défense
+/// (palier à `None` : sans limite). À nombre égal : le moins de défense
 /// perdue, puis les décodeurs les plus faibles (les forts sont rares).
-/// `None` si ceux qu'on a ne suffisent pas.
-pub fn decoder_plan(defense: i64, available: Option<[i64; 3]>, bareme: &Bareme) -> Option<DecoderPlan> {
+/// `None` si ceux qu'on a ne suffisent pas, ou au-delà de [`DEFENSE_MAX`].
+pub fn decoder_plan(defense: i64, available: [Option<i64>; 3], bareme: &Bareme) -> Option<DecoderPlan> {
+    if defense > DEFENSE_MAX {
+        return None;
+    }
     let defense = defense.max(0);
     let values = bareme.decoders;
-    let need = |value: i64| (defense + value - 1) / value.max(1);
-    let cap = |tier: usize| available.map_or(need(values[tier]), |a| a[tier].clamp(0, need(values[tier])));
+    let cap = |tier: usize| {
+        let need = need_for(defense, values[tier]);
+        available[tier].map_or(need, |owned| owned.clamp(0, need))
+    };
     let mut best: Option<DecoderPlan> = None;
     for c3 in 0..=cap(2) {
         for c2 in 0..=cap(1) {
@@ -431,15 +443,26 @@ mod tests {
     fn the_decoder_plan_uses_as_few_decoders_as_possible() {
         let bareme = Bareme::default();
         // 11 : trois décodeurs suffisent ; deux II et un III gardent un III de côté.
-        let plan = decoder_plan(11, None, &bareme).unwrap();
+        let plan = decoder_plan(11, UNLIMITED, &bareme).unwrap();
         assert_eq!((plan.counts, plan.removed, plan.seconds), ([0, 2, 1], 11, 36));
         // 6 : à deux décodeurs, 3+3 ne perd rien (5+1 non plus, mais garde le III).
-        assert_eq!(decoder_plan(6, None, &bareme).unwrap().counts, [0, 2, 0]);
+        assert_eq!(decoder_plan(6, UNLIMITED, &bareme).unwrap().counts, [0, 2, 0]);
         // Sans III : avec ce qu'on a.
-        let plan = decoder_plan(11, Some([5, 2, 0]), &bareme).unwrap();
+        let plan = decoder_plan(11, [Some(5), Some(2), Some(0)], &bareme).unwrap();
         assert_eq!(plan.counts, [5, 2, 0]);
-        assert_eq!(decoder_plan(11, Some([1, 1, 1]), &bareme), None, "pas assez");
-        assert_eq!(decoder_plan(0, None, &bareme).unwrap().counts, [0, 0, 0]);
+        assert_eq!(decoder_plan(11, [Some(1), Some(1), Some(1)], &bareme), None, "pas assez");
+        assert_eq!(decoder_plan(0, UNLIMITED, &bareme).unwrap().counts, [0, 0, 0]);
+        // Un palier laissé vide reste sans limite, même si un autre est rempli.
+        assert_eq!(decoder_plan(11, [None, None, Some(1)], &bareme).unwrap().counts, [0, 2, 1]);
+    }
+
+    #[test]
+    fn a_huge_defense_is_refused_instead_of_freezing_the_bot() {
+        let extreme = Bareme { decoders: [1, 1, 1], ..Bareme::default() };
+        assert_eq!(decoder_plan(DEFENSE_MAX + 1, UNLIMITED, &extreme), None);
+        let started = std::time::Instant::now();
+        assert!(decoder_plan(DEFENSE_MAX, UNLIMITED, &extreme).is_some());
+        assert!(started.elapsed() < std::time::Duration::from_secs(1), "{:?}", started.elapsed());
     }
 
     #[test]

@@ -41,9 +41,11 @@ const BAREME: BaremeView = {
 describe('revente et calculateur de sac', () => {
   it('additionne le sac selon la notoriété', async () => {
     const user = userEvent.setup()
-    const fiches = [item('o1', 'Montre', 1000), item('o2', 'Drill', null)]
+    const bank = { ...item('b1', 'Looty Bay Bank', 424_000), kind: 'braquage' as const, material: ['Drill'] }
+    const fiches = [item('o1', 'Montre', 1000), item('o2', 'Drill', null), bank]
     renderInGuild(<ResaleSection guildId={TEST_GUILD.id} fiches={fiches} bareme={BAREME} canEdit={false} />)
     expect(screen.getByText('Sac vide : indiquez des quantités.')).toBeVisible()
+    expect(screen.getByText(/Sert pour : Looty Bay Bank/u)).toBeVisible()
 
     await user.clear(screen.getByLabelText('Quantité de Montre'))
     await user.type(screen.getByLabelText('Quantité de Montre'), '3')

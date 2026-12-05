@@ -91,7 +91,8 @@ pub fn fiche(fiche: &Fiche, heists: &[&str]) -> String {
 }
 
 /// Revente d'un objet selon la notoriété, avec la ligne de chaque niveau.
-pub fn resale(fiche: &Fiche, quantity: i64, level: i64, bareme: &Bareme) -> String {
+/// `cargo` : multiplicateur du cargo plutôt que celui des objets volés.
+pub fn resale(fiche: &Fiche, quantity: i64, level: i64, cargo: bool, bareme: &Bareme) -> String {
     let Some(price) = fiche.price else {
         return format!(
             "Le prix de revente de **{}** n'est pas connu : un lieutenant le complète sur le site (Encyclopédie).",
@@ -99,12 +100,13 @@ pub fn resale(fiche: &Fiche, quantity: i64, level: i64, bareme: &Bareme) -> Stri
         );
     };
     let level = level.clamp(1, 5);
-    let total = super::bag_value(price, quantity, level_percent(&bareme.stolen_percent, level));
+    let (percents, what) = if cargo { (&bareme.cargo_percent, " (cargo)") } else { (&bareme.stolen_percent, "") };
+    let total = super::bag_value(price, quantity, level_percent(percents, level));
     let mut lines =
-        vec![format!("💵 **{quantity} × {}** au niveau de notoriété {level} : **{}**", fiche.name, money(total))];
+        vec![format!("💵 **{quantity} × {}**{what} au niveau de notoriété {level} : **{}**", fiche.name, money(total))];
     let others: Vec<String> = (1..=5)
         .map(|l| {
-            let value = money(super::bag_value(price, quantity, level_percent(&bareme.stolen_percent, l)));
+            let value = money(super::bag_value(price, quantity, level_percent(percents, l)));
             if l == level { format!("**N{l} {value}**") } else { format!("N{l} {value}") }
         })
         .collect();
@@ -128,6 +130,9 @@ pub fn jail(money_held: i64, result: Jail) -> String {
 /// Décodeurs à poser pour une défense donnée.
 pub fn decoders(defense: i64, plan: Option<DecoderPlan>) -> String {
     let Some(plan) = plan else {
+        if defense > super::DEFENSE_MAX {
+            return format!("🔓 Défense **{defense}** : trop élevée pour le calcul ({} au plus).", super::DEFENSE_MAX);
+        }
         return format!(
             "🔓 Défense **{defense}** : tes décodeurs ne suffisent pas. Les décodeurs ne s'achètent pas : il en faut d'autres."
         );
@@ -198,7 +203,7 @@ pub fn heists_using<'a>(fiches: &'a [Fiche], name: &str) -> Vec<&'a str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::modules::encyclopedie::{decoder_plan, jail as jail_of};
+    use crate::modules::encyclopedie::{UNLIMITED, decoder_plan, jail as jail_of};
 
     fn sample(kind: Kind, name: &str, price: Option<i64>, seconds: Option<i64>, material: &str) -> Fiche {
         Fiche::sample(kind, name, price, seconds, material)
@@ -233,11 +238,14 @@ mod tests {
     fn resale_depends_on_notoriety_and_says_when_the_price_is_unknown() {
         let bareme = Bareme::default();
         let watch = sample(Kind::Objet, "Montre", Some(1000), None, "");
-        let text = resale(&watch, 3, 4, &bareme);
+        let text = resale(&watch, 3, 4, false, &bareme);
         assert!(text.contains("4\u{202f}050 $"), "{text}");
         assert!(text.contains("**N4 4\u{202f}050 $**"), "{text}");
+        // Cargo : son propre multiplicateur (×1,15 au niveau 4), comme sur le site.
+        let cargo = resale(&watch, 3, 4, true, &bareme);
+        assert!(cargo.contains("3\u{202f}450 $") && cargo.contains("cargo"), "{cargo}");
         let drill = sample(Kind::Objet, "Drill", None, None, "");
-        assert!(resale(&drill, 1, 1, &bareme).contains("n'est pas connu"));
+        assert!(resale(&drill, 1, 1, false, &bareme).contains("n'est pas connu"));
     }
 
     #[test]
@@ -245,7 +253,7 @@ mod tests {
         assert!(jail(3_250_000, jail_of(3_250_000)).contains("6 an(s) de prison"));
         assert!(jail(30_000_000, jail_of(30_000_000)).contains("plafond"));
         let bareme = Bareme::default();
-        let text = decoders(11, decoder_plan(11, None, &bareme));
+        let text = decoders(11, decoder_plan(11, UNLIMITED, &bareme));
         assert!(text.contains("2 × décodeur II, 1 × décodeur III (−11)"), "{text}");
         assert!(text.contains("36 s"), "{text}");
         assert!(decoders(11, None).contains("ne suffisent pas"));

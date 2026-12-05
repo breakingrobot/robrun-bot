@@ -23,12 +23,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { todayParis } from '@/lib/format'
 import { Field } from '@/molecules/Field'
 
+const TITLE_MAX = 60
+
 type Errors = Partial<Record<'time' | 'cycle', string>>
 
 export const LaunchOpDialog = ({ guildId, heist }: { guildId: string; heist: FicheView }) => {
   const [open, setOpen] = useState(false)
   const [date, setDate] = useState(todayParis)
   const [time, setTime] = useState('')
+  const [title, setTitle] = useState(heist.name.slice(0, TITLE_MAX))
   const [cycleId, setCycleId] = useState('')
   const [errors, setErrors] = useState<Errors>({})
   const board = useQuery({ ...opsQuery(guildId), enabled: open })
@@ -40,6 +43,7 @@ export const LaunchOpDialog = ({ guildId, heist }: { guildId: string; heist: Fic
     if (next) {
       setDate(todayParis())
       setTime('')
+      setTitle(heist.name.slice(0, TITLE_MAX))
       setErrors({})
     }
   }
@@ -54,7 +58,7 @@ export const LaunchOpDialog = ({ guildId, heist }: { guildId: string; heist: Fic
     mutation.mutate(
       {
         kind: 'braquage',
-        title: heist.name.slice(0, 60),
+        title: title.trim() || heist.name.slice(0, TITLE_MAX),
         date: date || null,
         time,
         size: null,
@@ -80,6 +84,16 @@ export const LaunchOpDialog = ({ guildId, heist }: { guildId: string; heist: Fic
           </DialogDescription>
         </DialogHeader>
         <form className="grid gap-4" onSubmit={submit} noValidate>
+          <Field label="Titre">
+            {(props) => (
+              <Input
+                {...props}
+                maxLength={TITLE_MAX}
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+              />
+            )}
+          </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Jour" hint="Heure de Paris.">
               {(props) => (
@@ -111,7 +125,8 @@ export const LaunchOpDialog = ({ guildId, heist }: { guildId: string; heist: Fic
             </Field>
           )}
           <DialogFooter>
-            <Button type="submit" disabled={mutation.isPending}>
+            {/* Le serveur de jeu n'est demandé qu'une fois les cycles en cours connus. */}
+            <Button type="submit" disabled={mutation.isPending || board.isPending}>
               Créer l’op
             </Button>
           </DialogFooter>

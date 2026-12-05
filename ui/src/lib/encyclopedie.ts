@@ -44,20 +44,27 @@ export type DecoderPlan = { counts: [number, number, number]; removed: number; s
 
 const ceilDiv = (left: number, value: number) => Math.ceil(Math.max(0, left) / Math.max(1, value))
 
+/** Défense au-delà de laquelle le calcul est refusé (comme le bot). */
+export const DEFENSE_MAX = 2000
+
 /**
- * Le moins de décodeurs possible pour retirer `defense`, parmi ceux qu'on a (`null` : sans limite) ; à
- * nombre égal, le moins de défense perdue puis les décodeurs les plus faibles. `null` si ça ne suffit pas.
+ * Le moins de décodeurs possible pour retirer `defense`, parmi ceux qu'on a (palier à `null` : sans limite) ;
+ * à nombre égal, le moins de défense perdue puis les décodeurs les plus faibles. `null` si ça ne suffit pas
+ * ou au-delà de `DEFENSE_MAX`.
  */
 export const decoderPlan = (
   defense: number,
-  available: number[] | null,
+  available: (number | null)[],
   values: number[],
   seconds: number,
 ): DecoderPlan | null => {
+  if (defense > DEFENSE_MAX) return null
   const [v1 = 1, v2 = 3, v3 = 5] = values
   const target = Math.max(0, defense)
-  const cap = (tier: number, value: number) =>
-    available ? Math.min(Math.max(0, available[tier] ?? 0), ceilDiv(target, value)) : ceilDiv(target, value)
+  const cap = (tier: number, value: number) => {
+    const owned = available[tier] ?? null
+    return owned === null ? ceilDiv(target, value) : Math.min(Math.max(0, owned), ceilDiv(target, value))
+  }
   let best: DecoderPlan | null = null
   const key = (p: DecoderPlan) => [p.counts[0] + p.counts[1] + p.counts[2], p.removed, p.counts[2], p.counts[1]]
   const better = (a: DecoderPlan, b: DecoderPlan) => {
