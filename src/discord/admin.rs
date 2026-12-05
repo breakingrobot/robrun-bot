@@ -39,6 +39,7 @@ pub fn config_definition() -> Command {
         .option(crate::modules::sanctions::commands::config_subcommand())
         .option(crate::modules::bonsplans::commands::config_subcommand())
         .option(crate::modules::annonces::commands::config_subcommand())
+        .option(crate::modules::accueil::commands::config_subcommand())
         .build()
 }
 
@@ -47,6 +48,10 @@ pub async fn handle_config(ix: &Ix, options: &Options) -> Result<()> {
         return ix.reply(Reply::ephemeral(GUILD_ONLY)).await;
     };
     let guild = guild_id.to_string();
+    // L'accueil a son propre droit (`accueil.regler`) et journalise lui-même ses réglages.
+    if options.sub() == "accueil" {
+        return crate::modules::accueil::commands::config(ix, options).await;
+    }
     let result = match options.sub() {
         "journal" => audit::config(ix, options).await,
         "permission" => crate::modules::permissions::commands::config(ix, options, &guild).await,

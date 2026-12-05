@@ -3721,7 +3721,8 @@
           "stats.voir",
           "stats.declarer",
           "stats.gerer",
-          "site.page_publique"
+          "site.page_publique",
+          "accueil.regler"
         ],
         "type": "string"
       },
@@ -5921,6 +5922,139 @@
         ],
         "type": "object"
       },
+      "WelcomeChannel": {
+        "description": "Salon proposé dans les listes du formulaire.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "WelcomeSettings": {
+        "description": "Réglages de l'accueil, pour le formulaire et l'aperçu (champ vide : non réglé).",
+        "properties": {
+          "applyChannelId": {
+            "type": "string"
+          },
+          "channelId": {
+            "description": "Salon des messages de bienvenue ; vide : pas de message de bienvenue.",
+            "type": "string"
+          },
+          "channels": {
+            "description": "Salons textuels et d'annonces du serveur, dans l'ordre du serveur.",
+            "items": {
+              "$ref": "#/components/schemas/WelcomeChannel"
+            },
+            "type": "array"
+          },
+          "defaultText": {
+            "description": "Texte neutre utilisé quand `text` est vide.",
+            "type": "string"
+          },
+          "generalChannelId": {
+            "type": "string"
+          },
+          "guildName": {
+            "description": "Pour l'aperçu : nom du serveur et nombre de membres.",
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": "string"
+          },
+          "leaveChannelId": {
+            "description": "Salon des messages de départ ; vide : salon de bienvenue.",
+            "type": "string"
+          },
+          "leaveEnabled": {
+            "type": "boolean"
+          },
+          "memberCount": {
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "rulesChannelId": {
+            "type": "string"
+          },
+          "text": {
+            "description": "Texte d'introduction ; vide : `defaultText`.",
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "channelId",
+          "text",
+          "imageUrl",
+          "rulesChannelId",
+          "applyChannelId",
+          "generalChannelId",
+          "leaveChannelId",
+          "leaveEnabled",
+          "defaultText",
+          "guildName",
+          "memberCount",
+          "channels",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "WelcomeUpdate": {
+        "description": "Nouveaux réglages : remplacent tous les précédents (champ vide : non réglé).",
+        "properties": {
+          "applyChannelId": {
+            "type": "string"
+          },
+          "channelId": {
+            "type": "string"
+          },
+          "generalChannelId": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": "string"
+          },
+          "leaveChannelId": {
+            "type": "string"
+          },
+          "leaveEnabled": {
+            "type": "boolean"
+          },
+          "rulesChannelId": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "channelId",
+          "text",
+          "imageUrl",
+          "rulesChannelId",
+          "applyChannelId",
+          "generalChannelId",
+          "leaveChannelId",
+          "leaveEnabled"
+        ],
+        "type": "object"
+      },
       "WipeSourceKey": {
         "description": "D'où vient l'heure du wipe.",
         "enum": [
@@ -8058,6 +8192,138 @@
             "description": "Réservé à « Gérer le serveur »"
           }
         },
+        "tags": [
+          "reglages"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/config/accueil": {
+      "get": {
+        "operationId": "getWelcomeSettings",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WelcomeSettings"
+                }
+              }
+            },
+            "description": "Réglages"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Réglages de l'accueil (`accueil.regler`).",
+        "tags": [
+          "reglages"
+        ]
+      },
+      "put": {
+        "operationId": "updateWelcomeSettings",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WelcomeUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WelcomeSettings"
+                }
+              }
+            },
+            "description": "Réglages à jour"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Requête invalide"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Saisie refusée"
+          }
+        },
+        "summary": "Règle les messages de bienvenue et de départ (`accueil.regler`), journalisé.",
         "tags": [
           "reglages"
         ]

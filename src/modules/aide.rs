@@ -223,6 +223,12 @@ pub const CATALOGUE: &[Entry] = &[
     ),
     entry("🏆 Classements", "/stats prison", "Déclarer tes années de prison du cycle", P(Perm::StatsDeclarer)),
     entry("🏆 Classements", "/stats prison membre:", "Corriger la déclaration d'un membre", P(Perm::StatsGerer)),
+    entry(
+        "👋 Accueil",
+        "/config accueil",
+        "Messages de bienvenue et de départ du serveur, salons cités",
+        P(Perm::AccueilRegler),
+    ),
 ];
 
 /// Sections et lignes visibles : `can` dit si la personne a un droit, `admin`

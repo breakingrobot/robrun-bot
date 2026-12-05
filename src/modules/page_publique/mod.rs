@@ -52,7 +52,7 @@ fn trimmed(raw: &str) -> Option<String> {
 
 /// Caractère invisible ou qui retourne l'affichage (contrôles, marques bidirectionnelles) ;
 /// `multiline` : retours à la ligne et tabulations permis.
-fn hidden_char(c: char, multiline: bool) -> bool {
+pub(crate) fn hidden_char(c: char, multiline: bool) -> bool {
     if multiline && matches!(c, '\n' | '\r' | '\t') {
         return false;
     }
@@ -62,7 +62,7 @@ fn hidden_char(c: char, multiline: bool) -> bool {
 const HIDDEN: &str = "Retirez les caractères invisibles ou de contrôle (copiés avec le texte, par exemple).";
 
 /// Adresse sans espace ni caractère de contrôle, avec un chemin après le préfixe.
-fn url_with_prefix(url: &str, prefixes: &[&str]) -> bool {
+pub(crate) fn url_with_prefix(url: &str, prefixes: &[&str]) -> bool {
     url.chars().count() <= URL_MAX
         && !url.chars().any(|c| c.is_whitespace() || c.is_control() || matches!(c, '"' | '\'' | '<' | '>' | '\\'))
         && prefixes.iter().any(|p| url.strip_prefix(p).is_some_and(|rest| !rest.is_empty()))

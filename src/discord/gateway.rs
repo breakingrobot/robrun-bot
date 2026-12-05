@@ -135,9 +135,18 @@ async fn handle(ctx: Context, event: Event, previous_roles: Option<Vec<Id<RoleMa
                 modmail.on_event(&ctx, &Event::MemberUpdate(update)).await;
             }
         }
+        Event::MemberAdd(added) => {
+            // Arrivée sur le serveur : message de bienvenue (tout le monde, clan ou non).
+            crate::modules::accueil::events::on_member_add(&ctx, &added).await;
+            if let Some(modmail) = &ctx.modmail {
+                modmail.on_event(&ctx, &Event::MemberAdd(added)).await;
+            }
+        }
         Event::MemberRemove(removed) => {
             // Départ du serveur : données personnelles effacées (la perte du seul rôle Soldat n'efface rien).
             crate::modules::depart::on_member_remove(&ctx, removed.guild_id, removed.user.id).await;
+            // Puis le message de départ, s'il est actif.
+            crate::modules::accueil::events::on_member_remove(&ctx, removed.guild_id, &removed.user).await;
             if let Some(modmail) = &ctx.modmail {
                 modmail.on_event(&ctx, &Event::MemberRemove(removed)).await;
             }

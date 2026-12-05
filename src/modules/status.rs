@@ -209,6 +209,8 @@ pub async fn config_status(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Result<Confi
     ));
     // Lot 3 : annonces.
     modules.push(super::annonces::status(&super::annonces::config::get(db, &guild).await?, &channel));
+    // Accueil : messages de bienvenue et de départ.
+    modules.push(super::accueil::status(&super::accueil::service::get(db, &guild).await?, &channel));
 
     // Tickets : seulement si le module est configuré.
     if let Some(modmail) = &ctx.modmail {
