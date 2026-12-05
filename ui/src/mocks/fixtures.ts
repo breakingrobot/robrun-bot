@@ -1,24 +1,16 @@
-// Données de maquette : un groupe RP fictif, généré de façon déterministe (mêmes données à chaque chargement).
+// Données de maquette : un clan ROB RUN fictif, généré de façon déterministe (mêmes données à chaque chargement).
 
 import type {
-  CoffreAlerts,
-  CoffreMovement,
-  Contact,
-  ContactNote,
-  CotisationEntry,
   GuildAccess,
   JournalEntry,
   Level,
   LogEntry,
   MemberRef,
-  Objective,
   Perm,
   PermissionsResponse,
   Role,
   TicketRow,
   TicketStatus,
-  Transaction,
-  TransactionStatus,
 } from '@/api/types'
 
 // ---------------------------------------------------------------------------
@@ -80,22 +72,24 @@ export const nextId = (): string => {
 // Membres et serveurs
 
 const NAMES = [
-  'Léo Marchetti',
-  'Inès Benali',
-  'Hugo Delcourt',
-  'Sacha Morel',
-  'Camille Roux',
-  'Yanis Ferrand',
-  'Manon Lefèvre',
-  'Théo Garnier',
-  'Nina Castel',
-  'Bastien Royer',
-  'Lucas Vidal',
-  'Chloé Fabre',
-  'Enzo Martel',
-  'Jade Perrin',
-  'Mathis Caron',
-  'Lina Brunet',
+  'Kestrel',
+  'Mira',
+  'Brakk',
+  'Sacha',
+  'Volt',
+  'Nyx',
+  'Raptor',
+  'Jade',
+  'Toxic',
+  'Pixel',
+  'Orion',
+  'Lune',
+  'Gravel',
+  'Ember',
+  'Fennec',
+  'Saphir',
+  'Dagger',
+  'Hiver',
 ] as const
 
 export const MEMBERS: MemberRef[] = NAMES.map((name, index) => ({
@@ -116,11 +110,10 @@ export const GUILD_ID = '1187000000000000042'
 export const GUILD_B_ID = '1187000000000000077'
 
 export const ROLES: Role[] = [
-  { id: '1188000000000000001', name: 'Fondateur', color: 0xc0_39_2b },
-  { id: '1188000000000000002', name: 'Bras droit', color: 0xe6_7e_22 },
-  { id: '1188000000000000003', name: 'Gradé', color: 0x8e_44_ad },
-  { id: '1188000000000000004', name: 'Membre', color: 0x34_98_db },
-  { id: '1188000000000000006', name: 'Mécano', color: 0x16_a0_85 },
+  { id: '1188000000000000001', name: 'Lead', color: 0xc0_39_2b },
+  { id: '1188000000000000002', name: 'Lieutenant', color: 0xe6_7e_22 },
+  { id: '1188000000000000004', name: 'Soldat', color: 0x34_98_db },
+  { id: '1188000000000000006', name: 'Streamer', color: 0x9b_59_b6 },
   { id: '1188000000000000007', name: 'Bot', color: null },
 ]
 
@@ -130,63 +123,30 @@ export const role = (name: string): Role => {
   return found
 }
 
-/** Rôles de chaque membre (index dans MEMBERS). */
-export const memberRoles = (index: number): Role[] => {
-  if (index === 0) return [role('Fondateur'), role('Gradé'), role('Membre')]
-  if (index === 1) return [role('Bras droit'), role('Gradé'), role('Membre')]
-  if (index <= 4) return [role('Gradé'), role('Membre'), ...(index === 3 ? [role('Mécano')] : [])]
-  // Derniers arrivés : pas encore de rôle membre.
-  if (index >= 14) return []
-  return [role('Membre'), ...(index % 4 === 0 ? [role('Mécano')] : [])]
-}
-
 export const ALL_PERMS: Perm[] = [
-  'presence.creer',
-  'presence.stats',
-  'presence.gerer',
-  'presence.reset',
-  'presence.blocklist',
-  'absence.autrui',
-  'transaction.utiliser',
-  'transaction.supprimer',
-  'transaction.historique',
-  'transaction.modeles',
-  'vehicule.utiliser',
-  'numero.ajouter_autrui',
-  'numero.supprimer_autrui',
-  'cotisation.ajouter',
-  'cotisation.gerer',
-  'cotisation.stats',
-  'coffre.voir',
-  'coffre.gerer',
-  'contact.voir',
-  'contact.ajouter',
-  'contact.modifier',
-  'contact.notes',
   'membre.fiche',
   'site.stats',
   'site.journal',
-  'm2t.utiliser',
-  'clasico.jouer',
-  'clasico.gerer',
+  'steam.voir',
+  'steam.lier_autrui',
+  'cycle.voter',
+  'cycle.objectifs',
+  'cycle.gerer',
+  'equipe.rejoindre',
+  'equipe.gerer',
+  'vocal.creer',
+  'ticket.candidature',
 ]
 
 export const GUILDS: GuildAccess[] = [
-  {
-    id: GUILD_ID,
-    name: 'Les Corbeaux du Port',
-    iconUrl: null,
-    isAdmin: true,
-    inGroup: true,
-    perms: ALL_PERMS,
-  },
+  { id: GUILD_ID, name: 'ROB RUN', iconUrl: null, isAdmin: true, inGroup: true, perms: ALL_PERMS },
   {
     id: GUILD_B_ID,
-    name: 'Brasserie du Vieux Port',
+    name: 'ROB RUN · Académie',
     iconUrl: null,
     isAdmin: false,
     inGroup: true,
-    perms: ['presence.creer', 'cotisation.ajouter', 'contact.voir', 'contact.ajouter', 'vehicule.utiliser'],
+    perms: ['steam.voir', 'cycle.voter', 'equipe.rejoindre', 'vocal.creer'],
   },
 ]
 
@@ -195,579 +155,85 @@ export const GUILDS: GuildAccess[] = [
 
 type ActionDef = { key: Perm; module: string; label: string; defaultLevel: Level; strict: boolean }
 
+const action = (key: Perm, module: string, label: string, defaultLevel: Level): ActionDef => ({
+  key,
+  module,
+  label,
+  defaultLevel,
+  strict: false,
+})
+
 export const ACTIONS: ActionDef[] = [
-  {
-    key: 'presence.creer',
-    module: 'Présences',
-    label: 'Créer, relancer et clôturer une présence',
-    defaultLevel: 'membre',
-    strict: false,
-  },
-  {
-    key: 'presence.stats',
-    module: 'Présences',
-    label: "Statistiques et historique d'une présence",
-    defaultLevel: 'membre',
-    strict: false,
-  },
-  {
-    key: 'presence.gerer',
-    module: 'Présences',
-    label: 'Forcer une réponse, annuler une présence, planning',
-    defaultLevel: 'grade',
-    strict: false,
-  },
-  {
-    key: 'presence.reset',
-    module: 'Présences',
-    label: 'Réinitialiser les statistiques de présence',
-    defaultLevel: 'admin',
-    strict: false,
-  },
-  {
-    key: 'presence.blocklist',
-    module: 'Présences',
-    label: 'Ajouter ou retirer un membre de la blocklist',
-    defaultLevel: 'grade',
-    strict: false,
-  },
-  {
-    key: 'absence.autrui',
-    module: 'Absences',
-    label: "Absence d'un autre membre, panneau des absences",
-    defaultLevel: 'grade',
-    strict: false,
-  },
-  {
-    key: 'transaction.utiliser',
-    module: 'Transactions',
-    label: 'Créer, compléter, changer le statut, annuler',
-    defaultLevel: 'membre',
-    strict: false,
-  },
-  {
-    key: 'transaction.supprimer',
-    module: 'Transactions',
-    label: 'Supprimer définitivement une transaction',
-    defaultLevel: 'grade',
-    strict: false,
-  },
-  {
-    key: 'transaction.historique',
-    module: 'Transactions',
-    label: 'Historique et export sur le site',
-    defaultLevel: 'admin',
-    strict: false,
-  },
-  {
-    key: 'vehicule.utiliser',
-    module: 'Véhicules',
-    label: 'Enregistrer, consulter, modifier, retirer un véhicule',
-    defaultLevel: 'membre',
-    strict: false,
-  },
-  {
-    key: 'numero.ajouter_autrui',
-    module: 'Numéros',
-    label: "Enregistrer le numéro d'un autre membre",
-    defaultLevel: 'admin',
-    strict: false,
-  },
-  {
-    key: 'numero.supprimer_autrui',
-    module: 'Numéros',
-    label: "Supprimer le numéro d'un autre membre",
-    defaultLevel: 'grade',
-    strict: false,
-  },
-  {
-    key: 'cotisation.ajouter',
-    module: 'Cotisations',
-    label: 'Déclarer ses cotisations',
-    defaultLevel: 'membre',
-    strict: false,
-  },
-  {
-    key: 'cotisation.gerer',
-    module: 'Cotisations',
-    label: 'Cotisations des autres : déclarer, consulter, supprimer',
-    defaultLevel: 'grade',
-    strict: false,
-  },
-  {
-    key: 'cotisation.stats',
-    module: 'Cotisations',
-    label: 'Statistiques (Discord et site)',
-    defaultLevel: 'grade',
-    strict: false,
-  },
-  {
-    key: 'coffre.voir',
-    module: 'Coffres',
-    label: 'Stock et historique (Discord et site)',
-    defaultLevel: 'grade',
-    strict: false,
-  },
-  {
-    key: 'coffre.gerer',
-    module: 'Coffres',
-    label: 'Relier un personnage, nommer une propriété',
-    defaultLevel: 'grade',
-    strict: false,
-  },
-  { key: 'contact.voir', module: 'Contacts', label: 'Consulter le répertoire', defaultLevel: 'membre', strict: false },
-  { key: 'contact.ajouter', module: 'Contacts', label: 'Ajouter un contact', defaultLevel: 'membre', strict: false },
-  {
-    key: 'contact.modifier',
-    module: 'Contacts',
-    label: 'Modifier ou supprimer un contact',
-    defaultLevel: 'grade',
-    strict: false,
-  },
-  {
-    key: 'contact.notes',
-    module: 'Contacts',
-    label: 'Lire et écrire les notes du staff (Discord et site)',
-    defaultLevel: 'grade',
-    strict: false,
-  },
-  {
-    key: 'membre.fiche',
-    module: 'Membres',
-    label: "Fiche d'un membre (présences, cotisations, coffres…)",
-    defaultLevel: 'grade',
-    strict: false,
-  },
-  {
-    key: 'site.stats',
-    module: 'Site',
-    label: 'Statistiques du serveur sur le site',
-    defaultLevel: 'admin',
-    strict: false,
-  },
-  { key: 'site.journal', module: 'Site', label: 'Journal du staff sur le site', defaultLevel: 'admin', strict: false },
-  {
-    key: 'm2t.utiliser',
-    module: 'Divers',
-    label: 'Relancer la personne visée avec /m2t',
-    defaultLevel: 'grade',
-    strict: false,
-  },
-  {
-    key: 'clasico.jouer',
-    module: 'Clásico',
-    label: '/halamadrid (cri, pronostics, classement) et /putabarca',
-    defaultLevel: 'membre',
-    strict: false,
-  },
-  {
-    key: 'clasico.gerer',
-    module: 'Clásico',
-    label: 'Ouvrir un match aux pronostics et saisir le résultat',
-    defaultLevel: 'grade',
-    strict: false,
-  },
+  action('membre.fiche', 'Membres', "Fiche d'un autre membre", 'grade'),
+  action('site.stats', 'Site', 'Statistiques du serveur sur le site', 'admin'),
+  action('site.journal', 'Site', 'Journal du staff sur le site', 'admin'),
+  action('steam.voir', 'Steam', 'Voir qui est en jeu, les comptes liés et le temps de jeu', 'membre'),
+  action('steam.lier_autrui', 'Steam', "Lier ou délier le compte Steam d'un autre membre", 'lead'),
+  action('cycle.voter', 'Cycles', 'Proposer un serveur de jeu et voter pour le prochain', 'membre'),
+  action('cycle.objectifs', 'Cycles', 'Fixer les objectifs du jour', 'grade'),
+  action('cycle.gerer', 'Cycles', 'Déclarer le serveur du clan, corriger le wipe, clore un cycle', 'lead'),
+  action('equipe.rejoindre', 'Équipes', "Créer, rejoindre et quitter une équipe, s'inscrire à la réserve", 'membre'),
+  action('equipe.gerer', 'Équipes', 'Gérer toutes les équipes (compléter, supprimer, nommer le capitaine)', 'lead'),
+  action('vocal.creer', 'Vocaux', 'Ouvrir un vocal à la demande', 'membre'),
+  action('ticket.candidature', 'Tickets', 'Accepter ou refuser une candidature', 'lead'),
 ]
 
-export const permissionLevels = new Map<Perm, Level>([
-  ['coffre.voir', 'membre'],
-  ['site.stats', 'grade'],
-  ['contact.notes', 'lead'],
-])
+export const permissionLevels = new Map<Perm, Level>([['site.stats', 'lead']])
 
-export const permissionRoles: { memberRoleId: string | null } = { memberRoleId: role('Membre').id }
+export const permissionRoles: { memberRoleId: string | null } = { memberRoleId: role('Soldat').id }
 
 export const permissionsResponse = (): PermissionsResponse => ({
   roles: {
     member: ROLES.find((item) => item.id === permissionRoles.memberRoleId) ?? null,
-    grade: role('Gradé'),
-    lead: role('Bras droit'),
+    grade: role('Lieutenant'),
+    lead: role('Lead'),
   },
   guildRoles: ROLES,
-  actions: ACTIONS.map((action) => ({ ...action, level: permissionLevels.get(action.key) ?? action.defaultLevel })),
+  actions: ACTIONS.map((item) => ({ ...item, level: permissionLevels.get(item.key) ?? item.defaultLevel })),
 })
-
-// ---------------------------------------------------------------------------
-// Transactions
-
-const GROUPES = [
-  'Famille Ortega',
-  'Les Chacals',
-  'Atelier Mécano Sud',
-  'Club Le Velvet',
-  'Groupe Kovač',
-  'Marchand du port',
-]
-const OBJETS: [string, number][] = [
-  ['Pistolet', 4500],
-  ['Munitions 9 mm', 12],
-  ['Kit de crochetage', 350],
-  ['Gilet pare-balles', 1800],
-  ['Pièces moteur', 600],
-  ['Radio cryptée', 950],
-  ['Pochon de beuh', 85],
-  ['Bidon d’essence', 120],
-]
-
-export const STATUS_LABELS: Record<TransactionStatus, string> = {
-  PREPARATION: 'Préparation',
-  EN_ATTENTE_RDV: 'En attente RDV',
-  AVANCE_ATTENTE_PAIEMENT: 'Avance (en attente de paiement)',
-  LIVRE_PAYE: 'Livré et payé',
-  ANNULEE: 'Annulée',
-  CLOTUREE: 'Clôturée',
-}
-
-export const TRANSACTIONS: Transaction[] = Array.from({ length: 86 }, (_, index) => {
-  const age = index < 4 ? index * 1.5 : Math.min(330, index * 3.8 + random() * 3)
-  const status: TransactionStatus =
-    index < 4
-      ? pick(['PREPARATION', 'EN_ATTENTE_RDV', 'AVANCE_ATTENTE_PAIEMENT'] as const)
-      : random() < 0.08
-        ? 'ANNULEE'
-        : pick(['LIVRE_PAYE', 'CLOTUREE', 'CLOTUREE'] as const)
-  const items = Array.from({ length: int(1, 3) }, () => {
-    const [nom, prix] = pick(OBJETS)
-    const quantite = prix < 100 ? int(20, 250) : int(1, 6)
-    return { nom, quantite, prixUnitaire: random() < 0.85 ? prix : null }
-  })
-  const prix = items.reduce((sum, item) => sum + item.quantite * (item.prixUnitaire ?? 500), 0)
-  return {
-    id: nextId(),
-    createdAt: daysAgo(age),
-    groupe: pick(GROUPES),
-    type: random() < 0.45 ? 'ACHAT' : 'VENTE',
-    status,
-    statusLabel: STATUS_LABELS[status],
-    prix: Math.round(prix * (0.9 + random() * 0.2) * 100) / 100,
-    creator: member(int(0, 6)),
-    items,
-  }
-})
-
-// ---------------------------------------------------------------------------
-// Cotisations
-
-const MOTIFS = [
-  'Vente de pièces au garage',
-  'Livraison pour le Velvet',
-  'Run de nuit au port',
-  'Course de taxi',
-  'Récolte au nord',
-  'Revente de matériel',
-  'Contrat sécurité',
-  'Pourboire du club',
-  'Remboursement avance',
-  '',
-]
-
-export const COTISATIONS: CotisationEntry[] = []
-for (let day = 0; day < 420; day += 1) {
-  const perDay = day < 90 ? int(1, 4) : int(0, 2)
-  for (let n = 0; n < perDay; n += 1) {
-    const who = int(0, 13)
-    const propre = random() < 0.75 ? int(4, 60) * 250 : 0
-    const sale = random() < 0.45 ? int(2, 40) * 500 : 0
-    if (propre + sale === 0) continue
-    COTISATIONS.push({
-      id: nextId(),
-      date: parisDay(daysAgo(day)),
-      member: member(who),
-      propre,
-      sale,
-      description: pick(MOTIFS),
-      declaredBy: random() < 0.15 ? member(int(0, 4)) : null,
-    })
-  }
-}
-
-export const objective: { value: Objective | null } = {
-  value: { amount: 40_000, counts: 'total', reminder: true },
-}
-
-// ---------------------------------------------------------------------------
-// Coffres
-
-export const PROPERTIES: { id: string; name: string | null }[] = [
-  { id: '8740', name: 'Planque du port' },
-  { id: '1203', name: 'Entrepôt Elysian' },
-  { id: '5521', name: null },
-]
-
-export const ITEMS: { item: string; label: string }[] = [
-  { item: 'repair_kit', label: 'Kit de réparation' },
-  { item: 'lockpick', label: 'Crochet' },
-  { item: 'medikit', label: 'Trousse de soins' },
-  { item: 'weapon_pistol', label: 'Pistolet' },
-  { item: 'ammo_9mm', label: 'Munitions 9 mm' },
-  { item: 'bandage', label: 'Bandage' },
-]
-
-export const CHARACTERS: { gameId: string; name: string }[] = [
-  { gameId: '340772', name: 'Kyle Ian Duggan' },
-  { gameId: '128844', name: 'Rosa Delgado' },
-  { gameId: '559102', name: 'Marco Bellini' },
-  { gameId: '771045', name: 'Ava Thornton' },
-  { gameId: '402318', name: 'Dimitri Volkov' },
-  { gameId: '995501', name: 'Joe Calloway' },
-]
-
-/** Personnage → membre Discord (index MEMBERS). */
-export const LINKS = new Map<string, string>([
-  ['340772', member(0).id],
-  ['128844', member(1).id],
-  ['559102', member(3).id],
-  ['771045', member(5).id],
-  ['402318', member(2).id],
-])
-
-export const MOVEMENTS: CoffreMovement[] = []
-for (let index = 0; index < 340; index += 1) {
-  const age = random() ** 1.6 * 150
-  const property = pick(PROPERTIES)
-  const item = pick(ITEMS)
-  const character = pick(CHARACTERS)
-  const deposit = random() < 0.56
-  const bulk = item.item === 'ammo_9mm' ? 10 : item.item === 'bandage' ? 3 : 1
-  MOVEMENTS.push({
-    id: nextId(),
-    at: daysAgo(age),
-    kind: deposit ? 'DEPOSIT' : 'WITHDRAW',
-    propertyId: property.id,
-    propertyName: property.name,
-    item: item.item,
-    itemLabel: item.label,
-    amount: int(1, 8) * bulk,
-    player: { gameId: character.gameId, name: character.name, member: null },
-  })
-}
-
-// Ajouts sans tirage aléatoire (le reste de la maquette garde ses valeurs).
-const fixedAt = (days: number, hour: number, minute: number): string => {
-  const date = new Date(NOW - days * DAY)
-  date.setUTCHours(hour - 2, minute, 0, 0)
-  if (date.getTime() > NOW) date.setTime(NOW - 30 * 60_000)
-  return date.toISOString()
-}
-const itemOf = (item: string) => ITEMS.find((entry) => entry.item === item) ?? { item, label: item }
-
-// Garage Vespucci : webhook installé il y a six jours, stock d'avant inconnu → quantités négatives à corriger
-// par un inventaire.
-const garage = { id: '3307', name: 'Garage Vespucci' }
-PROPERTIES.push(garage)
-const preWebhook: [string, 'DEPOSIT' | 'WITHDRAW', number, number, number][] = [
-  ['repair_kit', 'WITHDRAW', 6, 5, 21],
-  ['repair_kit', 'WITHDRAW', 8, 3, 19],
-  ['ammo_9mm', 'WITHDRAW', 60, 4, 22],
-  ['medikit', 'WITHDRAW', 3, 2, 20],
-  ['medikit', 'DEPOSIT', 1, 1, 18],
-  ['lockpick', 'WITHDRAW', 2, 1, 23],
-]
-for (const [index, [item, kind, amount, days, hour]] of preWebhook.entries()) {
-  const character = CHARACTERS[index % CHARACTERS.length] ?? { gameId: '340772', name: 'Kyle Ian Duggan' }
-  MOVEMENTS.push({
-    id: `garage-${index}`,
-    at: fixedAt(days, hour, 10 + index * 7),
-    kind,
-    propertyId: garage.id,
-    propertyName: garage.name,
-    item,
-    itemLabel: itemOf(item).label,
-    amount,
-    player: { gameId: character.gameId, name: character.name, member: null },
-  })
-}
-
-// Corrections d'inventaire déjà saisies sur la planque du port (quantité signée, auteur = membre).
-const corrections: [string, number, number, number][] = [
-  ['lockpick', 3, 9, 20],
-  ['medikit', -2, 4, 21],
-]
-for (const [index, [item, amount, days, hour]] of corrections.entries()) {
-  MOVEMENTS.push({
-    id: `inv-${index}`,
-    at: fixedAt(days, hour, 5),
-    kind: 'ADJUST',
-    propertyId: '8740',
-    propertyName: 'Planque du port',
-    item,
-    itemLabel: itemOf(item).label,
-    amount,
-    player: { gameId: null, name: ME.name, member: ME },
-  })
-}
-MOVEMENTS.sort((a, b) => b.at.localeCompare(a.at))
-
-export const coffreAlerts: { value: CoffreAlerts } = {
-  value: {
-    channelId: '1290000000000000001',
-    roleId: null,
-    thresholds: [
-      { propertyId: null, item: 'medikit', min: 5 },
-      { propertyId: '8740', item: 'ammo_9mm', min: 100 },
-      { propertyId: '1203', item: 'repair_kit', min: 4 },
-    ],
-    bigWithdrawal: 50,
-    unknownPlayer: true,
-  },
-}
-
-// ---------------------------------------------------------------------------
-// Contacts
-
-type ContactSeed = Omit<Contact, 'id' | 'createdBy' | 'createdAt' | 'updatedAt' | 'notesCount'>
-
-const CONTACT_SEEDS: ContactSeed[] = [
-  {
-    name: 'Famille Ortega',
-    kind: 'GROUPE',
-    relation: 'ALLIE',
-    phone: '555-0142',
-    description: 'Fournisseurs historiques, quartier sud. Paient toujours à l’heure.',
-  },
-  {
-    name: 'Les Chacals',
-    kind: 'GROUPE',
-    relation: 'HOSTILE',
-    phone: null,
-    description: 'Ont tenté de braquer la planque du port en septembre. Ne pas négocier seul.',
-  },
-  {
-    name: 'Atelier Mécano Sud',
-    kind: 'ENTREPRISE',
-    relation: 'ALLIE',
-    phone: '555-0199',
-    description: 'Réparations à prix d’ami, pièces moteur sur commande.',
-  },
-  {
-    name: 'Club Le Velvet',
-    kind: 'ENTREPRISE',
-    relation: 'NEUTRE',
-    phone: '555-0110',
-    description: 'Gérante : Sofia. Lieu de rendez-vous neutre.',
-  },
-  {
-    name: 'Groupe Kovač',
-    kind: 'GROUPE',
-    relation: 'NEUTRE',
-    phone: null,
-    description: 'Arrivés récemment, intéressés par les armes. À surveiller.',
-  },
-  {
-    name: 'Dr Hélène Marsan',
-    kind: 'PERSONNE',
-    relation: 'ALLIE',
-    phone: '555-0177',
-    description: 'Soigne sans poser de questions. Contacter de nuit uniquement.',
-  },
-  { name: 'Taxi Downtown', kind: 'ENTREPRISE', relation: 'NEUTRE', phone: '555-0101', description: null },
-  {
-    name: 'Vinnie « le Rat »',
-    kind: 'PERSONNE',
-    relation: 'HOSTILE',
-    phone: '555-0166',
-    description: 'Indic présumé. Ne rien lui dire.',
-  },
-  {
-    name: 'Marchand du port',
-    kind: 'PERSONNE',
-    relation: 'ALLIE',
-    phone: '555-0123',
-    description: 'Revend le matériel récupéré, 20 % de commission.',
-  },
-  {
-    name: 'Los Santos Customs Nord',
-    kind: 'ENTREPRISE',
-    relation: 'NEUTRE',
-    phone: '555-0150',
-    description: 'Peinture et plaques.',
-  },
-  {
-    name: 'Les Faucheurs',
-    kind: 'GROUPE',
-    relation: 'HOSTILE',
-    phone: null,
-    description: 'Gang de motards, territoire au nord de Sandy.',
-  },
-  {
-    name: 'Jules Navarro',
-    kind: 'PERSONNE',
-    relation: 'NEUTRE',
-    phone: '555-0188',
-    description: 'Avocat. Coûteux mais efficace.',
-  },
-]
-
-export const CONTACTS: Contact[] = CONTACT_SEEDS.map((seed, index) => {
-  const createdAt = daysAgo(200 - index * 14)
-  return {
-    ...seed,
-    id: String(index + 1),
-    createdBy: member(int(0, 4)),
-    createdAt,
-    updatedAt: daysAgo(Math.max(1, 120 - index * 9)),
-    notesCount: 0,
-  }
-})
-
-const NOTE_TEXTS = [
-  'Rencontre au Velvet, ambiance correcte. Prêts à un accord sur les munitions.',
-  'Ont augmenté leurs prix de 15 %. À renégocier avant la prochaine commande.',
-  'Deux de leurs membres repérés près de la planque hier soir.',
-  'Paiement reçu en deux fois, tout est en ordre.',
-  'Attention : leur chef a changé, nouveau contact à identifier.',
-  'Ont proposé un échange de services contre des pièces moteur.',
-  'Ne plus passer par Vinnie pour les contacts avec eux.',
-]
-
-export const NOTES = new Map<string, ContactNote[]>()
-for (const contact of CONTACTS) {
-  const count = int(0, 3)
-  const notes = Array.from({ length: count }, (_, index) => ({
-    id: nextId(),
-    author: member(int(0, 4)),
-    body: pick(NOTE_TEXTS),
-    createdAt: daysAgo(index * 11 + int(1, 10)),
-  })).toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
-  NOTES.set(contact.id, notes)
-  contact.notesCount = notes.length
-}
 
 // ---------------------------------------------------------------------------
 // Journal du staff
 
 export const JOURNAL_ACTIONS: { key: string; label: string }[] = [
-  { key: 'cotisation.autrui', label: 'Cotisation déclarée pour un membre' },
-  { key: 'cotisation.suppression', label: 'Cotisation supprimée' },
-  { key: 'presence.forcer', label: 'Réponse de présence forcée' },
-  { key: 'contact.modification', label: 'Contact modifié' },
-  { key: 'coffre.lien', label: 'Personnage relié' },
-  { key: 'transaction.suppression', label: 'Transaction supprimée' },
-  { key: 'absence.autrui', label: 'Absence déclarée pour un membre' },
+  { key: 'config', label: '⚙️ Configuration modifiée' },
+  { key: 'steam.link', label: '🔗 Compte Steam lié pour un membre' },
+  { key: 'steam.unlink', label: '🔗 Compte Steam délié pour un membre' },
+  { key: 'cycle.open', label: '🗓️ Cycle ouvert' },
+  { key: 'cycle.update', label: '🗓️ Cycle modifié' },
+  { key: 'cycle.close', label: '🏁 Cycle clôturé' },
+  { key: 'equipe.edit', label: '👥 Équipe modifiée par le staff' },
+  { key: 'equipe.autofill', label: '🧩 Équipes complétées automatiquement' },
+  { key: 'candidature.accept', label: '✅ Candidature acceptée' },
+  { key: 'candidature.refuse', label: '❌ Candidature refusée' },
 ]
 
+const SERVERS = ['EU-0 1810', 'EU-1 0422', 'EU-0 2203', 'EU-2 0917']
+
 const DETAILS: Record<string, () => string> = {
-  'cotisation.autrui': () =>
-    `<p><strong>${int(2, 30) * 500} $</strong> propre · motif : <em>${pick(MOTIFS) || 'sans motif'}</em></p>`,
-  'cotisation.suppression': () => `<p>Doublon de la déclaration du ${int(1, 28)}/${int(8, 10)}.</p>`,
-  'presence.forcer': () => `<p>Présence <strong>Soirée au port</strong> : réponse passée à <code>RETARD</code>.</p>`,
-  'contact.modification': () => '<p>Relation : <strong>Neutre</strong> → <strong>Hostile</strong></p>',
-  'coffre.lien': () => `<p>Personnage <code>${pick(CHARACTERS).name}</code> relié.</p>`,
-  'transaction.suppression': () => `<p>Transaction avec <strong>${pick(GROUPES)}</strong> (saisie en double).</p>`,
-  'absence.autrui': () => '<p>Du 18 au 22 octobre · <em>vacances</em></p>',
+  config: () => '<p><strong>cycle</strong> — salon_panneau: #serveur-du-clan</p>',
+  'steam.link': () => '<p>Profil <code>steamcommunity.com/id/raptor</code> (liaison de secours).</p>',
+  'steam.unlink': () => '<p>Compte délié à sa demande ; temps de jeu effacé.</p>',
+  'cycle.open': () => `<p>Serveur <strong>${pick(SERVERS)}</strong> · wipe calculé (ouverture + 7 jours).</p>`,
+  'cycle.update': () => '<p>Wipe corrigé à la main : <strong>jeudi 20 h</strong>.</p>',
+  'cycle.close': () => `<p>Serveur <strong>${pick(SERVERS)}</strong> clos après le wipe.</p>`,
+  'equipe.edit': () => '<p>Équipe <strong>Les Vautours</strong> renommée.</p>',
+  'equipe.autofill': () => '<p>3 membres de la réserve placés.</p>',
+  'candidature.accept': () => '<p>Rôle Soldat donné ; message de bienvenue envoyé.</p>',
+  'candidature.refuse': () => '<p>Ticket #42 : candidature refusée.</p>',
 }
 
-export const JOURNAL: JournalEntry[] = Array.from({ length: 74 }, (_, index) => {
-  const action = pick(JOURNAL_ACTIONS)
-  const withTarget = !['transaction.suppression', 'contact.modification'].includes(action.key)
+export const JOURNAL: JournalEntry[] = Array.from({ length: 58 }, (_, index) => {
+  const entry = pick(JOURNAL_ACTIONS)
+  const withTarget = ['steam.link', 'steam.unlink', 'candidature.accept', 'candidature.refuse'].includes(entry.key)
   return {
     id: nextId(),
-    at: daysAgo(index * 1.3),
-    actor: member(int(0, 4)),
-    action: action.key,
-    label: action.label,
-    target: withTarget ? member(int(3, 15)) : null,
-    detailsHtml: DETAILS[action.key]?.() ?? '',
+    at: daysAgo(index * 1.1),
+    actor: member(int(0, 2)),
+    action: entry.key,
+    label: entry.label,
+    target: withTarget ? member(int(3, 17)) : null,
+    detailsHtml: DETAILS[entry.key]?.() ?? '',
   }
 })
 
@@ -909,32 +375,4 @@ export const ticketLogEntries = (openedAt: string): LogEntry[] => {
     entry({ kind: 'system', author: 'Modmail', badge: 'Bot', bodyHtml: 'Closing thread…' }, 60 * 11 + 30),
   ]
   return entries
-}
-
-// ---------------------------------------------------------------------------
-// Présences, absences, véhicules
-
-export const PRESENCE_TITLES = [
-  'Soirée au port',
-  'Réunion du dimanche',
-  'Run Elysian',
-  'Rendez-vous Velvet',
-  'Entraînement tir',
-]
-
-export const VEHICLES: Record<number, { plate: string; model: string | null }[]> = {
-  0: [
-    { plate: '42 CRB 13', model: 'Sultan RS' },
-    { plate: '07 PRT 88', model: 'Speedo' },
-  ],
-  1: [{ plate: '19 INS 02', model: 'Buffalo STX' }],
-  3: [{ plate: '55 HDL 31', model: null }],
-}
-
-export const PHONES: Record<number, string> = {
-  0: '555-4217',
-  1: '555-1934',
-  2: '555-7720',
-  3: '555-0458',
-  5: '555-3311',
 }

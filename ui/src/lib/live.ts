@@ -2,8 +2,8 @@
 //
 // Les clés des requêtes d'un serveur commencent toutes par `['guild', guildId, <domaine>, …]`
 // (src/api/queries.ts) : un sujet invalide les domaines qu'il touche, quels que soient les filtres
-// ou la page. Une nouvelle page d'un serveur range ses requêtes sous son domaine (`presences`,
-// `absences`…) et l'ajoute ici au sujet qui la concerne.
+// ou la page. Une nouvelle page d'un serveur range ses requêtes sous son domaine (`cycles`,
+// `equipes`…) et l'ajoute ici au sujet qui la concerne.
 
 import type { QueryKey } from '@tanstack/react-query'
 
@@ -12,28 +12,19 @@ import type { LiveTopic } from '@/api/types-site'
 /** `*` : des changements ont été perdus (connexion lente ou reprise), tout recharger. */
 export type LiveMessage = LiveTopic | '*'
 
-export const LIVE_TOPICS: readonly LiveTopic[] = [
-  'coffres',
-  'cotisations',
-  'transactions',
-  'contacts',
-  'presences',
-  'absences',
-  'journal',
-  'config',
-]
+export const LIVE_TOPICS: readonly LiveTopic[] = ['equipes', 'vocaux', 'cycles', 'steam', 'journal', 'config']
 
 /** Domaines (`['guild', id, …domaine]`) rechargés pour chaque sujet. */
 export const TOPIC_DOMAINS: Record<LiveTopic, readonly (readonly string[])[]> = {
-  coffres: [['coffres'], ['member'], ['overview'], ['health']],
-  cotisations: [['cotisations'], ['objective'], ['member'], ['overview']],
-  transactions: [['transactions'], ['stats'], ['overview']],
-  contacts: [['contacts'], ['annuaire']],
-  presences: [['presences'], ['stats'], ['member'], ['overview']],
-  // Une absence exempte de l'objectif de cotisation de la semaine.
-  absences: [['absences'], ['presences'], ['stats'], ['member'], ['overview'], ['cotisations']],
-  journal: [['journal'], ['overview']],
-  config: [['config'], ['permissions'], ['objective'], ['coffres', 'alerts'], ['health'], ['overview']],
+  // Les équipes apparaissent sur l'accueil (équipes en jeu), les fiches et le détail d'un cycle.
+  equipes: [['equipes'], ['accueil'], ['membres'], ['cycles', 'detail']],
+  // Qui est en vocal, sur l'accueil.
+  vocaux: [['accueil']],
+  cycles: [['cycles'], ['accueil'], ['equipes']],
+  // Présence Steam : qui est en jeu, temps de jeu, carte de chaleur, trios en jeu.
+  steam: [['accueil'], ['membres'], ['activite'], ['equipes'], ['cycles', 'detail']],
+  journal: [['journal']],
+  config: [['config'], ['permissions'], ['health']],
 }
 
 export const isLiveMessage = (value: string): value is LiveMessage =>

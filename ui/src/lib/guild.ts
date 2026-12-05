@@ -2,38 +2,28 @@
 
 import type { LucideIcon } from 'lucide-react'
 import {
-  ArrowLeftRight,
-  BarChart3,
-  BookUser,
-  CalendarCheck,
-  CalendarOff,
-  Coins,
+  CalendarClock,
+  Flame,
   HeartPulse,
   LayoutDashboard,
-  Contact,
   ScrollText,
   Settings2,
   ShieldCheck,
+  Swords,
   UserRound,
   Users,
-  Vault,
 } from 'lucide-react'
 
 import type { GuildAccess, Me, Perm } from '@/api/types'
 
 export type GuildPageKey =
   | 'accueil'
-  | 'stats'
-  | 'transactions'
-  | 'cotisations'
-  | 'coffres'
-  | 'contacts'
-  | 'presences'
-  | 'absences'
-  | 'annuaire'
-  | 'journal'
+  | 'cycles'
+  | 'equipes'
   | 'membres'
+  | 'activite'
   | 'fiche'
+  | 'journal'
   | 'permissions'
   | 'configuration'
   | 'sante'
@@ -41,16 +31,11 @@ export type GuildPageKey =
 /** Routes d'un serveur sans autre paramètre que `guildId` (la fiche est traitée à part). */
 export type GuildPagePath =
   | '/serveurs/$guildId'
-  | '/serveurs/$guildId/stats'
-  | '/serveurs/$guildId/transactions'
-  | '/serveurs/$guildId/cotisations'
-  | '/serveurs/$guildId/coffres'
-  | '/serveurs/$guildId/contacts'
-  | '/serveurs/$guildId/presences'
-  | '/serveurs/$guildId/absences'
-  | '/serveurs/$guildId/annuaire'
-  | '/serveurs/$guildId/journal'
+  | '/serveurs/$guildId/cycles'
+  | '/serveurs/$guildId/equipes'
   | '/serveurs/$guildId/membres'
+  | '/serveurs/$guildId/activite'
+  | '/serveurs/$guildId/journal'
   | '/serveurs/$guildId/permissions'
   | '/serveurs/$guildId/configuration'
   | '/serveurs/$guildId/sante'
@@ -65,30 +50,13 @@ export type GuildPage = {
 }
 
 export const GUILD_PAGES: GuildPage[] = [
-  { key: 'accueil', label: 'Accueil', to: '/serveurs/$guildId', icon: LayoutDashboard, section: 'serveur' },
-  { key: 'stats', label: 'Statistiques', to: '/serveurs/$guildId/stats', icon: BarChart3, section: 'serveur' },
-  {
-    key: 'transactions',
-    label: 'Transactions',
-    to: '/serveurs/$guildId/transactions',
-    icon: ArrowLeftRight,
-    section: 'serveur',
-  },
-  { key: 'cotisations', label: 'Cotisations', to: '/serveurs/$guildId/cotisations', icon: Coins, section: 'serveur' },
-  { key: 'coffres', label: 'Coffres', to: '/serveurs/$guildId/coffres', icon: Vault, section: 'serveur' },
-  { key: 'contacts', label: 'Contacts', to: '/serveurs/$guildId/contacts', icon: BookUser, section: 'serveur' },
-  {
-    key: 'presences',
-    label: 'Présences',
-    to: '/serveurs/$guildId/presences',
-    icon: CalendarCheck,
-    section: 'serveur',
-  },
-  { key: 'absences', label: 'Absences', to: '/serveurs/$guildId/absences', icon: CalendarOff, section: 'serveur' },
-  { key: 'annuaire', label: 'Annuaire', to: '/serveurs/$guildId/annuaire', icon: Contact, section: 'serveur' },
-  { key: 'journal', label: 'Journal du staff', to: '/serveurs/$guildId/journal', icon: ScrollText, section: 'serveur' },
+  { key: 'accueil', label: 'En direct', to: '/serveurs/$guildId', icon: LayoutDashboard, section: 'serveur' },
+  { key: 'cycles', label: 'Cycles', to: '/serveurs/$guildId/cycles', icon: CalendarClock, section: 'serveur' },
+  { key: 'equipes', label: 'Équipes', to: '/serveurs/$guildId/equipes', icon: Swords, section: 'serveur' },
   { key: 'membres', label: 'Membres', to: '/serveurs/$guildId/membres', icon: Users, section: 'serveur' },
+  { key: 'activite', label: 'Heures de jeu', to: '/serveurs/$guildId/activite', icon: Flame, section: 'serveur' },
   { key: 'fiche', label: 'Ma fiche', to: null, icon: UserRound, section: 'serveur' },
+  { key: 'journal', label: 'Journal du staff', to: '/serveurs/$guildId/journal', icon: ScrollText, section: 'serveur' },
   {
     key: 'permissions',
     label: 'Permissions',
@@ -110,45 +78,19 @@ export const hasPerm = (guild: GuildAccess | undefined, perm: Perm): boolean => 
 
 export const canSeePage = (guild: GuildAccess, key: GuildPageKey): boolean => {
   switch (key) {
-    case 'accueil': {
-      // Chaque tuile de l'accueil suit son propre droit.
-      return true
+    case 'accueil':
+    case 'membres':
+    case 'activite': {
+      return hasPerm(guild, 'steam.voir')
     }
-    case 'stats': {
-      return hasPerm(guild, 'site.stats')
-    }
-    case 'transactions': {
-      return hasPerm(guild, 'transaction.historique')
-    }
-    case 'cotisations': {
-      return hasPerm(guild, 'cotisation.stats')
-    }
-    case 'coffres': {
-      return hasPerm(guild, 'coffre.voir')
-    }
-    case 'contacts': {
-      return hasPerm(guild, 'contact.voir')
-    }
-    case 'presences': {
-      return hasPerm(guild, 'presence.stats')
-    }
-    case 'absences': {
-      // Ouvert au groupe, comme `/absence list` ; « Gérer le serveur » pour administrer.
-      return guild.inGroup || guild.isAdmin
-    }
-    case 'annuaire': {
-      // Véhicules (`vehicule.utiliser`) ou numéros (membres du groupe).
-      return hasPerm(guild, 'vehicule.utiliser') || guild.inGroup || guild.isAdmin
+    case 'cycles':
+    case 'equipes':
+    case 'fiche': {
+      // Réservé au clan (rôle Soldat, Lieutenant ou Lead), comme sur Discord.
+      return guild.inGroup
     }
     case 'journal': {
       return hasPerm(guild, 'site.journal')
-    }
-    case 'membres': {
-      return hasPerm(guild, 'membre.fiche')
-    }
-    case 'fiche': {
-      // Chacun peut voir sa propre fiche.
-      return true
     }
     case 'permissions':
     case 'configuration':

@@ -48,14 +48,14 @@ describe('page du journal (maquette)', () => {
     await screen.findByText(/^Page 1 sur \d+$/u, {}, { timeout: 5000 })
 
     await user.click(screen.getByRole('combobox', { name: 'Action' }))
-    await user.click(await screen.findByRole('option', { name: 'Contact modifié' }))
+    await user.click(await screen.findByRole('option', { name: /Cycle ouvert/u }))
 
-    await waitFor(() => expect(router.state.location.search).toStrictEqual({ action: 'contact.modification' }))
+    await waitFor(() => expect(router.state.location.search).toStrictEqual({ action: 'cycle.open' }))
     await waitFor(
       () => {
         const items = entries()
         expect(items.length).toBeGreaterThan(0)
-        for (const item of items) expect(item).toHaveTextContent('Contact modifié')
+        for (const item of items) expect(item).toHaveTextContent('Cycle ouvert')
       },
       { timeout: 5000 },
     )

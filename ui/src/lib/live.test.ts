@@ -6,18 +6,18 @@ const lowest = () => 0
 
 describe('mise à jour en direct', () => {
   it('reconnaît les sujets du serveur', () => {
-    expect(isLiveMessage('coffres')).toBe(true)
+    expect(isLiveMessage('equipes')).toBe(true)
     expect(isLiveMessage('*')).toBe(true)
     expect(isLiveMessage('inconnu')).toBe(false)
     expect(Object.keys(TOPIC_DOMAINS).toSorted()).toStrictEqual([...LIVE_TOPICS].toSorted())
   })
 
   it('un sujet recharge ses domaines, sous le serveur', () => {
-    const keys = queryKeysFor('42', 'cotisations')
-    expect(keys).toContainEqual(['guild', '42', 'cotisations'])
-    expect(keys).toContainEqual(['guild', '42', 'overview'])
+    const keys = queryKeysFor('42', 'steam')
+    expect(keys).toContainEqual(['guild', '42', 'accueil'])
+    expect(keys).toContainEqual(['guild', '42', 'activite'])
     expect(keys.every((key) => key[0] === 'guild' && key[1] === '42')).toBe(true)
-    expect(queryKeysFor('42', 'coffres')).toContainEqual(['guild', '42', 'coffres'])
+    expect(queryKeysFor('42', 'equipes')).toContainEqual(['guild', '42', 'equipes'])
   })
 
   it('la configuration recharge aussi les droits ; `*` recharge tout', () => {

@@ -4,19 +4,19 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams } from '@tanstack/react-router'
-import { useAtom, useSetAtom } from 'jotai'
+import { useAtom } from 'jotai'
 import { CornerDownLeft, Search } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 
-import { coffreMetaQuery, contactsQuery, memberSearchQuery, meQuery } from '@/api/queries'
+import { meQuery } from '@/api/queries'
+import { membersQuery, steamLinkHref } from '@/api/queries-clan'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/atoms/Dialog'
-import { useDebounced } from '@/hooks/use-debounced'
 import { findGuild, hasPerm } from '@/lib/guild'
 import { allCommands, filterCommands } from '@/lib/palette'
 import type { Command } from '@/lib/palette'
 import { cn } from '@/lib/utils'
-import { paletteOpenAtom, quickCotisationOpenAtom } from '@/state/palette'
+import { paletteOpenAtom } from '@/state/palette'
 import { useTheme } from '@/state/theme'
 
 /** Ctrl+K (⌘K sur Mac) ouvre ou referme la palette, où que soit le focus. */
@@ -25,10 +25,8 @@ const isPaletteShortcut = (event: globalThis.KeyboardEvent) =>
 
 export const CommandPalette = () => {
   const [open, setOpen] = useAtom(paletteOpenAtom)
-  const setCotisationOpen = useSetAtom(quickCotisationOpenAtom)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
-  const debounced = useDebounced(query.trim(), 250)
   const navigate = useNavigate()
   const { resolved, setChoice } = useTheme()
   const listId = useId()
@@ -37,17 +35,10 @@ export const CommandPalette = () => {
   const guild = params.guildId ? findGuild(me.data, params.guildId) : undefined
   const guildId = guild?.id ?? ''
 
+  // Toute la liste du clan (quelques dizaines de membres), filtrée ici comme le reste.
   const members = useQuery({
-    ...memberSearchQuery(guildId, debounced),
-    enabled: open && Boolean(guild) && hasPerm(guild, 'membre.fiche') && debounced.length >= 2,
-  })
-  const contacts = useQuery({
-    ...contactsQuery(guildId, {}),
-    enabled: open && Boolean(guild) && hasPerm(guild, 'contact.voir'),
-  })
-  const coffres = useQuery({
-    ...coffreMetaQuery(guildId),
-    enabled: open && Boolean(guild) && hasPerm(guild, 'coffre.voir'),
+    ...membersQuery(guildId),
+    enabled: open && Boolean(guild) && hasPerm(guild, 'steam.voir') && hasPerm(guild, 'membre.fiche'),
   })
 
   useEffect(() => {
@@ -64,9 +55,7 @@ export const CommandPalette = () => {
     allCommands({
       me: me.data,
       guild,
-      members: debounced.length >= 2 ? (members.data ?? []) : [],
-      contacts: contacts.data?.items ?? [],
-      coffres: coffres.data,
+      members: query.trim().length >= 2 ? (members.data?.items.map((row) => row.member) ?? []) : [],
     }),
     query,
   )
@@ -109,32 +98,9 @@ export const CommandPalette = () => {
         })
         break
       }
-      case 'contact': {
-        void navigate({
-          to: '/serveurs/$guildId/contacts',
-          params: { guildId: target.guildId },
-          search: { contact: target.contactId },
-        })
-        break
-      }
-      case 'item': {
-        void navigate({
-          to: '/serveurs/$guildId/coffres',
-          params: { guildId: target.guildId },
-          search: { objet: target.item },
-        })
-        break
-      }
-      case 'property': {
-        void navigate({
-          to: '/serveurs/$guildId/coffres',
-          params: { guildId: target.guildId },
-          search: { propriete: target.propertyId },
-        })
-        break
-      }
-      case 'cotisation': {
-        setCotisationOpen(true)
+      case 'steam': {
+        // Connexion Steam : page du bot, hors du site.
+        globalThis.location.assign(steamLinkHref(target.guildId))
         break
       }
       case 'theme': {
@@ -164,7 +130,7 @@ export const CommandPalette = () => {
     }
   }
 
-  const searchingMembers = Boolean(guild) && debounced.length >= 2 && members.isFetching
+  const searchingMembers = Boolean(guild) && query.trim().length >= 2 && members.isFetching
   // Rang de la première entrée de chaque groupe dans la liste complète (navigation au clavier).
   const starts = sections.map((_, at) => sections.slice(0, at).reduce((sum, item) => sum + item.commands.length, 0))
 
