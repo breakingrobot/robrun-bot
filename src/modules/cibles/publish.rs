@@ -12,7 +12,7 @@ use super::{
 use crate::{
     context::Ctx,
     discord::{
-        messages::{self, Outgoing, is_not_found, parse_id},
+        messages::{self, Mentions, Outgoing, is_not_found, parse_id},
         site,
     },
     events::Topic,
@@ -59,11 +59,14 @@ pub async fn post_card(ctx: &Ctx, cible: &Cible, captures: &[(&str, Vec<u8>)]) -
         })
         .collect();
     let title = thread_title(cible.status(), &cible.name, cible.district, cible.colony, false);
+    // Nom, clan et notes sont saisis par les membres : aucune mention (ni « @everyone », ni l'auteur).
+    let silent = Mentions::None.to_allowed();
     let post = ctx
         .http
         .create_forum_thread(forum, &title)
         .auto_archive_duration(AutoArchiveDuration::Week)
         .message()
+        .allowed_mentions(Some(&silent))
         .content(&text)
         .attachments(&files)
         .components(&components)
@@ -158,11 +161,13 @@ async fn try_refresh_panel(ctx: &Ctx, guild: &str) -> Result<()> {
             Err(error) => return Err(error),
         }
     }
+    let silent = Mentions::None.to_allowed();
     let post = ctx
         .http
         .create_forum_thread(forum, "🎯 Cibles de raid : mode d'emploi")
         .auto_archive_duration(AutoArchiveDuration::Week)
         .message()
+        .allowed_mentions(Some(&silent))
         .flags(MessageFlags::IS_COMPONENTS_V2)
         .components(&outgoing.components)
         .await?
