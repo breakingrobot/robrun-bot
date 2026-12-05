@@ -465,6 +465,9 @@ async fn goals_and_the_vote_for_the_next_server() {
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body, json!([{ "day": 7, "text": "Tout dépenser avant le wipe" }]));
     assert_eq!(app.write(45, Method::PUT, &uri("/objectifs/8"), goal).await.0, StatusCode::UNPROCESSABLE_ENTITY);
+    // Même limite que la commande Discord et le panneau (100 caractères).
+    let long = json!({ "text": "x".repeat(101) });
+    assert_eq!(app.write(45, Method::PUT, &uri("/objectifs/1"), long).await.0, StatusCode::UNPROCESSABLE_ENTITY);
 
     let proposal = json!({ "serverId": "us-03324", "serverName": "Looty Bay" });
     assert_eq!(app.write(47, Method::POST, &uri("/propositions"), proposal.clone()).await.0, StatusCode::FORBIDDEN);
