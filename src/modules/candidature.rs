@@ -130,14 +130,12 @@ pub async fn decide(ix: &Ix, modmail: &Modmail, thread: &Thread, accept: bool) -
                 .await;
         }
         audit::record(ix, Entry::new(Action::CandidatureAccept, Some(thread.user_id.clone()), String::new())).await;
-        if let Err(error) = steam::welcome::start(&ix.ctx, guild_id, user_id).await {
+        let welcome = steam::welcome::start(&ix.ctx, guild_id, user_id).await.unwrap_or_else(|error| {
             tracing::warn!(?error, %guild_id, %user_id, "candidature : accueil Steam impossible");
-        }
+            Some(false)
+        });
         remove_row(ix).await;
-        let text = format!(
-            "✅ Candidature acceptée par **{}** : rôle <@&{role}> posé, accueil Steam envoyé en message privé.",
-            ix.username()
-        );
+        let text = accepted_text(&ix.username(), &role.to_string(), welcome);
         modmail.post_system_message(&ix.ctx, thread, &text).await?;
     } else {
         ix.defer_update().await?;
@@ -178,9 +176,35 @@ async fn remove_row(ix: &Ix) {
     }
 }
 
+/// Message du ticket après acceptation ; `welcome` : résultat de l'accueil Steam (`None` : rien à
+/// envoyer, compte déjà lié ou accueil coupé).
+fn accepted_text(by: &str, role: &str, welcome: Option<bool>) -> String {
+    let steam = match welcome {
+        Some(true) => ", accueil Steam envoyé en message privé",
+        Some(false) => {
+            ", accueil Steam non remis (messages privés fermés ?) : la liaison Steam se fait aussi depuis le site"
+        }
+        None => "",
+    };
+    format!("✅ Candidature acceptée par **{by}** : rôle <@&{role}> posé{steam}.")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_ticket_says_whether_the_steam_welcome_left() {
+        assert_eq!(
+            accepted_text("Kestrel", "100", Some(true)),
+            "✅ Candidature acceptée par **Kestrel** : rôle <@&100> posé, accueil Steam envoyé en message privé."
+        );
+        assert!(accepted_text("Kestrel", "100", Some(false)).contains("non remis"));
+        assert_eq!(
+            accepted_text("Kestrel", "100", None),
+            "✅ Candidature acceptée par **Kestrel** : rôle <@&100> posé."
+        );
+    }
 
     fn roles() -> Roles {
         Roles { member: Some("100".into()), grade: Some("200".into()), lead: Some("300".into()) }
