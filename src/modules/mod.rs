@@ -10,6 +10,7 @@ pub mod panneaux;
 pub mod permissions;
 pub mod status;
 pub mod status_lot1;
+pub mod status_lot2;
 pub mod steam;
 pub mod vocaux;
 

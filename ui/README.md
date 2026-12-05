@@ -311,6 +311,7 @@ au client générés par Hey API ne touche que `src/api/`.
 | `/serveurs/:id/cycles`                                     | Cycles en cours, objectifs du jour, vote du prochain serveur, archive (membres du clan)  |
 | `/serveurs/:id/cycles/:cycle`                              | Bilan d'un cycle : objectifs, équipes, classement du temps de jeu                        |
 | `/serveurs/:id/equipes?cycle`                              | Équipes et réserve d'un cycle, glisser-déposer pour `equipe.gerer` (membres du clan)     |
+| `/serveurs/:id/ops`                                        | Ops à venir, réponses, absences, assiduité (`op.assiduite`), agenda .ics (`op.repondre`) |
 | `/serveurs/:id/membres`                                    | Membres, comptes Steam, filtre d'inactivité dans l'adresse (`steam.voir`)                |
 | `/serveurs/:id/membres/:user`                              | Fiche : Steam, créneau, équipes, temps de jeu (la sienne, ou `membre.fiche`)             |
 | `/serveurs/:id/activite?jours`                             | Heures de jeu du clan, meilleurs créneaux (`steam.voir`)                                 |

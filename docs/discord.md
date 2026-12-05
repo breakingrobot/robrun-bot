@@ -17,7 +17,7 @@
 Remplacer `CLIENT_ID` par l'*Application ID* (onglet **General Information**) :
 
 ```
-https://discord.com/oauth2/authorize?client_id=CLIENT_ID&scope=bot+applications.commands&permissions=2252160913108560
+https://discord.com/oauth2/authorize?client_id=CLIENT_ID&scope=bot+applications.commands&permissions=2252195272846928
 ```
 
 Le rôle créé pour le bot reçoit ces permissions :
@@ -31,6 +31,7 @@ Le rôle créé pour le bot reçoit ces permissions :
 | Gérer les salons | Salons de tickets, vocaux d'équipe et vocaux à la demande, salons créés par `/config installer` |
 | Se connecter, Déplacer des membres | Vocaux à la demande : y déplacer le membre, ou le sortir du salon d'entrée |
 | Gérer les fils, Créer des fils privés, Envoyer des messages dans les fils | Fils d'équipe (créés et supprimés par le bot), tickets en fils de forum (`newThreadForumId`) |
+| Créer des fils publics | Fil de discussion de chaque op, ouvert sur son message |
 | Parler, Vidéo, Utiliser la détection de voix | Accordés aux membres d'une équipe sur son vocal (le bot ne peut accorder que ce qu'il a) |
 | Mentionner @everyone, @here et tous les rôles | Ping des rôles non mentionnables |
 | Ajouter des réactions | Option `reactOnSeen` des tickets |

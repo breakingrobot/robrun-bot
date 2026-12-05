@@ -187,6 +187,8 @@ pub async fn config_status(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Result<Confi
     ));
     modules.push(super::status_lot1::equipes(&crate::modules::equipes::config::get(db, &guild).await?, &channel));
     modules.push(super::status_lot1::vocaux(&crate::modules::vocaux::service::config(db, &guild).await?, &channel));
+    // Lot 2 : ops.
+    modules.push(super::status_lot2::ops(&crate::modules::ops::config::get(db, &guild).await?, &channel));
 
     // Tickets : seulement si le module est configuré.
     if let Some(modmail) = &ctx.modmail {

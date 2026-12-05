@@ -9,6 +9,7 @@
 | `/cycle …` | Selon l'action, voir [Cycle](#cycle) | Serveur de jeu du clan, wipe, objectifs du jour, vote du prochain serveur. |
 | `/steam …` | Selon l'action, voir [Steam](#steam) | Liaison du compte, profil et temps de jeu, visibilité, alerte. |
 | `/equipe …` | Selon l'action, voir [Équipes](#équipes) | Rejoindre, quitter, créer, gérer une équipe ; réserve ; créneau habituel. |
+| `/op …` | Selon l'action, voir [Ops](#ops) | Créer, clore ou annuler une op ; ops prévues ; absences. |
 | Clic droit → *Applications* | Voir [plus bas](#actions-au-clic-droit) | Raccourcis des tickets sur un membre ou un message. |
 
 L'usage courant passe par les **panneaux** permanents (boutons et menus) ; les commandes en sont le doublon, avec
@@ -65,6 +66,9 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `equipe.rejoindre` | Équipes | Créer, rejoindre et quitter une équipe, s'inscrire à la réserve | Soldats |
 | `equipe.gerer` | Équipes | Gérer toutes les équipes (compléter, supprimer, nommer le capitaine, reconduire) | Leads |
 | `vocal.creer` | Vocaux | Ouvrir un vocal à la demande | Soldats |
+| `op.repondre` | Ops | Voir les ops, y répondre et déclarer ses absences | Soldats |
+| `op.creer` | Ops | Créer, clore ou annuler une op | Lieutenants |
+| `op.assiduite` | Ops | Voir l'assiduité et les absences de tous les membres (site) | Lieutenants |
 | `membre.fiche` | Membres | Fiche d'un autre membre sur le site ; voir les comptes Steam masqués | Lieutenants |
 | `site.journal` | Site | Journal du staff sur le site | « Gérer le serveur » |
 | `site.stats` | Site | Réservée aux statistiques du serveur (aucune page ne l'utilise pour l'instant) | « Gérer le serveur » |
@@ -140,6 +144,39 @@ Réglages facultatifs : `/config equipes categorie_vocaux:…` crée un vocal pr
 membres, et `salon_fils:#…` un fil privé. Leurs droits suivent les membres ; ils sont supprimés avec l'équipe, et au
 plus tard 5 minutes après la clôture de son cycle.
 
+## Ops
+
+Une op est un rendez-vous du clan : **conflit de commerce**, **conflit de district**, **braquage**, **raid** ou
+**défense**. `/config ops salon:#…` règle le salon des ops : un panneau y liste les ops prévues (boutons
+**Nouvelle op** et **Mes absences**), et chaque op y est publiée avec son fil de discussion. Le message de l'op
+porte **Présent**, **Retard** et **Absent**, et se met à jour à chaque réponse.
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/op creer type: heure: [date:] [titre:] [effectif:] [serveur:]` | `op.creer` | Crée l'op (heure de Paris, `JJ/MM/AAAA` et `HH:MM`, aujourd'hui par défaut ; 30 jours à l'avance au plus). Pour un conflit, l'heure est celle du combat. `serveur:` choisit le cycle quand plusieurs sont en cours. |
+| `/op clore op: issue: [note:]` | `op.creer` | Réussie ou échouée, avec une précision (butin, adversaire…). Journalisé. |
+| `/op annuler op:` | `op.creer` | L'op n'a pas lieu : ses réponses restent, elle ne compte pas dans l'assiduité. Journalisé. |
+| `/op liste` | `op.repondre` | Ops prévues et sa propre réponse. |
+| `/op absence du: [au:] [motif:]` | `op.repondre` | Déclare une absence (60 jours au plus) : chaque op prévue ces jours-là compte le membre **Absent** d'office. Il peut toujours répondre autrement sur une op. |
+| `/op absences` | `op.repondre` | Ses absences en cours et à venir, avec de quoi en retirer une. |
+| `/config ops [salon:] [categorie_vocaux:]` | « Gérer le serveur » | Salon du panneau et des ops, catégorie des vocaux d'op. |
+
+- **Phases des conflits**, déduites de l'heure du combat. Commerce : enchères de 3 h 30 à 1 h avant le combat,
+  puis pause, puis combat de 30 min. District : revendications de 07 h à 16 h UTC le jour du combat, puis pause,
+  puis combat de 30 min. Le formulaire propose le prochain créneau de combat ; chaque phase est annoncée dans le
+  fil de l'op.
+- **Effectif** : 3, 6 ou 12 pour le commerce, 12 pour le district, libre pour les autres types (30 au plus).
+- **Composition** : si l'op suit un cycle en cours, son message montre les trios des équipes. Une équipe complète
+  son trio avec ses propres remplaçants qui viennent ; les places encore libres reçoivent des propositions, prises
+  dans la réserve puis parmi les membres qui viennent sans équipe. Elle suit les réponses et les changements
+  d'équipe.
+- **Rappels** : message privé 1 h puis 15 min avant le début (le combat pour un conflit) à ceux qui ont répondu
+  Présent ou Retard ; à 1 h, le rôle membre est mentionné dans le fil.
+- **Vocal d'op** : avec `categorie_vocaux:`, un vocal est créé 30 min avant le début. Il est supprimé à la clôture
+  ou à l'annulation, et au plus tard 6 h après le début.
+- **Assiduité** (site, `op.assiduite`) : pour chaque membre, ses réponses aux ops closes de la période (annulées
+  exclues), les ops sans réponse et la part des ops où il est venu.
+
 ## Vocaux à la demande
 
 `/config vocal entree:… categorie:…` : rejoindre le salon d'entrée crée un vocal dans la catégorie et y déplace le
@@ -157,7 +194,7 @@ Soldat et lance l'accueil Steam ; refuser note la décision. Les deux sont journ
 
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`, assistant d'installation), compte Steam
 lié ou délié pour un autre membre, cycle ouvert, modifié ou clos, équipe modifiée, supprimée, reconduite ou complétée
-par le staff, candidature acceptée ou refusée. Même journal pour les gestes faits depuis Discord et depuis le site.
+par le staff, candidature acceptée ou refusée, op créée, close ou annulée. Même journal pour les gestes faits depuis Discord et depuis le site.
 
 - Sur le site : `/serveurs/<serveur>/journal`, filtrable par action (`site.journal`, « Gérer le serveur » par
   défaut).
@@ -206,6 +243,7 @@ exemple :
 | Steam | Clé d'API Steam, connexion Steam du site (`WEB_URL`, `DISCORD_CLIENT_SECRET`), panneaux « Qui est en jeu » et « Lier ton compte Steam », accueil en message privé |
 | Équipes | Panneau des équipes, catégorie des vocaux d'équipe, salon des fils (facultatifs) |
 | Vocaux à la demande | Salon d'entrée, catégorie des vocaux |
+| Ops | Salon des ops, catégorie des vocaux d'op (facultative) |
 | Tickets | Serveur relié au module, salon des logs (si le module est configuré) |
 
 Un salon ou un rôle réglé puis supprimé est signalé. Les réglages facultatifs (▫️) n'empêchent pas un
