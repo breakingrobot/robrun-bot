@@ -11,7 +11,7 @@ et les règles de `AGENTS.md`.
 
 Cherche en priorité, et pour chaque point trace un chemin réel (entrée → défaut) :
 
-1. **Accès** : action sans `Perm` ou avec le mauvais niveau ; enregistrement au nom de quelqu'un hors du groupe (garde
+1. **Accès** : action sans `Perm` ou avec le mauvais niveau ; enregistrement au nom de quelqu'un hors du clan (garde
    membre absente) ; action stricte qui accepte « Gérer le serveur » ; `custom_id` ou paramètre d'URL non revérifié ;
    requête SQL non bornée par `"guildId"`.
 2. **Correction** : erreur avalée, `unwrap`/`expect` sur une donnée externe, calcul faux (argent, points, dates en

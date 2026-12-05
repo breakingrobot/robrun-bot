@@ -30,7 +30,6 @@ pub struct Outgoing {
 pub enum Mentions {
     #[default]
     None,
-    Users,
     Explicit {
         users: Vec<Id<UserMarker>>,
         roles: Vec<Id<RoleMarker>>,
@@ -42,7 +41,6 @@ impl Mentions {
     pub fn to_allowed(&self) -> AllowedMentions {
         match self {
             Self::None => AllowedMentions::default(),
-            Self::Users => AllowedMentions { parse: vec![MentionType::Users], ..Default::default() },
             Self::Explicit { users, roles, everyone } => AllowedMentions {
                 parse: if *everyone { vec![MentionType::Everyone] } else { Vec::new() },
                 users: users.clone(),
@@ -131,15 +129,6 @@ pub fn is_not_found(error: &twilight_http::Error) -> bool {
             status.get() == 404 || matches!(error, ApiError::General(general) if matches!(general.code, 10003 | 10008))
         }
         _ => false,
-    }
-}
-
-/// Récupère un message ; `Ok(None)` s'il a été supprimé (ou son salon).
-pub async fn fetch(ctx: &Ctx, channel_id: Id<ChannelMarker>, message_id: Id<MessageMarker>) -> Result<Option<Message>> {
-    match ctx.http.message(channel_id, message_id).await {
-        Ok(response) => Ok(Some(response.model().await?)),
-        Err(error) if is_not_found(&error) || is_forbidden(&error) => Ok(None),
-        Err(error) => Err(error.into()),
     }
 }
 

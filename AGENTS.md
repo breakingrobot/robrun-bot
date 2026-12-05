@@ -1,6 +1,6 @@
 # Guide des agents de code
 
-Bot Discord en Rust (Twilight 0.17, sqlx/SQLite, axum 0.8) pour un groupe RP, avec un site React servi par le bot
+Bot Discord en Rust (Twilight 0.17, sqlx/SQLite, axum 0.8) pour un clan de joueurs organisé en cycles, avec un site React servi par le bot
 (`ui/`). Ce fichier fixe les règles du dépôt pour tout agent (Claude Code, Codex, Cursor…). La documentation
 utilisateur est dans `docs/`, l'architecture de l'interface dans `ui/README.md`.
 
@@ -25,7 +25,7 @@ dans `ui/` : `npm run format:check`, `lint`, `typecheck`, `check:api`, `check:co
 |---|---|
 | `src/discord/` | Gateway, aiguillage des interactions (`commands.rs`), réponses (`interaction.rs`), composants, messages tolérants aux erreurs (`messages.rs`), liens vers le site (`site.rs`) |
 | `src/modules/<module>/` | Un module = `commands.rs` (définitions + handlers), `service.rs` (SQL, logique), parfois `interactions.rs`, `cron.rs`, `embed.rs` |
-| `src/modules/permissions/` | Niveaux (membre < gradé < lead < admin), macro `perms!`, garde « membre du groupe » |
+| `src/modules/permissions/` | Niveaux `Membre` (Soldat) < `Grade` (Lieutenant) < `Lead` < `Admin` (« Gérer le serveur »), macro `perms!`, garde « membre du clan » |
 | `src/modules/audit.rs` | Journal du staff (toute écriture sensible y passe) |
 | `src/web/api/` | API JSON du site : une route par fichier de domaine, `openapi.rs` (utoipa), `tests.rs` |
 | `src/modmail/` | Tickets (compatible Dragory/modmailbot) |
@@ -40,7 +40,7 @@ dans `ui/` : `npm run format:check`, `lint`, `typecheck`, `check:api`, `check:co
    produit s'appelle « Bot Discord » / « Bot du groupe ».
 2. **Permissions.** Toute action passe par une `Perm` (ligne `perms!` dans `src/modules/permissions/mod.rs`, niveau
    par défaut ≥ Membre) et se documente dans le tableau de `docs/modules.md`. Le rôle membre est le passage obligé :
-   rien n'est jamais enregistré au nom de quelqu'un hors du groupe (`permissions::require_member`, côté API
+   rien n'est jamais enregistré au nom de quelqu'un hors du clan (`permissions::require_member`, côté API
    `require_member`).
 3. **Écritures.** Une écriture sensible journalise (`audit::record`) et rafraîchit ce qu'elle touche (tableau de bord
    Discord, message, événement temps réel via les fonctions `refresh`/`sync_*` existantes). Même comportement depuis

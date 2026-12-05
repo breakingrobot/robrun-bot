@@ -142,8 +142,7 @@ export const CommandPalette = () => {
       >
         <DialogTitle className="sr-only">Rechercher</DialogTitle>
         <DialogDescription className="sr-only">
-          Pages, membres, contacts, objets des coffres et actions. Flèches pour choisir, Entrée pour ouvrir, Échap pour
-          fermer.
+          Pages, membres et actions. Flèches pour choisir, Entrée pour ouvrir, Échap pour fermer.
         </DialogDescription>
         <div className="flex items-center gap-2 border-b px-4">
           <Search className="size-4 shrink-0 text-ink-subtle" aria-hidden />

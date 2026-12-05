@@ -10,7 +10,7 @@ const loadClient = () => {
 
 describe("client de l'API", () => {
   beforeEach(() => {
-    globalThis.history.replaceState(null, '', '/serveurs/42/coffres?objet=medikit')
+    globalThis.history.replaceState(null, '', '/serveurs/42/membres?inactifs=7')
   })
 
   it('envoie les écritures en JSON avec l’en-tête anti-CSRF', async () => {
@@ -18,13 +18,15 @@ describe("client de l'API", () => {
     vi.stubGlobal('fetch', fetchMock)
     const { api } = await loadClient()
 
-    await expect(api('POST', '/guilds/42/contacts', { body: { name: 'Ballas' } })).resolves.toStrictEqual({ id: '7' })
+    await expect(api('POST', '/guilds/42/equipes', { body: { name: 'Les Rapides' } })).resolves.toStrictEqual({
+      id: '7',
+    })
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/guilds/42/contacts',
+      '/api/guilds/42/equipes',
       expect.objectContaining({
         method: 'POST',
-        body: JSON.stringify({ name: 'Ballas' }),
+        body: JSON.stringify({ name: 'Les Rapides' }),
         headers: expect.objectContaining({ 'X-Requested-With': 'fetch', 'Content-Type': 'application/json' }),
       }),
     )
@@ -47,7 +49,7 @@ describe("client de l'API", () => {
     )
     const { api, ApiRequestError, errorMessage } = await loadClient()
 
-    const failure = await api('POST', '/guilds/42/cotisations', { body: {} }).catch((error: unknown) => error)
+    const failure = await api('POST', '/guilds/42/cycles', { body: {} }).catch((error: unknown) => error)
 
     expect(failure).toBeInstanceOf(ApiRequestError)
     expect(failure).toMatchObject({ status: 422 })
@@ -90,12 +92,12 @@ describe("client de l'API", () => {
     })
     const { api } = await loadClient()
 
-    await expect(api('GET', '/guilds/42/coffres/stock')).rejects.toMatchObject({ status: 401 })
+    await expect(api('GET', '/guilds/42/equipes')).rejects.toMatchObject({ status: 401 })
 
     expect(assign).toHaveBeenCalledOnce()
     const target = new URL(String(assign.mock.calls[0]?.[0]), globalThis.location.origin)
     expect(target.pathname).toBe('/login')
-    expect(target.searchParams.get('next')).toBe('/serveurs/42/coffres?objet=medikit')
+    expect(target.searchParams.get('next')).toBe('/serveurs/42/membres?inactifs=7')
   })
 
   it('ne redirige qu’une fois pour plusieurs 401 simultanés', async () => {

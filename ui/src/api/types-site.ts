@@ -9,27 +9,16 @@
  */
 export type LiveTopic = 'equipes' | 'vocaux' | 'cycles' | 'steam' | 'journal' | 'config'
 
-/** GET /api/guilds/:g/health?jours — santé du bot (« Gérer le serveur »). */
+/** GET /api/guilds/:g/health — santé du bot (« Gérer le serveur »). */
 export type GuildHealth = {
   version: string
   commit: string | null
   startedAt: string
   uptimeSeconds: number
   databaseBytes: number | null
+  /** *Message Content Intent* actif (commandes `!r`, `!close`… dans les fils des tickets). */
   messageContent: boolean
   shards: { id: number; connected: boolean; latencyMs: number | null; seenAt: string }[]
-  /** Jours sans mouvement avant l'alerte « webhook silencieux » (7 par défaut). */
-  silentDays: number
-  channels: {
-    channelId: string
-    name: string | null
-    accessible: boolean
-    webhooks: number
-    lastMovementAt: string | null
-    lastCatchUpAt: string | null
-    lastCatchUpOk: boolean | null
-    silent: boolean
-  }[]
   /** Vue globale : « Gérer le serveur » sur tous les serveurs du bot (erreurs sans serveur comprises). */
   global: boolean
   errors: { at: string; level: 'WARN' | 'ERROR'; target: string; message: string }[]

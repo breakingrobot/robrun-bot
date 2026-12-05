@@ -423,11 +423,16 @@ async fn a_lead_opens_corrects_and_closes_a_cycle() {
     assert_eq!((&body["serverId"], &body["serverName"]), (&json!("EU-0 1810"), &json!("Burning Peak")));
     let id = body["id"].as_str().unwrap().to_owned();
     assert_eq!(app.journal().await, ["cycle.open"]);
-    let mut topics = Vec::new();
-    while let Ok(event) = receiver.try_recv() {
-        topics.push(event.topic.as_str());
-    }
-    assert!(topics.contains(&"cycles"), "{topics:?}");
+    // Le panneau (et l'événement) se rafraîchit en tâche de fond : on l'attend.
+    let cycles = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        while let Ok(event) = receiver.recv().await {
+            if event.topic.as_str() == "cycles" {
+                return true;
+            }
+        }
+        false
+    });
+    assert!(cycles.await.unwrap_or(false), "événement « cycles » attendu");
     // Déjà en cours sur ce serveur de jeu.
     assert_eq!(app.write(46, Method::POST, &uri("/cycles"), open).await.0, StatusCode::CONFLICT);
 

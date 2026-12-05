@@ -1,47 +1,12 @@
-//! Page « Santé » (« Gérer le serveur ») : salons de coffre suivis et leur
-//! webhook, connexion à Discord, processus, base, version et derniers
-//! avertissements ou erreurs du journal.
+//! Page « Santé » (« Gérer le serveur ») : connexion à Discord, processus,
+//! base, version et derniers avertissements ou erreurs du journal.
 
-use super::{Access, ApiQuery, ApiResult, Session, iso, json};
+use super::{Access, ApiResult, Session, iso, json};
 use crate::context::{Context, Ctx};
 use axum::extract::{Path, State};
-use chrono::{DateTime, Duration, Utc};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use twilight_model::id::{Id, marker::GuildMarker};
-use utoipa::{IntoParams, ToSchema};
-
-/// Sans mouvement depuis ce nombre de jours, un salon suivi est signalé silencieux.
-pub const SILENT_DAYS: i64 = 7;
-
-#[derive(Debug, Default, Deserialize, IntoParams)]
-#[into_params(parameter_in = Query)]
-pub struct HealthQuery {
-    /// Jours sans mouvement avant l'alerte « webhook silencieux » (1 à 365, 7 par défaut).
-    jours: Option<String>,
-}
-
-#[derive(Debug, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-#[schema(as = HealthChannel)]
-pub struct ChannelHealth {
-    pub channel_id: String,
-    /// Nom du salon (cache du bot), `null` s'il est introuvable.
-    #[schema(required = true)]
-    pub name: Option<String>,
-    /// Le bot voit encore le salon.
-    pub accessible: bool,
-    /// Webhooks du jeu reconnus dans ce salon.
-    pub webhooks: usize,
-    #[schema(required = true)]
-    pub last_movement_at: Option<String>,
-    /// Dernier rattrapage depuis le démarrage (`null` : pas encore fait).
-    #[schema(required = true)]
-    pub last_catch_up_at: Option<String>,
-    #[schema(required = true)]
-    pub last_catch_up_ok: Option<bool>,
-    /// Aucun mouvement depuis `silentDays` jours (ou jamais).
-    pub silent: bool,
-}
+use utoipa::ToSchema;
 
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -78,29 +43,18 @@ pub struct GuildHealth {
     /// Taille de la base principale (journal WAL compris), `null` si illisible.
     #[schema(required = true)]
     pub database_bytes: Option<u64>,
-    /// *Message Content Intent* actif (lecture des encadrés du jeu).
+    /// *Message Content Intent* actif (commandes `!r`, `!close`… dans les fils des tickets).
     pub message_content: bool,
     pub shards: Vec<ShardInfo>,
-    pub silent_days: i64,
-    pub channels: Vec<ChannelHealth>,
     /// Vue globale : erreurs de tous les serveurs et sans serveur (administrateur partout).
     pub global: bool,
     /// Derniers avertissements et erreurs, du plus récent au plus ancien.
     pub errors: Vec<LogInfo>,
 }
 
-/// Salon silencieux : aucun mouvement, ou le dernier date de plus de `days` jours.
-pub fn is_silent(last: Option<DateTime<Utc>>, now: DateTime<Utc>, days: i64) -> bool {
-    last.is_none_or(|last| now - last > Duration::days(days))
-}
-
 /// Vue globale : « Gérer le serveur » sur chacun des serveurs du bot.
 pub fn global_view(bot_guilds: &[Id<GuildMarker>], access: &Access) -> bool {
     !bot_guilds.is_empty() && bot_guilds.iter().all(|id| access.is_admin(*id))
-}
-
-fn silent_days(raw: Option<&str>) -> i64 {
-    raw.and_then(|d| d.trim().parse::<i64>().ok()).filter(|d| (1..=365).contains(d)).unwrap_or(SILENT_DAYS)
 }
 
 async fn database_bytes(ctx: &Ctx) -> Option<u64> {
@@ -112,30 +66,19 @@ async fn database_bytes(ctx: &Ctx) -> Option<u64> {
     Some(main + wal)
 }
 
-/// Salons suivis par un module. Aucun module n'en suit pour l'instant.
-fn channels() -> Vec<ChannelHealth> {
-    Vec::new()
-}
-
 /// Santé du bot vue depuis un serveur (« Gérer le serveur »).
 #[utoipa::path(
     get, path = "/api/guilds/{guild}/health", tag = "reglages", operation_id = "getGuildHealth",
-    params(("guild" = String, Path, description = "Identifiant du serveur"), HealthQuery),
+    params(("guild" = String, Path, description = "Identifiant du serveur")),
     responses(
         (status = 200, description = "Santé", body = GuildHealth),
         (status = 401, description = "Pas connecté", body = super::ErrorBody),
         (status = 403, description = "Réservé à « Gérer le serveur »", body = super::ErrorBody),
     )
 )]
-pub async fn health(
-    State(ctx): State<Context>,
-    session: Session,
-    Path(guild): Path<String>,
-    ApiQuery(query): ApiQuery<HealthQuery>,
-) -> ApiResult {
+pub async fn health(State(ctx): State<Context>, session: Session, Path(guild): Path<String>) -> ApiResult {
     let guild_id = session.require_admin(&guild)?;
     let gid = guild_id.to_string();
-    let days = silent_days(query.jours.as_deref());
     let bot_guilds: Vec<Id<GuildMarker>> =
         ctx.cache.iter().guilds().map(|g| g.id()).filter(|id| ctx.config.is_guild_allowed(*id)).collect();
     let global = global_view(&bot_guilds, &session.access);
@@ -152,8 +95,6 @@ pub async fn health(
             .into_iter()
             .map(|s| ShardInfo { id: s.id, connected: s.connected, latency_ms: s.latency_ms, seen_at: iso(s.seen_at) })
             .collect(),
-        silent_days: days,
-        channels: channels(),
         global,
         errors: ctx
             .health
@@ -173,16 +114,6 @@ mod tests {
         web::GuildAccess,
     };
     use std::collections::HashMap;
-
-    #[test]
-    fn silent_after_the_chosen_number_of_days() {
-        let now = Utc::now();
-        assert!(is_silent(None, now, 7), "jamais de mouvement");
-        assert!(!is_silent(Some(now - Duration::days(6)), now, 7));
-        assert!(is_silent(Some(now - Duration::days(8)), now, 7));
-        assert!(!is_silent(Some(now - Duration::days(8)), now, 10));
-        assert_eq!((silent_days(None), silent_days(Some("3")), silent_days(Some("0"))), (7, 3, 7));
-    }
 
     #[test]
     fn global_view_needs_admin_everywhere() {

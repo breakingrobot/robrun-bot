@@ -36,16 +36,6 @@ pub async fn open_main(path: &Path) -> Result<SqlitePool> {
     Ok(pool)
 }
 
-/// Une violation de contrainte d'unicité est souvent un cas métier normal
-/// (nom d'équipe déjà pris) : l'appelant formule alors le message.
-pub fn is_unique_violation(error: &sqlx::Error) -> bool {
-    matches!(error, sqlx::Error::Database(db) if db.is_unique_violation())
-}
-
-pub fn is_foreign_key_violation(error: &sqlx::Error) -> bool {
-    matches!(error, sqlx::Error::Database(db) if db.is_foreign_key_violation())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -247,9 +247,8 @@ route('GET', '/api/logs/:id', (m): TicketLog => {
 
 const daysBefore = (days: number) => new Date(NOW - days * 86_400_000).toISOString()
 
-route('GET', `${G}/health`, (m, p): GuildHealth => {
+route('GET', `${G}/health`, (m): GuildHealth => {
   requireGuild(at(m, 1), 'admin')
-  const silentDays = Number(p.get('jours') ?? 7) || 7
   const last = daysBefore
   return {
     version: '2.0.0',
@@ -259,8 +258,6 @@ route('GET', `${G}/health`, (m, p): GuildHealth => {
     databaseBytes: 18_874_368,
     messageContent: true,
     shards: [{ id: 0, connected: true, latencyMs: 74, seenAt: last(0.0003) }],
-    silentDays,
-    channels: [],
     global: true,
     errors: [
       {

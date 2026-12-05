@@ -11,7 +11,7 @@ use twilight_model::{
     http::interaction::{InteractionResponse, InteractionResponseData, InteractionResponseType},
     id::{
         Id,
-        marker::{ChannelMarker, GuildMarker, RoleMarker, UserMarker},
+        marker::{GuildMarker, RoleMarker, UserMarker},
     },
     user::User,
 };
@@ -42,11 +42,6 @@ impl Reply {
 
     pub fn hidden(mut self) -> Self {
         self.ephemeral = true;
-        self
-    }
-
-    pub fn with_embed(mut self, embed: Embed) -> Self {
-        self.message.embeds.push(embed);
         self
     }
 
@@ -98,10 +93,6 @@ impl Ix {
 
     pub fn guild_id(&self) -> Option<Id<GuildMarker>> {
         self.interaction.guild_id
-    }
-
-    pub fn channel_id(&self) -> Option<Id<ChannelMarker>> {
-        self.interaction.channel.as_ref().map(|c| c.id)
     }
 
     /// Permissions calculées par Discord pour le membre dans ce salon.

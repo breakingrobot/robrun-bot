@@ -17,7 +17,7 @@ export const UNDO_DELAY = 6000
 export type UndoableAction = {
   /** Identifiant de l'élément : relancer la même action envoie d'abord la précédente. */
   key: string
-  /** Texte du toast (« Cotisation supprimée »). */
+  /** Texte du toast (« Compte Steam délié »). */
   message: string
   /** Retire l'élément de l'affichage ; renvoie de quoi le remettre. */
   hide: () => () => void

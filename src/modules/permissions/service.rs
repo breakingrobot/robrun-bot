@@ -43,6 +43,8 @@ pub async fn set_rank_role(db: &SqlitePool, guild_id: &str, rank: Rank, role_id:
     Ok(())
 }
 
+/// Rôle membre enregistré (vérifications des tests ; le bot lit tous les rôles avec `roles`).
+#[cfg(test)]
 pub async fn member_role(db: &SqlitePool, guild_id: &str) -> Result<Option<String>> {
     let row: Option<(Option<String>,)> =
         sqlx::query_as(r#"SELECT "memberRoleId" FROM "PermissionConfig" WHERE "guildId" = ?"#)

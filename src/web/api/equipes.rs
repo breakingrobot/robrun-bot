@@ -395,7 +395,7 @@ pub async fn join(
     membres::require_linked(&ctx, guild_id, &user, &me).await?;
     let gid = guild_id.to_string();
     match equipes::join(&ctx.db, &gid, &team.id, &user, body.role.into(), DbTime::now()).await? {
-        Joined::Joined => {}
+        Joined::Added => {}
         Joined::Full => return Err(conflict("Les trois places de titulaire sont prises : rejoins-la en remplaçant.")),
         Joined::AlreadyTitulaire => {
             return Err(conflict(if user == me {
@@ -449,7 +449,7 @@ pub async fn leave(
         }
         // Dernier membre parti : l'équipe a disparu avec ses salons.
         Left::Disbanded(gone) => Salons::Retirer(gone),
-        Left::Left | Left::CaptainNow(_) => Salons::Suivre(vec![team.id.clone()]),
+        Left::Removed | Left::CaptainNow(_) => Salons::Suivre(vec![team.id.clone()]),
     };
     if authority == Some(Authority::Staff) {
         let details = format!("**{}** — <@{user}> retiré", team.name);

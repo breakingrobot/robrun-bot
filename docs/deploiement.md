@@ -104,7 +104,7 @@ MM_CLOSE_MESSAGE=Ce ticket est fermé. Écris-nous à nouveau si besoin.
 
 | Fichier | Contenu |
 |---|---|
-| `bot.db` | Base principale (présences, transactions, véhicules, numéros, prises en charge des tickets) |
+| `bot.db` | Base principale (cycles, comptes Steam et temps de jeu, équipes, vocaux, journal du staff, prises en charge des tickets) |
 | `modmail.sqlite` | Base des tickets, au schéma de modmailbot |
 | `logs/`, `attachments/` | Seulement avec `logStorage = attachment` ou `attachmentStorage = local` |
 | `config.ini` | Facultatif : configuration des tickets si `MODMAIL_CONFIG=/app/data/config.ini` |

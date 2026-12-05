@@ -39,7 +39,7 @@ pub struct GuildAccess {
     #[schema(required = true)]
     pub icon_url: Option<String>,
     pub is_admin: bool,
-    /// Membre du groupe (rôle membre, gradé ou lead) : absences, annuaire, saisies à son nom.
+    /// Membre du clan (rôle membre, lieutenant ou lead) : cycles, équipes, enregistrements à son nom.
     pub in_group: bool,
     #[schema(value_type = Vec<super::openapi::PermKey>)]
     pub perms: Vec<&'static str>,

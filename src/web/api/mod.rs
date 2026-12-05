@@ -35,7 +35,7 @@ use crate::{
     context::{Context, Ctx},
     discord::members as discord_members,
     modules::permissions::{Perm, denied},
-    util::time::{DbTime, TIMEZONE},
+    util::time::DbTime,
 };
 use axum::{
     Router,
@@ -179,8 +179,8 @@ async fn method_not_allowed() -> ApiError {
     ApiError::new(StatusCode::METHOD_NOT_ALLOWED, "Méthode non prise en charge sur cette route.")
 }
 
-/// Refuse d'enregistrer quoi que ce soit au nom d'une personne hors du groupe
-/// (rôle membre, gradé ou lead), comme les commandes Discord.
+/// Refuse d'enregistrer quoi que ce soit au nom d'une personne hors du clan
+/// (rôle membre, lieutenant ou lead), comme les commandes Discord.
 pub async fn require_member(ctx: &Ctx, guild_id: Id<GuildMarker>, user_id: Id<UserMarker>) -> ApiResult<()> {
     if crate::modules::permissions::in_group(ctx, guild_id, user_id).await? {
         return Ok(());
@@ -249,11 +249,6 @@ pub fn iso(time: DateTime<Utc>) -> String {
 
 pub fn iso_db(time: DbTime) -> String {
     iso(time.0)
-}
-
-/// Jour de Paris (`YYYY-MM-DD`).
-pub fn paris_day(time: DbTime) -> String {
-    time.0.with_timezone(&TIMEZONE).format("%Y-%m-%d").to_string()
 }
 
 // ---------------------------------------------------------------------------
