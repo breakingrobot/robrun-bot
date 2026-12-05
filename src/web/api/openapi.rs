@@ -195,6 +195,12 @@ pub struct ConfigStatus {
         super::raid::respond,
         super::raid::close,
         super::raid::set_defense,
+        // Lot 3 : encyclopédie.
+        super::encyclopedie::show,
+        super::encyclopedie::create,
+        super::encyclopedie::update,
+        super::encyclopedie::delete,
+        super::encyclopedie::save_bareme,
     ),
     components(schemas(PermKey, LevelKey, RoleRef, ConfigStatus)),
     tags(
@@ -208,6 +214,7 @@ pub struct ConfigStatus {
         (name = "membres", description = "Membres, comptes Steam et temps de jeu"),
         (name = "ops", description = "Ops du clan, réponses, absences et assiduité"),
         (name = "raid", description = "Alerte raid : bases des équipes, alertes, défenseurs"),
+        (name = "encyclopedie", description = "Encyclopédie : fiches du jeu et barème des calculateurs"),
     )
 )]
 pub struct ApiDoc;

@@ -9,8 +9,11 @@
 //! Ce fichier tient les règles pures (saisie d'une fiche, barème, calculs) ;
 //! la base, Discord et le site sont dans les sous-modules.
 
+pub mod commands;
+pub mod interactions;
 pub mod seed;
 pub mod service;
+pub mod views;
 
 use crate::modules::cycle::{JAIL_YEAR_COST, JAIL_YEARS_MAX, jail_years};
 
@@ -306,11 +309,6 @@ pub fn laundering_minutes(amount: i64, per_hour: i64) -> Option<i64> {
     (per_hour > 0).then(|| (amount.max(0) * 60 + per_hour - 1) / per_hour)
 }
 
-/// Argent blanchi en `minutes`.
-pub fn laundered_in(minutes: i64, per_hour: i64) -> i64 {
-    minutes.max(0) * per_hour.max(0) / 60
-}
-
 /// Rentabilité d'un braquage : dollars par minute pour le groupe, et par joueur.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Profit {
@@ -449,7 +447,6 @@ mod tests {
         assert_eq!(laundering_minutes(162_000, 162_000), Some(60));
         assert_eq!(laundering_minutes(1, 162_000), Some(1), "minute entamée");
         assert_eq!(laundering_minutes(1, 0), None);
-        assert_eq!(laundered_in(90, 162_000), 243_000);
     }
 
     #[test]

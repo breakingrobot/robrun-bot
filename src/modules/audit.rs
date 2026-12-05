@@ -72,6 +72,9 @@ actions! {
     RaidBase => "raid.base", "🏠 Base d'équipe déclarée";
     RaidAlert => "raid.alert", "🚨 Alerte raid lancée";
     RaidClose => "raid.close", "🏁 Alerte raid close";
+    EncyclopedieFiche => "encyclopedie.fiche", "📚 Fiche de l'encyclopédie enregistrée";
+    EncyclopedieSuppression => "encyclopedie.suppression", "🗑️ Fiche de l'encyclopédie supprimée";
+    EncyclopedieBareme => "encyclopedie.bareme", "📚 Barème de l'encyclopédie corrigé";
 }
 
 /// Une action à journaliser.

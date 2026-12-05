@@ -39,6 +39,25 @@ impl Fiche {
         Kind::from_code(&self.kind).unwrap_or(Kind::Objet)
     }
 
+    #[cfg(test)]
+    pub fn sample(kind: Kind, name: &str, price: Option<i64>, seconds: Option<i64>, material: &str) -> Self {
+        Self {
+            id: format!("f-{name}"),
+            kind: kind.code().to_owned(),
+            name: name.to_owned(),
+            price,
+            duration_seconds: seconds,
+            material: material.to_owned(),
+            gives: None,
+            url: None,
+            notes: None,
+            source: None,
+            checked_on: seed::HEISTS_CHECKED,
+            updated_by: None,
+            updated_at: crate::util::time::utc(2026, 11, 20, 12, 0, 0),
+        }
+    }
+
     /// Matériel d'un braquage, dans l'ordre saisi.
     pub fn material(&self) -> Vec<String> {
         self.material.lines().map(str::trim).filter(|m| !m.is_empty()).map(str::to_owned).collect()
@@ -156,7 +175,7 @@ pub async fn get(db: &SqlitePool, guild: &str, id: &str) -> Result<Option<Fiche>
 /// Résultat d'un enregistrement.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Saved {
-    Done(Fiche),
+    Done(Box<Fiche>),
     /// Une fiche de même sorte porte déjà ce nom.
     Duplicate,
 }
@@ -192,7 +211,7 @@ pub async fn create(db: &SqlitePool, guild: &str, fiche: &Checked, by: &str, now
     match done {
         Err(error) if is_duplicate(&error) => Ok(Saved::Duplicate),
         Err(error) => Err(error.into()),
-        Ok(_) => Ok(get(db, guild, &id).await?.map_or(Saved::Duplicate, Saved::Done)),
+        Ok(_) => Ok(get(db, guild, &id).await?.map_or(Saved::Duplicate, |f| Saved::Done(Box::new(f)))),
     }
 }
 
@@ -231,7 +250,7 @@ pub async fn update(
         Err(error) if is_duplicate(&error) => Ok(Some(Saved::Duplicate)),
         Err(error) => Err(error.into()),
         Ok(done) if done.rows_affected() == 0 => Ok(None),
-        Ok(_) => Ok(get(db, guild, id).await?.map(Saved::Done)),
+        Ok(_) => Ok(get(db, guild, id).await?.map(|f| Saved::Done(Box::new(f)))),
     }
 }
 
