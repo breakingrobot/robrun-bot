@@ -52,6 +52,27 @@ describe('checkDistrict', () => {
     expect(checkDistrict({ district: 'Iron Gate T1', tier: '3' }, [])).toMatchObject({ ok: false })
   })
 
+  it('liste pas encore chargée : le niveau n’est pas exigé, le serveur tranche', () => {
+    expect(checkDistrict({ district: 'Fall Rock', tier: '' }, null)).toStrictEqual({
+      ok: true,
+      value: { district: 'Fall Rock', tier: null },
+    })
+    expect(checkDistrict({ district: 'Iron Gate T1', tier: '' }, null)).toStrictEqual({
+      ok: true,
+      value: { district: 'Iron Gate', tier: 1 },
+    })
+    expect(checkDistrict({ district: 'Iron Gate T1', tier: '3' }, null)).toMatchObject({ ok: false })
+  })
+
+  it('comme le bot : lettres, chiffres, espaces, tirets et apostrophes seulement', () => {
+    expect(checkDistrict({ district: 'Saint-Ouen d’Été', tier: '1' }, [])).toMatchObject({ ok: true })
+    expect(checkDistrict({ district: 'Fall *Rock*', tier: '1' }, [])).toStrictEqual({
+      ok: false,
+      error:
+        'Le nom d’un district ne contient que des lettres, des chiffres, des espaces, des tirets et des apostrophes.',
+    })
+  })
+
   it('refuse un district vide, sauf en correction où il reste inchangé', () => {
     expect(checkDistrict({ district: '  ', tier: '' }, [rock])).toMatchObject({ ok: false })
     expect(checkDistrict({ district: '', tier: '' }, [rock], true)).toStrictEqual({

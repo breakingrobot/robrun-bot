@@ -33,12 +33,14 @@ export const CibleEditForm = ({ guildId, cible, onDone }: CibleEditFormProps) =>
   const [draft, setDraft] = useState<CibleDraft>(() => draftOf(cible))
   const [error, setError] = useState<string | null>(null)
   const mutation = useUpdateCible(guildId)
-  const districts = useQuery(districtsQuery(guildId))
-  const known = districts.data?.districts ?? []
+  // `null` tant que la liste n'est pas chargée : le niveau n'est alors pas exigé ici, le serveur tranche.
+  const known = useQuery(districtsQuery(guildId)).data?.districts ?? null
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const checked = checkCible(draft, known)
+    // District laissé tel quel : rien à renvoyer, la fiche garde le sien.
+    const untouched = cible.district !== null && draft.district.trim() === cible.district.name && draft.tier === ''
+    const checked = checkCible(untouched ? { ...draft, district: '' } : draft, known)
     if (!checked.ok) {
       setError(checked.error)
       return
@@ -63,7 +65,7 @@ export const CibleEditForm = ({ guildId, cible, onDone }: CibleEditFormProps) =>
       <div className="grid gap-4 sm:grid-cols-2">
         <DistrictFields
           value={draft}
-          known={known}
+          known={known ?? []}
           onChange={(next) => setDraft((current) => ({ ...current, ...next }))}
           keepHint={cible.district ? undefined : `Actuellement : ${cible.label}. Vide : inchangé.`}
         />

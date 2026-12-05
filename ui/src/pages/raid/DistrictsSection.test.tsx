@@ -9,13 +9,18 @@ import type { DistrictList } from '@/api/types'
 import { DistrictsSection } from '@/pages/raid/DistrictsSection'
 import { jsonResponse, renderInGuild, TEST_GUILD } from '@/test/render'
 
-const ROCK = { id: 'd1', name: 'Fall Rock', tier: 2, label: 'Fall Rock T2', bases: 2, cibles: 1 }
-const NORD = { id: 'd2', name: 'Exemple Nord', tier: 1, label: 'Exemple Nord T1', bases: 0, cibles: 0 }
+const elodie = { id: '42', name: 'Elodie', avatarUrl: null }
+const ROCK = { id: 'd1', name: 'Fall Rock', tier: 2, label: 'Fall Rock T2', bases: 2, cibles: 1, createdBy: null }
+const NORD = { id: 'd2', name: 'Exemple Nord', tier: 1, label: 'Exemple Nord T1', bases: 0, cibles: 0, createdBy: null }
 
 const serve = (list: DistrictList) => {
   const fetchMock = vi.fn<typeof fetch>((_url, init) =>
     init?.method === 'PUT'
-      ? jsonResponse({ district: { id: 'd1', name: 'Fall Rock', tier: 3, label: 'Fall Rock T3' }, merged: false })
+      ? jsonResponse({
+          district: { id: 'd1', name: 'Fall Rock', tier: 3, label: 'Fall Rock T3' },
+          merged: false,
+          changed: true,
+        })
       : jsonResponse(list),
   )
   vi.stubGlobal('fetch', fetchMock)
@@ -35,12 +40,29 @@ describe('DistrictsSection', () => {
     expect(screen.queryByRole('button', { name: /Retirer/u })).not.toBeInTheDocument()
   })
 
+  it('sans cible.voir, le compteur des cibles est masqué', async () => {
+    serve({ districts: [{ ...ROCK, cibles: null }], canManage: false })
+    renderInGuild(<DistrictsSection guildId={TEST_GUILD.id} />)
+    expect(await screen.findByText('2 bases')).toBeVisible()
+  })
+
+  it('une erreur de chargement se dit, avec de quoi réessayer', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(() => jsonResponse({ error: 'Le bot ne répond pas.' }, 500)),
+    )
+    renderInGuild(<DistrictsSection guildId={TEST_GUILD.id} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Le bot ne répond pas.')
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeVisible()
+  })
+
   it('le staff corrige le niveau, et ne retire qu’un district inutilisé', async () => {
     const user = userEvent.setup()
-    const fetchMock = serve({ districts: [ROCK, NORD], canManage: true })
+    const fetchMock = serve({ districts: [{ ...ROCK, createdBy: elodie }, NORD], canManage: true })
     renderInGuild(<DistrictsSection guildId={TEST_GUILD.id} />)
 
     await screen.findByText('Fall Rock T2')
+    expect(screen.getByText('2 bases · 1 cible · ajouté par Elodie')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Retirer Fall Rock T2' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Retirer Exemple Nord T1' })).toBeVisible()
 

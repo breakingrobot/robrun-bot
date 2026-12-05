@@ -41,8 +41,8 @@ export const BaseDialog = ({ guildId, team, base }: BaseDialogProps) => {
   const [draft, setDraft] = useState<SpotDraft>(() => draftOf(base))
   const [error, setError] = useState<string | null>(null)
   const mutation = useSaveRaidBase(guildId)
-  const districts = useQuery({ ...districtsQuery(guildId), enabled: open })
-  const known = districts.data?.districts ?? []
+  // `null` tant que la liste n'est pas chargée : le niveau n'est alors pas exigé ici, le serveur tranche.
+  const known = useQuery({ ...districtsQuery(guildId), enabled: open }).data?.districts ?? null
 
   const change = (next: boolean) => {
     setOpen(next)
@@ -88,7 +88,7 @@ export const BaseDialog = ({ guildId, team, base }: BaseDialogProps) => {
           <div className="grid gap-4">
             <DistrictFields
               value={draft}
-              known={known}
+              known={known ?? []}
               onChange={(next) => setDraft((current) => ({ ...current, ...next }))}
             />
             <Field label="Colonie" hint={`1 à ${COLONIES}`}>

@@ -51,7 +51,7 @@ export const COLONY_ERROR = `La colonie va de 1 à ${COLONIES}.`
 /** Emplacement saisi → corps de la requête, ou le message à montrer. */
 export const checkSpot = (
   draft: SpotDraft,
-  known: readonly DistrictView[],
+  known: readonly DistrictView[] | null,
 ): { ok: true; value: RaidBaseInput } | { ok: false; error: string } => {
   const district = checkDistrict(draft, known)
   if (!district.ok) return district

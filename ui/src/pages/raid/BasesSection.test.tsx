@@ -90,6 +90,25 @@ describe('bases du cycle', () => {
     expect(init?.body).toBe(JSON.stringify({ district: 'Exemple Nord', tier: 1, colony: 4 }))
   })
 
+  it('liste des districts indisponible : le site n’exige pas le niveau, le serveur tranche', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.fn<typeof fetch>((url) =>
+      String(url).endsWith('/raid/districts')
+        ? jsonResponse({ error: 'Indisponible.' }, 500)
+        : jsonResponse(BOARD.bases[0]),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    renderInGuild(<BasesSection guildId={TEST_GUILD.id} board={BOARD} canAct now={NOW} />)
+
+    await user.click(screen.getByRole('button', { name: 'Déclarer la base de Bravo' }))
+    const dialog = screen.getByRole('dialog')
+    await user.type(within(dialog).getByLabelText('District'), 'Exemple Nord')
+    await user.type(within(dialog).getByLabelText('Colonie'), '4')
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }))
+    const [, init] = fetchMock.mock.calls.find(([, i]) => i?.method === 'PUT') ?? []
+    expect(init?.body).toBe(JSON.stringify({ district: 'Exemple Nord', tier: null, colony: 4 }))
+  })
+
   it('un district connu affiche son niveau sans le redemander', async () => {
     const user = userEvent.setup()
     const fetchMock = vi.fn<typeof fetch>((url) =>

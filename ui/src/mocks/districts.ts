@@ -5,7 +5,7 @@
 import type { DistrictCorrection, DistrictInput, DistrictList, DistrictView, GuildAccess, Perm } from '@/api/types'
 import { checkDistrict, findDistrict, readDistrict, tierLabel } from '@/lib/districts'
 
-import { nextId } from './fixtures'
+import { ME, nextId } from './fixtures'
 
 type Route = (
   method: string,
@@ -69,13 +69,16 @@ export const registerDistrictsRoutes = ({ route, requireGuild, fail, bases, cibl
     if (!guild.perms.includes('raid.alerter') && !guild.perms.includes('cible.voir')) {
       throw fail(403, 'Il te faut le droit « raid.alerter » ou « cible.voir ».')
     }
+    const canManage = guild.perms.includes('raid.districts')
+    const seesCibles = guild.perms.includes('cible.voir')
     return {
       districts: DISTRICTS.toSorted((a, b) => a.name.localeCompare(b.name)).map((d) => ({
         ...d,
         bases: using(d.id).bases.length,
-        cibles: using(d.id).cibles.length,
+        cibles: seesCibles ? using(d.id).cibles.length : null,
+        createdBy: canManage ? ME : null,
       })),
-      canManage: guild.perms.includes('raid.districts'),
+      canManage,
     }
   })
   route('PUT', `${G}/:district`, (m, _p, body): DistrictCorrection => {
@@ -84,15 +87,20 @@ export const registerDistrictsRoutes = ({ route, requireGuild, fail, bases, cibl
     const input = body as DistrictInput
     const { name } = readDistrict(input.name)
     if (name === '') throw fail(422, 'Indique le district tel qu’il s’affiche en jeu, par exemple « Fall Rock T2 ».')
+    // Fusion : le district qui existait garde son nom, et son niveau sauf niveau donné.
     const twin = DISTRICTS.find((d) => d.id !== current.id && findDistrict(name, [d]))
     const target = twin ?? current
+    const [kept, tier] = [twin ? twin.name : name, input.tier ?? target.tier]
+    if (!twin && kept === current.name && tier === current.tier) {
+      return { district: current, merged: false, changed: false }
+    }
     if (twin) {
       const { bases: b, cibles: c } = using(current.id)
       for (const holder of [...b, ...c]) holder.district = twin
       DISTRICTS.splice(DISTRICTS.indexOf(current), 1)
     }
-    Object.assign(target, { name, tier: input.tier, label: `${name} ${tierLabel(input.tier)}` })
-    return { district: target, merged: twin !== undefined }
+    Object.assign(target, { name: kept, tier, label: `${kept} ${tierLabel(tier)}` })
+    return { district: target, merged: twin !== undefined, changed: true }
   })
   route('DELETE', `${G}/:district`, (m) => {
     requireGuild(m[1] ?? '', 'raid.districts')

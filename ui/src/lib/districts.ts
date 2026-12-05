@@ -30,10 +30,16 @@ export type DistrictDraft = { district: string; tier: string }
 
 export type DistrictChecked = { district: string; tier: number | null }
 
-/** Saisie → district et niveau à envoyer, ou le message. `optional` : vide garde le district actuel. */
+/** Lettres, chiffres, espaces, tirets et apostrophes : rien qui se lise comme du Markdown sur Discord. */
+const NAME_CHARS = /^[\p{L}\p{N} '’-]+$/u
+
+/**
+ * Saisie → district et niveau à envoyer, ou le message. `known` : référentiel du serveur, `null` tant qu'il
+ * n'est pas chargé (le niveau n'est alors pas exigé : le serveur tranche). `optional` : vide garde le district actuel.
+ */
 export const checkDistrict = (
   draft: DistrictDraft,
-  known: readonly DistrictView[],
+  known: readonly DistrictView[] | null,
   optional = false,
 ): { ok: true; value: DistrictChecked } | { ok: false; error: string } => {
   const { name, tier: written } = readDistrict(draft.district)
@@ -45,10 +51,18 @@ export const checkDistrict = (
   if ([...name].length > DISTRICT_NAME_MAX) {
     return { ok: false, error: `Le nom du district tient en ${DISTRICT_NAME_MAX} caractères.` }
   }
+  if (!NAME_CHARS.test(name)) {
+    return {
+      ok: false,
+      error:
+        'Le nom d’un district ne contient que des lettres, des chiffres, des espaces, des tirets et des apostrophes.',
+    }
+  }
   if (written !== null && apart !== null && written !== apart) {
     return { ok: false, error: `Deux niveaux pour « ${name} » : gardez le bon.` }
   }
   const tier = written ?? apart
+  if (known === null) return { ok: true, value: { district: name, tier } }
   const found = findDistrict(name, known)
   if (found) {
     if (tier !== null && tier !== found.tier) {

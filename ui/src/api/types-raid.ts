@@ -29,7 +29,10 @@ export type DistrictView = {
 export type DistrictEntry = DistrictView & {
   /** Bases d'équipe (tous cycles) placées dans ce district. */
   bases: number
-  cibles: number
+  /** `null` sans `cible.voir`. */
+  cibles: number | null
+  /** Premier déclarant, qui a fixé le niveau ; pour le staff (`raid.districts`) seulement. */
+  createdBy: MemberRef | null
 }
 
 export type DistrictList = {
@@ -39,12 +42,15 @@ export type DistrictList = {
   canManage: boolean
 }
 
-export type DistrictInput = { name: string; tier: number }
+/** Sans `tier`, le niveau ne change pas (en fusion, celui du district gardé). */
+export type DistrictInput = { name: string; tier?: number | null }
 
 export type DistrictCorrection = {
   district: DistrictView
   /** Le nom était celui d'un autre district : bases et cibles y sont passées. */
   merged: boolean
+  /** Faux si rien ne changeait (ni écriture ni journal). */
+  changed: boolean
 }
 
 export type RaidBaseView = {

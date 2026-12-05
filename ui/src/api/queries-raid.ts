@@ -81,8 +81,10 @@ export const useCorrectDistrict = (guildId: string) =>
     guildId,
     ({ districtId, body }: { districtId: string; body: DistrictInput }) =>
       api<DistrictCorrection>('PUT', `${g(guildId)}/raid/districts/${id(districtId)}`, { body }),
-    ({ district, merged }) =>
-      merged ? `Districts fusionnés dans ${district.label}.` : `District corrigé : ${district.label}.`,
+    ({ district, merged, changed }) => {
+      if (merged) return `Districts fusionnés dans ${district.label}.`
+      return changed ? `District corrigé : ${district.label}.` : `Rien à changer : ${district.label} est déjà ainsi.`
+    },
     [['raid'], ['cibles']],
   )
 

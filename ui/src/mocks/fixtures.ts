@@ -288,11 +288,13 @@ export const ACTIONS: ActionDef[] = [
   action('stats.declarer', 'Stats', 'Déclarer ses années de prison du cycle', 'membre'),
   action('stats.gerer', 'Stats', 'Corriger les années de prison déclarées par un autre membre', 'grade'),
   action('site.page_publique', 'Site', 'Activer et rédiger la page publique du clan', 'admin'),
-  action(
-    'raid.districts',
-    'Alerte raid',
-    "Corriger le nom ou le niveau d'un district, fusionner un doublon, le retirer",
-    'lead',
+  strict(
+    action(
+      'raid.districts',
+      'Alerte raid',
+      "Corriger le nom ou le niveau d'un district, fusionner un doublon, le retirer",
+      'lead',
+    ),
   ),
 ]
 

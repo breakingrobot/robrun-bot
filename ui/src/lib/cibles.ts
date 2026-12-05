@@ -37,7 +37,7 @@ const length = (text: string) => [...text].length
 /** Saisie → corps de la requête, ou le message à montrer. District vide : celui de la fiche reste. */
 export const checkCible = (
   draft: CibleDraft,
-  known: readonly DistrictView[],
+  known: readonly DistrictView[] | null,
 ): { ok: true; value: CibleInput } | { ok: false; error: string } => {
   const name = draft.name.trim()
   if (name === '' || length(name) > NAME_MAX) {
