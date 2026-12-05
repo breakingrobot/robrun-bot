@@ -1,6 +1,6 @@
 // Requêtes des outils transverses du site (suite de `queries.ts`) : santé, exports CSV côté client.
 
-import { keepPreviousData, queryOptions } from '@tanstack/react-query'
+import { queryOptions } from '@tanstack/react-query'
 
 import { api } from './client'
 import type { JournalResponse, Page, TicketsResponse } from './types'
@@ -8,11 +8,10 @@ import type { GuildHealth } from './types-site'
 
 const g = (guildId: string) => `/guilds/${encodeURIComponent(guildId)}`
 
-export const healthQuery = (guildId: string, jours: string | undefined) =>
+export const healthQuery = (guildId: string) =>
   queryOptions({
-    queryKey: ['guild', guildId, 'health', jours ?? ''],
-    queryFn: ({ signal }) => api<GuildHealth>('GET', `${g(guildId)}/health`, { query: { jours }, signal }),
-    placeholderData: keepPreviousData,
+    queryKey: ['guild', guildId, 'health'],
+    queryFn: ({ signal }) => api<GuildHealth>('GET', `${g(guildId)}/health`, { signal }),
   })
 
 /** Toutes les pages d'une liste paginée, pour un export CSV (20 pages au plus). */

@@ -9,7 +9,7 @@
 
 use chrono::{DateTime, Utc};
 use std::{
-    collections::{BTreeMap, HashMap, VecDeque},
+    collections::{BTreeMap, VecDeque},
     fmt,
     sync::{Arc, Mutex, MutexGuard},
     time::Instant,
@@ -160,31 +160,17 @@ pub struct ShardHealth {
     pub seen_at: DateTime<Utc>,
 }
 
-/// Dernier rattrapage d'un salon de coffre.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CatchUp {
-    pub at: DateTime<Utc>,
-    pub ok: bool,
-}
-
 /// Santé du processus (dans `Ctx`).
 pub struct Health {
     pub started: Instant,
     pub started_at: DateTime<Utc>,
     pub errors: Arc<ErrorLog>,
     shards: Mutex<BTreeMap<u32, ShardHealth>>,
-    catch_ups: Mutex<HashMap<String, CatchUp>>,
 }
 
 impl Health {
     pub fn new(errors: Arc<ErrorLog>) -> Self {
-        Self {
-            started: Instant::now(),
-            started_at: Utc::now(),
-            errors,
-            shards: Mutex::default(),
-            catch_ups: Mutex::default(),
-        }
+        Self { started: Instant::now(), started_at: Utc::now(), errors, shards: Mutex::default() }
     }
 
     /// Relève l'état d'un shard (appelé par la boucle de réception).
@@ -200,14 +186,6 @@ impl Health {
 
     pub fn shards(&self) -> Vec<ShardHealth> {
         lock(&self.shards).values().cloned().collect()
-    }
-
-    pub fn record_catch_up(&self, channel_id: &str, ok: bool) {
-        lock(&self.catch_ups).insert(channel_id.to_owned(), CatchUp { at: Utc::now(), ok });
-    }
-
-    pub fn catch_up(&self, channel_id: &str) -> Option<CatchUp> {
-        lock(&self.catch_ups).get(channel_id).cloned()
     }
 
     /// Secondes depuis le démarrage.
@@ -272,14 +250,5 @@ mod tests {
         assert_eq!((all[1].level, all[1].guild_id.as_deref()), ("ERROR", Some("7")));
         assert_eq!(all[0].guild_id, None);
         assert_eq!(all[0].message.chars().count(), MESSAGE_LIMIT);
-    }
-
-    #[test]
-    fn catch_ups_are_remembered() {
-        let health = Health::default();
-        assert!(health.catch_up("1").is_none());
-        health.record_catch_up("1", false);
-        health.record_catch_up("1", true);
-        assert!(health.catch_up("1").unwrap().ok);
     }
 }

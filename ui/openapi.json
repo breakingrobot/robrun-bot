@@ -428,12 +428,6 @@
       },
       "GuildHealth": {
         "properties": {
-          "channels": {
-            "items": {
-              "$ref": "#/components/schemas/HealthChannel"
-            },
-            "type": "array"
-          },
           "commit": {
             "description": "Commit compilé (`GIT_COMMIT` à la compilation), `null` s'il n'est pas connu.",
             "type": [
@@ -462,7 +456,7 @@
             "type": "boolean"
           },
           "messageContent": {
-            "description": "*Message Content Intent* actif (lecture des encadrés du jeu).",
+            "description": "*Message Content Intent* actif (commandes `!r`, `!close`… dans les fils des tickets).",
             "type": "boolean"
           },
           "shards": {
@@ -470,10 +464,6 @@
               "$ref": "#/components/schemas/HealthShard"
             },
             "type": "array"
-          },
-          "silentDays": {
-            "format": "int64",
-            "type": "integer"
           },
           "startedAt": {
             "type": "string"
@@ -495,67 +485,8 @@
           "databaseBytes",
           "messageContent",
           "shards",
-          "silentDays",
-          "channels",
           "global",
           "errors"
-        ],
-        "type": "object"
-      },
-      "HealthChannel": {
-        "properties": {
-          "accessible": {
-            "description": "Le bot voit encore le salon.",
-            "type": "boolean"
-          },
-          "channelId": {
-            "type": "string"
-          },
-          "lastCatchUpAt": {
-            "description": "Dernier rattrapage depuis le démarrage (`null` : pas encore fait).",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "lastCatchUpOk": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "lastMovementAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "name": {
-            "description": "Nom du salon (cache du bot), `null` s'il est introuvable.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "silent": {
-            "description": "Aucun mouvement depuis `silentDays` jours (ou jamais).",
-            "type": "boolean"
-          },
-          "webhooks": {
-            "description": "Webhooks du jeu reconnus dans ce salon.",
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "channelId",
-          "name",
-          "accessible",
-          "webhooks",
-          "lastMovementAt",
-          "lastCatchUpAt",
-          "lastCatchUpOk",
-          "silent"
         ],
         "type": "object"
       },
@@ -3681,15 +3612,6 @@
             "in": "path",
             "name": "guild",
             "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Jours sans mouvement avant l'alerte « webhook silencieux » (1 à 365, 7 par défaut).",
-            "in": "query",
-            "name": "jours",
-            "required": false,
             "schema": {
               "type": "string"
             }
