@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   ScrollText,
   Settings2,
+  Bell,
   ShieldCheck,
   Siren,
   Timer,
@@ -39,6 +40,7 @@ export type GuildPageKey =
   | 'cibles'
   | 'clans'
   | 'mates'
+  | 'notifications'
 
 /** Routes d'un serveur sans autre paramètre que `guildId` (la fiche est traitée à part). */
 export type GuildPagePath =
@@ -57,6 +59,7 @@ export type GuildPagePath =
   | '/serveurs/$guildId/cibles'
   | '/serveurs/$guildId/clans'
   | '/serveurs/$guildId/mates'
+  | '/serveurs/$guildId/notifications'
 
 export type GuildPage = {
   key: GuildPageKey
@@ -96,6 +99,13 @@ export const GUILD_PAGES: GuildPage[] = [
   { key: 'cibles', label: 'Cibles de raid', to: '/serveurs/$guildId/cibles', icon: Target, section: 'serveur' },
   { key: 'clans', label: 'Clans', to: '/serveurs/$guildId/clans', icon: Flag, section: 'serveur' },
   { key: 'mates', label: 'Recherche de mates', to: '/serveurs/$guildId/mates', icon: Gamepad2, section: 'serveur' },
+  {
+    key: 'notifications',
+    label: 'Mes notifications',
+    to: '/serveurs/$guildId/notifications',
+    icon: Bell,
+    section: 'serveur',
+  },
 ]
 
 export const hasPerm = (guild: GuildAccess | undefined, perm: Perm): boolean => guild?.perms.includes(perm) ?? false
@@ -143,6 +153,9 @@ export const canSeePage = (guild: GuildAccess, key: GuildPageKey): boolean => {
     }
     case 'mates': {
       return hasPerm(guild, 'mates.chercher')
+    }
+    case 'notifications': {
+      return hasPerm(guild, 'notifications.regler')
     }
   }
 }

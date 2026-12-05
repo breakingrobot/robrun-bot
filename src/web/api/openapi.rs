@@ -224,6 +224,11 @@ pub struct ConfigStatus {
         super::mates::leave,
         super::mates::close,
         super::mates::set_subscriptions,
+        super::notifications::show,
+        super::notifications::set_choice,
+        super::notifications::set_quiet,
+        super::notifications::clear_quiet,
+        super::notifications::set_default,
     ),
     components(schemas(PermKey, LevelKey, RoleRef, ConfigStatus)),
     tags(
@@ -241,6 +246,7 @@ pub struct ConfigStatus {
         (name = "clans", description = "Clans adverses : statut, tag, notes du staff, affrontements"),
         (name = "minuteurs", description = "Minuteurs de production, améliorations et durées de référence"),
         (name = "mates", description = "Recherche de mates : recherches de groupe, abonnements, joueurs seuls en jeu"),
+        (name = "notifications", description = "Notifications personnelles, heures de silence, défauts du staff"),
     )
 )]
 pub struct ApiDoc;

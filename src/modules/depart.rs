@@ -2,7 +2,7 @@
 //! serveur sont effacées.
 //!
 //! Liaison Steam, présence, sessions de jeu, accueil, alertes, vote, créneau,
-//! réponses aux ops, absences, places en équipe et en réserve des cycles en
+//! réponses aux ops, absences, réglages de notifications, places en équipe et en réserve des cycles en
 //! cours, places et abonnements de la recherche de mates partent ensemble, en
 //! une transaction ; ses recherches de mates ouvertes sont closes d'office. Le journal du staff reste tel
 //! quel, ainsi que la composition des cycles archivés. La simple perte du rôle Soldat n'efface rien.
@@ -37,6 +37,8 @@ const PERSONAL: &[&str] = &[
     "TimerUpgrade",
     "MatesMember",
     "MatesSubscription",
+    "NotificationChoice",
+    "NotificationQuiet",
 ];
 
 /// Équipes touchées par un effacement : leurs salons et les panneaux suivent.
@@ -146,6 +148,8 @@ pub async fn traced_users(db: &SqlitePool, guild: &str) -> Result<Vec<String>> {
            UNION SELECT "userId" FROM "TimerUpgrade" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "MatesMember" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "MatesSubscription" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "NotificationChoice" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "NotificationQuiet" WHERE "guildId" = ?1
            UNION SELECT m."userId" FROM "TeamMember" m JOIN "Cycle" c ON c."id" = m."cycleId"
                  WHERE c."guildId" = ?1 AND c."closedAt" IS NULL
            UNION SELECT r."userId" FROM "TeamReserve" r JOIN "Cycle" c ON c."id" = r."cycleId"
@@ -214,6 +218,7 @@ mod tests {
     use crate::modules::cibles::service as cibles;
     use crate::modules::cycle::service::{self as cycles, NewCycle, Opened, WipeSource};
     use crate::modules::equipes::service::{NewTeam, Role};
+    use crate::modules::notifications::service as notifications;
     use crate::modules::ops::service as ops;
     use crate::modules::raid::service as raid;
     use crate::modules::steam::{State, service as steam, store};
@@ -327,6 +332,12 @@ mod tests {
         let search = crate::modules::mates::parse_search("braquage", None, None).unwrap();
         crate::modules::mates::service::launch(db, guild, &search, user, at(2, 13)).await.unwrap();
         crate::modules::mates::service::toggle_subscription(db, guild, user, "cargo", at(2, 13)).await.unwrap();
+        let (raid, quiet) =
+            (crate::modules::notifications::Kind::RaidAlert, crate::modules::notifications::QuietHours::new(0, 60));
+        notifications::set_choice(db, guild, user, raid, Some(crate::modules::notifications::Delivery::Off), at(2, 12))
+            .await
+            .unwrap();
+        notifications::set_quiet(db, guild, user, quiet, at(2, 12)).await.unwrap();
     }
 
     #[tokio::test]

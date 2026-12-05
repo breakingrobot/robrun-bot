@@ -49,6 +49,7 @@ export type Perm =
   | 'clan.voir' | 'clan.gerer' | 'clan.statut'
   | 'minuteur.utiliser' | 'minuteur.regler'
   | 'mates.chercher' | 'mates.gerer'
+  | 'notifications.regler' | 'notifications.defauts'
 
 // ---------------------------------------------------------------------------
 // Session — GET /api/me (toujours 200, même sans connexion)
@@ -215,3 +216,6 @@ export type * from './types-clans'
 export type * from './types-minuteurs'
 // Recherche de mates : types-mates.ts.
 export type * from './types-mates'
+
+// Notifications personnelles : types-notifications.ts.
+export type * from './types-notifications'

@@ -234,6 +234,19 @@ abonnés et le vocal de groupe suivent chaque geste fait ici.
 - **En jeu sans équipe connectée** : de quoi compléter un groupe (comptes Steam masqués exclus).
 - **Mes abonnements** : une case par activité ; cochée, vous êtes appelé sur Discord à chaque nouvelle recherche.
 
+### Mes notifications
+
+`/serveurs/<serveur>/notifications` (`notifications.regler`, Soldats par défaut) : mêmes réglages que
+`/notifications` sur Discord ([Notifications personnelles](modules.md#notifications-personnelles)).
+
+- Pour chaque type : **Message privé**, **Mention**, **Rien**, ou **Défaut** (celui du serveur, rappelé entre
+  parenthèses), avec l'origine du réglage qui s'applique. Les rappels d'op sont marqués **imposés**, sans choix.
+- **Heures de silence** (heure de Paris) : début et fin au format `HH:MM`, vérifiés avant l'envoi ; **Retirer le
+  silence** les efface.
+- Avec `notifications.defauts` (Leads), une section **Défauts du serveur** règle le défaut de chaque type, ou le
+  remet au défaut d'usine. Journalisé.
+- Un admin hors du clan voit la page sans pouvoir enregistrer de réglage personnel.
+
 ### Membres
 
 Tous les membres du clan avec leur compte Steam, ce qu'ils font en ce moment (en jeu, autre jeu, en ligne, hors

@@ -46,6 +46,7 @@ pub enum Page<'a> {
         cible: Option<&'a str>,
     },
     Clans,
+    Notifications,
 }
 
 /// Encode une valeur de paramètre (tout sauf les caractères non réservés).
@@ -86,6 +87,7 @@ pub fn path(guild_id: Id<GuildMarker>, page: Page) -> String {
         Page::Configuration => format!("{base}/configuration"),
         Page::Cibles { cible } => format!("{base}/cibles{}", query(&[("cible", owned(cible))])),
         Page::Clans => format!("{base}/clans"),
+        Page::Notifications => format!("{base}/notifications"),
     }
 }
 

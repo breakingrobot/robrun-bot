@@ -10,8 +10,11 @@ use super::{
 };
 use crate::{
     context::{Context, Ctx},
-    discord::messages::{self, Mentions, Outgoing, parse_id},
-    modules::permissions::service as permissions,
+    discord::messages::{Mentions, Outgoing, parse_id},
+    modules::{
+        notifications::{self, send::Notice},
+        permissions::service as permissions,
+    },
     util::time::DbTime,
 };
 use anyhow::Result;
@@ -113,15 +116,13 @@ async fn remind(ctx: &Ctx, op: &Op, reminder: Reminder) -> Result<()> {
     let link = publish::link(ctx, op).await?;
     let text = reminder_text(op, link.as_deref());
     let responses = service::responses(&ctx.db, &op.guild_id, &op.id).await?;
-    for response in responses.iter().filter(|r| r.status.coming()) {
-        let Some(user_id) = parse_id(&response.user_id) else { continue };
-        let sent = async {
-            let channel = ctx.http.create_private_channel(user_id).await?.model().await?;
-            messages::send(ctx, channel.id, &Outgoing::text(&text)).await
-        };
-        if let Err(error) = sent.await {
-            tracing::debug!(%user_id, ?error, "rappel d'op en message privé impossible");
-        }
+    // Imposé à qui vient : toujours en message privé, sans heures de silence.
+    let coming: Vec<String> = responses.iter().filter(|r| r.status.coming()).map(|r| r.user_id.clone()).collect();
+    let notice = Notice::dm_only(Outgoing::text(&text));
+    if let Err(error) =
+        notifications::send::deliver(ctx, &op.guild_id, notifications::Kind::OpReminder, &coming, &notice).await
+    {
+        tracing::warn!(guild = %op.guild_id, op_id = %op.id, ?error, "rappels d'op en message privé impossibles");
     }
     if reminder != Reminder::Hour {
         return Ok(());

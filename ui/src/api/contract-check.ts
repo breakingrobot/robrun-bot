@@ -113,4 +113,12 @@ export type ContractChecks = [
   Fits<G.SetMatesSubscriptionsResponse, T.MatesSubscriptions>,
   Fits<T.MatesSearchCreate, G.MatesSearchCreate>,
   Fits<T.MatesSubscriptions, G.MatesSubscriptions>,
+  // Notifications personnelles.
+  Fits<G.GetNotificationsResponse, T.NotificationSettings>,
+  Fits<G.SetNotificationChoiceResponse, T.NotificationSettings>,
+  Fits<G.SetQuietHoursResponse, T.NotificationSettings>,
+  Fits<G.ClearQuietHoursResponse, T.NotificationSettings>,
+  Fits<G.SetNotificationDefaultResponse, T.NotificationSettings>,
+  Fits<T.NotificationChoiceInput, G.NotificationChoiceInput>,
+  Fits<T.QuietHoursView, G.QuietHoursView>,
 ]

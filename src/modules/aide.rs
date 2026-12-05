@@ -145,6 +145,18 @@ pub const CATALOGUE: &[Entry] = &[
         P(Perm::MatesChercher),
     ),
     entry("🎮 Recherche de mates", "/mates clore", "Clore toute recherche", P(Perm::MatesGerer)),
+    entry(
+        "🔔 Notifications",
+        "/notifications voir · regler · silence",
+        "Message privé, mention ou rien, type par type ; heures de silence",
+        P(Perm::NotificationsRegler),
+    ),
+    entry(
+        "🔔 Notifications",
+        "/notifications defaut",
+        "Façon de prévenir par défaut sur le serveur",
+        P(Perm::NotificationsDefauts),
+    ),
     entry("🔊 Vocaux", "Salon d'entrée", "Rejoindre le salon d'entrée ouvre ton vocal", P(Perm::VocalCreer)),
     entry("🎫 Tickets", "Bouton du ticket", "Accepter ou refuser une candidature", P(Perm::TicketCandidature)),
     entry("👤 Membres", "Site · Membres", "Fiche des autres membres, comptes masqués", P(Perm::MembreFiche)),

@@ -37,6 +37,7 @@ import {
 } from './fixtures'
 import { registerMatesRoutes } from './mates'
 import { registerMinuteursRoutes } from './minuteurs'
+import { registerNotificationsRoutes } from './notifications'
 import { registerOpsRoutes } from './ops'
 import { registerRaidRoutes } from './raid'
 
@@ -303,6 +304,8 @@ registerClansRoutes({ route, requireGuild, fail: (status, message) => new HttpEr
 registerMinuteursRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 // Recherche de mates : mates.ts.
 registerMatesRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Notifications personnelles : notifications.ts.
+registerNotificationsRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 
 const delay = (ms: number) =>
   // oxlint-disable-next-line promise/avoid-new -- seule façon d'attendre un minuteur

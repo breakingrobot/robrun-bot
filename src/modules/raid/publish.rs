@@ -21,7 +21,7 @@ use twilight_model::{
     channel::{ChannelType, message::Component},
     id::{
         Id,
-        marker::{ChannelMarker, GuildMarker, RoleMarker, UserMarker},
+        marker::{ChannelMarker, GuildMarker, RoleMarker},
     },
 };
 
@@ -118,33 +118,12 @@ async fn try_refresh_panel(ctx: &Ctx, guild: &str) -> Result<()> {
     Ok(())
 }
 
-/// Message dans le salon d'alerte qui mentionne les personnes données.
-pub async fn call_users(ctx: &Ctx, guild: &str, text: &str, users: &[String]) -> Result<()> {
-    let Some(channel_id) = channel(ctx, guild).await? else { return Ok(()) };
-    let users: Vec<Id<UserMarker>> = users.iter().filter_map(|u| parse_id(u)).collect();
-    let mentions = Mentions::Explicit { users, roles: Vec::new(), everyone: false };
-    messages::send(ctx, channel_id, &Outgoing::text(text).with_mentions(mentions)).await?;
-    Ok(())
-}
-
 /// Message dans le salon d'alerte qui mentionne un rôle.
 pub async fn call_role(ctx: &Ctx, guild: &str, text: &str, role: Id<RoleMarker>) -> Result<()> {
     let Some(channel_id) = channel(ctx, guild).await? else { return Ok(()) };
     let mentions = Mentions::Explicit { users: Vec::new(), roles: vec![role], everyone: false };
     messages::send(ctx, channel_id, &Outgoing::text(text).with_mentions(mentions)).await?;
     Ok(())
-}
-
-/// Message privé, sans bruit si la personne les refuse.
-pub async fn dm(ctx: &Ctx, user: &str, text: &str) {
-    let Some(user_id) = parse_id::<UserMarker>(user) else { return };
-    let sent = async {
-        let channel = ctx.http.create_private_channel(user_id).await?.model().await?;
-        messages::send(ctx, channel.id, &Outgoing::text(text)).await
-    };
-    if let Err(error) = sent.await {
-        tracing::debug!(%user_id, ?error, "alerte raid en message privé impossible");
-    }
 }
 
 /// Membres du serveur qui portent un rôle, avec tous leurs rôles, d'après le cache.

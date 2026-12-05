@@ -88,6 +88,7 @@ actions! {
     MinuteurReglage => "minuteur.reglage", "⏱️ Durée de minuteur modifiée";
     MatesSearch => "mates.search", "🎮 Recherche de mates lancée";
     MatesClose => "mates.close", "🏁 Recherche de mates close";
+    NotificationDefault => "notifications.default", "🔔 Notification par défaut changée";
 }
 
 /// Une action à journaliser.

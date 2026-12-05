@@ -25,6 +25,7 @@ mod mates;
 mod me;
 mod membres;
 mod minuteurs;
+mod notifications;
 pub mod openapi;
 mod ops;
 mod permissions;
@@ -45,6 +46,8 @@ mod tests_lot1;
 mod tests_mates;
 #[cfg(test)]
 mod tests_minuteurs;
+#[cfg(test)]
+mod tests_notifications;
 #[cfg(test)]
 mod tests_ops;
 #[cfg(test)]

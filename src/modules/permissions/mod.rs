@@ -142,6 +142,8 @@ perms! {
     MinuteurRegler => "minuteur.regler", "Minuteurs", "Modifier les durées de référence des minuteurs du serveur", Lead, false;
     MatesChercher => "mates.chercher", "Recherche de mates", "Chercher des mates, rejoindre un groupe, s'abonner aux activités", Membre, false;
     MatesGerer => "mates.gerer", "Recherche de mates", "Clore toute recherche de mates", Grade, false;
+    NotificationsRegler => "notifications.regler", "Notifications", "Régler ses notifications personnelles et ses heures de silence", Membre, false;
+    NotificationsDefauts => "notifications.defauts", "Notifications", "Fixer les notifications par défaut du serveur", Lead, false;
 }
 
 impl Perm {

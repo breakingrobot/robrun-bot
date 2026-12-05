@@ -8,7 +8,16 @@ use super::{
     decide::{self, PrivateNotice},
     dm, panel, profile_url, service, store, welcome,
 };
-use crate::{context::Context, context::Ctx, util::time::DbTime};
+use crate::{
+    context::Context,
+    context::Ctx,
+    discord::messages::parse_id,
+    modules::notifications::{
+        Kind,
+        send::{self, Notice},
+    },
+    util::time::DbTime,
+};
 use anyhow::Result;
 use std::{
     collections::{HashMap, HashSet},
@@ -172,9 +181,16 @@ async fn alert_watchers(
     }
     let last = store::watch_notices(&ctx.db, guild).await?;
     for (watcher, teammate) in decide::watch_alerts(started, &teams, &watchers, playing, &last, now) {
-        let Some(user) = user_id(&watcher) else { continue };
-        if let Err(error) = dm::send(ctx, user, &dm::teammate_playing(guild_name, &teammate)).await {
-            tracing::warn!(?error, %user, "alerte « coéquipier en jeu » impossible");
+        // Selon ses notifications : message privé, mention dans le fil de l'équipe, ou rien.
+        let thread = teams
+            .iter()
+            .find(|team| [&watcher, &teammate].iter().all(|user| team.members.iter().any(|m| &&m.user_id == user)))
+            .and_then(|team| team.thread_id.as_deref())
+            .and_then(parse_id);
+        let call = |users: &[String]| send::mention_line(users, &format!("<@{teammate}> vient de lancer ROB RUN."));
+        let notice = Notice { dm: dm::teammate_playing(guild_name, &teammate), channel: thread, mention: &call };
+        if let Err(error) = send::deliver(ctx, guild, Kind::TeamOnline, std::slice::from_ref(&watcher), &notice).await {
+            tracing::warn!(?error, %watcher, "alerte « coéquipier en jeu » impossible");
         }
         store::record_watch_notice(&ctx.db, guild, &watcher, &teammate, now).await?;
     }

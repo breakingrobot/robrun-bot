@@ -150,6 +150,8 @@ export const ALL_PERMS: Perm[] = [
   'minuteur.regler',
   'mates.chercher',
   'mates.gerer',
+  'notifications.regler',
+  'notifications.defauts',
 ]
 
 export const GUILDS: GuildAccess[] = [
@@ -244,6 +246,13 @@ export const ACTIONS: ActionDef[] = [
     'membre',
   ),
   action('mates.gerer', 'Recherche de mates', 'Clore toute recherche de mates', 'grade'),
+  action(
+    'notifications.regler',
+    'Notifications',
+    'Régler ses notifications personnelles et ses heures de silence',
+    'membre',
+  ),
+  action('notifications.defauts', 'Notifications', 'Fixer les notifications par défaut du serveur', 'lead'),
 ]
 
 export const permissionLevels = new Map<Perm, Level>([['site.stats', 'lead']])

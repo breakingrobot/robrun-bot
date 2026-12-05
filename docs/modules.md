@@ -14,6 +14,7 @@
 | `/clan …` | Selon l'action, voir [Clans adverses](#clans-adverses) | Statut, tag, notes du staff et affrontements des clans adverses. |
 | `/minuteur …` | Selon l'action, voir [Minuteurs](#minuteurs-de-production) | Minuteurs de production, améliorations, tableau du clan, durées de référence. |
 | `/mates …` | Selon l'action, voir [Recherche de mates](#recherche-de-mates) | Chercher des mates, rejoindre, quitter, clore, abonnements. |
+| `/notifications …` | Selon l'action, voir [Notifications personnelles](#notifications-personnelles) | Message privé, mention ou rien pour chaque type ; heures de silence ; défauts du serveur. |
 | Clic droit → *Applications* | Voir [plus bas](#actions-au-clic-droit) | Raccourcis des tickets sur un membre ou un message. |
 | `/cible …` | Selon l'action, voir [Cibles de raid](#cibles-de-raid) | Repérer une base adverse, statut, intérêt, op de raid. |
 
@@ -89,6 +90,8 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `clan.statut` | Clans adverses | Changer le statut d'un clan (allié, trêve, neutre, hostile), supprimer sa fiche | Leads |
 | `minuteur.utiliser` | Minuteurs | Lancer ses minuteurs, mémoriser ses améliorations, voir le tableau du clan | Soldats |
 | `minuteur.regler` | Minuteurs | Modifier les durées de référence des minuteurs du serveur (journalisé) | Leads |
+| `notifications.regler` | Notifications | Régler ses notifications personnelles et ses heures de silence | Soldats |
+| `notifications.defauts` | Notifications | Fixer les notifications par défaut du serveur (journalisé) | Leads |
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
 
@@ -108,8 +111,9 @@ peuvent être suivis à la fois.
 | `/config cycle` | « Gérer le serveur » | Salon du panneau « Serveur du clan », salon des rappels et du bilan, rôle mentionné. |
 
 Panneau « Serveur du clan » : compte à rebours jusqu'au wipe, frise J1 à J7 avec les objectifs, vote du prochain
-serveur. Rappels 24 h et 1 h avant le wipe (avec « convertis ton argent »), bilan publié au wipe, puis le cycle passe
-à l'archive, consultable sur le site.
+serveur. Rappels 24 h et 1 h avant le wipe (avec « convertis ton argent ») dans le salon d'annonce, et en plus, pour
+qui l'a choisi, en message privé ou par mention ([notifications](#notifications-personnelles), rien de plus par
+défaut) ; bilan publié au wipe, puis le cycle passe à l'archive, consultable sur le site.
 
 ## Steam
 
@@ -122,7 +126,7 @@ Liaison du compte Steam, panneau « Qui est en jeu » et temps de jeu. La relèv
 | `/steam delier [membre]` | Chacun le sien ; `steam.lier_autrui` pour les autres (journalisé) | Efface la liaison, la présence et le temps de jeu. |
 | `/steam profil [membre]` | `steam.voir` | Compte, état, temps de jeu sur 7 jours et sur le cycle en cours. Un compte masqué n'est montré qu'à son titulaire et à `membre.fiche`. |
 | `/steam visible actif:` | Soldats | Masque ou montre son compte aux autres membres (absent du panneau une fois masqué). |
-| `/steam alerte actif:` | Soldats | Message privé quand un coéquipier (équipe d'un cycle en cours) lance ROB RUN ; une fois par coéquipier, pas de second message dans l'heure. |
+| `/steam alerte actif:` | Soldats | Prévenu quand un coéquipier (équipe d'un cycle en cours) lance ROB RUN : message privé par défaut, ou mention dans le fil de l'équipe selon ses [notifications](#notifications-personnelles) ; une fois par coéquipier, pas de second message dans l'heure. |
 | `/config steam` | « Gérer le serveur » | Salons des panneaux « Qui est en jeu » et « Lier ton compte Steam », accueil en message privé. |
 
 Messages privés : marche à suivre (avec « Revérifier ») quand un profil lié passe en privé, une fois par passage ;
@@ -188,7 +192,8 @@ porte **Présent**, **Retard** et **Absent**, et se met à jour à chaque répon
   dans la réserve puis parmi les membres qui viennent sans équipe. Elle suit les réponses et les changements
   d'équipe.
 - **Rappels** : message privé 1 h puis 15 min avant le début (le combat pour un conflit) à ceux qui ont répondu
-  Présent ou Retard ; à 1 h, le rôle membre est mentionné dans le fil.
+  Présent ou Retard, **imposé** (ni réglage ni heures de silence ne le coupent) ; à 1 h, le rôle membre est mentionné
+  dans le fil.
 - **Vocal d'op** : avec `categorie_vocaux:`, un vocal est créé 30 min avant le début. Il est supprimé à la clôture
   ou à l'annulation, et au plus tard 6 h après le début. Si Discord refuse de le supprimer, le bot réessaie chaque
   minute pendant 1 h, puis l'oublie (à supprimer à la main).
@@ -212,9 +217,11 @@ et les alertes en cours, avec les boutons **Alerte raid**, **Base de mon équipe
 
 - **Message de l'alerte** : publié dans le salon d'alerte avec la base visée, qui l'a lancée, les défenseurs qui
   arrivent, et les boutons **J'arrive** et **Clore**. Il se met à jour à chaque réponse et à la clôture.
-- **Escalade** : les porteurs du rôle Défense **du clan** et **vus en jeu** (compte Steam lié) reçoivent un message privé et sont
-  mentionnés dans le salon. Au bout d'**une minute** sans « J'arrive », tout le rôle Défense est mentionné. Si
-  personne n'est en jeu, le rôle est appelé tout de suite ; sans rôle Défense réglé, c'est le rôle membre qui
+- **Escalade** : les porteurs du rôle Défense **du clan** et **vus en jeu** (compte Steam lié) sont prévenus selon
+  leurs [notifications](#notifications-personnelles) : message privé (par défaut), mention dans le salon d'alerte, ou
+  rien (pendant leurs heures de silence aussi). Au bout d'**une minute** sans « J'arrive », tout le rôle Défense est
+  mentionné. Si personne n'a été prévenu (aucun défenseur en jeu, ou tous en « Rien » ou en silence), le rôle est
+  appelé tout de suite ; sans rôle Défense réglé, c'est le rôle membre qui
   est appelé. Celui qui lance l'alerte n'est pas prévenu de la sienne.
 - **Anti-abus** : pas de nouvelle alerte sur une base tant qu'une y est ouverte, ni dans les 5 minutes qui suivent
   sa clôture (`delai_base:`, 0 à 60) ; 3 alertes par heure et par personne au plus (`alertes_par_heure:`, 1 à 20).
@@ -347,6 +354,40 @@ cours, avec les boutons **Chercher des mates** et **Mes abonnements**, et chaque
 - **Joueurs seuls en jeu** : membres vus en jeu (compte Steam lié et visible, comme « Qui est en jeu ») dont aucun
   coéquipier d'une équipe du cycle ne joue, hors recherches en cours. Ils sont montrés, jamais appelés.
 
+## Notifications personnelles
+
+Chaque membre choisit comment le bot le prévient, type par type : **message privé**, **mention** dans le salon du
+module, ou **rien**. Sans choix, le défaut du serveur s'applique (fixé par le staff), sinon le défaut d'usine.
+
+| Type (code) | Ce qui déclenche | Mention dans | Défaut d'usine |
+|---|---|---|---|
+| Alerte raid (`raid`) | [Alerte raid](#alerte-raid) pendant qu'on est en jeu avec le rôle Défense | Salon d'alerte | Message privé |
+| Mon équipe se connecte (`equipe_en_jeu`) | Un coéquipier lance le jeu (abonnement `/steam alerte`) | Fil de l'équipe | Message privé |
+| Rappels du wipe (`rappel_wipe`) | 24 h et 1 h avant le wipe, en plus de l'annonce du salon | Salon d'annonce du cycle | Rien |
+| Rappels d'op (`rappel_op`) | Op où l'on a répondu Présent ou Retard | — | Message privé, **imposé** |
+| Minuteur de production (`minuteur`) | Un minuteur arrive à échéance (module Minuteurs, **à venir**) | — | Message privé |
+| Recherche de mates (`mates`) | Un groupe se cherche pour une activité suivie (module Recherche de mates, **à venir**) | Salon des mates | Mention |
+
+Les types **à venir** n'apparaissent ni dans `/notifications` ni sur le site tant que leur module n'est pas branché.
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/notifications voir` | `notifications.regler` | Ses réglages, type par type, avec leur origine (son choix, défaut du serveur, imposé), et ses heures de silence. |
+| `/notifications regler type: facon:` | `notifications.regler` | Message privé, Mention, Rien, ou « Défaut du serveur » pour revenir au défaut. |
+| `/notifications silence [debut:] [fin:]` | `notifications.regler` | Heures de silence, heure de Paris (`HH:MM`, la fin est exclue et peut passer minuit : `23:00` → `07:30`). Sans heure : retirées. |
+| `/notifications defaut type: facon:` | `notifications.defauts` | Défaut du serveur pour un type ; « Défaut d'usine » le retire. Journalisé. |
+
+- **Heures de silence** : pendant le créneau, rien n'arrive (ni message privé ni mention personnelle), sauf les types
+  imposés. Une notification tombée pendant le silence est perdue, pas différée. Les appels **collectifs** d'un rôle
+  (rôle Défense de l'alerte raid, rôle mentionné dans l'annonce du wipe) ne sont pas des notifications
+  personnelles : ils passent outre ces réglages.
+- **Mention sans salon** : si le salon du module n'est pas réglé (ou l'équipe n'a pas de fil), la mention devient
+  un message privé.
+- **Garde membre** : seuls les membres du clan enregistrent des réglages ; un membre qui quitte le serveur perd les
+  siens. Les réglages personnels ne sont pas journalisés, les défauts du serveur le sont.
+- **Pour un module** : `notifications::send::deliver(ctx, guild, Kind::…, &destinataires, &notice)` applique les
+  réglages de chacun (`notifications::decide`, pur et testé) ; le module ne fait plus ses envois lui-même.
+
 ## Vocaux à la demande
 
 `/config vocal entree:… categorie:…` : rejoindre le salon d'entrée crée un vocal dans la catégorie et y déplace le
@@ -364,7 +405,7 @@ Soldat et lance l'accueil Steam ; refuser note la décision. Les deux sont journ
 
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`, assistant d'installation), compte Steam
 lié ou délié pour un autre membre, cycle ouvert, modifié ou clos, équipe modifiée, supprimée, reconduite ou complétée
-par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close. Même journal pour les gestes faits depuis Discord et depuis le site.
+par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close, notification par défaut changée. Même journal pour les gestes faits depuis Discord et depuis le site.
 Minuteurs : durée de référence modifiée (`/minuteur reglage`, page Minuteurs).
 
 - Sur le site : `/serveurs/<serveur>/journal`, filtrable par action (`site.journal`, « Gérer le serveur » par

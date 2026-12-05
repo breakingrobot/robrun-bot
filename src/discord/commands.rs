@@ -24,6 +24,7 @@ pub fn definitions(with_tickets: bool) -> Vec<Command> {
     commands.push(crate::modules::raid::commands::definition());
     commands.push(crate::modules::minuteurs::commands::definition());
     commands.push(crate::modules::mates::commands::definition());
+    commands.push(crate::modules::notifications::commands::definition());
     commands.push(crate::modules::aide::definition());
     commands.push(crate::modules::cibles::commands::definition());
     commands.push(crate::modules::clans::commands::definition());
@@ -95,6 +96,7 @@ async fn route(ix: &Ix) -> Result<()> {
                 "raid" => crate::modules::raid::commands::handle(ix, &options).await,
                 "minuteur" => crate::modules::minuteurs::commands::handle(ix, &options).await,
                 "mates" => crate::modules::mates::commands::handle(ix, &options).await,
+                "notifications" => crate::modules::notifications::commands::handle(ix, &options).await,
                 "aide" => crate::modules::aide::handle(ix).await,
                 "cible" => crate::modules::cibles::commands::handle(ix, &options).await,
                 "clan" => crate::modules::clans::commands::handle(ix, &options).await,

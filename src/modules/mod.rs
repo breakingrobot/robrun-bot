@@ -9,6 +9,7 @@ pub mod equipes;
 pub mod installation;
 pub mod mates;
 pub mod minuteurs;
+pub mod notifications;
 pub mod ops;
 pub mod panneaux;
 pub mod permissions;
