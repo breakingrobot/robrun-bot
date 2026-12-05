@@ -10,6 +10,7 @@ import {
   ScrollText,
   Settings2,
   ShieldCheck,
+  Siren,
   Swords,
   UserRound,
   Users,
@@ -22,6 +23,7 @@ export type GuildPageKey =
   | 'cycles'
   | 'equipes'
   | 'ops'
+  | 'raid'
   | 'membres'
   | 'activite'
   | 'fiche'
@@ -36,6 +38,7 @@ export type GuildPagePath =
   | '/serveurs/$guildId/cycles'
   | '/serveurs/$guildId/equipes'
   | '/serveurs/$guildId/ops'
+  | '/serveurs/$guildId/raid'
   | '/serveurs/$guildId/membres'
   | '/serveurs/$guildId/activite'
   | '/serveurs/$guildId/journal'
@@ -57,6 +60,7 @@ export const GUILD_PAGES: GuildPage[] = [
   { key: 'cycles', label: 'Cycles', to: '/serveurs/$guildId/cycles', icon: CalendarClock, section: 'serveur' },
   { key: 'equipes', label: 'Équipes', to: '/serveurs/$guildId/equipes', icon: Swords, section: 'serveur' },
   { key: 'ops', label: 'Ops', to: '/serveurs/$guildId/ops', icon: Crosshair, section: 'serveur' },
+  { key: 'raid', label: 'Alerte raid', to: '/serveurs/$guildId/raid', icon: Siren, section: 'serveur' },
   { key: 'membres', label: 'Membres', to: '/serveurs/$guildId/membres', icon: Users, section: 'serveur' },
   { key: 'activite', label: 'Heures de jeu', to: '/serveurs/$guildId/activite', icon: Flame, section: 'serveur' },
   { key: 'fiche', label: 'Ma fiche', to: null, icon: UserRound, section: 'serveur' },
@@ -96,6 +100,9 @@ export const canSeePage = (guild: GuildAccess, key: GuildPageKey): boolean => {
     }
     case 'ops': {
       return hasPerm(guild, 'op.repondre')
+    }
+    case 'raid': {
+      return hasPerm(guild, 'raid.alerter')
     }
     case 'fiche': {
       // Sa propre fiche suppose un rang : rien n'est enregistré au nom de quelqu'un hors du clan.

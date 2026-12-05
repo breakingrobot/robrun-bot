@@ -43,6 +43,7 @@ export type Perm =
   | 'equipe.rejoindre' | 'equipe.gerer'
   | 'vocal.creer'
   | 'op.repondre' | 'op.creer' | 'op.assiduite'
+  | 'raid.alerter' | 'raid.gerer'
   | 'ticket.candidature'
 
 // ---------------------------------------------------------------------------
@@ -200,3 +201,5 @@ export type LogEntry = {
 export type * from './types-clan'
 // Ops, réponses, absences et assiduité : types-ops.ts.
 export type * from './types-ops'
+// Alerte raid : types-raid.ts.
+export type * from './types-raid'

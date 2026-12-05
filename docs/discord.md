@@ -27,8 +27,8 @@ Le rôle créé pour le bot reçoit ces permissions :
 | Voir les salons, Envoyer des messages, Intégrer des liens, Joindre des fichiers, Voir l'historique | Tous les modules |
 | Gérer les messages | Suppression des commandes de ticket |
 | Épingler des messages | En-tête des tickets (`pinThreadHeader`) |
-| Gérer les rôles | Rôle membre posé à l'acceptation d'une candidature, rôles des rangs créés par `/config installer`, accès aux vocaux d'équipe |
-| Gérer les salons | Salons de tickets, vocaux d'équipe et vocaux à la demande, salons créés par `/config installer` |
+| Gérer les rôles | Rôle membre posé à l'acceptation d'une candidature, rôles des rangs créés par `/config installer`, accès aux vocaux d'équipe, rôle Défense de l'alerte raid (le rôle du bot doit être au-dessus) |
+| Gérer les salons | Salons de tickets, vocaux d'équipe, d'op, de défense et à la demande, salons créés par `/config installer` |
 | Se connecter, Déplacer des membres | Vocaux à la demande : y déplacer le membre, ou le sortir du salon d'entrée |
 | Gérer les fils, Créer des fils privés, Envoyer des messages dans les fils | Fils d'équipe (créés et supprimés par le bot), tickets en fils de forum (`newThreadForumId`) |
 | Créer des fils publics | Fil de discussion de chaque op, ouvert sur son message |

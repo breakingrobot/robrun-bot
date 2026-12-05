@@ -24,6 +24,7 @@ mod membres;
 pub mod openapi;
 mod ops;
 mod permissions;
+mod raid;
 mod reglages;
 mod sante;
 pub(crate) mod tickets;
@@ -34,6 +35,8 @@ mod tests;
 mod tests_lot1;
 #[cfg(test)]
 mod tests_ops;
+#[cfg(test)]
+mod tests_raid;
 
 use super::{Access, MaybeViewer, Viewer, auth};
 use crate::{

@@ -130,6 +130,8 @@ perms! {
     OpRepondre => "op.repondre", "Ops", "Voir les ops, y répondre et déclarer ses absences", Membre, false;
     OpCreer => "op.creer", "Ops", "Créer, clore ou annuler une op", Grade, false;
     OpAssiduite => "op.assiduite", "Ops", "Voir l'assiduité et les absences de tous les membres", Grade, false;
+    RaidAlerter => "raid.alerter", "Alerte raid", "Voir les bases, déclarer celle de son équipe, alerter, répondre « J'arrive »", Membre, false;
+    RaidGerer => "raid.gerer", "Alerte raid", "Corriger toute base, clore toute alerte, passer outre le délai anti-abus", Grade, false;
     TicketCandidature => "ticket.candidature", "Tickets", "Accepter ou refuser une candidature", Lead, false;
 }
 

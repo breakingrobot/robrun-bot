@@ -1,9 +1,10 @@
-//! État de la configuration des modules du lot 2 (ops) pour `/config etat`
+//! État de la configuration des modules du lot 2 (ops, alerte raid) pour `/config etat`
 //! et le site, calculé comme celui du lot 1 (voir `status_lot1`).
 
 use super::status::{ModuleStatus, module, optional_ref, required_ref};
 use super::status_lot1::Probe;
 use crate::modules::ops::config::OpConfig;
+use crate::modules::raid::config::RaidConfig;
 
 pub fn ops(config: &OpConfig, channel: Probe) -> ModuleStatus {
     module(
@@ -27,6 +28,35 @@ pub fn ops(config: &OpConfig, channel: Probe) -> ModuleStatus {
     )
 }
 
+pub fn raid(config: &RaidConfig, channel: Probe, role: Probe) -> ModuleStatus {
+    module(
+        "raid",
+        "Alerte raid",
+        true,
+        vec![
+            required_ref(
+                "Salon d'alerte",
+                channel(config.channel_id.as_deref()),
+                "Sans lui, pas de panneau ni de message d'alerte : seulement le site et les messages privés.",
+                "/config raid salon:#…",
+            ),
+            required_ref(
+                "Rôle Défense",
+                role(config.defense_role_id.as_deref()),
+                "Sans lui, personne n'est prévenu en premier et l'appel vise tout le rôle membre. Le bot doit avoir \
+                 « Gérer les rôles », au-dessus de ce rôle, pour l'activer ou le couper.",
+                "/config raid role_defense:@…",
+            ),
+            optional_ref(
+                "Vocaux de défense",
+                channel(config.voice_category_id.as_deref()),
+                "Pas de vocal ouvert à chaque alerte.",
+                "/config raid categorie_vocaux:…",
+            ),
+        ],
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -45,5 +75,15 @@ mod tests {
         assert_eq!(ops(&ready, &probe).status, Status::Ok, "les vocaux d'op sont facultatifs");
         let deleted = OpConfig { voice_category_id: Some("9".into()), ..ready };
         assert_eq!(ops(&deleted, &probe).status, Status::Incomplete, "catégorie réglée puis supprimée");
+    }
+
+    #[test]
+    fn the_raid_alert_needs_its_channel_and_the_defense_role() {
+        let fresh = raid(&RaidConfig::default(), &probe, &probe);
+        assert_eq!(fresh.status, Status::Incomplete);
+        assert_eq!(fresh.checks[1].fix.as_deref(), Some("/config raid role_defense:@…"));
+        let ready =
+            RaidConfig { channel_id: Some("1".into()), defense_role_id: Some("2".into()), ..RaidConfig::default() };
+        assert_eq!(raid(&ready, &probe, &probe).status, Status::Ok, "les vocaux de défense sont facultatifs");
     }
 }

@@ -304,22 +304,23 @@ au client générés par Hey API ne touche que `src/api/`.
 
 ## Routes
 
-| Adresse                                                    | Page                                                                                     |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `/`                                                        | Connexion, ou tuiles des serveurs et des tickets                                         |
-| `/serveurs/:id`                                            | En direct : qui est en jeu (équipe, vocal), cycles en cours, trios en jeu (`steam.voir`) |
-| `/serveurs/:id/cycles`                                     | Cycles en cours, objectifs du jour, vote du prochain serveur, archive (membres du clan)  |
-| `/serveurs/:id/cycles/:cycle`                              | Bilan d'un cycle : objectifs, équipes, classement du temps de jeu                        |
-| `/serveurs/:id/equipes?cycle`                              | Équipes et réserve d'un cycle, glisser-déposer pour `equipe.gerer` (membres du clan)     |
-| `/serveurs/:id/ops`                                        | Ops à venir, réponses, absences, assiduité (`op.assiduite`), agenda .ics (`op.repondre`) |
-| `/serveurs/:id/membres`                                    | Membres, comptes Steam, filtre d'inactivité dans l'adresse (`steam.voir`)                |
-| `/serveurs/:id/membres/:user`                              | Fiche : Steam, créneau, équipes, temps de jeu (la sienne, ou `membre.fiche`)             |
-| `/serveurs/:id/activite?jours`                             | Heures de jeu du clan, meilleurs créneaux (`steam.voir`)                                 |
-| `/serveurs/:id/journal`                                    | Journal du staff (`site.journal`)                                                        |
-| `/serveurs/:id/permissions`, `/serveurs/:id/configuration` | Réglages (« Gérer le serveur »)                                                          |
-| `/serveurs/:id/sante`                                      | Santé du bot, dernières erreurs (« Gérer le serveur »)                                   |
-| `/tickets`, `/tickets/staff`, `/logs/:thread`              | Tickets, statistiques du staff, log d'un ticket                                          |
-| `/logs`, `/logs/staff`                                     | Redirections des anciennes adresses                                                      |
+| Adresse                                                    | Page                                                                                      |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `/`                                                        | Connexion, ou tuiles des serveurs et des tickets                                          |
+| `/serveurs/:id`                                            | En direct : qui est en jeu (équipe, vocal), cycles en cours, trios en jeu (`steam.voir`)  |
+| `/serveurs/:id/cycles`                                     | Cycles en cours, objectifs du jour, vote du prochain serveur, archive (membres du clan)   |
+| `/serveurs/:id/cycles/:cycle`                              | Bilan d'un cycle : objectifs, équipes, classement du temps de jeu                         |
+| `/serveurs/:id/equipes?cycle`                              | Équipes et réserve d'un cycle, glisser-déposer pour `equipe.gerer` (membres du clan)      |
+| `/serveurs/:id/ops`                                        | Ops à venir, réponses, absences, assiduité (`op.assiduite`), agenda .ics (`op.repondre`)  |
+| `/serveurs/:id/raid`                                       | Alerte raid : alertes en cours, bases du cycle, historique, rôle Défense (`raid.alerter`) |
+| `/serveurs/:id/membres`                                    | Membres, comptes Steam, filtre d'inactivité dans l'adresse (`steam.voir`)                 |
+| `/serveurs/:id/membres/:user`                              | Fiche : Steam, créneau, équipes, temps de jeu (la sienne, ou `membre.fiche`)              |
+| `/serveurs/:id/activite?jours`                             | Heures de jeu du clan, meilleurs créneaux (`steam.voir`)                                  |
+| `/serveurs/:id/journal`                                    | Journal du staff (`site.journal`)                                                         |
+| `/serveurs/:id/permissions`, `/serveurs/:id/configuration` | Réglages (« Gérer le serveur »)                                                           |
+| `/serveurs/:id/sante`                                      | Santé du bot, dernières erreurs (« Gérer le serveur »)                                    |
+| `/tickets`, `/tickets/staff`, `/logs/:thread`              | Tickets, statistiques du staff, log d'un ticket                                           |
+| `/logs`, `/logs/staff`                                     | Redirections des anciennes adresses                                                       |
 
 ## Service par le bot
 

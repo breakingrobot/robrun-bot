@@ -69,6 +69,9 @@ actions! {
     OpCreate => "op.create", "📅 Op créée";
     OpClose => "op.close", "🏁 Op close";
     OpCancel => "op.cancel", "🚫 Op annulée";
+    RaidBase => "raid.base", "🏠 Base d'équipe déclarée";
+    RaidAlert => "raid.alert", "🚨 Alerte raid lancée";
+    RaidClose => "raid.close", "🏁 Alerte raid close";
 }
 
 /// Une action à journaliser.

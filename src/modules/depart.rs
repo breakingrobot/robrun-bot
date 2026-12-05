@@ -30,6 +30,7 @@ const PERSONAL: &[&str] = &[
     "MemberSlot",
     "OpResponse",
     "OpAbsence",
+    "RaidResponder",
 ];
 
 /// Équipes touchées par un effacement : leurs salons et les panneaux suivent.
@@ -113,7 +114,8 @@ pub async fn on_member_remove(ctx: &Ctx, guild_id: Id<GuildMarker>, user_id: Id<
 }
 
 /// Membres qui ont des données personnelles sur `guild` (liaison, vote,
-/// créneau, abonnement, réponse à une op, absence, place en équipe ou en
+/// créneau, abonnement, réponse à une op, absence, « J'arrive » sur une
+/// alerte raid, place en équipe ou en
 /// réserve d'un cycle en cours).
 pub async fn traced_users(db: &SqlitePool, guild: &str) -> Result<Vec<String>> {
     let rows: Vec<(String,)> = sqlx::query_as(
@@ -123,6 +125,7 @@ pub async fn traced_users(db: &SqlitePool, guild: &str) -> Result<Vec<String>> {
            UNION SELECT "userId" FROM "SteamWatch" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "OpResponse" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "OpAbsence" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "RaidResponder" WHERE "guildId" = ?1
            UNION SELECT m."userId" FROM "TeamMember" m JOIN "Cycle" c ON c."id" = m."cycleId"
                  WHERE c."guildId" = ?1 AND c."closedAt" IS NULL
            UNION SELECT r."userId" FROM "TeamReserve" r JOIN "Cycle" c ON c."id" = r."cycleId"
@@ -190,6 +193,7 @@ mod tests {
     use crate::modules::cycle::service::{self as cycles, NewCycle, Opened, WipeSource};
     use crate::modules::equipes::service::{NewTeam, Role};
     use crate::modules::ops::service as ops;
+    use crate::modules::raid::service as raid;
     use crate::modules::steam::{State, service as steam, store};
     use crate::util::time::DbTime;
     use chrono::TimeZone as _;
@@ -343,8 +347,15 @@ mod tests {
         fill(&db, "g1", "u1", "76561190000000001").await;
         fill(&db, "g1", "u2", "76561190000000002").await;
         let c = cycle(&db, "g1", "EU-0 1810").await;
-        team(&db, "g1", &c, "Alpha", "u3").await;
+        let alpha = team(&db, "g1", &c, "Alpha", "u3").await;
         fill(&db, "g2", "u4", "76561190000000004").await;
+        // Un « J'arrive » sur une alerte raid suffit à être suivi.
+        let spot = crate::modules::raid::Spot { district: 1, colony: 1, plot: "1".to_owned() };
+        let base = raid::save_base(&db, "g1", &alpha.id, &spot, "u3", at(2, 10)).await.unwrap().unwrap();
+        let raid::Raised::New(alert) = raid::raise(&db, "g1", &base, "u3", at(2, 10)).await.unwrap() else {
+            panic!("alerte")
+        };
+        raid::respond(&db, "g1", &alert.id, "u7", at(2, 10)).await.unwrap();
         // Une réponse à une op ou une absence suffit à être suivi.
         let op = ops::create(
             &db,
@@ -365,10 +376,10 @@ mod tests {
         let day = chrono::NaiveDate::from_ymd_opt(2026, 12, 20).unwrap();
         ops::add_absence(&db, "g1", "u6", day, day, None, at(2, 12)).await.unwrap();
         let traced = traced_users(&db, "g1").await.unwrap();
-        assert_eq!(traced, ["u1", "u2", "u3", "u5", "u6"]);
+        assert_eq!(traced, ["u1", "u2", "u3", "u5", "u6", "u7"]);
 
         let present = HashSet::from(["u2".to_owned()]);
-        assert_eq!(missed_departures(traced.clone(), &present, true), ["u1", "u3", "u5", "u6"]);
+        assert_eq!(missed_departures(traced.clone(), &present, true), ["u1", "u3", "u5", "u6", "u7"]);
         // Liste des membres encore en chargement : personne n'est effacé.
         assert!(missed_departures(traced, &present, false).is_empty());
         std::fs::remove_dir_all(dir).ok();

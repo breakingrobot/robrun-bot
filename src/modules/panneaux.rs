@@ -1,20 +1,21 @@
 //! Panneaux Discord qui dépendent des cycles et des équipes.
 //!
 //! Le panneau du cycle compte les trios complets, celui des équipes suit les
-//! cycles en cours, « Qui est en jeu » regroupe les membres par équipe : un
-//! changement de cycle ou d'équipe les touche tous les trois, qu'il vienne de
-//! Discord ou du site.
+//! cycles en cours, « Qui est en jeu » regroupe les membres par équipe, celui
+//! de l'alerte raid liste les bases des équipes : un changement de cycle ou
+//! d'équipe les touche tous, qu'il vienne de Discord ou du site.
 
 use crate::context::{Context, Ctx};
 use crate::modules::equipes::{salons, service::Team};
 
-/// Après un changement de cycle ou d'équipe : les trois panneaux, et le site en
+/// Après un changement de cycle ou d'équipe : les panneaux, et le site en
 /// direct. Chaque panneau trace ses erreurs ; rien n'est remonté, l'action qui
 /// a précédé a déjà eu lieu.
 pub async fn clan_changed(ctx: &Ctx, guild: &str) {
     crate::modules::cycle::panel::refresh(ctx, guild).await;
     crate::modules::equipes::panel::refresh(ctx, guild).await;
     crate::modules::steam::changed(ctx, guild).await;
+    crate::modules::raid::publish::refresh_panel(ctx, guild).await;
 }
 
 /// Salons d'équipe à suivre après une écriture du site.
