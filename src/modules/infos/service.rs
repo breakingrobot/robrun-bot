@@ -174,7 +174,7 @@ pub async fn set_message(db: &SqlitePool, guild: &str, kind: Kind, message_id: &
     Ok(())
 }
 
-/// Rôle posé par « J'accepte » ; `None` : l'acceptation est seulement notée.
+/// Rôle posé par « J'accepte » ; `None` : aucun rôle posé.
 pub async fn accept_role(db: &SqlitePool, guild: &str) -> Result<Option<String>> {
     let row: Option<(Option<String>,)> =
         sqlx::query_as(r#"SELECT "acceptRoleId" FROM "InfoSettings" WHERE "guildId" = ?"#)
@@ -227,6 +227,21 @@ pub async fn accept(db: &SqlitePool, guild: &str, user: &str, now: DbTime) -> Re
             .fetch_one(db)
             .await?;
     Ok(Accepted::Already(at))
+}
+
+/// Note l'acceptation seulement pour un membre du clan : rien n'est enregistré
+/// au nom de quelqu'un d'extérieur (`None`). Devenu membre, il reclique.
+pub async fn note_acceptance(
+    db: &SqlitePool,
+    guild: &str,
+    user: &str,
+    member: bool,
+    now: DbTime,
+) -> Result<Option<Accepted>> {
+    if !member {
+        return Ok(None);
+    }
+    accept(db, guild, user, now).await.map(Some)
 }
 
 /// Une acceptation du règlement.
@@ -338,6 +353,17 @@ mod tests {
         let (total, recent) = acceptances(&db, "g1", 1).await.unwrap();
         assert_eq!(total, 2);
         assert_eq!(recent, vec![Acceptance { user_id: "u2".into(), accepted_at: at(3) }], "les plus récentes d'abord");
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[tokio::test]
+    async fn nothing_is_written_for_someone_outside_the_clan() {
+        let (db, dir) = temp_db().await;
+        assert_eq!(note_acceptance(&db, "g1", "u9", false, at(2)).await.unwrap(), None);
+        assert_eq!(acceptances(&db, "g1", 10).await.unwrap(), (0, Vec::new()));
+        // Devenu membre, il reclique : sa date est notée.
+        assert_eq!(note_acceptance(&db, "g1", "u9", true, at(3)).await.unwrap(), Some(Accepted::New));
+        assert_eq!(acceptances(&db, "g1", 10).await.unwrap().0, 1);
         std::fs::remove_dir_all(dir).ok();
     }
 }

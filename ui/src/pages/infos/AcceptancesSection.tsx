@@ -30,8 +30,8 @@ export const AcceptancesSection = ({ guildId, data }: AcceptancesSectionProps) =
       ) : (
         <>
           <p className="mb-2 text-sm text-ink-muted">
-            {acceptances.total} {plural(acceptances.total, 'acceptation')}, les plus récentes d’abord. Ouvert à toute
-            personne du serveur, membre du clan ou non ; effacé à son départ.
+            {acceptances.total} {plural(acceptances.total, 'acceptation')}, les plus récentes d’abord. Date notée pour
+            les membres du clan ; effacée à leur départ.
           </p>
           <ul className="grid gap-2">
             {acceptances.recent.map((acceptance) => (

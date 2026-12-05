@@ -525,7 +525,7 @@ mod tests {
         ops::respond(&db, "g1", &op.id, "u5", crate::modules::ops::Status::Absent, at(2, 12)).await.unwrap();
         let day = jiff::civil::date(2026, 12, 20);
         ops::add_absence(&db, "g1", "u6", day, day, None, at(2, 12)).await.unwrap();
-        // Accepter le règlement aussi, même hors du clan.
+        // Une acceptation du règlement (notée tant qu'il était membre) s'efface aussi.
         crate::modules::infos::service::accept(&db, "g1", "u9", at(2, 12)).await.unwrap();
         let traced = traced_users(&db, "g1").await.unwrap();
         assert_eq!(traced, ["u1", "u2", "u3", "u5", "u6", "u7", "u8", "u9"]);

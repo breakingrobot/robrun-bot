@@ -428,7 +428,7 @@ le pied de page (règlement) ou l'interrupteur **Recrutement ouvert**, et un **a
 défaut si un champ est vide, recrutement fermé sans bouton). Chaque panneau indique son salon, ou la commande
 `/config infos …` pour le publier. **Enregistrer** journalise et met le panneau à jour sur Discord ; il faut aussi le
 rôle membre du clan. En bas, les **acceptations du règlement** : rôle posé par « J'accepte », nombre et dernières
-personnes (même hors du clan).
+personnes (date notée pour les membres du clan).
 
 ### Tickets
 

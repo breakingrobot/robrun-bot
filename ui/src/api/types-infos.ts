@@ -37,7 +37,7 @@ export type InfoAcceptance = { member: MemberRef; acceptedAt: string }
 
 export type InfoPanels = {
   panels: InfoPanel[]
-  /** Rôle posé par « J'accepte » ; `null` : la date est seulement notée. */
+  /** Rôle posé par « J'accepte » ; `null` : aucun rôle posé. */
   acceptRole: Role | null
   acceptances: { total: number; recent: InfoAcceptance[] }
   /** Module ticket configuré : un message privé au bot ouvre un ticket. */

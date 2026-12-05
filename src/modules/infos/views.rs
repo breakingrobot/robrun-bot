@@ -170,26 +170,34 @@ pub fn edit_modal(kind: Kind, texts: &Texts) -> (String, String, Vec<Component>)
 /// Rôle d'acceptation au clic sur « J'accepte ».
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RoleOutcome<'a> {
-    /// Aucun rôle réglé : l'acceptation est seulement notée.
+    /// Aucun rôle réglé.
     NotSet,
+    /// Posé, ou déjà détenu.
     Given(&'a str),
     /// Discord a refusé (rôle du bot trop bas, « Gérer les rôles » manquant).
     Refused(&'a str),
+    /// Rôle devenu dangereux : pas posé.
+    Unsafe,
 }
 
 /// Réponse éphémère à « J'accepte » (aucune mention ne pingue : réponse éphémère).
-pub fn accept_text(accepted: Accepted, role: RoleOutcome<'_>) -> String {
+/// `accepted` : `None` hors du clan (rien n'est noté, la réponse ne le prétend pas).
+pub fn accept_text(accepted: Option<Accepted>, role: RoleOutcome<'_>) -> String {
     let base = match accepted {
-        Accepted::New => "✅ Merci, ton acceptation du règlement est notée.".to_owned(),
-        Accepted::Already(at) => format!("✅ Tu as déjà accepté le règlement le <t:{}:D>.", at.unix()),
+        None => "✅ Merci d'avoir lu le règlement.".to_owned(),
+        Some(Accepted::New) => "✅ Merci, ton acceptation du règlement est notée.".to_owned(),
+        Some(Accepted::Already(at)) => format!("✅ Tu as déjà accepté le règlement le <t:{}:D>.", at.unix()),
     };
     match role {
         RoleOutcome::NotSet => base,
-        RoleOutcome::Given(role) => format!("{base} Tu as le rôle <@&{role}>."),
+        RoleOutcome::Given(role) => format!("{base} Tu as maintenant le rôle <@&{role}>."),
         RoleOutcome::Refused(role) => format!(
             "{base}\n⚠️ Impossible de te donner le rôle <@&{role}> : le rôle du bot doit être placé au-dessus de lui \
              (Paramètres du serveur → Rôles) et avoir « Gérer les rôles ». Préviens un admin."
         ),
+        RoleOutcome::Unsafe => {
+            format!("{base}\n⚠️ Le rôle d'acceptation n'est plus sûr : préviens un admin (/config infos).")
+        }
     }
 }
 
@@ -342,15 +350,30 @@ mod tests {
     #[test]
     fn accepting_says_what_happened() {
         let at = crate::util::time::utc(2026, 12, 2, 18, 0, 0);
-        assert!(accept_text(Accepted::New, RoleOutcome::Given("500")).contains("<@&500>"));
+        let given = accept_text(Some(Accepted::New), RoleOutcome::Given("500"));
+        assert!(given.contains("Tu as maintenant le rôle <@&500>."), "{given}");
         assert_eq!(
-            accept_text(Accepted::New, RoleOutcome::NotSet),
+            accept_text(Some(Accepted::New), RoleOutcome::NotSet),
             "✅ Merci, ton acceptation du règlement est notée."
         );
-        let again = accept_text(Accepted::Already(at), RoleOutcome::NotSet);
+        let again = accept_text(Some(Accepted::Already(at)), RoleOutcome::NotSet);
         assert!(again.contains(&format!("<t:{}:D>", at.unix())), "{again}");
-        let refused = accept_text(Accepted::New, RoleOutcome::Refused("500"));
+        let refused = accept_text(Some(Accepted::New), RoleOutcome::Refused("500"));
         assert!(refused.contains("au-dessus") && refused.contains("notée"), "{refused}");
+        let unsafe_role = accept_text(Some(Accepted::New), RoleOutcome::Unsafe);
+        assert!(unsafe_role.contains("Le rôle d'acceptation n'est plus sûr : préviens un admin (/config infos)."));
+    }
+
+    #[test]
+    fn someone_outside_the_clan_is_thanked_without_being_told_it_is_noted() {
+        assert_eq!(accept_text(None, RoleOutcome::NotSet), "✅ Merci d'avoir lu le règlement.");
+        assert_eq!(
+            accept_text(None, RoleOutcome::Given("500")),
+            "✅ Merci d'avoir lu le règlement. Tu as maintenant le rôle <@&500>."
+        );
+        for outcome in [RoleOutcome::NotSet, RoleOutcome::Refused("500"), RoleOutcome::Unsafe] {
+            assert!(!accept_text(None, outcome).contains("noté"));
+        }
     }
 
     #[test]

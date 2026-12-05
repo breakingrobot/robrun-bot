@@ -101,7 +101,7 @@ pub struct InfoAcceptances {
 #[serde(rename_all = "camelCase")]
 pub struct InfoPanels {
     pub panels: Vec<InfoPanel>,
-    /// Rôle posé par « J'accepte » ; `null` : la date est seulement notée.
+    /// Rôle posé par « J'accepte » ; `null` : aucun rôle posé.
     #[schema(required = true)]
     pub accept_role: Option<RoleRef>,
     pub acceptances: InfoAcceptances,

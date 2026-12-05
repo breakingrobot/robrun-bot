@@ -9,6 +9,7 @@ use super::{
 use crate::{
     discord::{
         interaction::{GUILD_ONLY, Ix, MANAGE_GUILD_ONLY, Reply},
+        messages,
         options::Options,
         site,
     },
@@ -197,7 +198,7 @@ pub fn config_subcommand() -> SubCommandBuilder {
         .option(channel("aide", "Salon du panneau « Besoin d'aide ? »"))
         .option(channel("recrutement", "Salon du panneau de recrutement"))
         .option(RoleBuilder::new("role_acceptation", "Rôle posé par « J'accepte » sous le règlement"))
-        .option(BooleanBuilder::new("sans_role", "Ne plus poser de rôle : « J'accepte » note seulement la date"))
+        .option(BooleanBuilder::new("sans_role", "Ne plus poser de rôle avec « J'accepte »"))
 }
 
 pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
@@ -213,15 +214,28 @@ pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
         if !ix.has_permission(Permissions::MANAGE_GUILD) {
             return ix.reply(Reply::ephemeral(MANAGE_GUILD_ONLY)).await;
         }
-        if role.is_some_and(|role| role.get() == guild.parse::<u64>().unwrap_or_default()) {
-            return ix
-                .reply(Reply::ephemeral("@everyone ne peut pas servir de rôle d'acceptation : choisis un rôle."))
-                .await;
+        if role.is_some() && clear {
+            return ix.reply(Reply::ephemeral("Choisis : `role_acceptation` ou `sans_role`, pas les deux.")).await;
+        }
+        if let (Some(role), Some(guild_id)) = (role, ix.guild_id())
+            && let Some(refusal) = super::config::role_refusal(&ix.ctx, guild_id, &role.to_string()).await?
+        {
+            return ix.reply(Reply::ephemeral(refusal)).await;
         }
         ix.defer(true).await?;
         let now = DbTime::now();
         for (kind, channel) in &channels {
+            let before = service::get(&ix.ctx.db, &guild, *kind).await?;
             service::set_channel(&ix.ctx.db, &guild, *kind, channel, now).await?;
+            // Panneau déplacé : l'ancien message disparaît (sinon deux règlements cohabitent).
+            if before.channel_id.as_deref() != Some(channel.as_str())
+                && let (Some(old_channel), Some(old_message)) = (
+                    before.channel_id.as_deref().and_then(messages::parse_id),
+                    before.message_id.as_deref().and_then(messages::parse_id),
+                )
+            {
+                messages::delete_quietly(&ix.ctx, old_channel, old_message).await;
+            }
         }
         if let Some(role) = role {
             service::set_accept_role(&ix.ctx.db, &guild, Some(&role.to_string()), now).await?;
@@ -249,10 +263,7 @@ pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
         .collect();
     lines.push(format!(
         "Rôle d'acceptation : {}",
-        accept_role
-            .map_or("aucun, la date est seulement notée (`/config infos role_acceptation:@…`)".to_owned(), |id| {
-                format!("<@&{id}>")
-            })
+        accept_role.map_or("aucun (`/config infos role_acceptation:@…`)".to_owned(), |id| { format!("<@&{id}>") })
     ));
     lines.extend(notes);
     lines.push("Textes : `/infos modifier` ou la page « Panneaux d'information » du site.".to_owned());

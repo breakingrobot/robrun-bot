@@ -2,9 +2,10 @@
 //! par le bot, chacun dans son salon (`/config infos`).
 //!
 //! - **Règlement** : titre, texte, image, pied de page, bouton « J'accepte ».
-//!   Le bouton est ouvert à toute personne présente sur le serveur (le
-//!   règlement concerne tout le monde, pas seulement le clan) : il pose le rôle
-//!   d'acceptation s'il est réglé, et note la date dans tous les cas.
+//!   Le bouton est cliquable par toute personne présente sur le serveur (le
+//!   règlement concerne tout le monde) : il pose le rôle d'acceptation s'il est
+//!   réglé et sûr ([`accept_role_refusal`]), mais ne note la date que pour un
+//!   membre du clan ([`decide_click`]).
 //! - **Besoin d'aide ?** : ouvrir un ticket en écrivant au bot en privé.
 //! - **Recrutement** : ouvert ou fermé, consignes pour candidater en privé.
 //!
@@ -19,6 +20,9 @@ pub mod interactions;
 pub mod publish;
 pub mod service;
 pub mod views;
+
+use crate::modules::permissions::Roles;
+use twilight_model::guild::Permissions;
 
 /// Bornes de la saisie. Le texte tient dans un champ de formulaire Discord
 /// (4000 caractères) et dans la description d'un embed (4096).
@@ -176,6 +180,106 @@ impl Draft {
     }
 }
 
+/// Permissions qu'un rôle d'acceptation ne doit jamais donner : le bouton est
+/// public, ce rôle ne doit ouvrir ni la modération ni l'administration.
+const DANGEROUS: Permissions = Permissions::ADMINISTRATOR
+    .union(Permissions::MANAGE_GUILD)
+    .union(Permissions::MANAGE_ROLES)
+    .union(Permissions::MANAGE_CHANNELS)
+    .union(Permissions::MANAGE_WEBHOOKS)
+    .union(Permissions::KICK_MEMBERS)
+    .union(Permissions::BAN_MEMBERS)
+    .union(Permissions::MODERATE_MEMBERS)
+    .union(Permissions::MANAGE_MESSAGES)
+    .union(Permissions::MENTION_EVERYONE)
+    .union(Permissions::MANAGE_NICKNAMES)
+    .union(Permissions::VIEW_AUDIT_LOG);
+
+/// Ce que le serveur dit d'un rôle (cache du bot).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RoleFacts {
+    pub managed: bool,
+    pub permissions: Permissions,
+}
+
+/// Refus d'un rôle d'acceptation : @everyone (`guild` : son identifiant), rôle
+/// introuvable (`facts` absent) ou géré par une intégration, rôle d'un rang ou
+/// rôle Modo (le bouton public contournerait la candidature), rôle qui donne une
+/// permission de modération ou d'administration. Vérifié au réglage et à
+/// chaque clic : un rôle peut devenir dangereux après coup.
+pub fn accept_role_refusal(
+    role: &str,
+    guild: &str,
+    ranks: &Roles,
+    modo: Option<&str>,
+    facts: Option<RoleFacts>,
+) -> Option<String> {
+    if role == guild {
+        return Some("@everyone ne peut pas être le rôle d'acceptation : choisis un rôle à part.".to_owned());
+    }
+    let Some(facts) = facts else {
+        return Some("Rôle d'acceptation introuvable (supprimé ?) : choisis-en un autre.".to_owned());
+    };
+    if facts.managed {
+        return Some("Ce rôle est géré par une intégration : choisis un rôle à part.".to_owned());
+    }
+    let staff = [&ranks.member, &ranks.grade, &ranks.lead].into_iter().any(|r| r.as_deref() == Some(role));
+    if staff || modo == Some(role) {
+        return Some(
+            "Ce rôle est celui d'un rang du clan ou des Modos : le bouton public contournerait la candidature. Crée un \
+             rôle à part, puis `/config infos role_acceptation:@…`."
+                .to_owned(),
+        );
+    }
+    facts.permissions.intersects(DANGEROUS).then(|| {
+        "Ce rôle donne des permissions de modération ou d'administration (gérer, expulser, bannir, mentionner \
+         @everyone…) : retire-les-lui ou choisis un rôle sans permission particulière."
+            .to_owned()
+    })
+}
+
+/// Rôle d'acceptation au moment d'un clic.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AcceptRole<'a> {
+    NotSet,
+    /// Réglé, mais refusé par [`accept_role_refusal`].
+    Unsafe,
+    /// `held` : la personne l'a déjà d'après le cache.
+    Safe {
+        id: &'a str,
+        held: bool,
+    },
+}
+
+/// Ce que fait le rôle au clic.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RoleStep<'a> {
+    None,
+    Give(&'a str),
+    AlreadyHeld(&'a str),
+    Unsafe,
+}
+
+/// Décision d'un clic sur « J'accepte ».
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Click<'a> {
+    /// Noter la date : seulement pour un membre du clan (rien au nom de quelqu'un d'extérieur).
+    pub record: bool,
+    pub role: RoleStep<'a>,
+}
+
+/// Le rôle sûr est posé pour tout le monde (choix voulu : le règlement concerne
+/// tout le serveur) ; la date n'est notée que pour un membre du clan.
+pub fn decide_click(member: bool, role: AcceptRole<'_>) -> Click<'_> {
+    let role = match role {
+        AcceptRole::NotSet => RoleStep::None,
+        AcceptRole::Unsafe => RoleStep::Unsafe,
+        AcceptRole::Safe { id, held: true } => RoleStep::AlreadyHeld(id),
+        AcceptRole::Safe { id, held: false } => RoleStep::Give(id),
+    };
+    Click { record: member, role }
+}
+
 impl Texts {
     /// Un texte identique à celui par défaut est oublié : le formulaire Discord
     /// est prérempli avec les textes par défaut, les enregistrer tels quels ne
@@ -260,5 +364,61 @@ mod tests {
         assert_eq!(as_shown.without_defaults(kind), Texts::default());
         let changed = Texts { title: Some("Règles".into()), ..Texts::default() };
         assert_eq!(changed.clone().without_defaults(kind), changed);
+    }
+
+    fn ranks() -> Roles {
+        Roles { member: Some("100".into()), grade: Some("200".into()), lead: Some("300".into()) }
+    }
+
+    fn plain() -> Option<RoleFacts> {
+        Some(RoleFacts { managed: false, permissions: Permissions::VIEW_CHANNEL | Permissions::SEND_MESSAGES })
+    }
+
+    #[test]
+    fn a_harmless_role_is_accepted_as_the_acceptance_role() {
+        assert_eq!(accept_role_refusal("500", "10", &ranks(), Some("800"), plain()), None);
+    }
+
+    #[test]
+    fn the_acceptance_role_never_bypasses_the_application_or_the_staff() {
+        let refused =
+            |role: &str, facts: Option<RoleFacts>| accept_role_refusal(role, "10", &ranks(), Some("800"), facts);
+        assert!(refused("10", plain()).unwrap().contains("@everyone"));
+        assert!(refused("500", Some(RoleFacts { managed: true, ..plain().unwrap() })).unwrap().contains("intégration"));
+        for rank in ["100", "200", "300", "800"] {
+            assert!(refused(rank, plain()).unwrap().contains("candidature"), "{rank}");
+        }
+        assert!(refused("500", None).unwrap().contains("introuvable"));
+        for permission in [
+            Permissions::ADMINISTRATOR,
+            Permissions::MANAGE_GUILD,
+            Permissions::MANAGE_ROLES,
+            Permissions::MANAGE_CHANNELS,
+            Permissions::MANAGE_WEBHOOKS,
+            Permissions::KICK_MEMBERS,
+            Permissions::BAN_MEMBERS,
+            Permissions::MODERATE_MEMBERS,
+            Permissions::MANAGE_MESSAGES,
+            Permissions::MENTION_EVERYONE,
+            Permissions::MANAGE_NICKNAMES,
+            Permissions::VIEW_AUDIT_LOG,
+        ] {
+            let facts = Some(RoleFacts { managed: false, permissions: Permissions::VIEW_CHANNEL | permission });
+            assert!(refused("500", facts).unwrap().contains("permissions"), "{permission:?}");
+        }
+    }
+
+    #[test]
+    fn a_click_records_only_for_clan_members_and_gives_only_a_safe_role() {
+        // Hors du clan : rôle posé s'il est sûr, rien d'écrit.
+        let outsider = decide_click(false, AcceptRole::Safe { id: "500", held: false });
+        assert_eq!(outsider, Click { record: false, role: RoleStep::Give("500") });
+        assert_eq!(decide_click(true, AcceptRole::NotSet), Click { record: true, role: RoleStep::None });
+        // Déjà détenu (d'après le cache) : pas de nouvel appel à Discord.
+        let held = decide_click(true, AcceptRole::Safe { id: "500", held: true });
+        assert_eq!(held.role, RoleStep::AlreadyHeld("500"));
+        // Devenu dangereux après coup : jamais posé.
+        assert_eq!(decide_click(false, AcceptRole::Unsafe).role, RoleStep::Unsafe);
+        assert!(decide_click(true, AcceptRole::Unsafe).record, "un membre reste noté");
     }
 }

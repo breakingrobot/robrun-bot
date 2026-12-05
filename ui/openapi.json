@@ -2387,7 +2387,7 @@
               },
               {
                 "$ref": "#/components/schemas/Role",
-                "description": "Rôle posé par « J'accepte » ; `null` : la date est seulement notée."
+                "description": "Rôle posé par « J'accepte » ; `null` : aucun rôle posé."
               }
             ]
           },

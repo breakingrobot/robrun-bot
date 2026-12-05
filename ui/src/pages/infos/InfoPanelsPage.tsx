@@ -14,7 +14,7 @@ export const InfoPanelsPage = () => {
   const { guild } = useGuild()
   const allowed = hasPerm(guild, 'infos.regler')
   const query = useQuery({ ...infoPanelsQuery(guild.id), enabled: allowed })
-  if (!allowed) return <Forbidden>Les panneaux d’information sont réservés aux admins du serveur.</Forbidden>
+  if (!allowed) return <Forbidden>Les panneaux d’information sont réservés au staff autorisé.</Forbidden>
   return (
     <>
       <PageHeader

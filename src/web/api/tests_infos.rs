@@ -75,9 +75,12 @@ async fn an_admin_outside_the_clan_writes_nothing() {
 async fn the_staff_closes_the_recruitment_and_sees_who_accepted_the_rules() {
     let app = App::new().await;
     app.grant_manage_guild(46);
-    // Le visiteur, hors du clan, a accepté le règlement : le règlement concerne tout le monde.
-    infos::accept(app.db(), &GUILD.to_string(), "47", DbTime::now()).await.unwrap();
-    infos::accept(app.db(), &OTHER_GUILD.to_string(), "43", DbTime::now()).await.unwrap();
+    // Bruno (membre) a accepté le règlement ; le visiteur, hors du clan, a cliqué
+    // aussi, mais rien n'est noté à son nom.
+    let guild = GUILD.to_string();
+    infos::note_acceptance(app.db(), &guild, "43", true, DbTime::now()).await.unwrap();
+    assert_eq!(infos::note_acceptance(app.db(), &guild, "47", false, DbTime::now()).await.unwrap(), None);
+    infos::accept(app.db(), &OTHER_GUILD.to_string(), "44", DbTime::now()).await.unwrap();
 
     let mut closed = texts("");
     closed["open"] = json!(false);
@@ -89,6 +92,6 @@ async fn the_staff_closes_the_recruitment_and_sees_who_accepted_the_rules() {
     assert_eq!((recruitment["open"].as_bool(), recruitment["footer"].as_str()), (Some(false), Some("")));
     assert_eq!(saved["acceptances"]["total"], 1);
     let first = &saved["acceptances"]["recent"][0];
-    assert_eq!((first["member"]["id"].as_str(), first["member"]["name"].as_str()), (Some("47"), Some("Visiteur")));
+    assert_eq!((first["member"]["id"].as_str(), first["member"]["name"].as_str()), (Some("43"), Some("Bruno")));
     assert!(first["acceptedAt"].as_str().is_some_and(|at| at.ends_with('Z')), "{first}");
 }

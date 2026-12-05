@@ -112,9 +112,11 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `site.page_publique` | Site | Activer et rédiger la [page publique](#page-publique) du clan (site) ; il faut aussi le rôle membre du clan pour enregistrer | « Gérer le serveur » |
 | `infos.regler` | Panneaux d'information | Rédiger le [règlement, l'aide et le recrutement](#panneaux-dinformation), ouvrir ou fermer le recrutement, voir qui a accepté le règlement ; il faut aussi le rôle membre du clan pour enregistrer | « Gérer le serveur » |
 
-Le bouton **« J'accepte »** sous le règlement n'a pas de niveau : il est ouvert à **toute personne présente sur le
-serveur**, membre du clan ou non, car le règlement concerne tout le monde. C'est la seule exception au rôle membre
-« passage obligé » : la date d'acceptation est notée au nom de la personne, et effacée à son départ du serveur.
+Le bouton **« J'accepte »** sous le règlement n'a pas de niveau : il est cliquable par **toute personne présente sur
+le serveur**, car le règlement concerne tout le monde. Il pose le rôle d'acceptation (s'il est réglé et sûr) pour
+tout le monde, mais le rôle membre reste le passage obligé pour l'enregistrement : la date d'acceptation n'est notée
+que pour un **membre du clan** (et effacée à son départ du serveur). Une personne extérieure qui devient membre
+reclique pour que sa date soit notée.
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
 
@@ -616,11 +618,19 @@ a disparu), chacun dans son salon :
 | **🎫 Besoin d'aide ?** | Invite à écrire au bot en message privé : un [ticket](tickets.md) s'ouvre | Lien « Ouvrir un ticket » vers la conversation privée avec le bot |
 | **Recrutement** | « 📝 Le clan recrute ! » et les consignes (par défaut : pseudo et Steam, âge, temps de jeu, disponibilités) ; fermé : « 🔒 Recrutement fermé », sans bouton | Lien « Candidater (MP au bot) » |
 
-**« J'accepte »** (ouvert à toute personne du serveur, voir [Permissions](#permissions)) répond en privé. Si un admin
-a réglé un **rôle d'acceptation**, le bot le pose ; il faut pour cela que le rôle du bot soit placé au-dessus de lui
-avec « Gérer les rôles », sinon la réponse le dit et invite à prévenir un admin. Dans tous les cas, la date de la
-première acceptation est notée : `/infos acceptations` (ou la page du site) liste les dernières. L'acceptation est
-effacée au départ de la personne. Pas de réaction ✅ : tout passe par le bouton.
+**« J'accepte »** (cliquable par toute personne du serveur, voir [Permissions](#permissions)) répond en privé. Si
+un admin a réglé un **rôle d'acceptation**, le bot le pose (sauf si la personne l'a déjà) ; il faut pour cela que le
+rôle du bot soit placé au-dessus de lui avec « Gérer les rôles », sinon la réponse le dit et invite à prévenir un
+admin. Pour un **membre du clan**, la date de la première acceptation est notée : `/infos acceptations` (ou la page
+du site) liste les dernières, et l'acceptation est effacée au départ de la personne. Hors du clan, rien n'est noté :
+la réponse remercie sans dire le contraire. Pas de réaction ✅ : tout passe par le bouton.
+
+Le bouton étant public, le **rôle d'acceptation** doit rester anodin. `/config infos` refuse @everyone, un rôle géré
+par une intégration, le rôle membre, Lieutenant, Lead ou Modo (le bouton contournerait la candidature) et tout rôle
+qui donne Administrateur, Gérer le serveur, les rôles, les salons, les webhooks, les messages ou les pseudos,
+Expulser, Bannir, Exclure temporairement, Mentionner @everyone ou Voir les logs du serveur. La vérification est
+refaite à chaque clic : un rôle devenu dangereux n'est plus posé, la réponse invite à prévenir un admin, et
+`/config etat` signale le problème. Changer le salon d'un panneau supprime l'ancien message.
 
 **Textes modifiables sans redéploiement**, droit `infos.regler` (« Gérer le serveur » par défaut, et membre du clan) :
 
@@ -703,7 +713,7 @@ exemple :
 | Recherche de mates | Salon des recherches, catégorie des vocaux à la demande pour les vocaux de groupe (facultative) |
 | Bons plans | Salon du panneau |
 | Annonces | Salon des annonces |
-| Panneaux d'information | Salon de chaque panneau, rôle d'acceptation du règlement, module ticket si l'aide ou le recrutement est publié (tous facultatifs) |
+| Panneaux d'information | Salon de chaque panneau, rôle d'acceptation du règlement (facultatif, mais bloquant s'il n'est plus sûr), module ticket si l'aide ou le recrutement est publié (facultatifs) |
 | Tickets | Serveur relié au module, salon des logs (si le module est configuré) |
 
 Un salon ou un rôle réglé puis supprimé est signalé. Les réglages facultatifs (▫️) n'empêchent pas un
