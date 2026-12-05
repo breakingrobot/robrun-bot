@@ -1,10 +1,21 @@
-// Maquette des annonces Steam : trois patch notes (une publiée avec résumé, une publiée, une antérieure au salon).
-// État en mémoire ; mêmes règles que le bot pour le résumé (Lead du clan, 1000 caractères, vide = retrait).
+// Maquette des annonces Steam : trois patch notes (une publiée avec résumé, une publiée, une antérieure au salon),
+// et une annonce du staff. État en mémoire ; mêmes règles que le bot pour le résumé (Lead du clan, 1000 caractères,
+// vide = retrait) et pour l'annonce du staff (Lead du clan, saisie validée, salon où le bot écrit).
 
-import type { AnnonceSummaryInput, AnnonceView, AnnoncesBoard, GuildAccess, Perm } from '@/api/types'
+import type {
+  AnnonceSummaryInput,
+  AnnonceView,
+  AnnoncesBoard,
+  ChannelRef,
+  GuildAccess,
+  Perm,
+  StaffAnnonceInput,
+  StaffAnnonceView,
+} from '@/api/types'
 import { checkSummary } from '@/lib/annonces'
+import { checkStaffDraft, parseColor } from '@/lib/annonces-staff'
 
-import { ME, member, NOW } from './fixtures'
+import { ME, member, NOW, ROLES } from './fixtures'
 
 type Route = (
   method: string,
@@ -68,13 +79,78 @@ const ANNONCES: AnnonceView[] = [
   },
 ]
 
+const CHANNELS: ChannelRef[] = [
+  { id: '5001', name: 'annonces' },
+  { id: '5002', name: 'staff' },
+]
+
+const STAFF: StaffAnnonceView[] = [
+  {
+    id: 'staff-1',
+    title: 'Op de ce soir',
+    bodyHtml: '<p>Rendez-vous à <strong>21 h</strong> sur le vocal Op. Pensez aux munitions.</p>',
+    color: 0xe6_7e_22,
+    imageUrl: null,
+    mention: '@Soldat',
+    channelId: '5001',
+    channelName: 'annonces',
+    messageUrl: 'https://discord.com/channels/1/5001/7',
+    author: member(4),
+    postedAt: iso(NOW - 3 * 60 * 60_000),
+  },
+]
+
+const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+
+const mentionLabel = (input: StaffAnnonceInput): string | null => {
+  if (input.mention === 'here') return '@here'
+  if (input.mention === 'everyone') return '@everyone'
+  if (input.mention === 'role') return `@${ROLES.find((item) => item.id === input.roleId)?.name ?? 'rôle'}`
+  return null
+}
+
 const manager = (guild: GuildAccess) => guild.inGroup && guild.perms.includes('annonces.gerer')
+const publisher = (guild: GuildAccess) => guild.inGroup && guild.perms.includes('annonces.publier')
 
 export const registerAnnoncesRoutes = ({ route, requireGuild, fail }: AnnoncesDeps) => {
   const G = '/api/guilds/:g'
   route('GET', `${G}/annonces`, (m): AnnoncesBoard => {
     const guild = requireGuild(m[1] ?? '', 'annonces.voir')
-    return { items: ANNONCES, canManage: manager(guild), channelConfigured: true }
+    const canPublish = publisher(guild)
+    return {
+      items: ANNONCES,
+      canManage: manager(guild),
+      channelConfigured: true,
+      canPublish,
+      publishChannels: canPublish ? CHANNELS : [],
+      mentionRoles: canPublish ? ROLES : [],
+      staffItems: STAFF,
+    }
+  })
+  route('POST', `${G}/annonces/publier`, (m, _p, body): StaffAnnonceView => {
+    const guild = requireGuild(m[1] ?? '', 'annonces.publier')
+    if (!publisher(guild)) throw fail(422, 'Tu dois être membre du clan pour publier une annonce.')
+    const checked = checkStaffDraft(body as StaffAnnonceInput)
+    if (!checked.ok) throw fail(422, Object.values(checked.errors)[0] ?? 'Saisie invalide.')
+    const input = checked.value
+    const channel = CHANNELS.find((item) => item.id === input.channelId)
+    if (!channel) throw fail(422, 'Salon introuvable sur ce serveur.')
+    const color = parseColor(input.color)
+    const published: StaffAnnonceView = {
+      id: `staff-${STAFF.length + 1}`,
+      title: input.title,
+      bodyHtml: `<p>${escape(input.text)}</p>`,
+      color: color.ok ? color.value : 0x58_65_f2,
+      imageUrl: input.imageUrl || null,
+      mention: mentionLabel(input),
+      channelId: channel.id,
+      channelName: channel.name,
+      messageUrl: `https://discord.com/channels/1/${channel.id}/${STAFF.length + 100}`,
+      author: ME,
+      postedAt: new Date().toISOString(),
+    }
+    STAFF.unshift(published)
+    return published
   })
   route('PUT', `${G}/annonces/:annonce/resume`, (m, _p, body): AnnonceView => {
     const guild = requireGuild(m[1] ?? '', 'annonces.gerer')
