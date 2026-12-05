@@ -120,7 +120,9 @@ pub struct Slot<'a> {
     pub size: i64,
     /// Lanceur compris, dans l'ordre d'arrivée.
     pub members: &'a [String],
-    /// Ni close, ni expirée.
+    /// Lanceur (il a pu quitter le serveur depuis).
+    pub host: &'a str,
+    /// Places à prendre : ni close, ni expirée, ni déjà formée.
     pub open: bool,
 }
 
@@ -138,7 +140,7 @@ impl Slot<'_> {
 /// ouverte (une seule à la fois). `Ok(true)` : elle complète le groupe.
 pub fn may_join(slot: &Slot<'_>, user: &str, busy: bool) -> Result<bool, String> {
     if !slot.open {
-        return Err("Cette recherche est close.".to_owned());
+        return Err("Cette recherche n'est plus ouverte : close, ou groupe déjà formé.".to_owned());
     }
     if slot.has(user) {
         return Err("Tu es déjà dans ce groupe.".to_owned());
@@ -160,7 +162,7 @@ pub fn may_leave(slot: &Slot<'_>, user: &str) -> Result<(), String> {
     if !slot.open || slot.is_full() {
         return Err("Le groupe est formé : quitte simplement le vocal.".to_owned());
     }
-    if slot.members.first().is_some_and(|host| host == user) {
+    if slot.host == user {
         return Err("Tu as lancé cette recherche : « Clore » l'annule.".to_owned());
     }
     Ok(())
@@ -227,6 +229,13 @@ pub fn lonely_players(
     lonely
 }
 
+/// Membres d'un groupe formé à déplacer dans son vocal : ceux déjà en vocal.
+/// Sans eux, pas de vocal : vide, les vocaux temporaires le supprimeraient
+/// avant l'arrivée du groupe.
+pub fn to_move(members: &[String], in_voice: &HashSet<String>) -> Vec<String> {
+    members.iter().filter(|user| in_voice.contains(*user)).cloned().collect()
+}
+
 /// Abonnés à prévenir d'une recherche : sauf qui y est déjà (le lanceur compris).
 pub fn to_call(subscribers: &[String], members: &[String]) -> Vec<String> {
     let mut called: Vec<String> = subscribers.iter().filter(|user| !members.contains(user)).cloned().collect();
@@ -273,7 +282,7 @@ mod tests {
     }
 
     fn slot<'a>(size: i64, members: &'a [String]) -> Slot<'a> {
-        Slot { size, members, open: true }
+        Slot { size, members, host: "host", open: true }
     }
 
     #[test]
@@ -285,7 +294,7 @@ mod tests {
         let full = users(&["host", "u2", "u3"]);
         assert!(may_join(&slot(3, &full), "u4", false).unwrap_err().contains("complet"));
         let closed = Slot { open: false, ..slot(3, &two) };
-        assert!(may_join(&closed, "u4", false).unwrap_err().contains("close"));
+        assert!(may_join(&closed, "u4", false).unwrap_err().contains("plus ouverte"));
         assert!(may_join(&slot(3, &two), "u4", true).unwrap_err().contains("autre recherche"));
     }
 
@@ -297,6 +306,12 @@ mod tests {
         assert!(may_leave(&slot(3, &two), "host").unwrap_err().contains("Clore"));
         let full = users(&["host", "u2", "u3"]);
         assert!(may_leave(&slot(3, &full), "u2").unwrap_err().contains("formé"));
+        // Le lanceur parti du serveur : le premier membre restant n'est pas le lanceur.
+        let orphan = users(&["u2", "u3"]);
+        assert_eq!(may_leave(&slot(3, &orphan), "u2"), Ok(()));
+        // Groupe formé puis amputé d'un départ : il reste formé.
+        let formed = Slot { open: false, ..slot(3, &two) };
+        assert!(may_leave(&formed, "u2").unwrap_err().contains("formé"));
     }
 
     #[test]
@@ -344,6 +359,15 @@ mod tests {
         assert!(refused.contains(&format!("<t:{}:R>", at(20, 10).unix())), "{refused}");
         assert!(refused.starts_with(LAUNCH_LIMITED));
         assert_eq!(may_launch(&[at(18, 59), at(19, 10), at(19, 40)], now), Ok(()), "plus d'une heure");
+    }
+
+    #[test]
+    fn the_group_voice_opens_only_for_members_already_in_voice() {
+        let members = users(&["host", "u2", "u3"]);
+        let in_voice: HashSet<String> = ["u3", "u9", "host"].map(str::to_owned).into();
+        assert_eq!(to_move(&members, &in_voice), ["host", "u3"]);
+        // Personne en vocal : pas de vocal, il serait supprimé vide avant l'arrivée du groupe.
+        assert!(to_move(&members, &HashSet::new()).is_empty());
     }
 
     #[test]

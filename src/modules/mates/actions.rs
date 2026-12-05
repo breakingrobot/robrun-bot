@@ -52,8 +52,9 @@ pub async fn launch(
     let called = to_call(&subscribers, std::slice::from_ref(&search.host_id));
     if !called.is_empty() {
         let channel = super::config::get(&ctx.db, guild).await?.channel_id;
-        let text = views::subscribers_call(&search, &called, publish::link(channel.as_deref(), &search).as_deref());
-        publish::notify(ctx, guild, NoticeKind::NewSearch, &called, &text).await;
+        let link = publish::link(channel.as_deref(), &search);
+        let text = |batch: &[String]| views::subscribers_call(&search, batch, link.as_deref());
+        publish::notify(ctx, guild, NoticeKind::NewSearch, &called, text).await;
     }
     publish::refresh_panel(ctx, guild).await;
     Ok(Ok(search))
@@ -86,10 +87,13 @@ async fn formed(ctx: &Ctx, search: &Search) -> Result<()> {
         }
     };
     if let Some(voice) = &voice {
-        service::set_voice(&ctx.db, guild, &search.id, voice).await?;
+        // Le groupe est formé quoi qu'il arrive : un échec ici est tracé, pas remonté.
+        if let Err(error) = service::set_voice(&ctx.db, guild, &search.id, voice).await {
+            tracing::warn!(%guild, search_id = %search.id, ?error, "vocal de groupe : enregistrement impossible");
+        }
     }
-    let text = views::formed_call(search, &members, voice.as_deref());
-    publish::notify(ctx, guild, NoticeKind::GroupFormed, &members, &text).await;
+    let text = |batch: &[String]| views::formed_call(search, batch, voice.as_deref());
+    publish::notify(ctx, guild, NoticeKind::GroupFormed, &members, text).await;
     Ok(())
 }
 

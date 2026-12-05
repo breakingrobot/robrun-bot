@@ -124,7 +124,8 @@ n'y figurent pas.
 
 **Départ du serveur** : quand un membre quitte le serveur Discord, ses données de ce serveur sont effacées d'un coup
 (liaison Steam, présence, sessions et temps de jeu, accueil, alertes, vote du prochain serveur, créneau, places en
-équipe et en réserve des cycles en cours, places et abonnements de la recherche de mates). Un capitaine qui part laisse sa place comme s'il quittait l'équipe (plus
+équipe et en réserve des cycles en cours, places et abonnements de la recherche de mates ; ses recherches encore ouvertes sont closes, les autres membres
+libérés). L'historique des recherches garde le nom de qui les a lancées, comme le journal. Un capitaine qui part laisse sa place comme s'il quittait l'équipe (plus
 ancien titulaire, à défaut plus ancien remplaçant) ; une équipe vidée est dissoute avec son vocal et son fil. Le
 journal du staff et la composition des cycles archivés restent. Perdre le rôle Soldat sans quitter le serveur
 n'efface rien. Un départ survenu pendant un arrêt du bot est rattrapé dans les 10 minutes, une fois la liste des
@@ -237,13 +238,15 @@ cours, avec les boutons **Chercher des mates** et **Mes abonnements**, et chaque
   **Quitter** et **Clore** ; il se met à jour à chaque place prise ou rendue.
 - **Une recherche à la fois** : on ne lance ni ne rejoint une recherche tant qu'on est dans une autre qui n'est pas
   complète. Un groupe complet libère ses membres.
-- **Groupe complet** : le groupe est mentionné dans le salon et un vocal « 🎮 <activité> » s'ouvre dans la catégorie
-  des vocaux à la demande (`/config vocal categorie:…`) ; les membres déjà en vocal y sont déplacés. Comme tout vocal
-  à la demande, il disparaît quand il se vide. Le groupe formé reste au tableau 3 h, puis en sort seul.
+- **Groupe complet** : le groupe est mentionné dans le salon. Si au moins un de ses membres est déjà en vocal, un
+  vocal « 🎮 <activité> » s'ouvre dans la catégorie des vocaux à la demande (`/config vocal categorie:…`) et ceux
+  qui sont en vocal y sont déplacés ; sinon, pas de vocal (il serait supprimé vide avant l'arrivée du groupe). Comme
+  tout vocal à la demande, il disparaît quand il se vide. Un groupe formé n'accepte plus personne, même si un membre
+  quitte le serveur. Le groupe formé reste au tableau 3 h, puis en sort seul.
 - **Fin d'office** : une recherche qui ne se remplit pas en **1 h** se clôt seule.
 - **Anti-abus** : 3 recherches lancées par heure et par personne au plus (chacune appelle les abonnés).
 - **Abonnements** : chaque nouvelle recherche mentionne, dans le salon, les membres du clan abonnés à son activité
-  (sauf qui y est déjà). Sans salon réglé, personne n'est appelé.
+  (sauf qui y est déjà), par messages de 50 mentions au plus. Sans salon réglé, personne n'est appelé.
 - **Joueurs seuls en jeu** : membres vus en jeu (compte Steam lié et visible, comme « Qui est en jeu ») dont aucun
   coéquipier d'une équipe du cycle ne joue, hors recherches en cours. Ils sont montrés, jamais appelés.
 

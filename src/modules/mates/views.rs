@@ -17,6 +17,9 @@ use twilight_model::channel::message::{
 };
 
 pub const NAMESPACE: &str = "mates";
+/// Personnes mentionnées par message d'appel : sous les 2 000 caractères et les
+/// 100 mentions autorisées de Discord.
+pub const MENTION_BATCH: usize = 50;
 const OPEN_COLOR: u32 = 0x3b_a5_5d;
 const FORMED_COLOR: u32 = 0x58_65_f2;
 const CLOSED_COLOR: u32 = 0x86_8e_96;
@@ -299,6 +302,15 @@ mod tests {
         let formed = formed_call(&search, &people(&["host", "u2", "u3"]), Some("555"));
         assert!(formed.contains("<@host> <@u2> <@u3>") && formed.contains("<#555>"), "{formed}");
         assert!(!formed_call(&search, &people(&["host"]), None).contains("<#"));
+    }
+
+    #[test]
+    fn a_batch_of_calls_fits_in_one_discord_message() {
+        let search = Search::sample("s1", at(20, 0));
+        let batch: Vec<String> = (0..MENTION_BATCH).map(|n| format!("{n:020}")).collect();
+        let link = "https://discord.com/channels/12345678901234567890/12345678901234567890/12345678901234567890";
+        assert!(subscribers_call(&search, &batch, Some(link)).chars().count() <= 2000);
+        assert!(formed_call(&search, &batch[..3], Some("12345678901234567890")).chars().count() <= 2000);
     }
 
     #[test]

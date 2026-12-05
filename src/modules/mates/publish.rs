@@ -5,6 +5,7 @@
 use super::{
     config,
     service::{self, Search},
+    to_move,
     views::{self, Listed},
 };
 use crate::{
@@ -17,6 +18,7 @@ use crate::{
     modules::{permissions::service as permissions, steam, vocaux},
 };
 use anyhow::Result;
+use std::collections::HashSet;
 use twilight_model::{
     channel::message::Component,
     id::{
@@ -68,32 +70,33 @@ pub enum NoticeKind {
 /// Point unique de tout envoi aux personnes (abonnés, groupe formé) : seuls
 /// les membres du clan sont appelés. Aujourd'hui, une mention dans le salon
 /// des recherches ; sans salon réglé, rien.
-pub async fn notify(ctx: &Ctx, guild: &str, kind: NoticeKind, users: &[String], text: &str) {
+pub async fn notify(ctx: &Ctx, guild: &str, kind: NoticeKind, users: &[String], text: impl Fn(&[String]) -> String) {
     if let Err(error) = try_notify(ctx, guild, users, text).await {
         tracing::warn!(%guild, ?kind, ?error, "recherche de mates : appel impossible");
     }
 }
 
-async fn try_notify(ctx: &Ctx, guild: &str, users: &[String], text: &str) -> Result<()> {
+async fn try_notify(ctx: &Ctx, guild: &str, users: &[String], text: impl Fn(&[String]) -> String) -> Result<()> {
     let (Some(guild_id), Some(channel_id)) = (parse_id::<GuildMarker>(guild), channel(ctx, guild).await?) else {
         return Ok(());
     };
     let roles = permissions::roles(&ctx.db, guild).await?;
-    let users: Vec<Id<UserMarker>> = users
+    // Seuls les membres du clan sont appelés, et nommés dans le texte.
+    let users: Vec<String> = users
         .iter()
-        .filter_map(|user| parse_id::<UserMarker>(user))
         .filter(|user| {
-            ctx.cache.member(guild_id, *user).is_some_and(|member| {
+            parse_id::<UserMarker>(user).and_then(|id| ctx.cache.member(guild_id, id)).is_some_and(|member| {
                 let held: Vec<String> = member.roles().iter().map(ToString::to_string).collect();
                 roles.in_group(&held)
             })
         })
+        .cloned()
         .collect();
-    if users.is_empty() {
-        return Ok(());
+    for batch in users.chunks(views::MENTION_BATCH) {
+        let ids: Vec<Id<UserMarker>> = batch.iter().filter_map(|user| parse_id(user)).collect();
+        let mentions = Mentions::Explicit { users: ids, roles: Vec::new(), everyone: false };
+        messages::send(ctx, channel_id, &Outgoing::text(text(batch)).with_mentions(mentions)).await?;
     }
-    let mentions = Mentions::Explicit { users, roles: Vec::new(), everyone: false };
-    messages::send(ctx, channel_id, &Outgoing::text(text).with_mentions(mentions)).await?;
     Ok(())
 }
 
@@ -119,6 +122,35 @@ async fn try_refresh_search(ctx: &Ctx, guild: &str, search_id: &str) -> Result<(
         Err(error) if error.downcast_ref::<twilight_http::Error>().is_some_and(is_not_found) => Ok(()),
         Err(error) => Err(error),
     }
+}
+
+/// Après un départ du serveur : toutes les recherches du tableau (places
+/// libérées, recherches closes avec leur lanceur), le panneau et le site.
+pub async fn refresh_all(ctx: &Ctx, guild: &str) {
+    let since = crate::util::time::DbTime(crate::util::time::DbTime::now().0 - jiff::SignedDuration::from_mins(5));
+    let touched = async {
+        let mut ids: Vec<String> = service::active(&ctx.db, guild).await?.into_iter().map(|s| s.id).collect();
+        // Closes à l'instant avec leur lanceur : leur message perd ses boutons.
+        ids.extend(
+            service::history(&ctx.db, guild, 20)
+                .await?
+                .into_iter()
+                .filter(|s| s.closed_at.is_some_and(|at| at.0 > since.0))
+                .map(|s| s.id),
+        );
+        anyhow::Ok(ids)
+    };
+    match touched.await {
+        Ok(ids) => {
+            for id in ids {
+                if let Err(error) = try_refresh_search(ctx, guild, &id).await {
+                    tracing::warn!(%guild, search_id = %id, ?error, "message de recherche de mates : mise à jour impossible");
+                }
+            }
+        }
+        Err(error) => tracing::warn!(%guild, ?error, "recherche de mates : lecture impossible après un départ"),
+    }
+    refresh_panel(ctx, guild).await;
 }
 
 /// Met à jour le panneau du salon (republié s'il a disparu) et le site.
@@ -154,15 +186,20 @@ async fn try_refresh_panel(ctx: &Ctx, guild: &str) -> Result<()> {
 }
 
 /// Ouvre le vocal du groupe formé (mécanisme unique des vocaux temporaires)
-/// et y déplace les membres déjà en vocal. `None` sans catégorie réglée.
+/// et y déplace les membres déjà en vocal. `None` sans catégorie réglée ou
+/// si personne du groupe n'est en vocal.
 pub async fn open_voice(ctx: &Ctx, search: &Search, members: &[String]) -> Result<Option<String>> {
     let (Some(guild_id), Some(host)) = (parse_id::<GuildMarker>(&search.guild_id), parse_id(&search.host_id)) else {
         return Ok(None);
     };
+    let in_voice: HashSet<String> = steam::in_voice(ctx, guild_id).into_keys().collect();
+    let moving = to_move(members, &in_voice);
+    if moving.is_empty() {
+        return Ok(None);
+    }
     let name = format!("🎮 {}", views::search_title(search));
     let Some(channel) = vocaux::open_temporary(ctx, guild_id, &name, host).await? else { return Ok(None) };
-    let in_voice = steam::in_voice(ctx, guild_id);
-    for user in members.iter().filter(|user| in_voice.contains_key(*user)) {
+    for user in &moving {
         if let Some(user_id) = parse_id(user) {
             vocaux::move_to(ctx, guild_id, user_id, channel).await;
         }

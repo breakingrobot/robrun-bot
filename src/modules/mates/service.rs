@@ -64,8 +64,8 @@ impl Search {
         }
     }
 
-    pub fn slot<'a>(&self, members: &'a [String]) -> Slot<'a> {
-        Slot { size: self.size, members, open: self.is_open() }
+    pub fn slot<'a>(&'a self, members: &'a [String]) -> Slot<'a> {
+        Slot { size: self.size, members, host: &self.host_id, open: self.is_searching() }
     }
 }
 
@@ -366,26 +366,28 @@ pub async fn set_subscriptions(db: &SqlitePool, guild: &str, user: &str, codes: 
 
 /// Abonne ou désabonne `user` d'une activité ; renvoie `true` s'il est maintenant abonné.
 pub async fn toggle_subscription(db: &SqlitePool, guild: &str, user: &str, code: &str, now: DbTime) -> Result<bool> {
+    let mut tx = db.begin_with("BEGIN IMMEDIATE").await?;
     let removed =
         sqlx::query(r#"DELETE FROM "MatesSubscription" WHERE "guildId" = ? AND "userId" = ? AND "activity" = ?"#)
             .bind(guild)
             .bind(user)
             .bind(code)
-            .execute(db)
+            .execute(&mut *tx)
             .await?;
-    if removed.rows_affected() > 0 {
-        return Ok(false);
+    if removed.rows_affected() == 0 {
+        sqlx::query(
+            r#"INSERT INTO "MatesSubscription" ("guildId", "userId", "activity", "createdAt") VALUES (?, ?, ?, ?)
+               ON CONFLICT DO NOTHING"#,
+        )
+        .bind(guild)
+        .bind(user)
+        .bind(code)
+        .bind(now)
+        .execute(&mut *tx)
+        .await?;
     }
-    sqlx::query(
-        r#"INSERT INTO "MatesSubscription" ("guildId", "userId", "activity", "createdAt") VALUES (?, ?, ?, ?)"#,
-    )
-    .bind(guild)
-    .bind(user)
-    .bind(code)
-    .bind(now)
-    .execute(db)
-    .await?;
-    Ok(true)
+    tx.commit().await?;
+    Ok(removed.rows_affected() == 0)
 }
 
 /// Abonnés d'une activité.
@@ -471,6 +473,9 @@ mod tests {
         let formed = get(&db, "g1", &search.id).await.unwrap().unwrap();
         assert_eq!((formed.filled_at, formed.is_open()), (Some(at(20, 4)), true));
         assert!(matches!(join(&db, "g1", &search.id, "u5", at(20, 5)).await.unwrap(), Joined::Refused(_)));
+        // Un membre du groupe formé quitte le serveur : la place libérée ne se reprend pas.
+        sqlx::query(r#"DELETE FROM "MatesMember" WHERE "userId" = 'u3'"#).execute(&db).await.unwrap();
+        assert!(matches!(join(&db, "g1", &search.id, "u5", at(20, 6)).await.unwrap(), Joined::Refused(_)));
         // Groupe formé : ses membres sont libres de chercher ailleurs.
         assert_eq!(open_search_of(&db, "g1", "u2").await.unwrap(), None);
         assert_eq!(open_search_of(&db, "g1", "u4").await.unwrap(), Some(other.id.clone()));
@@ -529,6 +534,13 @@ mod tests {
         assert!(toggle_subscription(&db, "g2", "u3", "braquage", at(20, 0)).await.unwrap());
         assert_eq!(subscribers(&db, "g1", "braquage").await.unwrap(), ["u1", "u2"]);
         assert!(!toggle_subscription(&db, "g1", "u2", "braquage", at(20, 1)).await.unwrap(), "second clic : coupé");
+        // Deux clics simultanés : pas d'erreur, un seul abonnement au plus.
+        let (a, b) = tokio::join!(
+            toggle_subscription(&db, "g1", "u4", "cargo", at(20, 1)),
+            toggle_subscription(&db, "g1", "u4", "cargo", at(20, 1))
+        );
+        assert!(a.is_ok() && b.is_ok());
+        assert!(subscribers(&db, "g1", "cargo").await.unwrap().len() <= 1);
         assert_eq!(subscribers(&db, "g1", "braquage").await.unwrap(), ["u1"]);
 
         set_subscriptions(&db, "g1", "u1", &["cargo", "raid"], at(20, 2)).await.unwrap();
