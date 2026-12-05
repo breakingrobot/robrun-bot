@@ -4,6 +4,7 @@
 
 | Commande | Pour qui | Contenu |
 |---|---|---|
+| `/aide` | Tout le monde | Ce que ton rang permet, et rien d'autre : commandes, boutons de panneau, réglages pour « Gérer le serveur ». |
 | `/config <module>` | « Gérer le serveur » | Réglages de chaque module, **une fois par serveur**. Sans option, affiche la configuration actuelle. `/config etat` fait le point sur tous les modules ([détails](#état-de-la-configuration)). |
 | `/gestion …` | Selon l'action (gradés par défaut) | Actions de staff : votes forcés, annulations, planning des présences, blocklist, panneau des absences… |
 | `/presence`, `/absence`, `/transaction`, `/vehicle`, `/numero`, `/cotisation`, `/contact`, `/coffre` | Selon l'action, voir [Permissions](#permissions) | Utilisation courante. |

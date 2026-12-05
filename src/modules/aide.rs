@@ -1,0 +1,187 @@
+//! `/aide` : ce que le rang de la personne lui permet, et rien d'autre. Les
+//! panneaux restent la voie normale ; les commandes en sont le doublon.
+
+use crate::{
+    discord::{
+        embed::{EmbedBuilder, footer},
+        interaction::{Ix, Reply},
+    },
+    modules::permissions::{self, Perm},
+    util::format::field,
+};
+use anyhow::Result;
+use twilight_model::{
+    application::{
+        command::{Command, CommandType},
+        interaction::InteractionContextType,
+    },
+    guild::Permissions,
+};
+use twilight_util::builder::command::CommandBuilder;
+
+/// Ce qu'il faut pour voir une ligne de l'aide.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Need {
+    /// Le droit `Perm` sur ce serveur.
+    Perm(Perm),
+    /// « Gérer le serveur ».
+    Admin,
+}
+
+/// Une ligne de l'aide : section, commande, ce qu'elle fait, ce qu'il faut.
+pub struct Entry {
+    pub section: &'static str,
+    pub command: &'static str,
+    pub text: &'static str,
+    pub need: Need,
+}
+
+const fn entry(section: &'static str, command: &'static str, text: &'static str, need: Need) -> Entry {
+    Entry { section, command, text, need }
+}
+
+use Need::{Admin, Perm as P};
+
+/// Toutes les lignes, dans l'ordre d'affichage.
+pub const CATALOGUE: &[Entry] = &[
+    entry("🎮 Steam", "/steam lier", "Lier ton compte Steam (connexion Steam sur le site)", P(Perm::SteamVoir)),
+    entry("🎮 Steam", "/steam profil", "Compte Steam et temps de jeu d'un membre", P(Perm::SteamVoir)),
+    entry("🎮 Steam", "/steam visible", "Masquer ou montrer ton compte aux autres membres", P(Perm::SteamVoir)),
+    entry("🎮 Steam", "/steam alerte", "Être prévenu quand un coéquipier lance ROB RUN", P(Perm::SteamVoir)),
+    entry("🎮 Steam", "/steam delier", "Délier ton compte (efface ton temps de jeu)", P(Perm::SteamVoir)),
+    entry("🎮 Steam", "/steam lier profil: membre:", "Lier le compte d'un membre (secours)", P(Perm::SteamLierAutrui)),
+    entry(
+        "🗓️ Cycle",
+        "/cycle proposer · /cycle voter",
+        "Proposer et voter pour le prochain serveur",
+        P(Perm::CycleVoter),
+    ),
+    entry("🗓️ Cycle", "/cycle objectif", "Fixer l'objectif d'un jour du cycle", P(Perm::CycleObjectifs)),
+    entry(
+        "🗓️ Cycle",
+        "/cycle ouvrir · wipe · clore",
+        "Déclarer le serveur du clan, corriger le wipe, clore",
+        P(Perm::CycleGerer),
+    ),
+    entry(
+        "👥 Équipes",
+        "/equipe creer · rejoindre · quitter",
+        "Fonder, rejoindre ou quitter une équipe",
+        P(Perm::EquipeRejoindre),
+    ),
+    entry(
+        "👥 Équipes",
+        "/equipe mon-equipe",
+        "Ton équipe ; capitaine : renommer, inviter, retirer",
+        P(Perm::EquipeRejoindre),
+    ),
+    entry("👥 Équipes", "/equipe reserve · creneau", "Réserve du clan, créneau habituel", P(Perm::EquipeRejoindre)),
+    entry("👥 Équipes", "/equipe staff · completer · reconduire", "Gérer toutes les équipes", P(Perm::EquipeGerer)),
+    entry("🔊 Vocaux", "Salon d'entrée", "Rejoindre le salon d'entrée ouvre ton vocal", P(Perm::VocalCreer)),
+    entry("🎫 Tickets", "Bouton du ticket", "Accepter ou refuser une candidature", P(Perm::TicketCandidature)),
+    entry("👤 Membres", "Site · Membres", "Fiche des autres membres, comptes masqués", P(Perm::MembreFiche)),
+    entry("⚙️ Configuration", "/config etat", "Ce qui manque à chaque module", Admin),
+    entry("⚙️ Configuration", "/config permission", "Rôles des rangs et niveau de chaque action", Admin),
+    entry(
+        "⚙️ Configuration",
+        "/config cycle · steam · equipes · vocal · journal",
+        "Salons des panneaux et réglages",
+        Admin,
+    ),
+];
+
+/// Sections et lignes visibles : `can` dit si la personne a un droit, `admin`
+/// si elle a « Gérer le serveur ».
+pub fn visible(can: &dyn Fn(Perm) -> bool, admin: bool) -> Vec<(&'static str, Vec<String>)> {
+    let mut sections: Vec<(&'static str, Vec<String>)> = Vec::new();
+    for entry in CATALOGUE {
+        let shown = match entry.need {
+            Need::Perm(perm) => can(perm),
+            Need::Admin => admin,
+        };
+        if !shown {
+            continue;
+        }
+        let line = format!("`{}` — {}", entry.command, entry.text);
+        match sections.last_mut() {
+            Some((section, lines)) if *section == entry.section => lines.push(line),
+            _ => sections.push((entry.section, vec![line])),
+        }
+    }
+    sections
+}
+
+pub fn definition() -> Command {
+    CommandBuilder::new("aide", "Ce que tu peux faire avec le bot, selon ton rang", CommandType::ChatInput)
+        .contexts([InteractionContextType::Guild])
+        .build()
+}
+
+pub async fn handle(ix: &Ix) -> Result<()> {
+    let grants = permissions::grants(ix).await?;
+    let admin = ix.has_permission(Permissions::MANAGE_GUILD);
+    let sections = visible(&|perm| grants.as_ref().is_some_and(|g| g.can(perm)), admin);
+    let mut embed = EmbedBuilder::new().title("❔ Aide").color(0x5865f2).description(
+        "Les panneaux des salons font l'essentiel : boutons et menus, sans commande à retenir. Les commandes \
+         ci-dessous en sont le doublon, avec autocomplétion.",
+    );
+    if sections.is_empty() {
+        embed = embed.field(field(
+            "Hors du clan",
+            "Tu n'as pas encore de rang dans le clan. Écris au bot en message privé pour postuler.",
+            false,
+        ));
+    }
+    for (section, lines) in sections {
+        embed = embed.field(field(section, lines.join("\n"), false));
+    }
+    let embed = embed.footer(footer("Seul ce que ton rang permet est affiché.")).build();
+    ix.reply(Reply::embed(embed).hidden()).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::modules::permissions::Level;
+
+    /// Droits d'un rang, avec les niveaux par défaut.
+    fn rank(level: Level) -> impl Fn(Perm) -> bool {
+        move |perm: Perm| perm.default_level() <= level
+    }
+
+    fn commands(sections: &[(&str, Vec<String>)]) -> String {
+        sections.iter().flat_map(|(_, lines)| lines.clone()).collect::<Vec<_>>().join("\n")
+    }
+
+    #[test]
+    fn a_soldier_sees_his_own_gestures_only() {
+        let text = commands(&visible(&rank(Level::Membre), false));
+        assert!(text.contains("/equipe creer"), "{text}");
+        assert!(text.contains("/cycle proposer"));
+        assert!(!text.contains("/cycle objectif"), "réservé aux Lieutenants");
+        assert!(!text.contains("/cycle ouvrir"));
+        assert!(!text.contains("/config"));
+    }
+
+    #[test]
+    fn each_rank_adds_its_gestures() {
+        let lieutenant = commands(&visible(&rank(Level::Grade), false));
+        assert!(lieutenant.contains("/cycle objectif") && !lieutenant.contains("/cycle ouvrir"));
+        let lead = commands(&visible(&rank(Level::Lead), false));
+        assert!(lead.contains("/cycle ouvrir") && lead.contains("candidature") && !lead.contains("/config"));
+        let admin = commands(&visible(&rank(Level::Admin), true));
+        assert!(admin.contains("/config etat"));
+        assert!(visible(&|_| false, false).is_empty(), "hors du clan : rien");
+    }
+
+    #[test]
+    fn the_help_fits_in_an_embed() {
+        let sections = visible(&|_| true, true);
+        let total: usize = sections.iter().map(|(s, lines)| s.len() + lines.join("\n").len()).sum();
+        assert!(total < 5500, "{total}");
+        assert!(sections.iter().all(|(_, lines)| lines.join("\n").chars().count() <= 1024));
+        assert!(sections.len() <= 25);
+        let defs = definition();
+        assert!(defs.description.chars().count() <= 100);
+    }
+}

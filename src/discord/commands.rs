@@ -20,6 +20,7 @@ pub fn definitions(with_tickets: bool) -> Vec<Command> {
     commands.push(crate::modules::steam::commands::definition());
     commands.extend(super::context_menus::definitions(with_tickets));
     commands.push(crate::modules::equipes::commands::definition());
+    commands.push(crate::modules::aide::definition());
     commands
 }
 
@@ -84,6 +85,7 @@ async fn route(ix: &Ix) -> Result<()> {
                 "cycle" => crate::modules::cycle::commands::handle(ix, &options).await,
                 "steam" => crate::modules::steam::commands::handle(ix, &options).await,
                 "equipe" => crate::modules::equipes::commands::handle(ix, &options).await,
+                "aide" => crate::modules::aide::handle(ix).await,
                 _ => Ok(()),
             }
         }
