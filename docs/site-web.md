@@ -35,6 +35,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/guerre?op=<op>` | [Écran de guerre](#écran-de-guerre) : vue plein écran d'une op pour un second moniteur | `op.repondre` (alertes : `raid.alerter` ; en jeu : `steam.voir`, membres du clan) |
 | `/serveurs/<serveur>/page-publique` | [Page publique](#page-publique) : activer, rédiger, aperçu | `site.page_publique` (« Gérer le serveur » par défaut) |
 | `/clan/<serveur>` | [Page publique](#page-publique) du clan, si elle est activée | Tout le monde, sans connexion |
+| `/serveurs/<serveur>/infos` | [Panneaux d'information](#panneaux-dinformation) : règlement, aide, recrutement, acceptations | `infos.regler` (« Gérer le serveur » par défaut) |
 | `/tickets`, `/tickets/staff` | Liste et recherche des tickets, statistiques du staff sur 30 jours | Staff des tickets |
 | `/logs/<id>` | [Log d'un ticket](#log-dun-ticket) (`?raw=1` : texte brut au format modmailbot) | Staff des tickets (ou lien seul, voir plus bas) |
 | `/healthz` | Répond `ok` (health check de la plateforme) | Tout le monde |
@@ -85,7 +86,7 @@ Flèches pour choisir, Entrée pour ouvrir, Échap pour fermer ; plein écran su
 ### Mise à jour en direct
 
 Dans un serveur, les pages se mettent à jour seules quand quelque chose change (équipes, vocaux, cycles et votes,
-présence Steam, journal, réglages, bons plans), sur Discord comme sur le site. La pastille **En direct** (menu latéral, ou barre
+présence Steam, journal, réglages, bons plans, panneaux d'information), sur Discord comme sur le site. La pastille **En direct** (menu latéral, ou barre
 du haut sur téléphone) le confirme ; **Reconnexion…** signale une coupure, le site retente seul et recharge tout à la
 reprise.
 
@@ -418,6 +419,16 @@ La page `/clan/<serveur>` se lit **sans connexion** (`GET /api/public/<serveur>`
 nombre) et bouton « Postuler », rien d'autre. Désactivée, jamais réglée ou serveur inconnu : « page introuvable »
 (404). Comme tout le site, elle s'[installe sur téléphone](#installation-sur-téléphone) et n'est pas indexée par les
 moteurs de recherche.
+
+### Panneaux d'information
+
+Dans la section Réglages, pour `infos.regler` (« Gérer le serveur » par défaut) : un formulaire par panneau
+([règlement, « Besoin d'aide ? », recrutement](modules.md#panneaux-dinformation)) avec le titre, le texte, l'image,
+le pied de page (règlement) ou l'interrupteur **Recrutement ouvert**, et un **aperçu** qui suit la saisie (textes par
+défaut si un champ est vide, recrutement fermé sans bouton). Chaque panneau indique son salon, ou la commande
+`/config infos …` pour le publier. **Enregistrer** journalise et met le panneau à jour sur Discord ; il faut aussi le
+rôle membre du clan. En bas, les **acceptations du règlement** : rôle posé par « J'accepte », nombre et dernières
+personnes (date notée pour les membres du clan).
 
 ### Tickets
 

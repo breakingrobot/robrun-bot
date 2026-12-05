@@ -59,6 +59,8 @@ pub enum Page<'a> {
     Guerre {
         op: Option<&'a str>,
     },
+    /// Panneaux d'information (règlement, aide, recrutement).
+    Infos,
 }
 
 /// Encode une valeur de paramètre (tout sauf les caractères non réservés).
@@ -108,6 +110,7 @@ pub fn path(guild_id: Id<GuildMarker>, page: Page) -> String {
         Page::Annonces => format!("{base}/annonces"),
         Page::Classements => format!("{base}/classements"),
         Page::Guerre { op } => format!("{base}/guerre{}", query(&[("op", owned(op))])),
+        Page::Infos => format!("{base}/infos"),
     }
 }
 

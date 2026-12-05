@@ -21,6 +21,7 @@
 | `/bonplan …` | Selon l'action, voir [Bons plans](#bons-plans) | Proposer, parcourir, voter ; relire pour le staff. |
 | `/annonces …` | Selon l'action, voir [Annonces](#annonces) | Dernières annonces Steam du jeu, résumé du staff, relevé immédiat. |
 | `/stats …` | Selon l'action, voir [Stats et classements](#stats-et-classements) | Classements, fiche d'un membre, années de prison. |
+| `/infos …` | `infos.regler`, voir [Panneaux d'information](#panneaux-dinformation) | Modifier le règlement, l'aide ou le recrutement (formulaire), ouvrir ou fermer le recrutement, acceptations du règlement. |
 | Clic droit → *Applications* | Voir [plus bas](#actions-au-clic-droit) | Raccourcis des tickets sur un membre ou un message. |
 
 L'usage courant passe par les **panneaux** permanents (boutons et menus) ; les commandes en sont le doublon, avec
@@ -109,6 +110,13 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `stats.declarer` | Stats | Déclarer ses années de prison du cycle | Soldats |
 | `stats.gerer` | Stats | Corriger les années de prison déclarées par un autre membre, même hors délai | Lieutenants |
 | `site.page_publique` | Site | Activer et rédiger la [page publique](#page-publique) du clan (site) ; il faut aussi le rôle membre du clan pour enregistrer | « Gérer le serveur » |
+| `infos.regler` | Panneaux d'information | Rédiger le [règlement, l'aide et le recrutement](#panneaux-dinformation), ouvrir ou fermer le recrutement, voir qui a accepté le règlement ; il faut aussi le rôle membre du clan pour enregistrer | « Gérer le serveur » |
+
+Le bouton **« J'accepte »** sous le règlement n'a pas de niveau : il est cliquable par **toute personne présente sur
+le serveur**, car le règlement concerne tout le monde. Il pose le rôle d'acceptation (s'il est réglé et sûr) pour
+tout le monde, mais le rôle membre reste le passage obligé pour l'enregistrement : la date d'acceptation n'est notée
+que pour un **membre du clan** (et effacée à son départ du serveur). Une personne extérieure qui devient membre
+reclique pour que sa date soit notée.
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
 
@@ -593,11 +601,62 @@ site, page **Page publique** des réglages ([Site web](site-web.md#page-publique
 Chaque enregistrement est journalisé (« 🌐 Page publique modifiée »). La page ne montre **aucune donnée sensible** :
 ni bases, ni cibles, ni notes, ni serveur de jeu du cycle, ni identifiant de membre (un test de l'API le vérifie).
 
+## Panneaux d'information
+
+Trois panneaux permanents, publiés et tenus à jour par le bot (un message édité à chaque changement, republié s'il
+a disparu), chacun dans son salon :
+
+```
+/config infos reglement:#règlement aide:#aide recrutement:#recrutement
+/config infos role_acceptation:@Règlement-accepté     ← facultatif
+/config infos sans_role:true                          ← « J'accepte » ne pose plus de rôle
+```
+
+| Panneau | Contenu | Bouton |
+|---|---|---|
+| **Règlement** | Titre, texte, image, pied de page (par défaut « En restant sur le serveur, tu acceptes ce règlement. ») | « J'accepte » |
+| **🎫 Besoin d'aide ?** | Invite à écrire au bot en message privé : un [ticket](tickets.md) s'ouvre | Lien « Ouvrir un ticket » vers la conversation privée avec le bot |
+| **Recrutement** | « 📝 Le clan recrute ! » et les consignes (par défaut : pseudo et Steam, âge, temps de jeu, disponibilités) ; fermé : « 🔒 Recrutement fermé », sans bouton | Lien « Candidater (MP au bot) » |
+
+**« J'accepte »** (cliquable par toute personne du serveur, voir [Permissions](#permissions)) répond en privé. Si
+un admin a réglé un **rôle d'acceptation**, le bot le pose (sauf si la personne l'a déjà) ; il faut pour cela que le
+rôle du bot soit placé au-dessus de lui avec « Gérer les rôles », sinon la réponse le dit et invite à prévenir un
+admin. Pour un **membre du clan**, la date de la première acceptation est notée : `/infos acceptations` (ou la page
+du site) liste les dernières, et l'acceptation est effacée au départ de la personne. Hors du clan, rien n'est noté :
+la réponse remercie sans dire le contraire. Pas de réaction ✅ : tout passe par le bouton.
+
+Le bouton étant public, le **rôle d'acceptation** doit rester anodin. `/config infos` refuse @everyone, un rôle géré
+par une intégration, le rôle membre, Lieutenant, Lead ou Modo (le bouton contournerait la candidature) et tout rôle
+qui donne Administrateur, Gérer le serveur, les rôles, les salons, les webhooks, les messages ou les pseudos,
+Expulser, Bannir, Exclure temporairement, Mentionner @everyone ou Voir les logs du serveur. La vérification est
+refaite à chaque clic : un rôle devenu dangereux n'est plus posé, la réponse invite à prévenir un admin, et
+`/config etat` signale le problème. Changer le salon d'un panneau supprime l'ancien message.
+
+**Textes modifiables sans redéploiement**, droit `infos.regler` (« Gérer le serveur » par défaut, et membre du clan) :
+
+| Commande | Effet |
+|---|---|
+| `/infos modifier panneau:` | Formulaire prérempli : titre (200 caractères), texte (4 000, Markdown Discord), image (lien https), pied de page (règlement) ou état ouvert / fermé (recrutement). Un champ vidé reprend le texte par défaut. |
+| `/infos recrutement etat:` | Ouvre ou ferme le recrutement. |
+| `/infos acceptations` | Nombre d'acceptations du règlement et les 25 plus récentes (mentions sans notification). |
+| `/infos publier` | Republie les trois panneaux dans leurs salons. |
+
+Les mêmes textes se rédigent sur le site, page **Panneaux d'information** des réglages
+([Site web](site-web.md#panneaux-dinformation)). Chaque modification est journalisée (« 📌 Panneau d'information
+modifié »), le panneau suit aussitôt sur Discord. Les panneaux sont des embeds : un texte trop long pour Discord est
+tronqué (« … »), jamais refusé. Ils ne mentionnent ni ne notifient personne.
+
+Le bouton « Ouvrir un ticket » est un lien vers le profil du bot (`https://discord.com/users/<application>`) : le
+module ticket ne s'ouvre qu'à partir d'un message privé (c'est ce message qui démarre le ticket), il n'y a donc pas
+de bouton qui ouvre un ticket vide. Sans module ticket configuré, `/config etat` le signale. Le recrutement n'est pas
+relié aux [candidatures](#candidatures) : celles-ci se décident dans le ticket, qui n'a pas de notion d'ouverture ou
+de fermeture.
+
 ## Journal du staff
 
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`, assistant d'installation), compte Steam
 lié ou délié pour un autre membre, cycle ouvert, modifié ou clos, équipe modifiée, supprimée, reconduite ou complétée
-par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close, notification par défaut changée, avertissement, note ou levée d'une sanction, fiche de l'encyclopédie ajoutée, corrigée ou supprimée, barème de l'encyclopédie corrigé, bon plan validé, refusé ou retiré, résumé d'annonce rédigé ou retiré, années de prison déclarées, page publique modifiée. Même journal pour les gestes faits depuis Discord et depuis le site.
+par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close, notification par défaut changée, avertissement, note ou levée d'une sanction, fiche de l'encyclopédie ajoutée, corrigée ou supprimée, barème de l'encyclopédie corrigé, bon plan validé, refusé ou retiré, résumé d'annonce rédigé ou retiré, années de prison déclarées, page publique modifiée, panneau d'information modifié. Même journal pour les gestes faits depuis Discord et depuis le site.
 Minuteurs : durée de référence modifiée (`/minuteur reglage`, page Minuteurs).
 
 - Sur le site : `/serveurs/<serveur>/journal`, filtrable par action (`site.journal`, « Gérer le serveur » par
@@ -654,6 +713,7 @@ exemple :
 | Recherche de mates | Salon des recherches, catégorie des vocaux à la demande pour les vocaux de groupe (facultative) |
 | Bons plans | Salon du panneau |
 | Annonces | Salon des annonces |
+| Panneaux d'information | Salon de chaque panneau, rôle d'acceptation du règlement (facultatif, mais bloquant s'il n'est plus sûr), module ticket si l'aide ou le recrutement est publié (facultatifs) |
 | Tickets | Serveur relié au module, salon des logs (si le module est configuré) |
 
 Un salon ou un rôle réglé puis supprimé est signalé. Les réglages facultatifs (▫️) n'empêchent pas un

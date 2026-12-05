@@ -33,6 +33,7 @@ pub fn definitions(with_tickets: bool) -> Vec<Command> {
     commands.push(crate::modules::bonsplans::commands::definition());
     commands.push(crate::modules::annonces::commands::definition());
     commands.push(crate::modules::stats::commands::definition());
+    commands.push(crate::modules::infos::commands::definition());
     commands
 }
 
@@ -110,6 +111,7 @@ async fn route(ix: &Ix) -> Result<()> {
                 "bonplan" => crate::modules::bonsplans::commands::handle(ix, &options).await,
                 "annonces" => crate::modules::annonces::commands::handle(ix, &options).await,
                 "stats" => crate::modules::stats::commands::handle(ix, &options).await,
+                "infos" => crate::modules::infos::commands::handle(ix, &options).await,
                 _ => Ok(()),
             }
         }
@@ -174,6 +176,9 @@ async fn route(ix: &Ix) -> Result<()> {
                 crate::modules::bonsplans::views::NAMESPACE => {
                     crate::modules::bonsplans::interactions::component(ix, &custom_id, component).await
                 }
+                crate::modules::infos::views::NAMESPACE => {
+                    crate::modules::infos::interactions::component(ix, &custom_id).await
+                }
                 _ => Ok(()),
             }
         }
@@ -211,6 +216,9 @@ async fn route(ix: &Ix) -> Result<()> {
                 }
                 (crate::modules::annonces::views::NAMESPACE, _) => {
                     crate::modules::annonces::interactions::modal(ix, &custom_id, modal).await
+                }
+                (crate::modules::infos::views::NAMESPACE, _) => {
+                    crate::modules::infos::interactions::modal(ix, &custom_id, modal).await
                 }
                 _ => Ok(()),
             }

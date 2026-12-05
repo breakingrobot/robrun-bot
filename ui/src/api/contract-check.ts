@@ -154,4 +154,8 @@ export type ContractChecks = [
   Fits<G.GetPublicPageSettingsResponse, T.PublicPageSettings>,
   Fits<G.UpdatePublicPageResponse, T.PublicPageSettings>,
   Fits<T.PublicPageUpdate, G.PublicPageUpdate>,
+  // Panneaux d'information.
+  Fits<G.GetInfoPanelsResponse, T.InfoPanels>,
+  Fits<G.UpdateInfoPanelResponse, T.InfoPanels>,
+  Fits<T.InfoPanelUpdate, G.InfoPanelUpdate>,
 ]
