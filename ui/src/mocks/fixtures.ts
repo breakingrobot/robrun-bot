@@ -135,6 +135,9 @@ export const ALL_PERMS: Perm[] = [
   'equipe.rejoindre',
   'equipe.gerer',
   'vocal.creer',
+  'op.repondre',
+  'op.creer',
+  'op.assiduite',
   'ticket.candidature',
 ]
 
@@ -146,7 +149,7 @@ export const GUILDS: GuildAccess[] = [
     iconUrl: null,
     isAdmin: false,
     inGroup: true,
-    perms: ['steam.voir', 'cycle.voter', 'equipe.rejoindre', 'vocal.creer'],
+    perms: ['steam.voir', 'cycle.voter', 'equipe.rejoindre', 'vocal.creer', 'op.repondre'],
   },
 ]
 
@@ -175,6 +178,9 @@ export const ACTIONS: ActionDef[] = [
   action('equipe.rejoindre', 'Équipes', "Créer, rejoindre et quitter une équipe, s'inscrire à la réserve", 'membre'),
   action('equipe.gerer', 'Équipes', 'Gérer toutes les équipes (compléter, supprimer, nommer le capitaine)', 'lead'),
   action('vocal.creer', 'Vocaux', 'Ouvrir un vocal à la demande', 'membre'),
+  action('op.repondre', 'Ops', 'Voir les ops, y répondre et déclarer ses absences', 'membre'),
+  action('op.creer', 'Ops', 'Créer, clore ou annuler une op', 'grade'),
+  action('op.assiduite', 'Ops', "Voir l'assiduité et les absences de tous les membres", 'grade'),
   action('ticket.candidature', 'Tickets', 'Accepter ou refuser une candidature', 'lead'),
 ]
 

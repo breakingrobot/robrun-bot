@@ -42,6 +42,7 @@ export type Perm =
   | 'cycle.voter' | 'cycle.objectifs' | 'cycle.gerer'
   | 'equipe.rejoindre' | 'equipe.gerer'
   | 'vocal.creer'
+  | 'op.repondre' | 'op.creer' | 'op.assiduite'
   | 'ticket.candidature'
 
 // ---------------------------------------------------------------------------
@@ -197,3 +198,5 @@ export type LogEntry = {
 
 // Cycles, équipes, membres, Steam et carte de chaleur : types-clan.ts.
 export type * from './types-clan'
+// Ops, réponses, absences et assiduité : types-ops.ts.
+export type * from './types-ops'

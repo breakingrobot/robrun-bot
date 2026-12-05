@@ -13,6 +13,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/cycles` | [Cycles](#cycles) : cycles en cours, objectifs, vote du prochain serveur, archive | Membres du clan (gérer : `cycle.gerer`, objectifs : `cycle.objectifs`, voter : `cycle.voter`) |
 | `/serveurs/<serveur>/cycles/<cycle>` | [Bilan d'un cycle](#cycles) : objectifs, équipes, temps de jeu | Membres du clan |
 | `/serveurs/<serveur>/equipes` | [Équipes](#équipes) et réserve d'un cycle | Membres du clan (s'inscrire : `equipe.rejoindre`, tout gérer : `equipe.gerer`) |
+| `/serveurs/<serveur>/ops` | [Ops](#ops) : ops à venir, réponses, absences, assiduité, agenda | `op.repondre` (Soldats par défaut ; créer, clore : `op.creer` ; assiduité : `op.assiduite`) |
 | `/serveurs/<serveur>/membres` | [Membres](#membres) : comptes Steam, présence, filtre d'inactivité | `steam.voir` (Soldats par défaut) |
 | `/serveurs/<serveur>/membres/<id>` | [Fiche d'un membre](#fiche-dun-membre) | Soi-même, ou `membre.fiche` (Lieutenants par défaut) |
 | `/serveurs/<serveur>/activite` | [Heures de jeu](#heures-de-jeu) du clan | `steam.voir` |
@@ -135,6 +136,22 @@ Steam pour s'inscrire : un bandeau propose de le faire.
   incomplets, le plus près d'être complet d'abord). Un remplaçant reste inscrit à la réserve : il peut encore
   compléter un trio. Au clavier ou au doigt, le menu **⋯** d'un membre propose
   **Déplacer vers…**.
+
+### Ops
+
+Les ops à venir, la plus proche d'abord, puis les dix dernières ops closes. Mêmes règles et mêmes effets que sur
+Discord ([Ops](modules.md#ops)) : le message de l'op et le panneau du salon des ops suivent chaque geste fait ici.
+
+- Chaque op montre son horaire (les phases d'un conflit, celle en cours en évidence), son effectif, son serveur de
+  jeu, le décompte et le détail des réponses, et la **composition** par trios quand elle suit un cycle en cours.
+- Les membres du clan répondent **Présent**, **Retard** ou **Absent** d'un clic, et déclarent leurs absences
+  dans **Mes absences** (premier jour, dernier jour, motif visible des lieutenants).
+- Avec `op.creer` (Lieutenants) : **Nouvelle op** (le formulaire propose le prochain combat d'un conflit),
+  **Clore** (réussie ou échouée, avec une précision) et **Annuler l'op**. Journalisé.
+- Avec `op.assiduite` (Lieutenants) : le tableau **Assiduité** sur 7, 30 ou 90 jours (les moins assidus d'abord)
+  et les absences déclarées de tout le clan.
+- **Agenda (.ics)** télécharge les ops ouvertes et celles du dernier mois au format iCalendar, à importer dans un
+  agenda ; une op annulée y reste, marquée annulée.
 
 ### Membres
 

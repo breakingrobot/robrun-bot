@@ -50,4 +50,15 @@ export type ContractChecks = [
   Fits<G.SetSteamHiddenResponse, T.MemberSheet>,
   Fits<G.LinkSteamForResponse, T.MemberSheet>,
   Fits<G.GetHeatmapResponse, T.Heatmap>,
+  // Ops, absences, assiduité.
+  Fits<G.GetOpsResponse, T.OpsBoard>,
+  Fits<G.CreateOpResponse, T.OpView>,
+  Fits<G.AnswerOpResponse, T.OpView>,
+  Fits<G.CloseOpResponse, T.OpView>,
+  Fits<T.OpCreate, G.OpCreate>,
+  Fits<T.OpClose, G.OpClose>,
+  Fits<G.GetMyAbsencesResponse, T.AbsencesResponse>,
+  Fits<G.CreateAbsenceResponse, T.AbsenceCreated>,
+  Fits<T.AbsenceCreate, G.AbsenceCreate>,
+  Fits<G.GetOpsAttendanceResponse, T.Attendance>,
 ]

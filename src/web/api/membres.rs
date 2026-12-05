@@ -190,7 +190,11 @@ pub struct MembersResponse {
 
 /// Membres du clan (rôle membre, lieutenant ou lead) connus du bot, plus les
 /// membres liés.
-fn clan_members(ctx: &Ctx, guild_id: Id<GuildMarker>, roles: &crate::modules::permissions::Roles) -> BTreeSet<String> {
+pub(super) fn clan_members(
+    ctx: &Ctx,
+    guild_id: Id<GuildMarker>,
+    roles: &crate::modules::permissions::Roles,
+) -> BTreeSet<String> {
     let Some(ids) = ctx.cache.guild_members(guild_id) else {
         return BTreeSet::new();
     };

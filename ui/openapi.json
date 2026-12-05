@@ -1,6 +1,98 @@
 {
   "components": {
     "schemas": {
+      "AbsenceCreate": {
+        "description": "Absence à déclarer.",
+        "properties": {
+          "endsOn": {
+            "description": "Dernier jour `YYYY-MM-DD` ; absent : un seul jour. 60 jours au plus.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "description": "100 caractères au plus, visible des Lieutenants.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startsOn": {
+            "description": "Premier jour `YYYY-MM-DD`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "startsOn"
+        ],
+        "type": "object"
+      },
+      "AbsenceCreated": {
+        "properties": {
+          "absence": {
+            "$ref": "#/components/schemas/AbsenceView"
+          },
+          "applied": {
+            "description": "Ops déjà prévues qui comptent désormais la personne absente.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "absence",
+          "applied"
+        ],
+        "type": "object"
+      },
+      "AbsenceView": {
+        "description": "Une absence déclarée.",
+        "properties": {
+          "endsOn": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "member": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startsOn": {
+            "description": "Premier et dernier jour (`YYYY-MM-DD`, compris).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "member",
+          "startsOn",
+          "endsOn",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "AbsencesResponse": {
+        "properties": {
+          "items": {
+            "description": "En cours et à venir, la plus proche d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/AbsenceView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "ApiError": {
         "description": "Erreur : message lisible en français, lien de connexion pour un 401.",
         "properties": {
@@ -14,6 +106,96 @@
         },
         "required": [
           "error"
+        ],
+        "type": "object"
+      },
+      "AttendanceResponse": {
+        "properties": {
+          "absences": {
+            "description": "Absences en cours et à venir de tout le clan.",
+            "items": {
+              "$ref": "#/components/schemas/AbsenceView"
+            },
+            "type": "array"
+          },
+          "days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "from": {
+            "type": "string"
+          },
+          "ops": {
+            "description": "Ops closes de la période, annulées exclues.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rows": {
+            "description": "Membres du clan et toute personne qui a répondu, par nom.",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceRow"
+            },
+            "type": "array"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "days",
+          "ops",
+          "rows",
+          "absences"
+        ],
+        "type": "object"
+      },
+      "AttendanceRow": {
+        "description": "Assiduité d'un membre sur la période.",
+        "properties": {
+          "absent": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "member": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "present": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rate": {
+            "description": "Part des ops où il est venu (présent ou en retard), en % ; `null` sans op.",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "retard": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unanswered": {
+            "description": "Ops de la période sans réponse.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "member",
+          "present",
+          "retard",
+          "absent",
+          "unanswered",
+          "rate"
         ],
         "type": "object"
       },
@@ -63,6 +245,43 @@
         },
         "required": [
           "userId"
+        ],
+        "type": "object"
+      },
+      "CompositionView": {
+        "description": "Composition par trios entiers (op liée à un cycle en cours).",
+        "properties": {
+          "completeTrios": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "free": {
+            "description": "Viennent sans place dans un trio ni proposition.",
+            "items": {
+              "$ref": "#/components/schemas/MemberRef"
+            },
+            "type": "array"
+          },
+          "neededTrios": {
+            "description": "Trios nécessaires pour l'effectif (`null` : effectif libre).",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TeamLineView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "teams",
+          "neededTrios",
+          "completeTrios",
+          "free"
         ],
         "type": "object"
       },
@@ -1260,6 +1479,421 @@
         ],
         "type": "object"
       },
+      "OpAnswer": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/OpStatus"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "OpClose": {
+        "properties": {
+          "note": {
+            "description": "200 caractères au plus : butin, adversaire…",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/OpOutcome",
+            "description": "`annulee` : l'op n'a pas eu lieu (elle ne compte pas dans l'assiduité)."
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "OpCounts": {
+        "properties": {
+          "absent": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "present": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "retard": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "present",
+          "retard",
+          "absent"
+        ],
+        "type": "object"
+      },
+      "OpCreate": {
+        "description": "Op à créer.",
+        "properties": {
+          "cycleId": {
+            "description": "Cycle de l'op, obligatoire quand plusieurs serveurs de jeu sont en cours.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date": {
+            "description": "Jour `YYYY-MM-DD` (heure de Paris) ; absent : aujourd'hui.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/OpKind"
+          },
+          "size": {
+            "description": "Effectif : 3, 6 ou 12 pour le commerce, 12 pour le district, libre sinon.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "time": {
+            "description": "`HH:MM`, heure de Paris ; pour un conflit, heure du combat.",
+            "type": "string"
+          },
+          "title": {
+            "description": "60 caractères au plus ; absent : le libellé du type.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "time"
+        ],
+        "type": "object"
+      },
+      "OpCycleChoice": {
+        "description": "Serveur de jeu en cours, à choisir quand il y en a plusieurs.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "type": "object"
+      },
+      "OpKind": {
+        "description": "Type d'op.",
+        "enum": [
+          "commerce",
+          "district",
+          "braquage",
+          "raid",
+          "defense"
+        ],
+        "type": "string"
+      },
+      "OpKindInfo": {
+        "description": "Un type d'op, pour le formulaire de création.",
+        "properties": {
+          "conflict": {
+            "description": "Conflit : l'heure saisie est celle du combat, les phases en découlent.",
+            "type": "boolean"
+          },
+          "defaultSize": {
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "emoji": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/OpKind"
+          },
+          "label": {
+            "type": "string"
+          },
+          "nextCombat": {
+            "description": "Prochain combat (conflits seulement), proposé dans le formulaire.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sizes": {
+            "description": "Effectifs permis (`null` : de 1 à `maxSize`).",
+            "items": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "emoji",
+          "conflict",
+          "defaultSize",
+          "sizes",
+          "nextCombat"
+        ],
+        "type": "object"
+      },
+      "OpOutcome": {
+        "description": "Résultat d'une op close.",
+        "enum": [
+          "reussie",
+          "echouee",
+          "annulee"
+        ],
+        "type": "string"
+      },
+      "OpPhase": {
+        "description": "Phase d'un conflit.",
+        "enum": [
+          "encheres",
+          "pause",
+          "combat"
+        ],
+        "type": "string"
+      },
+      "OpStatus": {
+        "description": "Réponse à une op.",
+        "enum": [
+          "present",
+          "retard",
+          "absent"
+        ],
+        "type": "string"
+      },
+      "OpView": {
+        "description": "Une op.",
+        "properties": {
+          "closedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "composition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CompositionView"
+              }
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/OpCounts"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "currentPhase": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OpPhase"
+              }
+            ]
+          },
+          "endsAt": {
+            "description": "Fin prévue : fin du combat, ou 1 h après le début.",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/OpKind"
+          },
+          "label": {
+            "description": "Titre complet, comme sur Discord (« 🏪 Conflit de commerce · Port »).",
+            "type": "string"
+          },
+          "messageUrl": {
+            "description": "Message de l'op sur Discord.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mine": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OpStatus",
+                "description": "Réponse de la personne connectée."
+              }
+            ]
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OpOutcome"
+              }
+            ]
+          },
+          "phases": {
+            "description": "Phases d'un conflit (vide sinon).",
+            "items": {
+              "$ref": "#/components/schemas/PhaseView"
+            },
+            "type": "array"
+          },
+          "responses": {
+            "description": "Dans l'ordre des réponses.",
+            "items": {
+              "$ref": "#/components/schemas/ResponseView"
+            },
+            "type": "array"
+          },
+          "resultNote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "server": {
+            "description": "Serveur de jeu du cycle de l'op, s'il est encore en cours.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size": {
+            "description": "Effectif ; `null` : libre.",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "startsAt": {
+            "description": "Début de l'op ; pour un conflit, début du combat.",
+            "type": "string"
+          },
+          "title": {
+            "description": "Titre saisi (le libellé du type s'il n'y en a pas).",
+            "type": "string"
+          },
+          "voiceChannelId": {
+            "description": "Vocal d'op ouvert.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "label",
+          "size",
+          "startsAt",
+          "endsAt",
+          "phases",
+          "currentPhase",
+          "server",
+          "createdBy",
+          "messageUrl",
+          "voiceChannelId",
+          "closedAt",
+          "outcome",
+          "resultNote",
+          "responses",
+          "counts",
+          "mine",
+          "composition"
+        ],
+        "type": "object"
+      },
+      "OpsBoard": {
+        "description": "Tableau des ops.",
+        "properties": {
+          "canCreate": {
+            "description": "`op.creer` : créer, clore, annuler.",
+            "type": "boolean"
+          },
+          "canSeeAttendance": {
+            "description": "`op.assiduite` : assiduité et absences de tous.",
+            "type": "boolean"
+          },
+          "cycles": {
+            "description": "Serveurs de jeu en cours (choix obligatoire s'il y en a plusieurs).",
+            "items": {
+              "$ref": "#/components/schemas/OpCycleChoice"
+            },
+            "type": "array"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/OpKindInfo"
+            },
+            "type": "array"
+          },
+          "maxSize": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "past": {
+            "description": "Dernières ops closes, la plus récente d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/OpView"
+            },
+            "type": "array"
+          },
+          "upcoming": {
+            "description": "Ops ouvertes, la plus proche d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/OpView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "upcoming",
+          "past",
+          "canCreate",
+          "canSeeAttendance",
+          "kinds",
+          "maxSize",
+          "cycles"
+        ],
+        "type": "object"
+      },
       "Perm": {
         "description": "Clé d'action soumise à permission.",
         "enum": [
@@ -1274,6 +1908,9 @@
           "equipe.rejoindre",
           "equipe.gerer",
           "vocal.creer",
+          "op.repondre",
+          "op.creer",
+          "op.assiduite",
           "ticket.candidature"
         ],
         "type": "string"
@@ -1402,6 +2039,25 @@
         },
         "type": "object"
       },
+      "PhaseView": {
+        "properties": {
+          "endsAt": {
+            "type": "string"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/OpPhase"
+          },
+          "startsAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "phase",
+          "startsAt",
+          "endsAt"
+        ],
+        "type": "object"
+      },
       "PlayerInGame": {
         "description": "Membre en jeu.",
         "properties": {
@@ -1521,6 +2177,30 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "ResponseView": {
+        "properties": {
+          "fromAbsence": {
+            "description": "Posée d'office par une absence déclarée.",
+            "type": "boolean"
+          },
+          "member": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "respondedAt": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OpStatus"
+          }
+        },
+        "required": [
+          "member",
+          "status",
+          "fromAbsence",
+          "respondedAt"
+        ],
         "type": "object"
       },
       "Role": {
@@ -1741,6 +2421,56 @@
         },
         "required": [
           "role"
+        ],
+        "type": "object"
+      },
+      "TeamLineView": {
+        "description": "Une équipe du cycle dans la composition de l'op.",
+        "properties": {
+          "absent": {
+            "description": "Personne de l'équipe ne vient.",
+            "type": "boolean"
+          },
+          "fill": {
+            "description": "Remplaçants de l'équipe qui viennent et prennent une place du trio.",
+            "items": {
+              "$ref": "#/components/schemas/MemberRef"
+            },
+            "type": "array"
+          },
+          "missing": {
+            "description": "Places encore libres dans le trio.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "suggested": {
+            "description": "Proposés pour ces places : réserve, puis membres sans équipe qui viennent.",
+            "items": {
+              "$ref": "#/components/schemas/MemberRef"
+            },
+            "type": "array"
+          },
+          "teamId": {
+            "type": "string"
+          },
+          "titulaires": {
+            "items": {
+              "$ref": "#/components/schemas/TitulaireView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "teamId",
+          "name",
+          "titulaires",
+          "fill",
+          "missing",
+          "suggested",
+          "absent"
         ],
         "type": "object"
       },
@@ -2093,6 +2823,29 @@
         ],
         "type": "object"
       },
+      "TitulaireView": {
+        "properties": {
+          "member": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OpStatus",
+                "description": "Pas encore répondu : `null`."
+              }
+            ]
+          }
+        },
+        "required": [
+          "member",
+          "status"
+        ],
+        "type": "object"
+      },
       "VoiceTag": {
         "description": "Salon vocal où se trouve un membre.",
         "properties": {
@@ -2158,6 +2911,172 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/guilds/{guild}/absences": {
+      "get": {
+        "operationId": "getMyAbsences",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AbsencesResponse"
+                }
+              }
+            },
+            "description": "Absences"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Mes absences en cours et à venir (`op.repondre`).",
+        "tags": [
+          "ops"
+        ]
+      },
+      "post": {
+        "operationId": "createAbsence",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AbsenceCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AbsenceCreated"
+                }
+              }
+            },
+            "description": "Absence notée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Dates invalides, ou hors du clan"
+          }
+        },
+        "summary": "Déclare une absence : les ops de la période où la personne n'a pas répondu\nla comptent absente (`op.repondre`, membre du clan).",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/absences/{absence}": {
+      "delete": {
+        "operationId": "deleteAbsence",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de l'absence",
+            "in": "path",
+            "name": "absence",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Absence retirée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas une de tes absences"
+          }
+        },
+        "summary": "Retire une de mes absences : les ops de la période attendent à nouveau ma\nréponse (`op.repondre`).",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
     "/api/guilds/{guild}/accueil": {
       "get": {
         "operationId": "getHome",
@@ -4197,6 +5116,423 @@
         ]
       }
     },
+    "/api/guilds/{guild}/ops": {
+      "get": {
+        "operationId": "getOps",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsBoard"
+                }
+              }
+            },
+            "description": "Tableau des ops"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Ops à venir avec réponses et composition, et dernières ops closes (`op.repondre`).",
+        "tags": [
+          "ops"
+        ]
+      },
+      "post": {
+        "operationId": "createOp",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpView"
+                }
+              }
+            },
+            "description": "Op créée"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Date, heure, effectif ou serveur de jeu invalide"
+          }
+        },
+        "summary": "Crée une op et la publie dans le salon des ops (`op.creer`).",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/ops.ics": {
+      "get": {
+        "operationId": "getOpsCalendar",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Calendrier"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Ops ouvertes et ops closes des 30 derniers jours au format iCalendar, à\nimporter dans un agenda (`op.repondre`).",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/ops/assiduite": {
+      "get": {
+        "operationId": "getOpsAttendance",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nombre de jours couverts, jusqu'à maintenant (1 à 180, 30 par défaut).",
+            "in": "query",
+            "name": "jours",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceResponse"
+                }
+              }
+            },
+            "description": "Assiduité"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Période invalide"
+          }
+        },
+        "summary": "Assiduité aux ops closes de la période et absences de tout le clan (`op.assiduite`).",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/ops/{op}/cloture": {
+      "post": {
+        "operationId": "closeOp",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de l'op",
+            "in": "path",
+            "name": "op",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpClose"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpView"
+                }
+              }
+            },
+            "description": "Op close"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Op introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Déjà close"
+          }
+        },
+        "summary": "Clôt une op avec son résultat, ou l'annule (`op.creer`, journal).",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/ops/{op}/reponse": {
+      "put": {
+        "operationId": "answerOp",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de l'op",
+            "in": "path",
+            "name": "op",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpView"
+                }
+              }
+            },
+            "description": "Op à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Op introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Op close"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Répond à une op : présent, en retard ou absent (`op.repondre`, membre du clan).",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
     "/api/guilds/{guild}/permissions": {
       "get": {
         "operationId": "getPermissions",
@@ -4708,6 +6044,10 @@
     {
       "description": "Membres, comptes Steam et temps de jeu",
       "name": "membres"
+    },
+    {
+      "description": "Ops du clan, réponses, absences et assiduité",
+      "name": "ops"
     }
   ]
 }

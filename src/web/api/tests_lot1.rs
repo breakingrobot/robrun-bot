@@ -17,8 +17,8 @@ use std::sync::Arc;
 use tower::ServiceExt as _;
 
 /// Serveur Discord des tests ; 11 : un autre serveur, dont personne n'est membre.
-const GUILD: u64 = 10;
-const OTHER_GUILD: u64 = 11;
+pub(super) const GUILD: u64 = 10;
+pub(super) const OTHER_GUILD: u64 = 11;
 /// Rôles des rangs.
 const SOLDAT: u64 = 100;
 const LIEUTENANT: u64 = 200;
@@ -44,8 +44,8 @@ const STEAM: [&str; 6] = [
     "76561198000000047",
 ];
 
-struct App {
-    ctx: Context,
+pub(super) struct App {
+    pub(super) ctx: Context,
     dir: std::path::PathBuf,
 }
 
@@ -100,7 +100,7 @@ fn guild_event() -> twilight_model::gateway::payload::incoming::GuildCreate {
 }
 
 impl App {
-    async fn new() -> Self {
+    pub(super) async fn new() -> Self {
         let dir = std::env::temp_dir().join(format!("api-lot1-{}", uuid::Uuid::new_v4()));
         let db = crate::db::open_main(&dir.join("bot.db")).await.unwrap();
         let config = Config {
@@ -139,29 +139,47 @@ impl App {
         Self { ctx, dir }
     }
 
-    fn db(&self) -> &sqlx::SqlitePool {
+    /// Donne à `user` un rôle « Gérer le serveur » (admin sans rang du clan).
+    pub(super) fn grant_manage_guild(&self, user: u64) {
+        use twilight_model::gateway::payload::incoming::{MemberUpdate, RoleCreate};
+        const ADMIN: u64 = 900;
+        let (_, name, roles) = PEOPLE.iter().find(|(id, ..)| *id == user).expect("membre des tests");
+        let mut role = role_json(ADMIN, "Admin");
+        role["permissions"] = json!("32");
+        let role = RoleCreate { guild_id: Id::new(GUILD), role: serde_json::from_value(role).unwrap() };
+        self.ctx.cache.update(&role);
+        let mut ids: Vec<String> = roles.iter().map(u64::to_string).collect();
+        ids.push(ADMIN.to_string());
+        let member = json!({
+            "guild_id": GUILD.to_string(), "user": user_json(user, name), "roles": ids,
+            "joined_at": "2026-01-01T00:00:00.000000+00:00", "deaf": false, "mute": false, "flags": 0
+        });
+        self.ctx.cache.update(&serde_json::from_value::<MemberUpdate>(member).unwrap());
+    }
+
+    pub(super) fn db(&self) -> &sqlx::SqlitePool {
         &self.ctx.db
     }
 
-    async fn send(&self, request: axum::http::Request<Body>) -> (StatusCode, Value) {
+    pub(super) async fn send(&self, request: axum::http::Request<Body>) -> (StatusCode, Value) {
         let response = crate::web::app(self.ctx.clone()).oneshot(request).await.unwrap();
         let status = response.status();
         let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
         (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
     }
 
-    fn cookie(&self, user: u64) -> String {
+    pub(super) fn cookie(&self, user: u64) -> String {
         auth::test_session_cookie(&self.ctx, Id::new(user), "Test")
     }
 
     /// Lecture par `user`.
-    async fn get(&self, user: u64, uri: &str) -> (StatusCode, Value) {
+    pub(super) async fn get(&self, user: u64, uri: &str) -> (StatusCode, Value) {
         let request = axum::http::Request::get(uri).header(header::COOKIE, self.cookie(user)).body(Body::empty());
         self.send(request.unwrap()).await
     }
 
     /// Écriture par `user`, avec les en-têtes CSRF.
-    async fn write(&self, user: u64, method: Method, uri: &str, body: Value) -> (StatusCode, Value) {
+    pub(super) async fn write(&self, user: u64, method: Method, uri: &str, body: Value) -> (StatusCode, Value) {
         let request = axum::http::Request::builder()
             .method(method)
             .uri(uri)
@@ -173,7 +191,7 @@ impl App {
     }
 
     /// Écriture sans l'en-tête `X-Requested-With`.
-    async fn write_without_csrf(&self, user: u64, method: Method, uri: &str, body: Value) -> StatusCode {
+    pub(super) async fn write_without_csrf(&self, user: u64, method: Method, uri: &str, body: Value) -> StatusCode {
         let request = axum::http::Request::builder()
             .method(method)
             .uri(uri)
@@ -183,19 +201,19 @@ impl App {
         self.send(request.unwrap()).await.0
     }
 
-    async fn link(&self, user: u64) {
+    pub(super) async fn link(&self, user: u64) {
         let (gid, uid) = (GUILD.to_string(), user.to_string());
         let steam_id = STEAM[(user - 42) as usize];
         let new = steam::NewLink { guild: &gid, user: &uid, steam_id, verified: true, by: &uid };
         steam::link(self.db(), new).await.unwrap();
     }
 
-    async fn hide(&self, user: u64) {
+    pub(super) async fn hide(&self, user: u64) {
         steam::set_hidden(self.db(), &GUILD.to_string(), &user.to_string(), true).await.unwrap();
     }
 
     /// Le membre est vu en jeu depuis `minutes` minutes.
-    async fn playing(&self, user: u64, minutes: i64) {
+    pub(super) async fn playing(&self, user: u64, minutes: i64) {
         let (gid, uid) = (GUILD.to_string(), user.to_string());
         let start = DbTime(DbTime::now().0 - chrono::Duration::minutes(minutes));
         steam::observe(self.db(), &gid, &uid, &SteamState::InGame, start).await.unwrap();
@@ -203,7 +221,7 @@ impl App {
     }
 
     /// Salon vocal posé dans le cache ; `staff` : visible des seuls Lieutenants.
-    fn voice_channel(&self, id: u64, name: &str, staff: bool) {
+    pub(super) fn voice_channel(&self, id: u64, name: &str, staff: bool) {
         let overwrites = if staff {
             json!([
                 { "id": GUILD.to_string(), "type": 0, "allow": "0", "deny": "1024" },
@@ -221,7 +239,7 @@ impl App {
     }
 
     /// Le membre rejoint un salon vocal (cache des états vocaux).
-    fn in_voice(&self, user: u64, channel: u64) {
+    pub(super) fn in_voice(&self, user: u64, channel: u64) {
         let state = json!({
             "channel_id": channel.to_string(), "guild_id": GUILD.to_string(), "user_id": user.to_string(),
             "session_id": format!("s{user}"), "deaf": false, "mute": false, "self_deaf": false, "self_mute": false,
@@ -233,7 +251,7 @@ impl App {
     }
 
     /// Cycle en cours, ouvert hier.
-    async fn cycle(&self, server_id: &str) -> String {
+    pub(super) async fn cycle(&self, server_id: &str) -> String {
         let opened = DbTime(DbTime::now().0 - chrono::Duration::hours(30));
         let gid = GUILD.to_string();
         let new = NewCycle {
@@ -251,7 +269,7 @@ impl App {
     }
 
     /// Équipe fondée par `captain`, avec d'autres titulaires.
-    async fn team(&self, cycle_id: &str, name: &str, captain: u64, others: &[u64]) -> String {
+    pub(super) async fn team(&self, cycle_id: &str, name: &str, captain: u64, others: &[u64]) -> String {
         let (gid, cap) = (GUILD.to_string(), captain.to_string());
         let new = NewTeam { guild: &gid, cycle_id, name, color: Some(0xff0000), captain: &cap };
         let equipes::Created::Team(team) = equipes::create(self.db(), new, DbTime::now()).await.unwrap() else {
@@ -264,17 +282,17 @@ impl App {
     }
 
     /// Dernières actions du journal (codes).
-    async fn journal(&self) -> Vec<String> {
+    pub(super) async fn journal(&self) -> Vec<String> {
         let (rows, _) = crate::modules::audit::recent(self.db(), &GUILD.to_string(), None, 50, 0).await.unwrap();
         rows.into_iter().map(|row| row.action).collect()
     }
 }
 
-fn uri(path: &str) -> String {
+pub(super) fn uri(path: &str) -> String {
     format!("/api/guilds/{GUILD}{path}")
 }
 
-fn other_uri(path: &str) -> String {
+pub(super) fn other_uri(path: &str) -> String {
     format!("/api/guilds/{OTHER_GUILD}{path}")
 }
 

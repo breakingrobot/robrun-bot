@@ -33,6 +33,7 @@ import {
   TICKETS,
   ticketLogEntries,
 } from './fixtures'
+import { registerOpsRoutes } from './ops'
 
 class HttpError extends Error {
   readonly status: number
@@ -62,7 +63,7 @@ const scenario = (): Scenario => {
 }
 
 /** Simple Soldat : voir, voter, rejoindre une équipe, ouvrir un vocal. */
-const MEMBER_PERMS: Perm[] = ['steam.voir', 'cycle.voter', 'equipe.rejoindre', 'vocal.creer']
+const MEMBER_PERMS: Perm[] = ['steam.voir', 'cycle.voter', 'equipe.rejoindre', 'vocal.creer', 'op.repondre']
 
 const guildsFor = (current: Scenario): GuildAccess[] => {
   if (current === 'aucun' || current === 'anon') return []
@@ -284,6 +285,9 @@ registerClanRoutes({
   paginate,
   memberById,
 })
+
+// Ops, réponses, absences, assiduité : ops.ts.
+registerOpsRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 
 const delay = (ms: number) =>
   // oxlint-disable-next-line promise/avoid-new -- seule façon d'attendre un minuteur

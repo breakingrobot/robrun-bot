@@ -66,6 +66,9 @@ actions! {
     TeamRenew => "equipe.renew", "🔁 Équipe reconduite";
     CandidatureAccept => "candidature.accept", "✅ Candidature acceptée";
     CandidatureRefuse => "candidature.refuse", "❌ Candidature refusée";
+    OpCreate => "op.create", "📅 Op créée";
+    OpClose => "op.close", "🏁 Op close";
+    OpCancel => "op.cancel", "🚫 Op annulée";
 }
 
 /// Une action à journaliser.

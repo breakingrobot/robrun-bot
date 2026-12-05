@@ -2,9 +2,9 @@
 //! serveur sont effacées.
 //!
 //! Liaison Steam, présence, sessions de jeu, accueil, alertes, vote, créneau,
-//! places en équipe et en réserve des cycles en cours partent ensemble, en une
-//! transaction. Le journal du staff reste tel quel, ainsi que la composition
-//! des cycles archivés. La simple perte du rôle Soldat n'efface rien.
+//! réponses aux ops, absences, places en équipe et en réserve des cycles en
+//! cours partent ensemble, en une transaction. Le journal du staff reste tel
+//! quel, ainsi que la composition des cycles archivés. La simple perte du rôle Soldat n'efface rien.
 
 use crate::context::Ctx;
 use crate::modules::equipes::{
@@ -20,8 +20,17 @@ use twilight_model::id::{
 };
 
 /// Tables où une ligne appartient à un membre (`"guildId"`, `"userId"`).
-const PERSONAL: &[&str] =
-    &["SteamLink", "SteamPresence", "PlaySession", "SteamWelcome", "SteamWatch", "CycleVote", "MemberSlot"];
+const PERSONAL: &[&str] = &[
+    "SteamLink",
+    "SteamPresence",
+    "PlaySession",
+    "SteamWelcome",
+    "SteamWatch",
+    "CycleVote",
+    "MemberSlot",
+    "OpResponse",
+    "OpAbsence",
+];
 
 /// Équipes touchées par un effacement : leurs salons et les panneaux suivent.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -104,13 +113,16 @@ pub async fn on_member_remove(ctx: &Ctx, guild_id: Id<GuildMarker>, user_id: Id<
 }
 
 /// Membres qui ont des données personnelles sur `guild` (liaison, vote,
-/// créneau, abonnement, place en équipe ou en réserve d'un cycle en cours).
+/// créneau, abonnement, réponse à une op, absence, place en équipe ou en
+/// réserve d'un cycle en cours).
 pub async fn traced_users(db: &SqlitePool, guild: &str) -> Result<Vec<String>> {
     let rows: Vec<(String,)> = sqlx::query_as(
         r#"SELECT "userId" FROM "SteamLink" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "CycleVote" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "MemberSlot" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "SteamWatch" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "OpResponse" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "OpAbsence" WHERE "guildId" = ?1
            UNION SELECT m."userId" FROM "TeamMember" m JOIN "Cycle" c ON c."id" = m."cycleId"
                  WHERE c."guildId" = ?1 AND c."closedAt" IS NULL
            UNION SELECT r."userId" FROM "TeamReserve" r JOIN "Cycle" c ON c."id" = r."cycleId"
@@ -177,6 +189,7 @@ mod tests {
     use super::*;
     use crate::modules::cycle::service::{self as cycles, NewCycle, Opened, WipeSource};
     use crate::modules::equipes::service::{NewTeam, Role};
+    use crate::modules::ops::service as ops;
     use crate::modules::steam::{State, service as steam, store};
     use crate::util::time::DbTime;
     use chrono::TimeZone as _;
@@ -248,6 +261,19 @@ mod tests {
         assert!(equipes::set_slot(db, guild, user, "21 h - 1 h").await.unwrap());
         let proposal = cycles::propose(db, guild, "EU-0 2000", None, user, at(2, 10)).await.unwrap();
         assert!(cycles::vote(db, guild, user, &proposal).await.unwrap());
+        let new_op = ops::NewOp {
+            guild,
+            cycle_id: None,
+            kind: crate::modules::ops::Kind::Raid,
+            title: "Raid",
+            size: None,
+            starts_at: at(3, 20),
+            by: "lead",
+        };
+        let op = ops::create(db, new_op, at(2, 11)).await.unwrap();
+        ops::respond(db, guild, &op.id, user, crate::modules::ops::Status::Present, at(2, 12)).await.unwrap();
+        let day = chrono::NaiveDate::from_ymd_opt(2026, 12, 20).unwrap();
+        ops::add_absence(db, guild, user, day, day, None, at(2, 12)).await.unwrap();
     }
 
     #[tokio::test]
@@ -319,11 +345,30 @@ mod tests {
         let c = cycle(&db, "g1", "EU-0 1810").await;
         team(&db, "g1", &c, "Alpha", "u3").await;
         fill(&db, "g2", "u4", "76561190000000004").await;
+        // Une réponse à une op ou une absence suffit à être suivi.
+        let op = ops::create(
+            &db,
+            ops::NewOp {
+                guild: "g1",
+                cycle_id: None,
+                kind: crate::modules::ops::Kind::Raid,
+                title: "Raid",
+                size: None,
+                starts_at: at(3, 20),
+                by: "lead",
+            },
+            at(2, 11),
+        )
+        .await
+        .unwrap();
+        ops::respond(&db, "g1", &op.id, "u5", crate::modules::ops::Status::Absent, at(2, 12)).await.unwrap();
+        let day = chrono::NaiveDate::from_ymd_opt(2026, 12, 20).unwrap();
+        ops::add_absence(&db, "g1", "u6", day, day, None, at(2, 12)).await.unwrap();
         let traced = traced_users(&db, "g1").await.unwrap();
-        assert_eq!(traced, ["u1", "u2", "u3"]);
+        assert_eq!(traced, ["u1", "u2", "u3", "u5", "u6"]);
 
         let present = HashSet::from(["u2".to_owned()]);
-        assert_eq!(missed_departures(traced.clone(), &present, true), ["u1", "u3"]);
+        assert_eq!(missed_departures(traced.clone(), &present, true), ["u1", "u3", "u5", "u6"]);
         // Liste des membres encore en chargement : personne n'est effacé.
         assert!(missed_departures(traced, &present, false).is_empty());
         std::fs::remove_dir_all(dir).ok();

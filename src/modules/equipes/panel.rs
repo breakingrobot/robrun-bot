@@ -56,6 +56,8 @@ pub async fn refresh(ctx: &Ctx, guild: &str) {
     if let Err(error) = try_refresh(ctx, guild).await {
         tracing::warn!(%guild, ?error, "panneau des équipes : mise à jour impossible");
     }
+    // La composition des ops ouvertes suit les équipes.
+    crate::modules::ops::publish::refresh_all(ctx, guild).await;
 }
 
 async fn try_refresh(ctx: &Ctx, guild: &str) -> Result<()> {
