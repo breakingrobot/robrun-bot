@@ -160,14 +160,7 @@ pub fn definition() -> Command {
 pub async fn handle(ix: &Ix) -> Result<()> {
     let grants = permissions::grants(ix).await?;
     let admin = ix.has_permission(Permissions::MANAGE_GUILD);
-    // Rôle Modo : les sanctions en plus du rang.
-    let modo = crate::modules::sanctions::commands::is_modo(ix).await?;
-    let sections = visible(
-        &|perm| {
-            grants.as_ref().is_some_and(|g| g.can(perm)) || (modo && crate::modules::sanctions::opened_by_modo(perm))
-        },
-        admin,
-    );
+    let sections = visible(&|perm| grants.as_ref().is_some_and(|g| g.can(perm)), admin);
     let mut embed = EmbedBuilder::new().title("❔ Aide").color(0x5865f2).description(
         "Les panneaux des salons font l'essentiel : boutons et menus, sans commande à retenir. Les commandes \
          ci-dessous en sont le doublon, avec autocomplétion.",

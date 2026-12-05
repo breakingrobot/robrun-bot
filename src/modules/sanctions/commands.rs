@@ -2,7 +2,7 @@
 //! l'historique d'un membre. `/config sanctions` règle le rôle Modo.
 
 use super::{
-    Kind, LIFT_REASON_MAX, REASON_MAX, actions, allowed, history_text, journal_created, journal_lifted,
+    Kind, LIFT_REASON_MAX, REASON_MAX, actions, history_text, journal_created, journal_lifted,
     service::{self, Person},
 };
 use crate::{
@@ -89,7 +89,7 @@ pub async fn autocomplete(ix: &Ix, options: &Options) -> Result<()> {
     let Some(guild_id) = ix.guild_id() else {
         return ix.autocomplete(Vec::new()).await;
     };
-    if !may(ix, Perm::SanctionGerer).await? {
+    if !permissions::can(ix, Perm::SanctionGerer).await? {
         return ix.autocomplete(Vec::new()).await;
     }
     let typed = options.focused.as_ref().map(|(_, value)| value.to_lowercase()).unwrap_or_default();
@@ -107,42 +107,6 @@ pub async fn autocomplete(ix: &Ix, options: &Options) -> Result<()> {
     ix.autocomplete(choices).await
 }
 
-/// Droit aux sanctions : le niveau de `perm`, ou le rôle Modo pour qui fait partie du clan.
-async fn may(ix: &Ix, perm: Perm) -> Result<bool> {
-    let Some(guild_id) = ix.guild_id() else { return Ok(false) };
-    let Some(grants) = permissions::grants(ix).await? else { return Ok(false) };
-    let modo = service::modo_role(&ix.ctx.db, &guild_id.to_string()).await?;
-    let roles: Vec<String> = ix.member_roles().iter().map(ToString::to_string).collect();
-    Ok(allowed(grants.can(perm), grants.in_group(), modo.as_deref(), &roles))
-}
-
-/// Porte le rôle Modo et fait partie du clan (pour `/aide`).
-pub async fn is_modo(ix: &Ix) -> Result<bool> {
-    let Some(guild_id) = ix.guild_id() else { return Ok(false) };
-    let Some(grants) = permissions::grants(ix).await? else { return Ok(false) };
-    let modo = service::modo_role(&ix.ctx.db, &guild_id.to_string()).await?;
-    let roles: Vec<String> = ix.member_roles().iter().map(ToString::to_string).collect();
-    Ok(allowed(false, grants.in_group(), modo.as_deref(), &roles))
-}
-
-/// Comme [`may`], et répond le refus (avec la piste du rôle Modo).
-async fn require(ix: &Ix, perm: Perm) -> Result<bool> {
-    let Some(guild_id) = ix.guild_id() else {
-        ix.reply(Reply::ephemeral(GUILD_ONLY)).await?;
-        return Ok(false);
-    };
-    if may(ix, perm).await? {
-        return Ok(true);
-    }
-    let Some(grants) = permissions::grants(ix).await? else { return Ok(false) };
-    let mut message = grants.refusal(perm).message();
-    if service::modo_role(&ix.ctx.db, &guild_id.to_string()).await?.is_some() {
-        message.push_str("\nLe rôle Modo y donne aussi accès.");
-    }
-    ix.reply(Reply::ephemeral(message)).await?;
-    Ok(false)
-}
-
 /// Nom affiché de l'auteur de l'interaction (pseudo du serveur, sinon nom Discord).
 fn my_name(ix: &Ix) -> String {
     ix.guild_id().and_then(|guild_id| display_name(&ix.ctx, guild_id, ix.user_id())).unwrap_or_else(|| ix.username())
@@ -158,7 +122,7 @@ async fn say(ix: &Ix, text: impl Into<String>) -> Result<()> {
 async fn create(ix: &Ix, target: (Id<UserMarker>, String), kind: Kind, reason: &str, notify: bool) -> Result<()> {
     let Some(guild_id) = ix.guild_id() else { return ix.reply(Reply::ephemeral(GUILD_ONLY)).await };
     let (target_id, target_name) = target;
-    if !require(ix, Perm::SanctionGerer).await?
+    if !permissions::require(ix, Perm::SanctionGerer).await?
         || !permissions::require_member(ix, ix.user_id(), &ix.username()).await?
         || !permissions::require_member(ix, target_id, &target_name).await?
     {
@@ -189,7 +153,7 @@ async fn create(ix: &Ix, target: (Id<UserMarker>, String), kind: Kind, reason: &
 
 async fn lift(ix: &Ix, id: &str, reason: Option<&str>) -> Result<()> {
     let Some(guild_id) = ix.guild_id() else { return ix.reply(Reply::ephemeral(GUILD_ONLY)).await };
-    if !require(ix, Perm::SanctionGerer).await?
+    if !permissions::require(ix, Perm::SanctionGerer).await?
         || !permissions::require_member(ix, ix.user_id(), &ix.username()).await?
     {
         return Ok(());
@@ -207,7 +171,7 @@ async fn lift(ix: &Ix, id: &str, reason: Option<&str>) -> Result<()> {
 
 async fn history(ix: &Ix, user: Id<UserMarker>, name: &str) -> Result<()> {
     let Some(guild_id) = ix.guild_id() else { return ix.reply(Reply::ephemeral(GUILD_ONLY)).await };
-    if !require(ix, Perm::SanctionVoir).await? {
+    if !permissions::require(ix, Perm::SanctionVoir).await? {
         return Ok(());
     }
     let sanctions = service::list(&ix.ctx.db, &guild_id.to_string(), Some(&user.to_string()), HISTORY_SHOWN).await?;

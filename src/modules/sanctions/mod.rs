@@ -83,10 +83,9 @@ pub fn clean_optional(raw: Option<&str>, max: usize) -> Result<Option<String>, S
     }
 }
 
-/// Droit aux sanctions : le niveau de l'action (`perm_ok`), ou le rôle Modo
-/// pour qui fait partie du clan (le rôle membre reste le passage obligé).
-pub fn allowed(perm_ok: bool, in_group: bool, modo_role: Option<&str>, roles: &[String]) -> bool {
-    perm_ok || (in_group && modo_role.is_some_and(|modo| roles.iter().any(|r| r == modo)))
+/// Le rôle Modo vaut pour qui fait partie du clan (le rôle membre reste le passage obligé).
+pub fn holds_modo(in_group: bool, modo_role: Option<&str>, roles: &[String]) -> bool {
+    in_group && modo_role.is_some_and(|modo| roles.iter().any(|r| r == modo))
 }
 
 /// Actions que le rôle Modo ouvre.
@@ -255,11 +254,10 @@ mod tests {
     #[test]
     fn the_modo_role_opens_sanctions_to_clan_members_only() {
         let roles = ["7".to_owned(), "9".to_owned()];
-        assert!(allowed(true, false, None, &[]), "le niveau suffit");
-        assert!(allowed(false, true, Some("9"), &roles), "Modo du clan");
-        assert!(!allowed(false, false, Some("9"), &roles), "Modo hors du clan : rien");
-        assert!(!allowed(false, true, Some("8"), &roles), "autre rôle");
-        assert!(!allowed(false, true, None, &roles), "aucun rôle Modo réglé");
+        assert!(holds_modo(true, Some("9"), &roles), "Modo du clan");
+        assert!(!holds_modo(false, Some("9"), &roles), "Modo hors du clan : rien");
+        assert!(!holds_modo(true, Some("8"), &roles), "autre rôle");
+        assert!(!holds_modo(true, None, &roles), "aucun rôle Modo réglé");
         let opened: Vec<_> = Perm::ALL.iter().filter(|p| opened_by_modo(**p)).map(|p| p.key()).collect();
         assert_eq!(opened, ["sanction.voir", "sanction.gerer"], "tickets et sanctions seulement");
     }

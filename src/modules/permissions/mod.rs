@@ -196,18 +196,31 @@ pub struct Grants {
     roles: Roles,
     levels: std::collections::HashMap<String, Level>,
     holder: Holder,
+    /// Rôle Modo (rôle à part : sanctions seulement, voir `modules::sanctions`).
+    modo: Option<String>,
 }
 
 impl Grants {
     pub async fn load(db: &sqlx::SqlitePool, guild_id: Id<GuildMarker>, holder: Holder) -> Result<Self> {
         let guild = guild_id.to_string();
-        Ok(Self { roles: service::roles(db, &guild).await?, levels: service::levels(db, &guild).await?, holder })
+        Ok(Self {
+            roles: service::roles(db, &guild).await?,
+            levels: service::levels(db, &guild).await?,
+            holder,
+            modo: crate::modules::sanctions::service::modo_role(db, &guild).await?,
+        })
     }
 
     /// Droits déjà connus (tests).
     #[cfg(test)]
     pub fn from_parts(roles: Roles, levels: std::collections::HashMap<String, Level>, holder: Holder) -> Self {
-        Self { roles, levels, holder }
+        Self { roles, levels, holder, modo: None }
+    }
+
+    /// Avec un rôle Modo (tests).
+    #[cfg(test)]
+    pub fn with_modo(self, modo: Option<&str>) -> Self {
+        Self { modo: modo.map(str::to_owned), ..self }
     }
 
     pub fn level(&self, perm: Perm) -> Level {
@@ -216,6 +229,12 @@ impl Grants {
 
     pub fn can(&self, perm: Perm) -> bool {
         self.roles.allows(&self.holder, self.level(perm), perm.strict())
+            || (crate::modules::sanctions::opened_by_modo(perm) && self.is_modo())
+    }
+
+    /// Porte le rôle Modo et fait partie du clan (le rôle membre reste le passage obligé).
+    pub fn is_modo(&self) -> bool {
+        crate::modules::sanctions::holds_modo(self.in_group(), self.modo.as_deref(), &self.holder.roles)
     }
 
     /// Fait partie du clan (rôle membre, lieutenant ou lead), sans compter « Gérer le serveur ».
@@ -456,6 +475,17 @@ mod tests {
         let grants = Grants::from_parts(roles(), levels, with(&["2"]));
         let refusal = grants.refusal(Perm::MembreFiche);
         assert_eq!((refusal.required, refusal.held, refusal.member_role_set), (Level::Lead, Some(Level::Grade), true));
+    }
+
+    #[test]
+    fn the_modo_role_opens_sanctions_only_and_within_the_clan() {
+        let modo = |held: &[&str]| Grants::from_parts(roles(), Default::default(), with(held)).with_modo(Some("8"));
+        let soldier = modo(&["1", "8"]);
+        assert!(soldier.is_modo() && soldier.can(Perm::SanctionVoir) && soldier.can(Perm::SanctionGerer));
+        assert!(!soldier.can(Perm::OpCreer), "rien d'autre que les sanctions");
+        let outsider = modo(&["8"]);
+        assert!(!outsider.is_modo() && !outsider.can(Perm::SanctionVoir), "hors du clan : rien");
+        assert!(!modo(&["1"]).can(Perm::SanctionVoir), "sans le rôle Modo");
     }
 
     #[test]

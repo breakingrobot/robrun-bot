@@ -15,7 +15,7 @@ use crate::{
         audit::{Action, Entry},
         permissions::Perm,
         sanctions::{
-            self as rules, Kind, actions, allowed, journal_created, journal_lifted,
+            self as rules, Kind, actions, journal_created, journal_lifted,
             service::{self, Person, Sanction},
         },
     },
@@ -108,27 +108,10 @@ pub struct SanctionBoard {
     pub sanctions: Vec<SanctionView>,
 }
 
-/// Ce que la personne connectée peut faire : lire, gérer, en son nom.
-struct Rights {
-    guild_id: Id<GuildMarker>,
-    manage: bool,
-}
-
-/// Droit `perm` sur le serveur, par le niveau ou par le rôle Modo (membre du clan).
-async fn rights(ctx: &Ctx, session: &Session, raw: &str, perm: Perm) -> ApiResult<Rights> {
-    let guild_id = session.member_of(raw)?;
-    let guild = session.access.guild(guild_id).ok_or_else(|| session.denied(guild_id, perm))?;
-    let modo = service::modo_role(&ctx.db, &guild_id.to_string()).await?;
-    let roles: Vec<String> = ctx
-        .cache
-        .member(guild_id, session.viewer.id)
-        .map(|m| m.roles().iter().map(ToString::to_string).collect())
-        .unwrap_or_default();
-    let may = |perm: Perm| allowed(guild.can(perm), guild.in_group(), modo.as_deref(), &roles);
-    if !may(perm) {
-        return Err(session.denied(guild_id, perm));
-    }
-    Ok(Rights { guild_id, manage: may(Perm::SanctionGerer) })
+/// Droit `perm` sur le serveur (le rôle Modo compte, voir `Grants::can`) ; gérer en plus ?
+fn rights(session: &Session, raw: &str, perm: Perm) -> ApiResult<(Id<GuildMarker>, bool)> {
+    let guild_id = session.require(raw, perm)?;
+    Ok((guild_id, session.can(guild_id, Perm::SanctionGerer)))
 }
 
 fn view(members: Members, sanction: &Sanction, me: &str, manage: bool) -> SanctionView {
@@ -170,16 +153,16 @@ pub async fn show(
     Path(guild): Path<String>,
     ApiQuery(query): ApiQuery<SanctionQuery>,
 ) -> ApiResult {
-    let rights = rights(&ctx, &session, &guild, Perm::SanctionVoir).await?;
-    let guild = rights.guild_id.to_string();
+    let (guild_id, manage) = rights(&session, &guild, Perm::SanctionVoir)?;
+    let guild = guild_id.to_string();
     let member = query.membre.as_deref().map(str::trim).filter(|m| !m.is_empty());
     let limit = if member.is_some() { MEMBER_LIMIT } else { RECENT_LIMIT };
-    let members = Members::new(&ctx, rights.guild_id);
+    let members = Members::new(&ctx, guild_id);
     let me = session.viewer.id.to_string();
     let sanctions = service::list(&ctx.db, &guild, member, limit).await?;
     let tallies = service::tallies(&ctx.db, &guild).await?;
     Ok(json(&SanctionBoard {
-        can_manage: rights.manage,
+        can_manage: manage,
         members: tallies
             .into_iter()
             .filter(|t| member.is_none_or(|m| m == t.user_id))
@@ -191,7 +174,7 @@ pub async fn show(
                 last_at: iso_db(t.last_at),
             })
             .collect(),
-        sanctions: sanctions.iter().map(|s| view(members, s, &me, rights.manage)).collect(),
+        sanctions: sanctions.iter().map(|s| view(members, s, &me, manage)).collect(),
     }))
 }
 
@@ -230,8 +213,7 @@ pub async fn create(
     Path(guild): Path<String>,
     JsonBody(body): JsonBody<SanctionCreate>,
 ) -> ApiResult {
-    let rights = rights(&ctx, &session, &guild, Perm::SanctionGerer).await?;
-    let guild_id = rights.guild_id;
+    let (guild_id, manage) = rights(&session, &guild, Perm::SanctionGerer)?;
     require_member(&ctx, guild_id, session.viewer.id).await?;
     let target_id = body
         .user_id
@@ -257,7 +239,7 @@ pub async fn create(
     .map_err(ApiError::invalid)?;
     let action = if kind == Kind::Warning { Action::SanctionWarn } else { Action::SanctionNote };
     record(&ctx, &session, guild_id, Entry::new(action, Some(target_key), journal_created(&sanction))).await;
-    Ok(created(&view(Members::new(&ctx, guild_id), &sanction, &me, rights.manage)))
+    Ok(created(&view(Members::new(&ctx, guild_id), &sanction, &me, manage)))
 }
 
 /// Levée d'une sanction.
@@ -290,8 +272,7 @@ pub async fn lift(
     Path((guild, sanction)): Path<(String, String)>,
     JsonBody(body): JsonBody<SanctionLift>,
 ) -> ApiResult {
-    let rights = rights(&ctx, &session, &guild, Perm::SanctionGerer).await?;
-    let guild_id = rights.guild_id;
+    let (guild_id, manage) = rights(&session, &guild, Perm::SanctionGerer)?;
     require_member(&ctx, guild_id, session.viewer.id).await?;
     let (me, my_name) = (session.viewer.id.to_string(), session.actor_name(&ctx, guild_id));
     let lifted = actions::lift(&ctx, guild_id, &sanction, Person { id: &me, name: &my_name }, body.reason.as_deref())
@@ -309,7 +290,7 @@ pub async fn lift(
         Entry::new(Action::SanctionLift, Some(lifted.user_id.clone()), journal_lifted(&lifted)),
     )
     .await;
-    Ok(json(&view(Members::new(&ctx, guild_id), &lifted, &me, rights.manage)))
+    Ok(json(&view(Members::new(&ctx, guild_id), &lifted, &me, manage)))
 }
 
 #[cfg(test)]
