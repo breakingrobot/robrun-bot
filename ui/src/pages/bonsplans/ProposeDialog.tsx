@@ -81,6 +81,7 @@ export const ProposeDialog = ({ guildId, categories }: ProposeDialogProps) => {
             </span>
             <ToggleGroup
               type="single"
+              className="flex flex-wrap"
               aria-labelledby="categorie-bon-plan"
               value={draft.category ?? ''}
               onValueChange={(value) =>

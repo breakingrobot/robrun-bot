@@ -47,6 +47,7 @@ export const BonsPlansView = ({ guildId, board }: BonsPlansViewProps) => {
         actions={
           <ToggleGroup
             type="single"
+            className="flex flex-wrap"
             aria-label="Catégorie"
             value={category ?? ALL}
             onValueChange={(value) => {
