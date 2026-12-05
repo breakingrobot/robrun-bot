@@ -103,6 +103,16 @@ pub async fn refresh(ctx: &Ctx, guild: &str, id: &str) {
     refresh_panel(ctx, guild).await;
 }
 
+/// Remet à jour plusieurs fiches d'un serveur, puis une seule fois le panneau et le site.
+pub async fn refresh_many(ctx: &Ctx, guild: &str, ids: &[String]) {
+    for id in ids {
+        if let Err(error) = try_refresh_card(ctx, guild, id).await {
+            tracing::warn!(%guild, cible = %id, ?error, "fiche de cible : mise à jour impossible");
+        }
+    }
+    refresh_panel(ctx, guild).await;
+}
+
 /// Désarchive un fil (et le renomme) : un fil inactif une semaine s'archive seul, et un message d'un fil archivé ne
 /// se modifie pas. `false` si le fil n'existe plus. Rien n'est envoyé si le cache voit le fil ouvert et déjà bien
 /// nommé (Discord limite les renommages d'un salon).
