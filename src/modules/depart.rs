@@ -113,13 +113,16 @@ pub async fn on_member_remove(ctx: &Ctx, guild_id: Id<GuildMarker>, user_id: Id<
 }
 
 /// Membres qui ont des données personnelles sur `guild` (liaison, vote,
-/// créneau, abonnement, place en équipe ou en réserve d'un cycle en cours).
+/// créneau, abonnement, réponse à une op, absence, place en équipe ou en
+/// réserve d'un cycle en cours).
 pub async fn traced_users(db: &SqlitePool, guild: &str) -> Result<Vec<String>> {
     let rows: Vec<(String,)> = sqlx::query_as(
         r#"SELECT "userId" FROM "SteamLink" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "CycleVote" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "MemberSlot" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "SteamWatch" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "OpResponse" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "OpAbsence" WHERE "guildId" = ?1
            UNION SELECT m."userId" FROM "TeamMember" m JOIN "Cycle" c ON c."id" = m."cycleId"
                  WHERE c."guildId" = ?1 AND c."closedAt" IS NULL
            UNION SELECT r."userId" FROM "TeamReserve" r JOIN "Cycle" c ON c."id" = r."cycleId"
@@ -342,11 +345,30 @@ mod tests {
         let c = cycle(&db, "g1", "EU-0 1810").await;
         team(&db, "g1", &c, "Alpha", "u3").await;
         fill(&db, "g2", "u4", "76561190000000004").await;
+        // Une réponse à une op ou une absence suffit à être suivi.
+        let op = ops::create(
+            &db,
+            ops::NewOp {
+                guild: "g1",
+                cycle_id: None,
+                kind: crate::modules::ops::Kind::Raid,
+                title: "Raid",
+                size: None,
+                starts_at: at(3, 20),
+                by: "lead",
+            },
+            at(2, 11),
+        )
+        .await
+        .unwrap();
+        ops::respond(&db, "g1", &op.id, "u5", crate::modules::ops::Status::Absent, at(2, 12)).await.unwrap();
+        let day = chrono::NaiveDate::from_ymd_opt(2026, 12, 20).unwrap();
+        ops::add_absence(&db, "g1", "u6", day, day, None, at(2, 12)).await.unwrap();
         let traced = traced_users(&db, "g1").await.unwrap();
-        assert_eq!(traced, ["u1", "u2", "u3"]);
+        assert_eq!(traced, ["u1", "u2", "u3", "u5", "u6"]);
 
         let present = HashSet::from(["u2".to_owned()]);
-        assert_eq!(missed_departures(traced.clone(), &present, true), ["u1", "u3"]);
+        assert_eq!(missed_departures(traced.clone(), &present, true), ["u1", "u3", "u5", "u6"]);
         // Liste des membres encore en chargement : personne n'est effacé.
         assert!(missed_departures(traced, &present, false).is_empty());
         std::fs::remove_dir_all(dir).ok();
