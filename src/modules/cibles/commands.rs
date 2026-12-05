@@ -378,7 +378,7 @@ pub async fn convert(ix: &Ix, id: &str, date: Option<&str>, time: &str) -> Resul
 
 /// `/config cibles`.
 pub fn config_subcommand() -> SubCommandBuilder {
-    SubCommandBuilder::new("cibles", "Cibles de raid : salon forum des fiches (sans option : affiche)").option(
+    SubCommandBuilder::new("cibles", "Cibles de raid : salon forum des fiches").option(
         ChannelBuilder::new("forum", "Forum où chaque cible a sa fiche").channel_types([ChannelType::GuildForum]),
     )
 }

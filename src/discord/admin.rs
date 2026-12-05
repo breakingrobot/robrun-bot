@@ -20,7 +20,7 @@ use twilight_model::{
 use twilight_util::builder::command::CommandBuilder;
 
 pub fn config_definition() -> Command {
-    CommandBuilder::new("config", "Configuration des modules du bot", CommandType::ChatInput)
+    CommandBuilder::new("config", "Réglages des modules (sans option : affiche les réglages)", CommandType::ChatInput)
         .default_member_permissions(Permissions::MANAGE_GUILD)
         .contexts([InteractionContextType::Guild])
         .option(crate::modules::permissions::commands::config_subcommand())
@@ -39,6 +39,7 @@ pub fn config_definition() -> Command {
         .option(crate::modules::sanctions::commands::config_subcommand())
         .option(crate::modules::bonsplans::commands::config_subcommand())
         .option(crate::modules::annonces::commands::config_subcommand())
+        .option(crate::modules::accueil::commands::config_subcommand())
         .option(crate::modules::infos::commands::config_subcommand())
         .build()
 }
@@ -48,6 +49,10 @@ pub async fn handle_config(ix: &Ix, options: &Options) -> Result<()> {
         return ix.reply(Reply::ephemeral(GUILD_ONLY)).await;
     };
     let guild = guild_id.to_string();
+    // L'accueil a son propre droit (`accueil.regler`) et journalise lui-même ses réglages.
+    if options.sub() == "accueil" {
+        return crate::modules::accueil::commands::config(ix, options).await;
+    }
     let result = match options.sub() {
         "journal" => audit::config(ix, options).await,
         "permission" => crate::modules::permissions::commands::config(ix, options, &guild).await,
@@ -74,4 +79,21 @@ pub async fn handle_config(ix: &Ix, options: &Options) -> Result<()> {
         audit::record(ix, Entry::new(Action::Config, None, format!("**{}** — {summary}", options.sub()))).await;
     }
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Discord refuse une commande de plus de 4000 caractères (noms, descriptions et choix
+    /// compris) : `/config` garde de la marge pour les modules à venir.
+    #[test]
+    fn config_keeps_room_under_the_discord_limit() {
+        let total = twilight_validate::command::command_characters(&config_definition());
+        assert!(
+            total <= 3600,
+            "/config compte {total} caractères (limite Discord : 4000, marge exigée : 3600) : raccourcis les \
+             descriptions et les choix des sous-commandes"
+        );
+    }
 }

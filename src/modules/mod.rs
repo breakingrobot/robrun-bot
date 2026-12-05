@@ -1,3 +1,4 @@
+pub mod accueil;
 pub mod aide;
 pub mod annonces;
 pub mod audit;

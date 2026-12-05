@@ -337,7 +337,7 @@ pub async fn withdraw(ix: &Ix, id: &str, update: bool) -> Result<()> {
 
 /// `/config bonsplans`.
 pub fn config_subcommand() -> SubCommandBuilder {
-    SubCommandBuilder::new("bonsplans", "Bons plans : salon du panneau (sans option : affiche)")
+    SubCommandBuilder::new("bonsplans", "Bons plans : salon du panneau")
         .option(ChannelBuilder::new("salon", "Salon du panneau des bons plans").channel_types([ChannelType::GuildText]))
 }
 

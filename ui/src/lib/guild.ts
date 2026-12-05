@@ -198,9 +198,12 @@ export const canSeePage = (guild: GuildAccess, key: GuildPageKey): boolean => {
       return hasPerm(guild, 'sanction.voir')
     }
     case 'permissions':
-    case 'configuration':
     case 'sante': {
       return guild.isAdmin
+    }
+    case 'configuration': {
+      // L'état des modules est pour les admins ; la section Accueil suit `accueil.regler`.
+      return guild.isAdmin || hasPerm(guild, 'accueil.regler')
     }
     case 'cibles': {
       return hasPerm(guild, 'cible.voir')

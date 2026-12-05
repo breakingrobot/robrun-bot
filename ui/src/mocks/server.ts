@@ -46,6 +46,7 @@ import { registerNotificationsRoutes } from './notifications'
 import { registerOpsRoutes } from './ops'
 import { registerPublicPageRoutes } from './page-publique'
 import { raidBaseHolders, registerRaidRoutes } from './raid'
+import { registerWelcomeRoutes } from './reglages-accueil'
 import { registerSanctionRoutes } from './sanctions'
 import { registerStatsRoutes } from './stats'
 
@@ -326,6 +327,8 @@ registerAnnoncesRoutes({ route, requireGuild, fail: (status, message) => new Htt
 registerStatsRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 // Page publique du clan : page-publique.ts.
 registerPublicPageRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Réglages de l'accueil : reglages-accueil.ts.
+registerWelcomeRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 // Panneaux d'information : infos.ts.
 registerInfosRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 // Districts nommés : districts.ts (référentiel partagé par les bases et les cibles).

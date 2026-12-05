@@ -67,4 +67,10 @@ describe('menu du serveur', () => {
   it('garde les raccourcis du quotidien dans la barre du bas', () => {
     expect(tabPages(everything).map((page) => page.key)).toStrictEqual(['accueil', 'equipes', 'cycles', 'membres'])
   })
+
+  it('ouvre la page Configuration à qui règle l’accueil, sans les autres réglages', () => {
+    const welcomeOnly: GuildAccess = { ...TEST_GUILD, isAdmin: false, perms: ['accueil.regler'] }
+    const pages = visiblePages(welcomeOnly).filter((page) => page.section === 'reglages')
+    expect(pages.map((page) => page.key)).toStrictEqual(['configuration'])
+  })
 })

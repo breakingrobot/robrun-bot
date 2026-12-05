@@ -156,6 +156,7 @@ perms! {
     StatsDeclarer => "stats.declarer", "Stats", "Déclarer ses années de prison du cycle", Membre, false;
     StatsGerer => "stats.gerer", "Stats", "Corriger les années de prison déclarées par un autre membre", Grade, false;
     PagePublique => "site.page_publique", "Site", "Activer et rédiger la page publique du clan", Admin, false;
+    AccueilRegler => "accueil.regler", "Accueil", "Régler les messages de bienvenue et de départ du serveur", Admin, false;
     AnnoncesPublier => "annonces.publier", "Annonces", "Publier une annonce du staff dans un salon, au nom du bot", Lead, false;
     InfosRegler => "infos.regler", "Panneaux d'information", "Rédiger le règlement, l'aide et le recrutement, ouvrir ou fermer le recrutement, voir qui a accepté le règlement", Admin, false;
     RaidDistricts => "raid.districts", "Alerte raid", "Corriger le nom ou le niveau d'un district, fusionner un doublon, le retirer", Lead, true;
