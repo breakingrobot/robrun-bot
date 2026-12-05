@@ -188,17 +188,17 @@ async fn republish(ix: &Ix) -> Result<()> {
     say(ix, format!("🔁 Panneaux republiés :\n{}", lines.join("\n"))).await
 }
 
-/// `/config infos`.
+/// `/config infos` (descriptions brèves : `/config` approche la limite de 4000 caractères).
 pub fn config_subcommand() -> SubCommandBuilder {
-    let channel = |name: &str, description: &str| {
-        ChannelBuilder::new(name, description).channel_types([ChannelType::GuildText, ChannelType::GuildAnnouncement])
+    let channel = |name: &str| {
+        ChannelBuilder::new(name, "Salon").channel_types([ChannelType::GuildText, ChannelType::GuildAnnouncement])
     };
-    SubCommandBuilder::new("infos", "Panneaux d'information : salons et rôle d'acceptation (sans option : affiche)")
-        .option(channel("reglement", "Salon du règlement"))
-        .option(channel("aide", "Salon du panneau « Besoin d'aide ? »"))
-        .option(channel("recrutement", "Salon du panneau de recrutement"))
-        .option(RoleBuilder::new("role_acceptation", "Rôle posé par « J'accepte » sous le règlement"))
-        .option(BooleanBuilder::new("sans_role", "Ne plus poser de rôle avec « J'accepte »"))
+    SubCommandBuilder::new("infos", "Panneaux d'information")
+        .option(channel("reglement"))
+        .option(channel("aide"))
+        .option(channel("recrutement"))
+        .option(RoleBuilder::new("role_acceptation", "Rôle de « J'accepte »"))
+        .option(BooleanBuilder::new("sans_role", "Aucun rôle"))
 }
 
 pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
@@ -268,4 +268,16 @@ pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
     lines.extend(notes);
     lines.push("Textes : `/infos modifier` ou la page « Panneaux d'information » du site.".to_owned());
     say(ix, lines.join("\n")).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn config_infos_stays_short_because_config_nears_the_discord_limit() {
+        let alone = CommandBuilder::new("x", "x", CommandType::ChatInput).option(config_subcommand()).build();
+        let characters = twilight_validate::command::command_characters(&alone) - 2;
+        assert!(characters <= 130, "/config infos : {characters} caractères");
+    }
 }
