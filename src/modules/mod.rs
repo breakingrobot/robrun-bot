@@ -3,6 +3,7 @@ pub mod audit;
 pub mod candidature;
 pub mod cycle;
 pub mod depart;
+pub mod encyclopedie;
 pub mod equipes;
 pub mod installation;
 pub mod ops;
