@@ -2,6 +2,7 @@
 
 import type { LucideIcon } from 'lucide-react'
 import {
+  BookOpen,
   CalendarClock,
   Crosshair,
   Flame,
@@ -31,6 +32,7 @@ export type GuildPageKey =
   | 'permissions'
   | 'configuration'
   | 'sante'
+  | 'encyclopedie'
 
 /** Routes d'un serveur sans autre paramètre que `guildId` (la fiche est traitée à part). */
 export type GuildPagePath =
@@ -45,6 +47,7 @@ export type GuildPagePath =
   | '/serveurs/$guildId/permissions'
   | '/serveurs/$guildId/configuration'
   | '/serveurs/$guildId/sante'
+  | '/serveurs/$guildId/encyclopedie'
 
 export type GuildPage = {
   key: GuildPageKey
@@ -80,6 +83,13 @@ export const GUILD_PAGES: GuildPage[] = [
     section: 'reglages',
   },
   { key: 'sante', label: 'Santé', to: '/serveurs/$guildId/sante', icon: HeartPulse, section: 'reglages' },
+  {
+    key: 'encyclopedie',
+    label: 'Encyclopédie',
+    to: '/serveurs/$guildId/encyclopedie',
+    icon: BookOpen,
+    section: 'serveur',
+  },
 ]
 
 export const hasPerm = (guild: GuildAccess | undefined, perm: Perm): boolean => guild?.perms.includes(perm) ?? false
@@ -115,6 +125,9 @@ export const canSeePage = (guild: GuildAccess, key: GuildPageKey): boolean => {
     case 'configuration':
     case 'sante': {
       return guild.isAdmin
+    }
+    case 'encyclopedie': {
+      return hasPerm(guild, 'encyclopedie.consulter')
     }
   }
 }

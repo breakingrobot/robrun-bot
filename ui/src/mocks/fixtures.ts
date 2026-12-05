@@ -141,6 +141,8 @@ export const ALL_PERMS: Perm[] = [
   'raid.alerter',
   'raid.gerer',
   'ticket.candidature',
+  'encyclopedie.consulter',
+  'encyclopedie.modifier',
 ]
 
 export const GUILDS: GuildAccess[] = [
@@ -196,6 +198,8 @@ export const ACTIONS: ActionDef[] = [
     'grade',
   ),
   action('ticket.candidature', 'Tickets', 'Accepter ou refuser une candidature', 'lead'),
+  action('encyclopedie.consulter', 'Encyclopédie', "Consulter l'encyclopédie et ses calculateurs", 'membre'),
+  action('encyclopedie.modifier', 'Encyclopédie', "Corriger les fiches et le barème de l'encyclopédie", 'grade'),
 ]
 
 export const permissionLevels = new Map<Perm, Level>([['site.stats', 'lead']])

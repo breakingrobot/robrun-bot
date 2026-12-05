@@ -7,7 +7,16 @@
  * `event: change`, `data: <sujet>` ; `*` = changements perdus, tout recharger.
  * Jamais de données : l'interface recharge les requêtes du sujet.
  */
-export type LiveTopic = 'equipes' | 'vocaux' | 'cycles' | 'steam' | 'journal' | 'config' | 'ops' | 'raid'
+export type LiveTopic =
+  | 'equipes'
+  | 'vocaux'
+  | 'cycles'
+  | 'steam'
+  | 'journal'
+  | 'config'
+  | 'ops'
+  | 'raid'
+  | 'encyclopedie'
 
 /** GET /api/guilds/:g/health — santé du bot (« Gérer le serveur »). */
 export type GuildHealth = {

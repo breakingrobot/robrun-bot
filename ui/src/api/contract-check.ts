@@ -72,4 +72,11 @@ export type ContractChecks = [
   Fits<T.RaidAlertCreate, G.RaidAlertCreate>,
   Fits<T.RaidAlertClose, G.RaidAlertClose>,
   Fits<T.RaidDefense, G.RaidDefense>,
+  // Encyclopédie.
+  Fits<G.GetEncyclopedieResponse, T.EncyclopediePage>,
+  Fits<G.CreateFicheResponse, T.FicheView>,
+  Fits<G.UpdateFicheResponse, T.FicheView>,
+  Fits<G.SaveBaremeResponse, T.BaremeView>,
+  Fits<T.FicheInput, G.FicheInputBody>,
+  Fits<T.BaremeInput, G.BaremeInput>,
 ]

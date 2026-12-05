@@ -19,6 +19,7 @@ import { Route as TicketsStaffRouteImport } from './routes/tickets.staff'
 import { Route as ServeursGuildIdIndexRouteImport } from './routes/serveurs.$guildId.index'
 import { Route as ServeursGuildIdActiviteRouteImport } from './routes/serveurs.$guildId.activite'
 import { Route as ServeursGuildIdConfigurationRouteImport } from './routes/serveurs.$guildId.configuration'
+import { Route as ServeursGuildIdEncyclopedieRouteImport } from './routes/serveurs.$guildId.encyclopedie'
 import { Route as ServeursGuildIdEquipesRouteImport } from './routes/serveurs.$guildId.equipes'
 import { Route as ServeursGuildIdJournalRouteImport } from './routes/serveurs.$guildId.journal'
 import { Route as ServeursGuildIdOpsRouteImport } from './routes/serveurs.$guildId.ops'
@@ -79,6 +80,12 @@ const ServeursGuildIdConfigurationRoute =
   ServeursGuildIdConfigurationRouteImport.update({
     id: '/configuration',
     path: '/configuration',
+    getParentRoute: () => ServeursGuildIdRoute,
+  } as any)
+const ServeursGuildIdEncyclopedieRoute =
+  ServeursGuildIdEncyclopedieRouteImport.update({
+    id: '/encyclopedie',
+    path: '/encyclopedie',
     getParentRoute: () => ServeursGuildIdRoute,
   } as any)
 const ServeursGuildIdEquipesRoute = ServeursGuildIdEquipesRouteImport.update({
@@ -147,6 +154,7 @@ export interface FileRoutesByFullPath {
   '/tickets/': typeof TicketsIndexRoute
   '/serveurs/$guildId/activite': typeof ServeursGuildIdActiviteRoute
   '/serveurs/$guildId/configuration': typeof ServeursGuildIdConfigurationRoute
+  '/serveurs/$guildId/encyclopedie': typeof ServeursGuildIdEncyclopedieRoute
   '/serveurs/$guildId/equipes': typeof ServeursGuildIdEquipesRoute
   '/serveurs/$guildId/journal': typeof ServeursGuildIdJournalRoute
   '/serveurs/$guildId/ops': typeof ServeursGuildIdOpsRoute
@@ -168,6 +176,7 @@ export interface FileRoutesByTo {
   '/tickets': typeof TicketsIndexRoute
   '/serveurs/$guildId/activite': typeof ServeursGuildIdActiviteRoute
   '/serveurs/$guildId/configuration': typeof ServeursGuildIdConfigurationRoute
+  '/serveurs/$guildId/encyclopedie': typeof ServeursGuildIdEncyclopedieRoute
   '/serveurs/$guildId/equipes': typeof ServeursGuildIdEquipesRoute
   '/serveurs/$guildId/journal': typeof ServeursGuildIdJournalRoute
   '/serveurs/$guildId/ops': typeof ServeursGuildIdOpsRoute
@@ -191,6 +200,7 @@ export interface FileRoutesById {
   '/tickets/': typeof TicketsIndexRoute
   '/serveurs/$guildId/activite': typeof ServeursGuildIdActiviteRoute
   '/serveurs/$guildId/configuration': typeof ServeursGuildIdConfigurationRoute
+  '/serveurs/$guildId/encyclopedie': typeof ServeursGuildIdEncyclopedieRoute
   '/serveurs/$guildId/equipes': typeof ServeursGuildIdEquipesRoute
   '/serveurs/$guildId/journal': typeof ServeursGuildIdJournalRoute
   '/serveurs/$guildId/ops': typeof ServeursGuildIdOpsRoute
@@ -215,6 +225,7 @@ export interface FileRouteTypes {
     | '/tickets/'
     | '/serveurs/$guildId/activite'
     | '/serveurs/$guildId/configuration'
+    | '/serveurs/$guildId/encyclopedie'
     | '/serveurs/$guildId/equipes'
     | '/serveurs/$guildId/journal'
     | '/serveurs/$guildId/ops'
@@ -236,6 +247,7 @@ export interface FileRouteTypes {
     | '/tickets'
     | '/serveurs/$guildId/activite'
     | '/serveurs/$guildId/configuration'
+    | '/serveurs/$guildId/encyclopedie'
     | '/serveurs/$guildId/equipes'
     | '/serveurs/$guildId/journal'
     | '/serveurs/$guildId/ops'
@@ -258,6 +270,7 @@ export interface FileRouteTypes {
     | '/tickets/'
     | '/serveurs/$guildId/activite'
     | '/serveurs/$guildId/configuration'
+    | '/serveurs/$guildId/encyclopedie'
     | '/serveurs/$guildId/equipes'
     | '/serveurs/$guildId/journal'
     | '/serveurs/$guildId/ops'
@@ -353,6 +366,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ServeursGuildIdConfigurationRouteImport
       parentRoute: typeof ServeursGuildIdRoute
     }
+    '/serveurs/$guildId/encyclopedie': {
+      id: '/serveurs/$guildId/encyclopedie'
+      path: '/encyclopedie'
+      fullPath: '/serveurs/$guildId/encyclopedie'
+      preLoaderRoute: typeof ServeursGuildIdEncyclopedieRouteImport
+      parentRoute: typeof ServeursGuildIdRoute
+    }
     '/serveurs/$guildId/equipes': {
       id: '/serveurs/$guildId/equipes'
       path: '/equipes'
@@ -429,6 +449,7 @@ declare module '@tanstack/react-router' {
 interface ServeursGuildIdRouteChildren {
   ServeursGuildIdActiviteRoute: typeof ServeursGuildIdActiviteRoute
   ServeursGuildIdConfigurationRoute: typeof ServeursGuildIdConfigurationRoute
+  ServeursGuildIdEncyclopedieRoute: typeof ServeursGuildIdEncyclopedieRoute
   ServeursGuildIdEquipesRoute: typeof ServeursGuildIdEquipesRoute
   ServeursGuildIdJournalRoute: typeof ServeursGuildIdJournalRoute
   ServeursGuildIdOpsRoute: typeof ServeursGuildIdOpsRoute
@@ -445,6 +466,7 @@ interface ServeursGuildIdRouteChildren {
 const ServeursGuildIdRouteChildren: ServeursGuildIdRouteChildren = {
   ServeursGuildIdActiviteRoute: ServeursGuildIdActiviteRoute,
   ServeursGuildIdConfigurationRoute: ServeursGuildIdConfigurationRoute,
+  ServeursGuildIdEncyclopedieRoute: ServeursGuildIdEncyclopedieRoute,
   ServeursGuildIdEquipesRoute: ServeursGuildIdEquipesRoute,
   ServeursGuildIdJournalRoute: ServeursGuildIdJournalRoute,
   ServeursGuildIdOpsRoute: ServeursGuildIdOpsRoute,
