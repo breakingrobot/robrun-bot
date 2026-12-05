@@ -11,6 +11,7 @@
 | `/equipe …` | Selon l'action, voir [Équipes](#équipes) | Rejoindre, quitter, créer, gérer une équipe ; réserve ; créneau habituel. |
 | `/op …` | Selon l'action, voir [Ops](#ops) | Créer, clore ou annuler une op ; ops prévues ; absences. |
 | `/raid …` | Selon l'action, voir [Alerte raid](#alerte-raid) | Base de son équipe, alerte, rôle Défense, clôture. |
+| `/mates …` | Selon l'action, voir [Recherche de mates](#recherche-de-mates) | Chercher des mates, rejoindre, quitter, clore, abonnements. |
 | Clic droit → *Applications* | Voir [plus bas](#actions-au-clic-droit) | Raccourcis des tickets sur un membre ou un message. |
 
 L'usage courant passe par les **panneaux** permanents (boutons et menus) ; les commandes en sont le doublon, avec
@@ -72,6 +73,8 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `op.assiduite` | Ops | Voir l'assiduité et les absences de tous les membres (site) | Lieutenants |
 | `raid.alerter` | Alerte raid | Voir les bases, déclarer celle de son équipe, alerter, répondre « J'arrive » | Soldats |
 | `raid.gerer` | Alerte raid | Corriger toute base, clore toute alerte, alerter sans délai anti-abus | Lieutenants |
+| `mates.chercher` | Recherche de mates | Chercher des mates, rejoindre un groupe, s'abonner aux activités | Soldats |
+| `mates.gerer` | Recherche de mates | Clore toute recherche de mates | Lieutenants |
 | `membre.fiche` | Membres | Fiche d'un autre membre sur le site ; voir les comptes Steam masqués | Lieutenants |
 | `site.journal` | Site | Journal du staff sur le site | « Gérer le serveur » |
 | `site.stats` | Site | Réservée aux statistiques du serveur (aucune page ne l'utilise pour l'instant) | « Gérer le serveur » |
@@ -121,7 +124,7 @@ n'y figurent pas.
 
 **Départ du serveur** : quand un membre quitte le serveur Discord, ses données de ce serveur sont effacées d'un coup
 (liaison Steam, présence, sessions et temps de jeu, accueil, alertes, vote du prochain serveur, créneau, places en
-équipe et en réserve des cycles en cours). Un capitaine qui part laisse sa place comme s'il quittait l'équipe (plus
+équipe et en réserve des cycles en cours, places et abonnements de la recherche de mates). Un capitaine qui part laisse sa place comme s'il quittait l'équipe (plus
 ancien titulaire, à défaut plus ancien remplaçant) ; une équipe vidée est dissoute avec son vocal et son fil. Le
 journal du staff et la composition des cycles archivés restent. Perdre le rôle Soldat sans quitter le serveur
 n'efface rien. Un départ survenu pendant un arrêt du bot est rattrapé dans les 10 minutes, une fois la liste des
@@ -212,6 +215,37 @@ et les alertes en cours, avec les boutons **Alerte raid**, **Base de mon équipe
   au-dessus du rôle Défense (@everyone est refusé). Quelqu'un qui n'est plus du clan n'est plus prévenu, et peut
   toujours couper son rôle (bouton, `/raid defense`, site) ; seul l'activer demande d'être du clan.
 
+## Recherche de mates
+
+Personne avec qui jouer ? Un membre lance une recherche pour une activité, d'autres prennent une place ; quand le
+groupe est complet, un vocal s'ouvre. `/config mates salon:#…` règle le salon : un panneau y liste les recherches en
+cours, avec les boutons **Chercher des mates** et **Mes abonnements**, et chaque recherche y est publiée.
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/mates chercher activite: [joueurs:] [precision:]` | `mates.chercher` | Lance une recherche : activité prédéfinie, joueurs voulus, lanceur compris (2 ou 3, par défaut la taille habituelle de l'activité), précision libre (100 caractères). Les abonnés de l'activité sont appelés ; la réponse liste les joueurs en jeu sans équipe connectée. Journalisé. |
+| `/mates rejoindre recherche:` | `mates.chercher` | Prend une place dans une recherche en cours. |
+| `/mates quitter` | `mates.chercher` | Rend sa place dans sa recherche en cours ; pour qui l'a lancée, l'annule (journalisé). |
+| `/mates clore recherche:` | Qui a lancé la recherche, ou `mates.gerer` | Retire la recherche du tableau. Journalisé. |
+| `/mates abonnement activite:` | `mates.chercher` | Active ou coupe l'appel pour une activité. |
+| `/mates liste` | `mates.chercher` | Recherches en cours, ses abonnements, joueurs en jeu sans équipe connectée. |
+| `/config mates [salon:]` | « Gérer le serveur » | Salon du panneau, des recherches et des appels (sans option : affiche). |
+
+- **Activités** : braquage, virée en ville et revente, raid de base, ouverture de cargo, culture et labo (2 joueurs
+  par défaut), jouer ensemble (3 joueurs par défaut, le plafond d'un groupe en jeu).
+- **Message de la recherche** : activité, places prises, précision, qui l'a lancée, boutons **Rejoindre**,
+  **Quitter** et **Clore** ; il se met à jour à chaque place prise ou rendue.
+- **Une recherche à la fois** : on ne lance ni ne rejoint une recherche tant qu'on est dans une autre qui n'est pas
+  complète. Un groupe complet libère ses membres.
+- **Groupe complet** : le groupe est mentionné dans le salon et un vocal « 🎮 <activité> » s'ouvre dans la catégorie
+  des vocaux à la demande (`/config vocal categorie:…`) ; les membres déjà en vocal y sont déplacés. Comme tout vocal
+  à la demande, il disparaît quand il se vide. Le groupe formé reste au tableau 3 h, puis en sort seul.
+- **Fin d'office** : une recherche qui ne se remplit pas en **1 h** se clôt seule.
+- **Abonnements** : chaque nouvelle recherche mentionne, dans le salon, les membres du clan abonnés à son activité
+  (sauf qui y est déjà). Sans salon réglé, personne n'est appelé.
+- **Joueurs seuls en jeu** : membres vus en jeu (compte Steam lié et visible, comme « Qui est en jeu ») dont aucun
+  coéquipier d'une équipe du cycle ne joue, hors recherches en cours. Ils sont montrés, jamais appelés.
+
 ## Vocaux à la demande
 
 `/config vocal entree:… categorie:…` : rejoindre le salon d'entrée crée un vocal dans la catégorie et y déplace le
@@ -229,7 +263,7 @@ Soldat et lance l'accueil Steam ; refuser note la décision. Les deux sont journ
 
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`, assistant d'installation), compte Steam
 lié ou délié pour un autre membre, cycle ouvert, modifié ou clos, équipe modifiée, supprimée, reconduite ou complétée
-par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close. Même journal pour les gestes faits depuis Discord et depuis le site.
+par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, recherche de mates lancée ou close. Même journal pour les gestes faits depuis Discord et depuis le site.
 
 - Sur le site : `/serveurs/<serveur>/journal`, filtrable par action (`site.journal`, « Gérer le serveur » par
   défaut).
@@ -280,6 +314,7 @@ exemple :
 | Vocaux à la demande | Salon d'entrée, catégorie des vocaux |
 | Ops | Salon des ops, catégorie des vocaux d'op (facultative) |
 | Alerte raid | Salon d'alerte, rôle Défense, catégorie des vocaux de défense (facultative) |
+| Recherche de mates | Salon des recherches, catégorie des vocaux à la demande pour les vocaux de groupe (facultative) |
 | Tickets | Serveur relié au module, salon des logs (si le module est configuré) |
 
 Un salon ou un rôle réglé puis supprimé est signalé. Les réglages facultatifs (▫️) n'empêchent pas un

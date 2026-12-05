@@ -14,6 +14,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/cycles/<cycle>` | [Bilan d'un cycle](#cycles) : objectifs, équipes, temps de jeu | Membres du clan |
 | `/serveurs/<serveur>/equipes` | [Équipes](#équipes) et réserve d'un cycle | Membres du clan (s'inscrire : `equipe.rejoindre`, tout gérer : `equipe.gerer`) |
 | `/serveurs/<serveur>/ops` | [Ops](#ops) : ops à venir, réponses, absences, assiduité, agenda | `op.repondre` (Soldats par défaut ; créer, clore : `op.creer` ; assiduité : `op.assiduite`) |
+| `/serveurs/<serveur>/mates` | [Recherche de mates](#recherche-de-mates) : recherches en cours, joueurs seuls en jeu, abonnements | `mates.chercher` (Soldats par défaut ; clore toute recherche : `mates.gerer`) |
 | `/serveurs/<serveur>/raid` | [Alerte raid](#alerte-raid) : alertes en cours, bases du cycle, historique, rôle Défense | `raid.alerter` (Soldats par défaut ; corriger toute base, clore toute alerte : `raid.gerer`) |
 | `/serveurs/<serveur>/membres` | [Membres](#membres) : comptes Steam, présence, filtre d'inactivité | `steam.voir` (Soldats par défaut) |
 | `/serveurs/<serveur>/membres/<id>` | [Fiche d'un membre](#fiche-dun-membre) | Soi-même, ou `membre.fiche` (Lieutenants par défaut) |
@@ -170,6 +171,21 @@ d'alerte et les appels suivent chaque geste fait ici.
 - **Clore** apparaît pour qui a lancé l'alerte, pour qui a répondu « J'arrive » et pour `raid.gerer` : issue
   (repoussé, base raidée, fausse alerte) et clan attaquant. Journalisé.
 - L'interrupteur **Rôle Défense**, en haut de la page, pose ou retire son rôle Défense (s'il est réglé).
+
+### Recherche de mates
+
+Les recherches en cours et les groupes formés, les joueurs en jeu sans équipe connectée, ses abonnements, puis les
+vingt dernières recherches closes. Mêmes règles et mêmes effets que sur Discord
+([Recherche de mates](modules.md#recherche-de-mates)) : le message de la recherche, le panneau du salon, l'appel des
+abonnés et le vocal de groupe suivent chaque geste fait ici.
+
+- **Chercher des mates**, en haut de la page : activité, joueurs (vous compris), précision. Grisé tant que vous êtes
+  dans une recherche en cours. Journalisé.
+- Chaque recherche montre l'activité, les places prises, la précision, le temps avant sa fin, les membres, le vocal
+  du groupe formé et le lien vers le message sur Discord. **Rejoindre** prend une place, **Quitter** la rend ;
+  **Clore** (après confirmation) apparaît pour qui l'a lancée et pour `mates.gerer`. Journalisé.
+- **En jeu sans équipe connectée** : de quoi compléter un groupe (comptes Steam masqués exclus).
+- **Mes abonnements** : une case par activité ; cochée, vous êtes appelé sur Discord à chaque nouvelle recherche.
 
 ### Membres
 

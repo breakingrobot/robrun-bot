@@ -321,6 +321,7 @@ au client générés par Hey API ne touche que `src/api/`.
 | `/serveurs/:id/sante`                                      | Santé du bot, dernières erreurs (« Gérer le serveur »)                                    |
 | `/tickets`, `/tickets/staff`, `/logs/:thread`              | Tickets, statistiques du staff, log d'un ticket                                           |
 | `/logs`, `/logs/staff`                                     | Redirections des anciennes adresses                                                       |
+| `/serveurs/:id/mates`                                      | Recherche de mates : groupes, joueurs seuls en jeu, abonnements (`mates.chercher`)        |
 
 ## Service par le bot
 
