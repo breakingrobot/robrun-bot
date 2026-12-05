@@ -342,7 +342,9 @@ envoie un **message privé** à l'échéance avec un bouton **Relancer** (ou rie
 - Un changement d'amélioration ou de durée de référence vaut pour les **prochains** minuteurs : ceux en cours
   gardent leur échéance. **Relancer** recalcule la durée, sauf pour un minuteur saisi à la main.
 - **Message privé** : envoyé une seule fois, à 15 secondes près ; messages privés fermés, rien n'est renvoyé. Le
-  minuteur passe alors « terminé » et reste deux jours pour être relancé, puis disparaît.
+  minuteur passe alors « terminé » et reste deux jours pour être relancé, puis disparaît. Le bot revérifie le rôle
+  membre à l'échéance : sans lui (perdu depuis le lancement), aucun message privé ne part, le minuteur passe
+  « terminé » quand même.
 - Relancer depuis le message privé demande d'être encore du clan et d'avoir `minuteur.utiliser` sur ce serveur.
 - Minuteurs et améliorations sont des données personnelles : effacées au départ du serveur.
 

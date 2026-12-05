@@ -208,3 +208,18 @@ async fn relaunching_a_finished_timer_keeps_names_distinct() {
     let (status, again) = app.write(42, Method::POST, &uri(&format!("/minuteurs/{old_id}/relance")), json!({})).await;
     assert_eq!((status, again["name"].as_str()), (StatusCode::OK, Some("Culture 2")), "{again}");
 }
+
+#[tokio::test]
+async fn no_due_message_for_an_owner_who_left_the_clan() {
+    let app = App::new().await;
+    let timer = minuteurs::NewTimer {
+        kind: Kind::Culture,
+        name: "Culture".to_owned(),
+        duration: jiff::SignedDuration::from_mins(60),
+        custom: false,
+    };
+    // Visiteur (47) : lancé quand il avait un rang, rôle membre perdu depuis.
+    let timer = minuteurs::insert(app.db(), &GUILD.to_string(), "47", &timer, DbTime::now()).await.unwrap();
+    let plan = crate::modules::minuteurs::notify_due(&app.ctx, &timer).await;
+    assert!(plan.reached().is_empty(), "personne n'est prévenu hors du clan : {plan:?}");
+}
