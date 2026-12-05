@@ -571,25 +571,16 @@ exemple :
 
 | Module | Contrôles |
 |---|---|
-| Présences | Rôle ciblé configuré, salon des présences, salon des rappels, rapport hebdomadaire |
-| Absences | Rôle d'absence, salon des absences |
-| Transactions, Véhicules, Numéros | Tableau de bord ou annuaire publié |
-| Cotisations | Salon des annonces, objectif, membres suivis, salon du rappel, tableau de bord |
-| Coffres | *Message Content Intent*, salon du webhook suivi, webhook du jeu reconnu, alertes et leurs déclencheurs, tableau du stock |
-| Contacts, Journal du staff | Salon de publication |
-| Rappels en MP | Activés, objectif de cotisation fixé (pour le rappel du samedi) |
-| Permissions | Rôles membre, gradé et lead |
+| Journal du staff | Salon du journal |
+| Permissions | Rôles Soldat (membre), Lieutenant et Lead |
+| Cycle | Panneau « Serveur du clan », salon des rappels du wipe et du bilan, rôle mentionné (facultatif) |
+| Steam | Clé d'API Steam, connexion Steam du site (`WEB_URL`, `DISCORD_CLIENT_SECRET`), panneaux « Qui est en jeu » et « Lier ton compte Steam », accueil en message privé |
+| Équipes | Panneau des équipes, catégorie des vocaux d'équipe, salon des fils (facultatifs) |
+| Vocaux à la demande | Salon d'entrée, catégorie des vocaux |
 | Tickets | Serveur relié au module, salon des logs (si le module est configuré) |
 
 Un salon ou un rôle réglé puis supprimé est signalé. Les réglages facultatifs (▫️) n'empêchent pas un
 module d'être prêt. Le site affiche le même état aux administrateurs.
-
-## Statistiques sur le site
-
-Les membres ayant `site.stats` (« Gérer le serveur » par défaut) retrouvent sur le site du bot (`/stats`, après
-[connexion Discord](site-web.md#2-connexion-discord)) : assiduité de chaque membre aux présences, absences
-en cours, transactions en cours, véhicules, et l'activité des
-tickets si le module est configuré.
 
 ## Steam
 
