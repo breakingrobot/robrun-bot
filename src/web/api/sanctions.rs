@@ -106,6 +106,8 @@ pub struct SanctionBoard {
     pub members: Vec<SanctionMemberView>,
     /// Sanctions du membre demandé, sinon les plus récentes du serveur.
     pub sanctions: Vec<SanctionView>,
+    /// Membres du clan qu'on peut sanctionner (soi-même exclu), par nom ; vide sans droit de gérer.
+    pub candidates: Vec<MemberRef>,
 }
 
 /// Droit `perm` sur le serveur (le rôle Modo compte, voir `Grants::can`) ; gérer en plus ?
@@ -175,7 +177,21 @@ pub async fn show(
             })
             .collect(),
         sanctions: sanctions.iter().map(|s| view(members, s, &me, manage)).collect(),
+        candidates: if manage { candidates(&ctx, guild_id, &me).await? } else { Vec::new() },
     }))
+}
+
+/// Membres du clan connus du bot, sauf `me`, par nom.
+async fn candidates(ctx: &Ctx, guild_id: Id<GuildMarker>, me: &str) -> ApiResult<Vec<MemberRef>> {
+    let roles = crate::modules::permissions::service::roles(&ctx.db, &guild_id.to_string()).await?;
+    let members = Members::new(ctx, guild_id);
+    let mut list: Vec<MemberRef> = super::membres::clan_members(ctx, guild_id, &roles)
+        .into_iter()
+        .filter(|id| id != me)
+        .map(|id| members.get(&id))
+        .collect();
+    list.sort_by_key(|m| m.name.to_lowercase());
+    Ok(list)
 }
 
 /// Sanction à enregistrer.

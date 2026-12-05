@@ -141,6 +141,8 @@ export const ALL_PERMS: Perm[] = [
   'raid.alerter',
   'raid.gerer',
   'ticket.candidature',
+  'sanction.voir',
+  'sanction.gerer',
 ]
 
 export const GUILDS: GuildAccess[] = [
@@ -196,6 +198,13 @@ export const ACTIONS: ActionDef[] = [
     'grade',
   ),
   action('ticket.candidature', 'Tickets', 'Accepter ou refuser une candidature', 'lead'),
+  action('sanction.voir', 'Sanctions', "Voir l'historique des sanctions (le rôle Modo y donne aussi accès)", 'lead'),
+  action(
+    'sanction.gerer',
+    'Sanctions',
+    'Avertir un membre, noter un fait, lever une sanction (rôle Modo aussi)',
+    'lead',
+  ),
 ]
 
 export const permissionLevels = new Map<Perm, Level>([['site.stats', 'lead']])

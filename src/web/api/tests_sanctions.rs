@@ -60,6 +60,9 @@ async fn the_history_is_for_the_staff_and_the_modo_of_the_clan() {
     let (status, board) = app.get(46, &uri("/sanctions")).await;
     assert_eq!(status, StatusCode::OK, "{board}");
     assert_eq!((board["canManage"].as_bool(), board["sanctions"].clone()), (Some(true), json!([])));
+    // Qui peut être sanctionné : le clan, sans soi-même ni le visiteur sans rang.
+    let ids: Vec<&str> = board["candidates"].as_array().unwrap().iter().map(|m| m["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["43", "44", "42", "45"], "par nom : Bruno, Chloé, Elodie, Lina");
 
     // Rôle Modo : ouvre les sanctions à Chloé (Soldat), pas au visiteur hors du clan.
     set_modo_role(&app).await;

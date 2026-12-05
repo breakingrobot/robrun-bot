@@ -2582,6 +2582,13 @@
             "description": "Avertir, noter, lever (`sanction.gerer` ou rôle Modo, membre du clan).",
             "type": "boolean"
           },
+          "candidates": {
+            "description": "Membres du clan qu'on peut sanctionner (soi-même exclu), par nom ; vide sans droit de gérer.",
+            "items": {
+              "$ref": "#/components/schemas/MemberRef"
+            },
+            "type": "array"
+          },
           "members": {
             "description": "Membres sanctionnés, du plus récemment sanctionné au plus ancien. Aucune exclusion automatique.",
             "items": {
@@ -2600,7 +2607,8 @@
         "required": [
           "canManage",
           "members",
-          "sanctions"
+          "sanctions",
+          "candidates"
         ],
         "type": "object"
       },

@@ -11,6 +11,7 @@
 | `/equipe …` | Selon l'action, voir [Équipes](#équipes) | Rejoindre, quitter, créer, gérer une équipe ; réserve ; créneau habituel. |
 | `/op …` | Selon l'action, voir [Ops](#ops) | Créer, clore ou annuler une op ; ops prévues ; absences. |
 | `/raid …` | Selon l'action, voir [Alerte raid](#alerte-raid) | Base de son équipe, alerte, rôle Défense, clôture. |
+| `/sanction …` | Staff et rôle Modo, voir [Sanctions](#sanctions) | Avertir, noter, lever, historique d'un membre. |
 | Clic droit → *Applications* | Voir [plus bas](#actions-au-clic-droit) | Raccourcis des tickets sur un membre ou un message. |
 
 L'usage courant passe par les **panneaux** permanents (boutons et menus) ; les commandes en sont le doublon, avec
@@ -76,8 +77,14 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `site.journal` | Site | Journal du staff sur le site | « Gérer le serveur » |
 | `site.stats` | Site | Réservée aux statistiques du serveur (aucune page ne l'utilise pour l'instant) | « Gérer le serveur » |
 | `ticket.candidature` | Tickets | Accepter ou refuser une candidature depuis le ticket ([Tickets](tickets.md#candidatures)) | Leads |
+| `sanction.voir` | Sanctions | Voir l'historique des sanctions ([Sanctions](#sanctions)) ; le rôle Modo y donne aussi accès | Leads |
+| `sanction.gerer` | Sanctions | Avertir un membre, noter un fait, lever une sanction ; le rôle Modo y donne aussi accès | Leads |
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
+
+Le **rôle Modo** est un rôle à part, hors des rangs : réglé avec `/config sanctions role_modo:@…`, il ouvre
+`sanction.voir` et `sanction.gerer` à ses porteurs **du clan**, quel que soit leur rang, et rien d'autre
+([Sanctions](#sanctions)). L'accès aux tickets se règle dans le module ticket (`inboxServerPermission`).
 
 ## Cycle
 
@@ -212,6 +219,28 @@ et les alertes en cours, avec les boutons **Alerte raid**, **Base de mon équipe
   au-dessus du rôle Défense (@everyone est refusé). Quelqu'un qui n'est plus du clan n'est plus prévenu, et peut
   toujours couper son rôle (bouton, `/raid defense`, site) ; seul l'activer demande d'être du clan.
 
+## Sanctions
+
+Avertir un membre, noter un fait à son sujet, lever une sanction. L'historique est réservé au staff
+(`sanction.voir`, Leads par défaut) et au **rôle Modo** (`/config sanctions role_modo:@…`), rôle à part qui ouvre les
+sanctions à ses porteurs du clan sans rien leur ouvrir d'autre. **Aucune exclusion automatique** : le bot compte les
+avertissements actifs, le staff décide.
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/sanction avertir membre: motif: [prevenir:]` | `sanction.gerer` ou rôle Modo | Avertit un membre du clan (motif de 1 000 caractères au plus). Le membre reçoit le motif en message privé, sans le nom de l'auteur ; `prevenir:false` ne lui envoie rien. Journalisé. |
+| `/sanction noter membre: texte:` | `sanction.gerer` ou rôle Modo | Note un fait sur un membre du clan. Une note n'est jamais montrée au membre. Journalisé. |
+| `/sanction lever sanction: [motif:]` | `sanction.gerer` ou rôle Modo | Lève un avertissement ou une note (autocomplétion parmi les sanctions actives). Rien n'est effacé : la sanction reste dans l'historique, marquée levée, avec qui, quand et pourquoi. Journalisé. |
+| `/sanction historique membre:` | `sanction.voir` ou rôle Modo | Décompte (avertissements actifs, notes, levées) et les 25 dernières sanctions du membre ; tout l'historique sur le site. |
+| `/config sanctions [role_modo:] [sans_modo:]` | « Gérer le serveur » | Rôle Modo ; `sans_modo:true` le retire (seuls les niveaux comptent alors). |
+
+- **Qui peut être sanctionné** : un membre du clan (rôle Soldat, Lieutenant ou Lead), jamais soi-même. L'auteur doit
+  lui aussi faire partie du clan : « Gérer le serveur » sans rang voit l'historique, sans rien enregistrer.
+- **Levée** : une seule fois, et jamais par la personne visée (un autre membre du staff s'en charge).
+- **Message privé** : si Discord le refuse (messages privés fermés), la réponse le dit et le site l'affiche ; à
+  prévenir autrement.
+- **Départ du serveur** : les sanctions restent, comme le journal du staff.
+
 ## Vocaux à la demande
 
 `/config vocal entree:… categorie:…` : rejoindre le salon d'entrée crée un vocal dans la catégorie et y déplace le
@@ -229,7 +258,7 @@ Soldat et lance l'accueil Steam ; refuser note la décision. Les deux sont journ
 
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`, assistant d'installation), compte Steam
 lié ou délié pour un autre membre, cycle ouvert, modifié ou clos, équipe modifiée, supprimée, reconduite ou complétée
-par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close. Même journal pour les gestes faits depuis Discord et depuis le site.
+par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, avertissement, note ou levée d'une sanction. Même journal pour les gestes faits depuis Discord et depuis le site.
 
 - Sur le site : `/serveurs/<serveur>/journal`, filtrable par action (`site.journal`, « Gérer le serveur » par
   défaut).

@@ -5,6 +5,7 @@ import {
   CalendarClock,
   Crosshair,
   Flame,
+  Gavel,
   HeartPulse,
   LayoutDashboard,
   ScrollText,
@@ -24,6 +25,7 @@ export type GuildPageKey =
   | 'equipes'
   | 'ops'
   | 'raid'
+  | 'sanctions'
   | 'membres'
   | 'activite'
   | 'fiche'
@@ -39,6 +41,7 @@ export type GuildPagePath =
   | '/serveurs/$guildId/equipes'
   | '/serveurs/$guildId/ops'
   | '/serveurs/$guildId/raid'
+  | '/serveurs/$guildId/sanctions'
   | '/serveurs/$guildId/membres'
   | '/serveurs/$guildId/activite'
   | '/serveurs/$guildId/journal'
@@ -65,6 +68,7 @@ export const GUILD_PAGES: GuildPage[] = [
   { key: 'activite', label: 'Heures de jeu', to: '/serveurs/$guildId/activite', icon: Flame, section: 'serveur' },
   { key: 'fiche', label: 'Ma fiche', to: null, icon: UserRound, section: 'serveur' },
   { key: 'journal', label: 'Journal du staff', to: '/serveurs/$guildId/journal', icon: ScrollText, section: 'serveur' },
+  { key: 'sanctions', label: 'Sanctions', to: '/serveurs/$guildId/sanctions', icon: Gavel, section: 'serveur' },
   {
     key: 'permissions',
     label: 'Permissions',
@@ -110,6 +114,10 @@ export const canSeePage = (guild: GuildAccess, key: GuildPageKey): boolean => {
     }
     case 'journal': {
       return hasPerm(guild, 'site.journal')
+    }
+    case 'sanctions': {
+      // Le rôle Modo compte : l'API le range dans `perms`.
+      return hasPerm(guild, 'sanction.voir')
     }
     case 'permissions':
     case 'configuration':

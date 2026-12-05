@@ -35,6 +35,7 @@ import {
 } from './fixtures'
 import { registerOpsRoutes } from './ops'
 import { registerRaidRoutes } from './raid'
+import { registerSanctionRoutes } from './sanctions'
 
 class HttpError extends Error {
   readonly status: number
@@ -291,6 +292,8 @@ registerClanRoutes({
 registerOpsRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 // Alerte raid : raid.ts.
 registerRaidRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Sanctions : sanctions.ts.
+registerSanctionRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 
 const delay = (ms: number) =>
   // oxlint-disable-next-line promise/avoid-new -- seule façon d'attendre un minuteur
