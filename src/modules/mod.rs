@@ -6,6 +6,7 @@ pub mod equipes;
 pub mod panneaux;
 pub mod permissions;
 pub mod status;
+pub mod status_lot1;
 pub mod steam;
 pub mod vocaux;
 

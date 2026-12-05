@@ -60,12 +60,12 @@ pub struct ConfigStatus {
 }
 
 /// Réglage requis : manquant, il rend le module incomplet.
-fn required(label: &str, ok: bool, detail: Option<String>, fix: &str) -> Check {
+pub(crate) fn required(label: &str, ok: bool, detail: Option<String>, fix: &str) -> Check {
     Check { label: label.to_owned(), ok, detail, fix: (!ok).then(|| fix.to_owned()) }
 }
 
 /// Réglage facultatif : toujours « ok », la commande est indiquée s'il n'est pas fait.
-fn optional(label: &str, set: bool, unset_detail: &str, fix: &str) -> Check {
+pub(crate) fn optional(label: &str, set: bool, unset_detail: &str, fix: &str) -> Check {
     Check {
         label: label.to_owned(),
         ok: true,
@@ -75,7 +75,7 @@ fn optional(label: &str, set: bool, unset_detail: &str, fix: &str) -> Check {
 }
 
 /// Module : désactivé s'il n'est pas utilisé, sinon prêt si tous les contrôles passent.
-fn module(key: &str, label: &str, used: bool, checks: Vec<Check>) -> ModuleStatus {
+pub(crate) fn module(key: &str, label: &str, used: bool, checks: Vec<Check>) -> ModuleStatus {
     let status = if !used {
         Status::Off
     } else if checks.iter().all(|c| c.ok) {
@@ -87,7 +87,7 @@ fn module(key: &str, label: &str, used: bool, checks: Vec<Check>) -> ModuleStatu
 }
 
 /// Un salon réglé : existe-t-il encore ? `None` : pas réglé.
-fn channel_state(ctx: &Ctx, id: Option<&str>) -> Option<Result<(), String>> {
+pub(crate) fn channel_state(ctx: &Ctx, id: Option<&str>) -> Option<Result<(), String>> {
     let id = id?;
     Some(match parse_id::<ChannelMarker>(id) {
         Some(channel) if ctx.cache.channel(channel).is_some() => Ok(()),
@@ -95,7 +95,7 @@ fn channel_state(ctx: &Ctx, id: Option<&str>) -> Option<Result<(), String>> {
     })
 }
 
-fn role_state(ctx: &Ctx, id: Option<&str>) -> Option<Result<(), String>> {
+pub(crate) fn role_state(ctx: &Ctx, id: Option<&str>) -> Option<Result<(), String>> {
     let id = id?;
     Some(match parse_id::<RoleMarker>(id) {
         Some(role) if ctx.cache.role(role).is_some() => Ok(()),
@@ -104,7 +104,7 @@ fn role_state(ctx: &Ctx, id: Option<&str>) -> Option<Result<(), String>> {
 }
 
 /// Contrôle d'un salon ou d'un rôle requis.
-fn required_ref(label: &str, state: Option<Result<(), String>>, missing: &str, fix: &str) -> Check {
+pub(crate) fn required_ref(label: &str, state: Option<Result<(), String>>, missing: &str, fix: &str) -> Check {
     match state {
         Some(Ok(())) => required(label, true, None, fix),
         Some(Err(detail)) => required(label, false, Some(detail), fix),
@@ -113,7 +113,7 @@ fn required_ref(label: &str, state: Option<Result<(), String>>, missing: &str, f
 }
 
 /// Contrôle d'un salon ou d'un rôle facultatif : en erreur seulement s'il est réglé mais introuvable.
-fn optional_ref(label: &str, state: Option<Result<(), String>>, unset: &str, fix: &str) -> Check {
+pub(crate) fn optional_ref(label: &str, state: Option<Result<(), String>>, unset: &str, fix: &str) -> Check {
     match state {
         Some(Ok(())) => optional(label, true, unset, fix),
         Some(Err(detail)) => required(label, false, Some(detail), fix),
@@ -171,6 +171,22 @@ pub async fn config_status(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Result<Confi
             ),
         ],
     ));
+
+    // Lot 1 : cycle, Steam, équipes, vocaux.
+    let channel = |id: Option<&str>| channel_state(ctx, id);
+    let role = |id: Option<&str>| role_state(ctx, id);
+    let deployment = super::status_lot1::Deployment {
+        steam_key: ctx.config.steam_api_key.is_some(),
+        site: crate::web::auth::enabled(ctx),
+    };
+    modules.push(super::status_lot1::cycle(&crate::modules::cycle::config::get(db, &guild).await?, &channel, &role));
+    modules.push(super::status_lot1::steam(
+        &crate::modules::steam::store::config(db, &guild).await?,
+        deployment,
+        &channel,
+    ));
+    modules.push(super::status_lot1::equipes(&crate::modules::equipes::config::get(db, &guild).await?, &channel));
+    modules.push(super::status_lot1::vocaux(&crate::modules::vocaux::service::config(db, &guild).await?, &channel));
 
     // Tickets : seulement si le module est configuré.
     if let Some(modmail) = &ctx.modmail {
