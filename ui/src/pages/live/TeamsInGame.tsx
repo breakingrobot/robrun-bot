@@ -9,7 +9,7 @@ import { TeamDot } from '@/molecules/TeamDot'
 
 export type TeamsInGameProps = { teams: TeamInGame[] }
 
-/** Équipes dont au moins un membre est en jeu, trios complets d'abord. */
+/** Équipes dont au moins un membre est en jeu, trios en jeu d'abord. */
 export const TeamsInGame = ({ teams }: TeamsInGameProps) => {
   const { guild } = useGuild()
   if (teams.length === 0) return <EmptyState title="Aucune équipe en jeu" />

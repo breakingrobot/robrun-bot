@@ -360,6 +360,11 @@ async fn a_substitute_completes_the_trio_in_game() {
     // Deux titulaires et un remplaçant en jeu : le trio est là, comme sur le panneau Discord.
     let (_, body) = app.get(42, &uri("/accueil")).await;
     assert_eq!(body["teams"][0]["trioInGame"], true, "{body}");
+    // Même règle sur le tableau des équipes : un trio incomplet compte ses remplaçants.
+    let (status, body) = app.get(42, &uri(&format!("/cycles/{cycle}/equipes"))).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["teams"][0]["full"], false, "{body}");
+    assert_eq!(body["teams"][0]["trioInGame"], true, "{body}");
 }
 
 // ---------------------------------------------------------------------------

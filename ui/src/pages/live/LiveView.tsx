@@ -31,7 +31,11 @@ export const LiveView = ({ home, fetchedAt }: LiveViewProps) => {
       </Section>
       <Section
         title="Équipes en jeu"
-        description={trios > 0 ? `${plural(trios, 'trio complet', 'trios complets')} en jeu` : undefined}
+        description={
+          trios > 0
+            ? `${plural(trios, 'trio', 'trios')} en jeu (trois membres d’une équipe, remplaçants compris)`
+            : undefined
+        }
       >
         <TeamsInGame teams={home.teams} />
       </Section>
