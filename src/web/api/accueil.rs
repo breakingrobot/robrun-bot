@@ -20,6 +20,7 @@ use crate::{
     util::time::DbTime,
 };
 use axum::extract::{Path, State};
+use serde::Serialize;
 use twilight_model::{
     guild::Permissions,
     id::{
@@ -27,7 +28,6 @@ use twilight_model::{
         marker::{ChannelMarker, UserMarker},
     },
 };
-use serde::Serialize;
 use utoipa::ToSchema;
 
 /// Équipe, en bref.

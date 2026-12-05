@@ -80,8 +80,12 @@ pub async fn heatmap(
     };
     let gid = guild_id.to_string();
     let sight = Sight::of(&session, guild_id);
-    let skip: HashSet<String> =
-        membres::roster(&ctx, &gid).await?.into_values().filter(|p| !sight.sees(&p.link)).map(|p| p.link.user_id).collect();
+    let skip: HashSet<String> = membres::roster(&ctx, &gid)
+        .await?
+        .into_values()
+        .filter(|p| !sight.sees(&p.link))
+        .map(|p| p.link.user_id)
+        .collect();
     let to = DbTime::now();
     let from = DbTime(to.0 - Duration::days(days));
     let cells = stats::heatmap(&ctx.db, &gid, from, to, &skip)

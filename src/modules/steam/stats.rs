@@ -5,8 +5,8 @@ use crate::modules::cycle::service::Cycle;
 use crate::util::time::{DbTime, TIMEZONE};
 use anyhow::Result;
 use chrono::NaiveDate;
-use sqlx::SqlitePool;
 use chrono::{Datelike as _, DurationRound as _, Timelike as _};
+use sqlx::SqlitePool;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Temps de jeu d'un membre sur un jour de Paris.

@@ -227,7 +227,8 @@ impl App {
             "session_id": format!("s{user}"), "deaf": false, "mute": false, "self_deaf": false, "self_mute": false,
             "self_video": false, "suppress": false, "request_to_speak_timestamp": null
         });
-        let event = twilight_model::gateway::payload::incoming::VoiceStateUpdate(serde_json::from_value(state).unwrap());
+        let event =
+            twilight_model::gateway::payload::incoming::VoiceStateUpdate(serde_json::from_value(state).unwrap());
         self.ctx.cache.update(&event);
     }
 
@@ -844,7 +845,8 @@ async fn the_heatmap_counts_the_clan_hours_without_hidden_accounts() {
     assert_eq!(body["days"], 28);
     let cells = body["cells"].as_array().unwrap();
     assert_eq!(cells.len(), 168);
-    let total = |body: &Value| body["cells"].as_array().unwrap().iter().map(|c| c["seconds"].as_i64().unwrap()).sum::<i64>();
+    let total =
+        |body: &Value| body["cells"].as_array().unwrap().iter().map(|c| c["seconds"].as_i64().unwrap()).sum::<i64>();
     let players = |body: &Value| body["cells"].as_array().unwrap().iter().map(|c| c["players"].as_i64().unwrap()).max();
     // Un soldat ne compte pas le compte masqué de Bruno ; le staff, si.
     assert_eq!(total(&body), 2 * 20 * 60, "{body}");
