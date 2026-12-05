@@ -112,7 +112,7 @@ pub const CATALOGUE: &[Entry] = &[
     ),
     entry(
         "⏱️ Minuteurs",
-        "/minuteur lancer · liste · ameliorations",
+        "/minuteur lancer · liste · arreter · relancer · ameliorations",
         "Minuteurs de production, message privé quand c'est prêt",
         P(Perm::MinuteurUtiliser),
     ),

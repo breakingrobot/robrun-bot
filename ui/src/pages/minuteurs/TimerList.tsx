@@ -21,7 +21,9 @@ export type TimerListProps = {
   timers: TimerView[]
   /** Montrer le propriétaire (tableau du clan). */
   owners?: boolean
-  /** Arrêter et relancer ses minuteurs. */
+  /** Liste personnelle : « Arrêter » sur ses minuteurs, même hors du clan. */
+  personal?: boolean
+  /** Membre du clan : « Relancer » ses minuteurs. */
   canAct: boolean
   now: number
   /** Lien vers les fiches (`membre.fiche`). */
@@ -36,6 +38,7 @@ export const TimerList = ({
   empty,
   timers,
   owners = false,
+  personal = false,
   canAct,
   now,
   sheets,
@@ -79,16 +82,18 @@ export const TimerList = ({
                   {timer.custom ? ' (à la main)' : ''}
                 </p>
                 {owners && <MemberName member={timer.owner} guildId={sheets} className="text-sm" />}
-                {canAct && timer.mine && (
+                {personal && timer.mine && (
                   <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={relaunch.isPending}
-                      onClick={() => relaunch.mutate(timer.id)}
-                    >
-                      <RotateCcw aria-hidden /> Relancer
-                    </Button>
+                    {canAct && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={relaunch.isPending}
+                        onClick={() => relaunch.mutate(timer.id)}
+                      >
+                        <RotateCcw aria-hidden /> Relancer
+                      </Button>
+                    )}
                     <Button size="sm" variant="ghost" disabled={stop.isPending} onClick={() => stop.mutate(timer)}>
                       <Square aria-hidden /> Arrêter
                     </Button>

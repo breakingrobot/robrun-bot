@@ -145,7 +145,9 @@ pub async fn modal(ix: &Ix, custom_id: &CustomId<'_>, data: &ModalInteractionDat
 /// « Relancer » d'un message privé : la personne doit encore être du clan et
 /// avoir le droit aux minuteurs sur le serveur du minuteur.
 async fn relaunch_from_dm(ix: &Ix, timer_id: &str, guild: &str) -> Result<()> {
-    let Some(guild_id) = parse_id::<GuildMarker>(guild) else { return Ok(()) };
+    let Some(guild_id) = parse_id::<GuildMarker>(guild) else {
+        return ix.reply(Reply::ephemeral("Ce bouton est trop ancien : relance avec `/minuteur relancer`.")).await;
+    };
     let ctx = &ix.ctx;
     let user = ix.user_id();
     let roles: Vec<String> = match ctx.cache.member(guild_id, user) {

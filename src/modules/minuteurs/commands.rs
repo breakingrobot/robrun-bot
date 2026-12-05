@@ -192,10 +192,8 @@ pub async fn list(ix: &Ix) -> Result<()> {
 
 pub async fn stop(ix: &Ix, id: &str) -> Result<()> {
     let Some(guild) = guild_of(ix).await? else { return Ok(()) };
-    // Arrêter un de ses minuteurs n'enregistre rien : le droit suffit, même hors du clan.
-    if !permissions::require(ix, Perm::MinuteurUtiliser).await? {
-        return Ok(());
-    }
+    // Arrêter un de ses minuteurs n'enregistre rien : permis sans droit ni rang (un ancien membre arrête
+    // les messages privés de ses minuteurs) ; le filtre sur le propriétaire suffit.
     match actions::stop(&ix.ctx, &guild, &ix.user_id().to_string(), id).await? {
         Ok(timer) => say(ix, format!("🛑 Minuteur **{}** arrêté.", timer.name)).await,
         Err(message) => say(ix, message).await,

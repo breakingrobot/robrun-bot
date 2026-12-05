@@ -27,6 +27,7 @@ export const MinuteursView = ({ guildId, board, canAct, sheets }: MinuteursViewP
         description={`${board.maxActive} minuteurs en cours au plus. Les minuteurs terminés restent deux jours pour être relancés.`}
         empty="Aucun minuteur"
         timers={board.mine}
+        personal
         canAct={canAct}
         now={now}
       />

@@ -198,7 +198,8 @@ pub async fn delete(db: &SqlitePool, guild: &str, user: &str, id: &str) -> Resul
     Ok(Some(timer))
 }
 
-/// Relance un minuteur de `user` pour `duration` à partir de `now`.
+/// Relance un minuteur de `user` pour `duration` à partir de `now` (tests).
+#[cfg(test)]
 pub async fn restart(
     db: &SqlitePool,
     guild: &str,
@@ -207,13 +208,28 @@ pub async fn restart(
     duration: SignedDuration,
     now: DbTime,
 ) -> Result<Option<Timer>> {
+    restart_as(db, guild, user, id, None, duration, now).await
+}
+
+/// Comme [`restart`], en renommant le minuteur si `name` est donné.
+pub async fn restart_as(
+    db: &SqlitePool,
+    guild: &str,
+    user: &str,
+    id: &str,
+    name: Option<&str>,
+    duration: SignedDuration,
+    now: DbTime,
+) -> Result<Option<Timer>> {
     let done = sqlx::query(
-        r#"UPDATE "Timer" SET "seconds" = ?, "startedAt" = ?, "dueAt" = ?, "notifiedAt" = NULL
+        r#"UPDATE "Timer" SET "seconds" = ?, "startedAt" = ?, "dueAt" = ?, "notifiedAt" = NULL,
+               "name" = COALESCE(?, "name")
            WHERE "guildId" = ? AND "userId" = ? AND "id" = ?"#,
     )
     .bind(duration.as_secs())
     .bind(now)
     .bind(DbTime(now.0 + duration))
+    .bind(name)
     .bind(guild)
     .bind(user)
     .bind(id)

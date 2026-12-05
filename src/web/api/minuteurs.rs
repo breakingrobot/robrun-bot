@@ -285,7 +285,7 @@ pub async fn start(
     ),
     responses(
         (status = 204, description = "Minuteur arrêté"),
-        (status = 403, description = "Droit insuffisant", body = super::ErrorBody),
+        (status = 403, description = "Pas membre du serveur", body = super::ErrorBody),
         (status = 404, description = "Minuteur introuvable ou pas à soi", body = super::ErrorBody),
     )
 )]
@@ -294,8 +294,9 @@ pub async fn stop(
     session: Session,
     Path((guild, timer)): Path<(String, String)>,
 ) -> ApiResult {
-    // Arrêter un de ses minuteurs n'enregistre rien : le droit suffit, même hors du clan.
-    let guild_id = session.require(&guild, Perm::MinuteurUtiliser)?;
+    // Arrêter un de ses minuteurs n'enregistre rien : permis à tout membre du serveur, même sans rang
+    // (un ancien membre arrête les messages privés de ses minuteurs).
+    let guild_id = session.member_of(&guild)?;
     let me = session.viewer.id.to_string();
     actions::stop(&ctx, &guild_id.to_string(), &me, &timer).await?.map_err(ApiError::not_found)?;
     Ok(no_content())

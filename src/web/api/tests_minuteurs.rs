@@ -175,3 +175,36 @@ async fn a_timer_of_another_server_is_out_of_reach() {
     let (_, board) = app.get(42, &uri("/minuteurs")).await;
     assert_eq!((board["mine"].as_array().unwrap().len(), board["clan"].as_array().unwrap().len()), (0, 0));
 }
+
+#[tokio::test]
+async fn a_former_member_can_still_stop_their_timers() {
+    let app = App::new().await;
+    let timer = minuteurs::NewTimer {
+        kind: Kind::Culture,
+        name: "Culture".to_owned(),
+        duration: jiff::SignedDuration::from_mins(60),
+        custom: false,
+    };
+    // Visiteur (47) : lancé quand il avait un rang, rôle perdu depuis.
+    let timer = minuteurs::insert(app.db(), &GUILD.to_string(), "47", &timer, DbTime::now()).await.unwrap();
+    let path = uri(&format!("/minuteurs/{}", timer.id));
+    assert_eq!(app.write(47, Method::DELETE, &path, json!({})).await.0, StatusCode::NO_CONTENT);
+    let relaunch = uri(&format!("/minuteurs/{}/relance", timer.id));
+    assert_eq!(app.write(47, Method::POST, &relaunch, json!({})).await.0, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn relaunching_a_finished_timer_keeps_names_distinct() {
+    let app = App::new().await;
+    let (_, old) = start(&app, 42, json!({ "kind": "culture" })).await;
+    let old_id = old["id"].as_str().unwrap().to_owned();
+    let past = DbTime(DbTime::now().0 - jiff::SignedDuration::from_hours(2));
+    minuteurs::restart(app.db(), &GUILD.to_string(), "42", &old_id, jiff::SignedDuration::from_mins(60), past)
+        .await
+        .unwrap();
+    assert!(minuteurs::claim(app.db(), &GUILD.to_string(), &old_id, DbTime::now()).await.unwrap());
+    let (_, fresh) = start(&app, 42, json!({ "kind": "culture" })).await;
+    assert_eq!(fresh["name"], "Culture", "le terminé ne compte pas");
+    let (status, again) = app.write(42, Method::POST, &uri(&format!("/minuteurs/{old_id}/relance")), json!({})).await;
+    assert_eq!((status, again["name"].as_str()), (StatusCode::OK, Some("Culture 2")), "{again}");
+}

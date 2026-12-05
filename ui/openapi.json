@@ -5949,7 +5949,7 @@
                 }
               }
             },
-            "description": "Droit insuffisant"
+            "description": "Pas membre du serveur"
           },
           "404": {
             "content": {

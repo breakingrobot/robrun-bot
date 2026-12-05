@@ -64,11 +64,15 @@ pub async fn relaunch(ctx: &Ctx, guild: &str, user: &str, id: &str) -> Result<Re
     let Some(timer) = service::get(&ctx.db, guild, id).await?.filter(|t| t.user_id == user) else {
         return Ok(Err(NO_TIMER.to_owned()));
     };
+    // Un minuteur terminé qui repart reprend un nom libre parmi ceux en cours (« Culture 2 »).
+    let mut name = None;
     if !timer.is_running() {
-        let running = service::mine(&ctx.db, guild, user).await?.iter().filter(|t| t.is_running()).count();
-        if let Err(message) = may_start(running) {
+        let running: Vec<String> =
+            service::mine(&ctx.db, guild, user).await?.into_iter().filter(Timer::is_running).map(|t| t.name).collect();
+        if let Err(message) = may_start(running.len()) {
             return Ok(Err(message));
         }
+        name = Some(unique_name(&timer.name, &running)).filter(|free| *free != timer.name);
     }
     let span = if timer.custom {
         timer.duration()
@@ -76,7 +80,7 @@ pub async fn relaunch(ctx: &Ctx, guild: &str, user: &str, id: &str) -> Result<Re
         let upgrades = service::upgrades(&ctx.db, guild, user).await?;
         duration(timer.kind(), &upgrades, &service::durations(&ctx.db, guild).await?)
     };
-    let Some(timer) = service::restart(&ctx.db, guild, user, id, span, DbTime::now()).await? else {
+    let Some(timer) = service::restart_as(&ctx.db, guild, user, id, name.as_deref(), span, DbTime::now()).await? else {
         return Ok(Err(NO_TIMER.to_owned()));
     };
     publish::refresh_panel(ctx, guild).await;

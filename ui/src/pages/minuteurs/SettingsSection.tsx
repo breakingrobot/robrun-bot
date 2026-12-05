@@ -57,7 +57,7 @@ export const SettingsSection = ({ guildId, settings }: SettingsSectionProps) => 
   >
     <ul className="grid gap-2">
       {settings.map((setting) => (
-        <SettingRow key={setting.key} guildId={guildId} setting={setting} />
+        <SettingRow key={`${setting.key}-${setting.value}`} guildId={guildId} setting={setting} />
       ))}
     </ul>
   </Section>
