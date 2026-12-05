@@ -26,6 +26,7 @@ export type NotificationsDeps = {
 
 type KindDef = Pick<NotificationKindView, 'kind' | 'label' | 'description' | 'imposed' | 'factoryDefault'>
 
+// Minuteurs et Recherche de mates : montrés une fois leur module branché (comme le bot).
 const KINDS: KindDef[] = [
   {
     kind: 'raid',
@@ -54,20 +55,6 @@ const KINDS: KindDef[] = [
     description: "Rappels d'une op avec la réponse Présent ou Retard : toujours en message privé.",
     imposed: true,
     factoryDefault: 'dm',
-  },
-  {
-    kind: 'minuteur',
-    label: 'Minuteur de production terminé',
-    description: 'Un minuteur de production arrive à échéance.',
-    imposed: false,
-    factoryDefault: 'dm',
-  },
-  {
-    kind: 'mates',
-    label: "Recherche de mates d'une activité suivie",
-    description: 'Un groupe se cherche pour une activité suivie. Mention : salon des mates.',
-    imposed: false,
-    factoryDefault: 'mention',
   },
 ]
 

@@ -66,8 +66,8 @@ pub async fn save_base(
     Ok(Ok(base))
 }
 
-/// Lance une alerte : anti-abus, message, vocal, premiers prévenus ; personne
-/// en jeu dans la Défense : appel au rôle tout de suite.
+/// Lance une alerte : anti-abus, message, vocal, premiers prévenus (selon leurs
+/// notifications) ; personne de prévenu : appel au rôle tout de suite.
 pub async fn raise(ctx: &Ctx, guild: &str, base_id: &str, by: &str, manager: bool) -> Result<Result<Alert, String>> {
     let now = DbTime::now();
     let Some(base) = service::bases(&ctx.db, guild).await?.into_iter().find(|b| b.id == base_id) else {
@@ -101,6 +101,8 @@ pub async fn raise(ctx: &Ctx, guild: &str, base_id: &str, by: &str, manager: boo
     };
     let warned = send::deliver(ctx, guild, Kind::RaidAlert, &wave, &notice).await?.reached();
     service::set_warned(&ctx.db, guild, &alert.id, warned.len(), None).await?;
+    // Personne de prévenu (aucun défenseur en jeu, ou tous en « Rien » ou en silence) : appel au rôle tout de
+    // suite. L'appel au rôle est collectif et passe outre les réglages personnels.
     if warned.is_empty() {
         // L'alerte existe déjà : un appel refusé est tracé (la tâche de fond le retente), pas remonté.
         if let Err(error) = escalate(ctx, &alert).await {

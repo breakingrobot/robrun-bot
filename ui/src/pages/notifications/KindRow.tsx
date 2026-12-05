@@ -25,7 +25,9 @@ export const KindRow = ({ guildId, kind, scope, disabled }: KindRowProps) => {
   const current = scope === 'me' ? kind.choice : kind.staffDefault
   // Ce que donne « revenir au défaut » : le défaut du serveur pour soi, celui d'usine pour le staff.
   const fallback = scope === 'me' ? (kind.staffDefault ?? kind.factoryDefault) : kind.factoryDefault
-  const resetLabel = `${scope === 'me' ? 'Défaut' : 'Usine'} (${deliveryLabel(fallback).toLowerCase()})`
+  // Libellé visible court (mobile) ; le nom accessible et l'infobulle disent ce que donne le défaut.
+  const resetShort = scope === 'me' ? 'Défaut' : 'Usine'
+  const resetLabel = `${resetShort} (${deliveryLabel(fallback).toLowerCase()})`
   const choose = (value: string) => {
     // Un second clic sur l'option active la décoche : rien à enregistrer.
     if (!value) return
@@ -56,14 +58,16 @@ export const KindRow = ({ guildId, kind, scope, disabled }: KindRowProps) => {
           value={current ?? RESET}
           onValueChange={choose}
           disabled={disabled || mutation.isPending}
-          className="md:shrink-0"
+          className="grid-cols-2 md:shrink-0"
         >
           {DELIVERIES.map((delivery) => (
             <ToggleGroupItem key={delivery} value={delivery}>
               {deliveryLabel(delivery)}
             </ToggleGroupItem>
           ))}
-          <ToggleGroupItem value={RESET}>{resetLabel}</ToggleGroupItem>
+          <ToggleGroupItem value={RESET} aria-label={resetLabel} title={resetLabel}>
+            {resetShort}
+          </ToggleGroupItem>
         </ToggleGroup>
       )}
     </li>

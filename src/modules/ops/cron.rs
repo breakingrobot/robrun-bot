@@ -119,7 +119,11 @@ async fn remind(ctx: &Ctx, op: &Op, reminder: Reminder) -> Result<()> {
     // Imposé à qui vient : toujours en message privé, sans heures de silence.
     let coming: Vec<String> = responses.iter().filter(|r| r.status.coming()).map(|r| r.user_id.clone()).collect();
     let notice = Notice::dm_only(Outgoing::text(&text));
-    notifications::send::deliver(ctx, &op.guild_id, notifications::Kind::OpReminder, &coming, &notice).await?;
+    if let Err(error) =
+        notifications::send::deliver(ctx, &op.guild_id, notifications::Kind::OpReminder, &coming, &notice).await
+    {
+        tracing::warn!(guild = %op.guild_id, op_id = %op.id, ?error, "rappels d'op en message privé impossibles");
+    }
     if reminder != Reminder::Hour {
         return Ok(());
     }

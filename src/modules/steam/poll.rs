@@ -189,7 +189,9 @@ async fn alert_watchers(
             .and_then(parse_id);
         let call = |users: &[String]| send::mention_line(users, &format!("<@{teammate}> vient de lancer ROB RUN."));
         let notice = Notice { dm: dm::teammate_playing(guild_name, &teammate), channel: thread, mention: &call };
-        send::deliver(ctx, guild, Kind::TeamOnline, std::slice::from_ref(&watcher), &notice).await?;
+        if let Err(error) = send::deliver(ctx, guild, Kind::TeamOnline, std::slice::from_ref(&watcher), &notice).await {
+            tracing::warn!(?error, %watcher, "alerte « coéquipier en jeu » impossible");
+        }
         store::record_watch_notice(&ctx.db, guild, &watcher, &teammate, now).await?;
     }
     Ok(())

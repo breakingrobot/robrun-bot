@@ -96,7 +96,8 @@ fn parse_delivery(code: &str) -> Result<Option<Delivery>, String> {
 }
 
 async fn show(ix: &Ix, guild: &str) -> Result<()> {
-    if !may_adjust(ix).await? {
+    // Lecture seule : pas de garde membre (comme la page du site).
+    if !permissions::require(ix, Perm::NotificationsRegler).await? {
         return Ok(());
     }
     let me = ix.user_id().to_string();
@@ -187,7 +188,7 @@ pub fn overview(
     quiet: Option<QuietHours>,
 ) -> String {
     let mut lines = vec!["🔔 **Tes notifications**".to_owned()];
-    for kind in Kind::ALL {
+    for kind in Kind::shown() {
         let (delivery, source) = effective(kind, choices.get(&kind).copied(), defaults.get(&kind).copied());
         let source = match source {
             Source::Imposed => " · imposé",

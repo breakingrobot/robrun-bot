@@ -294,7 +294,7 @@ pub async fn set_alert(ix: &Ix, guild_id: Id<GuildMarker>, on: bool) -> Result<(
     }
     store::set_watch(&ix.ctx.db, &guild_id.to_string(), &ix.user_id().to_string(), on).await?;
     ix.reply(Reply::ephemeral(if on {
-        "C'est noté : tu seras prévenu en privé quand un coéquipier lance ROB RUN (compte Steam lié requis pour lui)."
+        "C'est noté : tu seras prévenu quand un coéquipier lance ROB RUN, comme réglé dans `/notifications` (compte Steam lié requis pour lui)."
     } else {
         "Tu ne recevras plus d'alerte quand ton équipe se connecte."
     }))

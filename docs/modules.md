@@ -205,8 +205,9 @@ et les alertes en cours, avec les boutons **Alerte raid**, **Base de mon équipe
   arrivent, et les boutons **J'arrive** et **Clore**. Il se met à jour à chaque réponse et à la clôture.
 - **Escalade** : les porteurs du rôle Défense **du clan** et **vus en jeu** (compte Steam lié) sont prévenus selon
   leurs [notifications](#notifications-personnelles) : message privé (par défaut), mention dans le salon d'alerte, ou
-  rien (pendant leurs heures de silence aussi). Au bout d'**une minute** sans « J'arrive », tout le rôle Défense est mentionné. Si
-  personne n'est en jeu, le rôle est appelé tout de suite ; sans rôle Défense réglé, c'est le rôle membre qui
+  rien (pendant leurs heures de silence aussi). Au bout d'**une minute** sans « J'arrive », tout le rôle Défense est
+  mentionné. Si personne n'a été prévenu (aucun défenseur en jeu, ou tous en « Rien » ou en silence), le rôle est
+  appelé tout de suite ; sans rôle Défense réglé, c'est le rôle membre qui
   est appelé. Celui qui lance l'alerte n'est pas prévenu de la sienne.
 - **Anti-abus** : pas de nouvelle alerte sur une base tant qu'une y est ouverte, ni dans les 5 minutes qui suivent
   sa clôture (`delai_base:`, 0 à 60) ; 3 alertes par heure et par personne au plus (`alertes_par_heure:`, 1 à 20).
@@ -229,8 +230,10 @@ module, ou **rien**. Sans choix, le défaut du serveur s'applique (fixé par le 
 | Mon équipe se connecte (`equipe_en_jeu`) | Un coéquipier lance le jeu (abonnement `/steam alerte`) | Fil de l'équipe | Message privé |
 | Rappels du wipe (`rappel_wipe`) | 24 h et 1 h avant le wipe, en plus de l'annonce du salon | Salon d'annonce du cycle | Rien |
 | Rappels d'op (`rappel_op`) | Op où l'on a répondu Présent ou Retard | — | Message privé, **imposé** |
-| Minuteur de production (`minuteur`) | Un minuteur arrive à échéance (module Minuteurs) | — | Message privé |
-| Recherche de mates (`mates`) | Un groupe se cherche pour une activité suivie (module Recherche de mates) | Salon des mates | Mention |
+| Minuteur de production (`minuteur`) | Un minuteur arrive à échéance (module Minuteurs, **à venir**) | — | Message privé |
+| Recherche de mates (`mates`) | Un groupe se cherche pour une activité suivie (module Recherche de mates, **à venir**) | Salon des mates | Mention |
+
+Les types **à venir** n'apparaissent ni dans `/notifications` ni sur le site tant que leur module n'est pas branché.
 
 | Commande | Pour qui | Contenu |
 |---|---|---|
@@ -239,8 +242,10 @@ module, ou **rien**. Sans choix, le défaut du serveur s'applique (fixé par le 
 | `/notifications silence [debut:] [fin:]` | `notifications.regler` | Heures de silence, heure de Paris (`HH:MM`, la fin est exclue et peut passer minuit : `23:00` → `07:30`). Sans heure : retirées. |
 | `/notifications defaut type: facon:` | `notifications.defauts` | Défaut du serveur pour un type ; « Défaut d'usine » le retire. Journalisé. |
 
-- **Heures de silence** : pendant le créneau, rien n'arrive (ni message privé ni mention), sauf les types imposés.
-  Une notification tombée pendant le silence est perdue, pas différée.
+- **Heures de silence** : pendant le créneau, rien n'arrive (ni message privé ni mention personnelle), sauf les types
+  imposés. Une notification tombée pendant le silence est perdue, pas différée. Les appels **collectifs** d'un rôle
+  (rôle Défense de l'alerte raid, rôle mentionné dans l'annonce du wipe) ne sont pas des notifications
+  personnelles : ils passent outre ces réglages.
 - **Mention sans salon** : si le salon du module n'est pas réglé (ou l'équipe n'a pas de fil), la mention devient
   un message privé.
 - **Garde membre** : seuls les membres du clan enregistrent des réglages ; un membre qui quitte le serveur perd les

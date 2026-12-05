@@ -1536,7 +1536,7 @@
             "type": "boolean"
           },
           "kind": {
-            "description": "Code stable (`raid`, `equipe_en_jeu`, `rappel_wipe`, `rappel_op`, `minuteur`, `mates`).",
+            "description": "Code stable (`raid`, `equipe_en_jeu`, `rappel_wipe`, `rappel_op` ; plus tard `minuteur`, `mates`).",
             "type": "string"
           },
           "label": {

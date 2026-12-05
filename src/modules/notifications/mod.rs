@@ -105,9 +105,23 @@ impl Kind {
         }
     }
 
-    /// Types que chacun règle (les imposés ne se règlent pas).
+    /// Branché : un module envoie déjà ce type. Minuteurs et Recherche de mates
+    /// se branchent à la fusion de leur module : passer leur ligne à `true`.
+    pub fn branched(self) -> bool {
+        match self {
+            Self::ProductionTimer | Self::MatesSearch => false,
+            Self::RaidAlert | Self::TeamOnline | Self::CycleReminder | Self::OpReminder => true,
+        }
+    }
+
+    /// Types montrés aux membres (Discord, site) : ceux qui sont branchés.
+    pub fn shown() -> impl Iterator<Item = Self> {
+        Self::ALL.into_iter().filter(|kind| kind.branched())
+    }
+
+    /// Types que chacun règle (branchés, et pas imposés).
     pub fn adjustable() -> impl Iterator<Item = Self> {
-        Self::ALL.into_iter().filter(|kind| !kind.imposed())
+        Self::shown().filter(|kind| !kind.imposed())
     }
 }
 
@@ -151,8 +165,8 @@ pub const UNKNOWN_KIND: &str = "Type de notification inconnu : choisis-le dans l
 pub fn adjustable_kind(code: &str) -> Result<Kind, String> {
     match Kind::from_code(code) {
         Some(kind) if kind.imposed() => Err(IMPOSED.to_owned()),
-        Some(kind) => Ok(kind),
-        None => Err(UNKNOWN_KIND.to_owned()),
+        Some(kind) if kind.branched() => Ok(kind),
+        _ => Err(UNKNOWN_KIND.to_owned()),
     }
 }
 
@@ -390,7 +404,11 @@ mod tests {
             assert_eq!(Kind::from_code(kind.code()), Some(kind));
             assert!(kind.label().chars().count() <= 100);
         }
-        assert_eq!(Kind::adjustable().count(), 5, "les rappels d'op ne se règlent pas");
+        // Rappels d'op imposés ; minuteurs et mates en attente de leur module.
+        let adjustable: Vec<Kind> = Kind::adjustable().collect();
+        assert_eq!(adjustable, [Kind::RaidAlert, Kind::TeamOnline, Kind::CycleReminder]);
+        assert_eq!(Kind::shown().count(), 4);
+        assert_eq!(adjustable_kind("minuteur"), Err(UNKNOWN_KIND.to_owned()));
         for delivery in Delivery::ALL {
             assert_eq!(Delivery::from_code(delivery.code()), Some(delivery));
         }

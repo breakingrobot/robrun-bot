@@ -13,7 +13,7 @@
 export type NotificationDelivery = 'dm' | 'mention' | 'off'
 
 export type NotificationKindView = {
-  /** `raid`, `equipe_en_jeu`, `rappel_wipe`, `rappel_op`, `minuteur`, `mates`. */
+  /** `raid`, `equipe_en_jeu`, `rappel_wipe`, `rappel_op` ; plus tard `minuteur`, `mates`. */
   kind: string
   label: string
   description: string

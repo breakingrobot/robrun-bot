@@ -59,7 +59,7 @@ impl From<NotificationDelivery> for Delivery {
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct NotificationKindView {
-    /// Code stable (`raid`, `equipe_en_jeu`, `rappel_wipe`, `rappel_op`, `minuteur`, `mates`).
+    /// Code stable (`raid`, `equipe_en_jeu`, `rappel_wipe`, `rappel_op` ; plus tard `minuteur`, `mates`).
     pub kind: String,
     pub label: String,
     pub description: String,
@@ -101,8 +101,7 @@ async fn settings(ctx: &Ctx, session: &Session, guild_id: Id<GuildMarker>) -> Ap
     let (guild, me) = (guild_id.to_string(), session.viewer.id.to_string());
     let choices = service::choices(&ctx.db, &guild, &me).await?;
     let defaults = service::defaults(&ctx.db, &guild).await?;
-    let kinds = Kind::ALL
-        .into_iter()
+    let kinds = Kind::shown()
         .map(|kind| {
             let (choice, staff) = (choices.get(&kind).copied(), defaults.get(&kind).copied());
             NotificationKindView {

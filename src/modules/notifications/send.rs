@@ -9,7 +9,7 @@
 use super::{Kind, Plan, plan, service};
 use crate::{
     context::Ctx,
-    discord::messages::{self, Mentions, Outgoing, is_forbidden, is_rejected, parse_id},
+    discord::messages::{self, Mentions, Outgoing, parse_id},
     modules::permissions,
     util::time::DbTime,
 };
@@ -54,7 +54,7 @@ pub async fn deliver(ctx: &Ctx, guild: &str, kind: Kind, users: &[String], notic
     let plan = plan(kind, users, &rules, DbTime::now(), notice.channel.is_some());
     for user in &plan.dm {
         let Some(user_id) = parse_id::<UserMarker>(user) else { continue };
-        if let Err(error) = dm(ctx, user_id, &notice.dm).await {
+        if let Err(error) = crate::modules::steam::dm::send(ctx, user_id, &notice.dm).await {
             tracing::debug!(%guild, %user_id, kind = kind.code(), ?error, "notification en message privé impossible");
         }
     }
@@ -72,24 +72,6 @@ pub async fn deliver(ctx: &Ctx, guild: &str, kind: Kind, users: &[String], notic
         }
     }
     Ok(plan)
-}
-
-/// Envoie un message privé. `false` si la personne n'accepte pas les messages
-/// privés du bot (cas normal, pas une erreur).
-pub async fn dm(ctx: &Ctx, user_id: Id<UserMarker>, message: &Outgoing) -> Result<bool> {
-    let channel = match ctx.http.create_private_channel(user_id).await {
-        Ok(response) => response.model().await?,
-        Err(error) if is_rejected(&error) => return Ok(false),
-        Err(error) => return Err(error.into()),
-    };
-    match messages::send(ctx, channel.id, message).await {
-        Ok(_) => Ok(true),
-        Err(error) => match error.downcast_ref::<twilight_http::Error>() {
-            // 403 ou « Cannot send messages to this user » (50007) : messages privés fermés.
-            Some(http) if is_forbidden(http) || is_rejected(http) => Ok(false),
-            _ => Err(error),
-        },
-    }
 }
 
 /// Membres du clan présents dans le cache du serveur (rôle membre, lieutenant ou lead).

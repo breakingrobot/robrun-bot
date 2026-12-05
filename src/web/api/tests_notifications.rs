@@ -21,7 +21,7 @@ async fn the_settings_are_for_the_clan_and_list_every_kind() {
     assert_eq!(app.get(42, &other_uri("/notifications")).await.0, StatusCode::FORBIDDEN);
     let (status, settings) = app.get(42, &uri("/notifications")).await;
     assert_eq!(status, StatusCode::OK, "{settings}");
-    assert_eq!(settings["kinds"].as_array().unwrap().len(), Kind::ALL.len());
+    assert_eq!(settings["kinds"].as_array().unwrap().len(), Kind::shown().count());
     assert_eq!(
         kind(&settings, "raid"),
         &json!({
@@ -107,10 +107,10 @@ async fn the_staff_sets_server_defaults_with_the_journal() {
     let other = OTHER_GUILD.to_string();
     let now = DbTime::now();
     notifications::set_default(app.db(), &other, Kind::RaidAlert, Some(Delivery::Off), "46", now).await.unwrap();
-    notifications::set_choice(app.db(), &other, "42", Kind::MatesSearch, Some(Delivery::Off), now).await.unwrap();
+    notifications::set_choice(app.db(), &other, "42", Kind::CycleReminder, Some(Delivery::Dm), now).await.unwrap();
     let (_, elodie) = app.get(42, &uri("/notifications")).await;
     assert_eq!(
-        (kind(&elodie, "raid")["staffDefault"].clone(), kind(&elodie, "mates")["choice"].clone()),
+        (kind(&elodie, "raid")["staffDefault"].clone(), kind(&elodie, "rappel_wipe")["choice"].clone()),
         (Value::Null, Value::Null)
     );
     assert!(notifications::rules(app.db(), &GUILD.to_string(), Kind::RaidAlert).await.unwrap().default.is_none());
