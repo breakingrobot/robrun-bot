@@ -156,6 +156,8 @@ export const ALL_PERMS: Perm[] = [
   'sanction.gerer',
   'encyclopedie.consulter',
   'encyclopedie.modifier',
+  'bonplan.proposer',
+  'bonplan.valider',
 ]
 
 export const GUILDS: GuildAccess[] = [
@@ -266,6 +268,8 @@ export const ACTIONS: ActionDef[] = [
   ),
   action('encyclopedie.consulter', 'Encyclopédie', "Consulter l'encyclopédie et ses calculateurs", 'membre'),
   action('encyclopedie.modifier', 'Encyclopédie', "Corriger les fiches et le barème de l'encyclopédie", 'grade'),
+  action('bonplan.proposer', 'Bons plans', 'Voir les bons plans, en proposer, voter pour les plus utiles', 'membre'),
+  action('bonplan.valider', 'Bons plans', 'Valider, refuser ou retirer un bon plan', 'grade'),
 ]
 
 export const permissionLevels = new Map<Perm, Level>([['site.stats', 'lead']])

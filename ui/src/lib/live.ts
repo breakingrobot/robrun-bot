@@ -27,6 +27,7 @@ export const LIVE_TOPICS: readonly LiveTopic[] = [
   'mates',
   'sanctions',
   'encyclopedie',
+  'bonsplans',
 ]
 
 /** Domaines (`['guild', id, …domaine]`) rechargés pour chaque sujet. */
@@ -58,6 +59,8 @@ export const TOPIC_DOMAINS: Record<LiveTopic, readonly (readonly string[])[]> = 
   sanctions: [['sanctions']],
   // Fiches et barème corrigés sur le site.
   encyclopedie: [['encyclopedie']],
+  // Bons plans : propositions, relecture, votes.
+  bonsplans: [['bonsplans']],
 }
 
 export const isLiveMessage = (value: string): value is LiveMessage =>

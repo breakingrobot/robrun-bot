@@ -30,6 +30,7 @@ pub fn definitions(with_tickets: bool) -> Vec<Command> {
     commands.push(crate::modules::aide::definition());
     commands.push(crate::modules::cibles::commands::definition());
     commands.push(crate::modules::clans::commands::definition());
+    commands.push(crate::modules::bonsplans::commands::definition());
     commands
 }
 
@@ -104,6 +105,7 @@ async fn route(ix: &Ix) -> Result<()> {
                 "aide" => crate::modules::aide::handle(ix).await,
                 "cible" => crate::modules::cibles::commands::handle(ix, &options).await,
                 "clan" => crate::modules::clans::commands::handle(ix, &options).await,
+                "bonplan" => crate::modules::bonsplans::commands::handle(ix, &options).await,
                 _ => Ok(()),
             }
         }
@@ -123,6 +125,7 @@ async fn route(ix: &Ix) -> Result<()> {
                 "mates" => crate::modules::mates::commands::autocomplete(ix, &options).await,
                 "sanction" => crate::modules::sanctions::commands::autocomplete(ix, &options).await,
                 "encyclopedie" => crate::modules::encyclopedie::commands::autocomplete(ix, &options).await,
+                "bonplan" => crate::modules::bonsplans::commands::autocomplete(ix, &options).await,
                 _ => ix.autocomplete(Vec::new()).await,
             }
         }
@@ -162,6 +165,9 @@ async fn route(ix: &Ix) -> Result<()> {
                 crate::modules::encyclopedie::views::NAMESPACE => {
                     crate::modules::encyclopedie::interactions::component(ix, &custom_id).await
                 }
+                crate::modules::bonsplans::views::NAMESPACE => {
+                    crate::modules::bonsplans::interactions::component(ix, &custom_id, component).await
+                }
                 _ => Ok(()),
             }
         }
@@ -193,6 +199,9 @@ async fn route(ix: &Ix) -> Result<()> {
                 }
                 (crate::modules::mates::views::NAMESPACE, _) => {
                     crate::modules::mates::interactions::modal(ix, &custom_id, modal).await
+                }
+                (crate::modules::bonsplans::views::NAMESPACE, _) => {
+                    crate::modules::bonsplans::interactions::modal(ix, &custom_id, modal).await
                 }
                 _ => Ok(()),
             }

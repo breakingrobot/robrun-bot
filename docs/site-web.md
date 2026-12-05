@@ -20,6 +20,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/minuteurs` | [Minuteurs](#minuteurs) : lancer, mes minuteurs, minuteurs du clan, améliorations, durées de référence | `minuteur.utiliser` (Soldats par défaut ; durées de référence : `minuteur.regler`, Leads) |
 | `/serveurs/<serveur>/sanctions` | [Sanctions](#sanctions) : membres sanctionnés, historique, avertir, noter, lever | `sanction.voir` (Leads par défaut, ou rôle Modo ; avertir, noter, lever : `sanction.gerer`) |
 | `/serveurs/<serveur>/encyclopedie` | [Encyclopédie](#encyclopédie) : braquages, revente et calculateur de sac, trocs de Lenny, clés, cartes, calculateurs | `encyclopedie.consulter` (Soldats par défaut ; corriger : `encyclopedie.modifier` ; lancer en op : `op.creer`) |
+| `/serveurs/<serveur>/bons-plans` | [Bons plans](#bons-plans) : liste classée, propositions, relecture | `bonplan.proposer` (Soldats par défaut ; relire, retirer : `bonplan.valider`) |
 | `/serveurs/<serveur>/membres` | [Membres](#membres) : comptes Steam, présence, filtre d'inactivité | `steam.voir` (Soldats par défaut) |
 | `/serveurs/<serveur>/membres/<id>` | [Fiche d'un membre](#fiche-dun-membre) | Soi-même, ou `membre.fiche` (Lieutenants par défaut) |
 | `/serveurs/<serveur>/activite` | [Heures de jeu](#heures-de-jeu) du clan | `steam.voir` |
@@ -78,7 +79,7 @@ Flèches pour choisir, Entrée pour ouvrir, Échap pour fermer ; plein écran su
 ### Mise à jour en direct
 
 Dans un serveur, les pages se mettent à jour seules quand quelque chose change (équipes, vocaux, cycles et votes,
-présence Steam, journal, réglages), sur Discord comme sur le site. La pastille **En direct** (menu latéral, ou barre
+présence Steam, journal, réglages, bons plans), sur Discord comme sur le site. La pastille **En direct** (menu latéral, ou barre
 du haut sur téléphone) le confirme ; **Reconnexion…** signale une coupure, le site retente seul et recharge tout à la
 reprise.
 
@@ -278,6 +279,20 @@ Les fiches du jeu et les calculateurs, les mêmes que `/encyclopedie` sur Discor
 - Avec `encyclopedie.modifier` (Lieutenants, membres du clan) : **Ajouter**, **Corriger** et **Supprimer** une fiche,
   **Corriger le barème**. Ce qui n'est pas connu se laisse vide. Chaque fiche affiche sa date de vérification et qui
   l'a corrigée. Journalisé ; les pages ouvertes se mettent à jour.
+
+### Bons plans
+
+Les bons plans validés, les plus utiles d'abord, filtrables par catégorie et par une recherche dans le titre et le
+texte. Mêmes règles et mêmes effets que sur Discord ([Bons plans](modules.md#bons-plans)) : le panneau du salon
+suit chaque geste fait ici.
+
+- **Proposer un bon plan** (membres du clan) : titre, catégorie, texte et lien `https://` facultatif. La
+  proposition attend la relecture du staff.
+- **Utile** vote 👍 pour un bon plan validé, ou retire son vote ; pas pour le sien.
+- **À relire** (`bonplan.valider`, Lieutenants) : chaque proposition en attente avec **Valider** et **Refuser**
+  (motif facultatif, montré à l'auteur). Personne ne relit ses propres propositions. Journalisé.
+- **Mes propositions** : leur statut (en attente, validé, refusé avec le motif, retiré). L'auteur **retire** une
+  proposition encore en attente ; le staff retire un bon plan validé (journalisé).
 
 ### Membres
 

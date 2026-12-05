@@ -52,6 +52,7 @@ pub enum Page<'a> {
         membre: Option<Id<UserMarker>>,
     },
     Encyclopedie,
+    BonsPlans,
 }
 
 /// Encode une valeur de paramètre (tout sauf les caractères non réservés).
@@ -97,6 +98,7 @@ pub fn path(guild_id: Id<GuildMarker>, page: Page) -> String {
             format!("{base}/sanctions{}", query(&[("membre", membre.map(|id| id.to_string()))]))
         }
         Page::Encyclopedie => format!("{base}/encyclopedie"),
+        Page::BonsPlans => format!("{base}/bons-plans"),
     }
 }
 

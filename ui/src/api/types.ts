@@ -52,6 +52,7 @@ export type Perm =
   | 'notifications.regler' | 'notifications.defauts'
   | 'sanction.voir' | 'sanction.gerer'
   | 'encyclopedie.consulter' | 'encyclopedie.modifier'
+  | 'bonplan.proposer' | 'bonplan.valider'
 
 // ---------------------------------------------------------------------------
 // Session — GET /api/me (toujours 200, même sans connexion)
@@ -225,3 +226,5 @@ export type * from './types-notifications'
 export type * from './types-sanctions'
 // Encyclopédie : types-encyclopedie.ts.
 export type * from './types-encyclopedie'
+// Bons plans : types-bonsplans.ts.
+export type * from './types-bonsplans'

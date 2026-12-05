@@ -11,6 +11,7 @@ import {
   Gavel,
   HeartPulse,
   LayoutDashboard,
+  Lightbulb,
   ScrollText,
   Settings2,
   Bell,
@@ -45,6 +46,7 @@ export type GuildPageKey =
   | 'mates'
   | 'notifications'
   | 'encyclopedie'
+  | 'bonsplans'
 
 /** Routes d'un serveur sans autre paramètre que `guildId` (la fiche est traitée à part). */
 export type GuildPagePath =
@@ -66,6 +68,7 @@ export type GuildPagePath =
   | '/serveurs/$guildId/mates'
   | '/serveurs/$guildId/notifications'
   | '/serveurs/$guildId/encyclopedie'
+  | '/serveurs/$guildId/bons-plans'
 
 export type GuildPage = {
   key: GuildPageKey
@@ -85,6 +88,7 @@ export const GUILD_PAGES: GuildPage[] = [
   { key: 'minuteurs', label: 'Minuteurs', to: '/serveurs/$guildId/minuteurs', icon: Timer, section: 'serveur' },
   { key: 'membres', label: 'Membres', to: '/serveurs/$guildId/membres', icon: Users, section: 'serveur' },
   { key: 'activite', label: 'Heures de jeu', to: '/serveurs/$guildId/activite', icon: Flame, section: 'serveur' },
+  { key: 'bonsplans', label: 'Bons plans', to: '/serveurs/$guildId/bons-plans', icon: Lightbulb, section: 'serveur' },
   { key: 'fiche', label: 'Ma fiche', to: null, icon: UserRound, section: 'serveur' },
   { key: 'journal', label: 'Journal du staff', to: '/serveurs/$guildId/journal', icon: ScrollText, section: 'serveur' },
   { key: 'sanctions', label: 'Sanctions', to: '/serveurs/$guildId/sanctions', icon: Gavel, section: 'serveur' },
@@ -177,6 +181,9 @@ export const canSeePage = (guild: GuildAccess, key: GuildPageKey): boolean => {
     }
     case 'encyclopedie': {
       return hasPerm(guild, 'encyclopedie.consulter')
+    }
+    case 'bonsplans': {
+      return hasPerm(guild, 'bonplan.proposer')
     }
   }
 }

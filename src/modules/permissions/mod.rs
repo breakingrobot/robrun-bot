@@ -148,6 +148,8 @@ perms! {
     SanctionGerer => "sanction.gerer", "Sanctions", "Avertir un membre, noter un fait, lever une sanction (rôle Modo aussi)", Lead, false;
     EncyclopedieConsulter => "encyclopedie.consulter", "Encyclopédie", "Consulter l'encyclopédie et ses calculateurs", Membre, false;
     EncyclopedieModifier => "encyclopedie.modifier", "Encyclopédie", "Corriger les fiches et le barème de l'encyclopédie", Grade, false;
+    BonPlanProposer => "bonplan.proposer", "Bons plans", "Voir les bons plans, en proposer, voter pour les plus utiles", Membre, false;
+    BonPlanValider => "bonplan.valider", "Bons plans", "Valider, refuser ou retirer un bon plan", Grade, false;
 }
 
 impl Perm {

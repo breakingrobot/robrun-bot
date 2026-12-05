@@ -134,4 +134,11 @@ export type ContractChecks = [
   Fits<G.SaveBaremeResponse, T.BaremeView>,
   Fits<T.FicheInput, G.FicheInputBody>,
   Fits<T.BaremeInput, G.BaremeInput>,
+  // Bons plans.
+  Fits<G.GetBonsPlansResponse, T.BonPlanBoard>,
+  Fits<G.ProposeBonPlanResponse, T.BonPlanView>,
+  Fits<G.ReviewBonPlanResponse, T.BonPlanView>,
+  Fits<G.VoteBonPlanResponse, T.BonPlanView>,
+  Fits<T.BonPlanCreate, G.BonPlanCreate>,
+  Fits<T.BonPlanDecision, G.BonPlanDecision>,
 ]

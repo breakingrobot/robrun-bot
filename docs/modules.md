@@ -17,6 +17,7 @@
 | `/notifications …` | Selon l'action, voir [Notifications personnelles](#notifications-personnelles) | Message privé, mention ou rien pour chaque type ; heures de silence ; défauts du serveur. |
 | `/sanction …` | Staff et rôle Modo, voir [Sanctions](#sanctions) | Avertir, noter, lever, historique d'un membre. |
 | `/encyclopedie …` | `encyclopedie.consulter`, voir [Encyclopédie](#encyclopédie) | Braquages (et « Lancer en op »), fiches, revente, calculateurs. |
+| `/bonplan …` | Selon l'action, voir [Bons plans](#bons-plans) | Proposer, parcourir, voter ; relire pour le staff. |
 | Clic droit → *Applications* | Voir [plus bas](#actions-au-clic-droit) | Raccourcis des tickets sur un membre ou un message. |
 | `/cible …` | Selon l'action, voir [Cibles de raid](#cibles-de-raid) | Repérer une base adverse, statut, intérêt, op de raid. |
 
@@ -98,6 +99,8 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `sanction.gerer` | Sanctions | Avertir un membre, noter un fait, lever une sanction ; le rôle Modo y donne aussi accès | Leads |
 | `encyclopedie.consulter` | Encyclopédie | Consulter l'encyclopédie et ses calculateurs | Soldats |
 | `encyclopedie.modifier` | Encyclopédie | Corriger les fiches et le barème de l'encyclopédie (site) | Lieutenants |
+| `bonplan.proposer` | Bons plans | Voir les bons plans, en proposer, voter pour les plus utiles | Soldats |
+| `bonplan.valider` | Bons plans | Valider, refuser ou retirer un bon plan | Lieutenants |
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
 
@@ -447,6 +450,31 @@ Une fiche supprimée ne revient pas.
   (ils ne s'achètent pas). Au-delà d'une défense de 2 000, le calcul est refusé.
 - **Rentabilité** : butin ÷ temps pour tout ouvrir ; le coût du matériel n'est pas déduit (prix inconnus).
 
+## Bons plans
+
+Les astuces du clan, proposées par les membres et relues par le staff avant d'être visibles de tous.
+`/config bonsplans salon:#…` règle le salon du panneau : les cinq bons plans les plus utiles, le nombre de
+propositions en attente, et les boutons **Proposer** (formulaire), **Parcourir** (par catégorie) et **À relire**
+(staff).
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/bonplan proposer titre: categorie: texte: [lien:]` | `bonplan.proposer` | Propose un bon plan : titre (3 à 80 caractères), catégorie, texte (10 à 1000), lien `https://` facultatif vers une capture ou une source. Cinq propositions en attente au plus par membre. |
+| `/bonplan liste [categorie:]` | `bonplan.proposer` | Bons plans validés, les plus utiles d'abord, avec un menu pour changer de catégorie et ouvrir chacun. |
+| `/bonplan voir bonplan:` | `bonplan.proposer` | Ouvre un bon plan, avec ses boutons (voter, relire, retirer selon les droits). |
+| `/bonplan voter bonplan:` | `bonplan.proposer` | Vote 👍 pour un bon plan validé, ou retire son vote. Pas pour le sien. |
+| `/bonplan mes` | `bonplan.proposer` | Ses propositions et leur statut (en attente, validé, refusé avec le motif, retiré). |
+| `/bonplan attente` | `bonplan.valider` | Propositions à relire, la plus ancienne d'abord. |
+| `/bonplan valider bonplan:` · `/bonplan refuser bonplan: [motif:]` | `bonplan.valider` | Valide ou refuse une proposition (motif de 200 caractères, montré à l'auteur). Personne ne relit ses propres propositions. Journalisé. |
+| `/bonplan retirer bonplan:` | L'auteur (en attente) ou `bonplan.valider` (validé) | L'auteur supprime sa proposition encore en attente ; le staff retire un bon plan validé, qui reste visible de son auteur, marqué retiré. Le retrait par le staff est journalisé. |
+| `/config bonsplans [salon:]` | « Gérer le serveur » | Salon du panneau. |
+
+- **Catégories** : Argent et revente, Braquages, Base et construction, Combat et raids, Astuces diverses.
+- **Classement** : par votes 👍, puis du plus récemment validé au plus ancien.
+- **Visibilité** : un bon plan en attente ou refusé n'est visible que de son auteur et du staff.
+- Un membre qui quitte le serveur perd ses votes ; ses bons plans restent. Une proposition dont l'auteur n'est
+  plus du clan ne peut plus être validée (rien n'est publié en son nom) : le staff la refuse.
+
 ## Vocaux à la demande
 
 `/config vocal entree:… categorie:…` : rejoindre le salon d'entrée crée un vocal dans la catégorie et y déplace le
@@ -464,7 +492,7 @@ Soldat et lance l'accueil Steam ; refuser note la décision. Les deux sont journ
 
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`, assistant d'installation), compte Steam
 lié ou délié pour un autre membre, cycle ouvert, modifié ou clos, équipe modifiée, supprimée, reconduite ou complétée
-par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close, notification par défaut changée, avertissement, note ou levée d'une sanction, fiche de l'encyclopédie ajoutée, corrigée ou supprimée, barème de l'encyclopédie corrigé. Même journal pour les gestes faits depuis Discord et depuis le site.
+par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close, notification par défaut changée, avertissement, note ou levée d'une sanction, fiche de l'encyclopédie ajoutée, corrigée ou supprimée, barème de l'encyclopédie corrigé, bon plan validé, refusé ou retiré. Même journal pour les gestes faits depuis Discord et depuis le site.
 Minuteurs : durée de référence modifiée (`/minuteur reglage`, page Minuteurs).
 
 - Sur le site : `/serveurs/<serveur>/journal`, filtrable par action (`site.journal`, « Gérer le serveur » par
@@ -517,6 +545,7 @@ exemple :
 | Ops | Salon des ops, catégorie des vocaux d'op (facultative) |
 | Alerte raid | Salon d'alerte, rôle Défense, catégorie des vocaux de défense (facultative) |
 | Recherche de mates | Salon des recherches, catégorie des vocaux à la demande pour les vocaux de groupe (facultative) |
+| Bons plans | Salon du panneau |
 | Tickets | Serveur relié au module, salon des logs (si le module est configuré) |
 | Cibles de raid | Forum des fiches de cibles |
 

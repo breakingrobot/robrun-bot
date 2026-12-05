@@ -95,6 +95,9 @@ actions! {
     EncyclopedieFiche => "encyclopedie.fiche", "📚 Fiche de l'encyclopédie enregistrée";
     EncyclopedieSuppression => "encyclopedie.suppression", "🗑️ Fiche de l'encyclopédie supprimée";
     EncyclopedieBareme => "encyclopedie.bareme", "📚 Barème de l'encyclopédie corrigé";
+    BonPlanValide => "bonplan.valider", "✅ Bon plan validé";
+    BonPlanRefuse => "bonplan.refuser", "❌ Bon plan refusé";
+    BonPlanRetire => "bonplan.retirer", "🗑️ Bon plan retiré";
 }
 
 /// Une action à journaliser.

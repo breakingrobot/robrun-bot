@@ -317,6 +317,7 @@ au client générés par Hey API ne touche que `src/api/`.
 | `/serveurs/:id/minuteurs`                                  | Minuteurs : lancer, mes minuteurs, clan, améliorations, durées (`minuteur.utiliser`)      |
 | `/serveurs/:id/sanctions?membre`                           | Sanctions : membres sanctionnés, historique, avertir, noter, lever (`sanction.voir`)      |
 | `/serveurs/:id/encyclopedie`                               | Braquages, revente et sac, trocs, clés, cartes, calculateurs (`encyclopedie.consulter`)   |
+| `/serveurs/:id/bons-plans`                                 | Bons plans : liste classée, propositions, relecture (`bonplan.proposer`)                  |
 | `/serveurs/:id/membres`                                    | Membres, comptes Steam, filtre d'inactivité dans l'adresse (`steam.voir`)                 |
 | `/serveurs/:id/membres/:user`                              | Fiche : Steam, créneau, équipes, temps de jeu (la sienne, ou `membre.fiche`)              |
 | `/serveurs/:id/activite?jours`                             | Heures de jeu du clan, meilleurs créneaux (`steam.voir`)                                  |

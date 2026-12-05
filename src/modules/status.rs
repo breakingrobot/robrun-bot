@@ -202,6 +202,11 @@ pub async fn config_status(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Result<Confi
         voice_category.as_deref(),
         &channel,
     ));
+    // Lot 3 : bons plans.
+    modules.push(crate::modules::bonsplans::config::status(
+        &crate::modules::bonsplans::config::get(db, &guild).await?,
+        &channel,
+    ));
 
     // Tickets : seulement si le module est configuré.
     if let Some(modmail) = &ctx.modmail {

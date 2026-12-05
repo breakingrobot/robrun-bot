@@ -238,6 +238,11 @@ pub struct ConfigStatus {
         super::encyclopedie::update,
         super::encyclopedie::delete,
         super::encyclopedie::save_bareme,
+        super::bonsplans::show,
+        super::bonsplans::propose,
+        super::bonsplans::review,
+        super::bonsplans::vote,
+        super::bonsplans::withdraw,
     ),
     components(schemas(PermKey, LevelKey, RoleRef, ConfigStatus)),
     tags(
@@ -258,6 +263,7 @@ pub struct ConfigStatus {
         (name = "notifications", description = "Notifications personnelles, heures de silence, défauts du staff"),
         (name = "sanctions", description = "Sanctions : avertissements, notes, levées"),
         (name = "encyclopedie", description = "Encyclopédie : fiches du jeu et barème des calculateurs"),
+        (name = "bonsplans", description = "Bons plans : propositions, relecture du staff, votes"),
     )
 )]
 pub struct ApiDoc;
