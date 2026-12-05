@@ -6,7 +6,8 @@
 2. Onglet **Bot** → **Reset Token** : le token est la valeur de `DISCORD_TOKEN`. Ne jamais le partager ;
    s'il fuite, le régénérer.
 3. Toujours dans **Bot**, section *Privileged Gateway Intents* :
-   - **Server Members Intent** : toujours ;
+   - **Server Members Intent** : toujours (liste des membres, départs, messages de bienvenue et de départ du
+     module [Accueil](modules.md#accueil)) ;
    - **Message Content Intent** : avec le [module ticket](tickets.md) (commandes `!` du staff dans les salons et
      fils des tickets).
 4. Onglet **OAuth2** : *Client Secret* et redirection du site web, voir
