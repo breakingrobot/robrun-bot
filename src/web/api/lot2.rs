@@ -1,7 +1,7 @@
 //! Routes des pages du lot 2 : ops et présences, alerte raid.
 //! Fusionnées dans le routeur de l'API (même garde, même CSRF, mêmes erreurs).
 
-use super::{absences, ops, raid};
+use super::{absences, ops, raid, sanctions};
 use crate::context::Context;
 use axum::{
     Router,
@@ -26,4 +26,7 @@ pub fn routes() -> Router<Context> {
         .route("/guilds/{guild}/raid/alertes/{alert}/arrive", put(raid::respond))
         .route("/guilds/{guild}/raid/alertes/{alert}/cloture", post(raid::close))
         .route("/guilds/{guild}/raid/defense", put(raid::set_defense))
+        // Sanctions : historique, avertissement ou note, levée.
+        .route("/guilds/{guild}/sanctions", get(sanctions::show).post(sanctions::create))
+        .route("/guilds/{guild}/sanctions/{sanction}/levee", post(sanctions::lift))
 }

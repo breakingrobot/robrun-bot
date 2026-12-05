@@ -26,6 +26,7 @@ mod ops;
 mod permissions;
 mod raid;
 mod reglages;
+mod sanctions;
 mod sante;
 pub(crate) mod tickets;
 
@@ -37,6 +38,8 @@ mod tests_lot1;
 mod tests_ops;
 #[cfg(test)]
 mod tests_raid;
+#[cfg(test)]
+mod tests_sanctions;
 
 use super::{Access, MaybeViewer, Viewer, auth};
 use crate::{

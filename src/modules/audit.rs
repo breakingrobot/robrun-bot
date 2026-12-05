@@ -72,6 +72,9 @@ actions! {
     RaidBase => "raid.base", "🏠 Base d'équipe déclarée";
     RaidAlert => "raid.alert", "🚨 Alerte raid lancée";
     RaidClose => "raid.close", "🏁 Alerte raid close";
+    SanctionWarn => "sanction.warn", "⚠️ Avertissement donné";
+    SanctionNote => "sanction.note", "📝 Note du staff";
+    SanctionLift => "sanction.lift", "↩️ Sanction levée";
 }
 
 /// Une action à journaliser.

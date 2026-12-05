@@ -39,6 +39,10 @@ pub enum Page<'a> {
     Journal,
     Permissions,
     Configuration,
+    /// `membre` : historique d'un membre.
+    Sanctions {
+        membre: Option<Id<UserMarker>>,
+    },
 }
 
 /// Encode une valeur de paramètre (tout sauf les caractères non réservés).
@@ -75,6 +79,9 @@ pub fn path(guild_id: Id<GuildMarker>, page: Page) -> String {
         Page::Journal => format!("{base}/journal"),
         Page::Permissions => format!("{base}/permissions"),
         Page::Configuration => format!("{base}/configuration"),
+        Page::Sanctions { membre } => {
+            format!("{base}/sanctions{}", query(&[("membre", membre.map(|id| id.to_string()))]))
+        }
     }
 }
 

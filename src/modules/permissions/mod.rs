@@ -133,6 +133,8 @@ perms! {
     RaidAlerter => "raid.alerter", "Alerte raid", "Voir les bases, déclarer celle de son équipe, alerter, répondre « J'arrive »", Membre, false;
     RaidGerer => "raid.gerer", "Alerte raid", "Corriger toute base, clore toute alerte, passer outre le délai anti-abus", Grade, false;
     TicketCandidature => "ticket.candidature", "Tickets", "Accepter ou refuser une candidature", Lead, false;
+    SanctionVoir => "sanction.voir", "Sanctions", "Voir l'historique des sanctions (le rôle Modo y donne aussi accès)", Lead, false;
+    SanctionGerer => "sanction.gerer", "Sanctions", "Avertir un membre, noter un fait, lever une sanction (rôle Modo aussi)", Lead, false;
 }
 
 impl Perm {
