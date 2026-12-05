@@ -3,6 +3,7 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   CalendarClock,
+  Crosshair,
   Flame,
   HeartPulse,
   LayoutDashboard,
@@ -20,6 +21,7 @@ export type GuildPageKey =
   | 'accueil'
   | 'cycles'
   | 'equipes'
+  | 'ops'
   | 'membres'
   | 'activite'
   | 'fiche'
@@ -33,6 +35,7 @@ export type GuildPagePath =
   | '/serveurs/$guildId'
   | '/serveurs/$guildId/cycles'
   | '/serveurs/$guildId/equipes'
+  | '/serveurs/$guildId/ops'
   | '/serveurs/$guildId/membres'
   | '/serveurs/$guildId/activite'
   | '/serveurs/$guildId/journal'
@@ -53,6 +56,7 @@ export const GUILD_PAGES: GuildPage[] = [
   { key: 'accueil', label: 'En direct', to: '/serveurs/$guildId', icon: LayoutDashboard, section: 'serveur' },
   { key: 'cycles', label: 'Cycles', to: '/serveurs/$guildId/cycles', icon: CalendarClock, section: 'serveur' },
   { key: 'equipes', label: 'Équipes', to: '/serveurs/$guildId/equipes', icon: Swords, section: 'serveur' },
+  { key: 'ops', label: 'Ops', to: '/serveurs/$guildId/ops', icon: Crosshair, section: 'serveur' },
   { key: 'membres', label: 'Membres', to: '/serveurs/$guildId/membres', icon: Users, section: 'serveur' },
   { key: 'activite', label: 'Heures de jeu', to: '/serveurs/$guildId/activite', icon: Flame, section: 'serveur' },
   { key: 'fiche', label: 'Ma fiche', to: null, icon: UserRound, section: 'serveur' },
@@ -89,6 +93,9 @@ export const canSeePage = (guild: GuildAccess, key: GuildPageKey): boolean => {
     case 'cycles':
     case 'equipes': {
       return seesClan(guild)
+    }
+    case 'ops': {
+      return hasPerm(guild, 'op.repondre')
     }
     case 'fiche': {
       // Sa propre fiche suppose un rang : rien n'est enregistré au nom de quelqu'un hors du clan.

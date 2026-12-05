@@ -198,3 +198,5 @@ export type LogEntry = {
 
 // Cycles, équipes, membres, Steam et carte de chaleur : types-clan.ts.
 export type * from './types-clan'
+// Ops, réponses, absences et assiduité : types-ops.ts.
+export type * from './types-ops'
