@@ -340,30 +340,27 @@ pub async fn close(ix: &Ix, alert_id: &str, outcome: Outcome, attacker: Option<&
 
 /// `/config raid`.
 pub fn config_subcommand() -> SubCommandBuilder {
-    SubCommandBuilder::new(
-        "raid",
-        "Alerte raid : salon, rôle Défense, vocaux, délais anti-abus (sans option : affiche)",
-    )
-    .option(
-        ChannelBuilder::new("salon", "Salon du panneau, où chaque alerte est publiée")
-            .channel_types([ChannelType::GuildText]),
-    )
-    .option(RoleBuilder::new("role_defense", "Rôle « Défense » : qui est prévenu des raids"))
-    .option(
-        ChannelBuilder::new("categorie_vocaux", "Catégorie des vocaux de défense (ouverts à l'alerte)")
-            .channel_types([ChannelType::GuildCategory]),
-    )
-    .option(BooleanBuilder::new("sans_vocaux", "Oui : retire la catégorie, plus de vocal de défense"))
-    .option(
-        IntegerBuilder::new("delai_base", "Minutes sans nouvelle alerte sur une base après sa clôture (défaut 5)")
-            .min_value(0)
-            .max_value(COOLDOWN_MAX_MINUTES),
-    )
-    .option(
-        IntegerBuilder::new("alertes_par_heure", "Alertes qu'une personne peut lancer en une heure (défaut 3)")
-            .min_value(1)
-            .max_value(HOURLY_LIMIT_MAX),
-    )
+    SubCommandBuilder::new("raid", "Alerte raid : salon, rôle Défense, vocaux, délais anti-abus")
+        .option(
+            ChannelBuilder::new("salon", "Salon du panneau, où chaque alerte est publiée")
+                .channel_types([ChannelType::GuildText]),
+        )
+        .option(RoleBuilder::new("role_defense", "Rôle « Défense » : qui est prévenu des raids"))
+        .option(
+            ChannelBuilder::new("categorie_vocaux", "Catégorie des vocaux de défense (ouverts à l'alerte)")
+                .channel_types([ChannelType::GuildCategory]),
+        )
+        .option(BooleanBuilder::new("sans_vocaux", "Oui : retire la catégorie, plus de vocal de défense"))
+        .option(
+            IntegerBuilder::new("delai_base", "Minutes sans nouvelle alerte sur une base après sa clôture (défaut 5)")
+                .min_value(0)
+                .max_value(COOLDOWN_MAX_MINUTES),
+        )
+        .option(
+            IntegerBuilder::new("alertes_par_heure", "Alertes qu'une personne peut lancer en une heure (défaut 3)")
+                .min_value(1)
+                .max_value(HOURLY_LIMIT_MAX),
+        )
 }
 
 pub async fn config(ix: &Ix, options: &Options) -> Result<()> {

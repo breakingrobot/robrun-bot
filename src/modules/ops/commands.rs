@@ -309,19 +309,16 @@ const VOICE_BOTH: &str =
 
 /// `/config ops`.
 pub fn config_subcommand() -> SubCommandBuilder {
-    SubCommandBuilder::new(
-        "ops",
-        "Ops : salon du panneau et des ops, catégorie des vocaux d'op (sans option : affiche)",
-    )
-    .option(
-        ChannelBuilder::new("salon", "Salon du panneau, où chaque op est publiée avec son fil")
-            .channel_types([ChannelType::GuildText]),
-    )
-    .option(
-        ChannelBuilder::new("categorie_vocaux", "Catégorie des vocaux d'op (ouverts 30 min avant)")
-            .channel_types([ChannelType::GuildCategory]),
-    )
-    .option(BooleanBuilder::new("sans_vocaux", "Oui : retire la catégorie, plus de vocal d'op"))
+    SubCommandBuilder::new("ops", "Ops : salon du panneau et des ops, catégorie des vocaux d'op")
+        .option(
+            ChannelBuilder::new("salon", "Salon du panneau, où chaque op est publiée avec son fil")
+                .channel_types([ChannelType::GuildText]),
+        )
+        .option(
+            ChannelBuilder::new("categorie_vocaux", "Catégorie des vocaux d'op (ouverts 30 min avant)")
+                .channel_types([ChannelType::GuildCategory]),
+        )
+        .option(BooleanBuilder::new("sans_vocaux", "Oui : retire la catégorie, plus de vocal d'op"))
 }
 
 pub async fn config(ix: &Ix, options: &Options) -> Result<()> {

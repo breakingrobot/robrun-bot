@@ -24,6 +24,7 @@ const everything: GuildAccess = {
     'stats.voir',
     'site.journal',
     'site.page_publique',
+    'infos.regler',
   ],
 }
 
@@ -56,7 +57,7 @@ describe('menu du serveur', () => {
       'fiche',
       'journal',
     ])
-    expect(keys('reglages')).toStrictEqual(['permissions', 'configuration', 'sante', 'page-publique'])
+    expect(keys('reglages')).toStrictEqual(['permissions', 'configuration', 'sante', 'page-publique', 'infos'])
   })
 
   it('n’oublie aucune page', () => {

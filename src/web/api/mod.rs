@@ -12,6 +12,7 @@ mod absences;
 mod accueil;
 mod activite;
 mod annonces;
+mod annonces_staff;
 mod bonsplans;
 mod cibles;
 mod clan;
@@ -20,6 +21,7 @@ mod cycles;
 mod donnees;
 mod encyclopedie;
 mod equipes;
+mod infos;
 mod journal;
 mod live;
 mod lot1;
@@ -55,6 +57,8 @@ mod tests_cibles;
 mod tests_clans;
 #[cfg(test)]
 mod tests_encyclopedie;
+#[cfg(test)]
+mod tests_infos;
 #[cfg(test)]
 mod tests_lot1;
 #[cfg(test)]
@@ -121,6 +125,8 @@ pub fn router() -> Router<Context> {
         .merge(page_publique::routes())
         // Accueil : réglages des messages de bienvenue et de départ.
         .route("/guilds/{guild}/config/accueil", get(reglages_accueil::settings).put(reglages_accueil::update))
+        // Panneaux d'information : règlement, aide, recrutement.
+        .merge(infos::routes())
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)
         .layer(middleware::from_fn(csrf))

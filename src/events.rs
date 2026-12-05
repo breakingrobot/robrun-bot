@@ -39,11 +39,12 @@ pub enum Topic {
     Encyclopedie,
     BonsPlans,
     Annonces,
+    Infos,
 }
 
 impl Topic {
     #[cfg(test)]
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::Equipes,
         Self::Vocaux,
         Self::Cycles,
@@ -60,6 +61,7 @@ impl Topic {
         Self::Encyclopedie,
         Self::BonsPlans,
         Self::Annonces,
+        Self::Infos,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -80,6 +82,7 @@ impl Topic {
             Self::Encyclopedie => "encyclopedie",
             Self::BonsPlans => "bonsplans",
             Self::Annonces => "annonces",
+            Self::Infos => "infos",
         }
     }
 }
@@ -206,7 +209,8 @@ mod tests {
                 "sanctions",
                 "encyclopedie",
                 "bonsplans",
-                "annonces"
+                "annonces",
+                "infos"
             ]
         );
     }

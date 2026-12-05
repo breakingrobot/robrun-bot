@@ -101,6 +101,8 @@ actions! {
     AnnonceResume => "annonces.resume", "📝 Résumé d'annonce";
     StatsPrison => "stats.prison", "⛓️ Années de prison déclarées";
     PagePublique => "page.publique", "🌐 Page publique modifiée";
+    AnnoncePubliee => "annonces.publier", "📣 Annonce du staff publiée";
+    InfosTextes => "infos.textes", "📌 Panneau d'information modifié";
 }
 
 /// Une action à journaliser.
@@ -239,7 +241,7 @@ pub async fn recent(
 
 /// `/config journal`.
 pub fn config_subcommand() -> SubCommandBuilder {
-    SubCommandBuilder::new("journal", "Journal des actions du staff : salon de publication (sans option : affiche)")
+    SubCommandBuilder::new("journal", "Journal des actions du staff : salon de publication")
         .option(ChannelBuilder::new("salon", "Salon où publier le journal").channel_types([ChannelType::GuildText]))
         .option(BooleanBuilder::new("desactiver", "Ne plus publier le journal sur Discord (il reste sur le site)"))
 }

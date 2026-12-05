@@ -1,7 +1,8 @@
 //! `/annonces` : dernières annonces Steam du jeu, résumé d'un Lead (par un
-//! formulaire), relevé immédiat. `/config annonces` règle le salon.
+//! formulaire), relevé immédiat, annonce libre du staff (`staff::commands`).
+//! `/config annonces` règle le salon.
 
-use super::{actions, config, service, views};
+use super::{actions, config, service, staff, views};
 use crate::{
     discord::{
         interaction::{GUILD_ONLY, Ix, MANAGE_GUILD_ONLY, Reply, choice},
@@ -35,7 +36,7 @@ const LIST_SHOWN: i64 = 10;
 const CHOICES: i64 = 25;
 
 pub fn definition() -> Command {
-    CommandBuilder::new("annonces", "Annonces Steam du jeu : patch notes, résumé du staff", CommandType::ChatInput)
+    CommandBuilder::new("annonces", "Annonces Steam du jeu, résumés et annonces du staff", CommandType::ChatInput)
         .contexts([InteractionContextType::Guild])
         .option(SubCommandBuilder::new("liste", "Dernières annonces Steam du jeu"))
         .option(
@@ -43,6 +44,7 @@ pub fn definition() -> Command {
                 .option(StringBuilder::new("annonce", "Annonce à résumer").required(true).autocomplete(true)),
         )
         .option(SubCommandBuilder::new("verifier", "Relève Steam tout de suite et publie les nouvelles annonces"))
+        .option(staff::commands::subcommand())
         .build()
 }
 
@@ -51,12 +53,16 @@ pub async fn handle(ix: &Ix, options: &Options) -> Result<()> {
         "liste" => list(ix).await,
         "resume" => summary_modal(ix, &options.string("annonce").unwrap_or_default()).await,
         "verifier" => check(ix).await,
+        "publier" => staff::commands::open_modal(ix, options).await,
         _ => Ok(()),
     }
 }
 
-/// Annonces récentes pour `/annonces resume`.
+/// Annonces récentes pour `/annonces resume`, couleurs pour `/annonces publier`.
 pub async fn autocomplete(ix: &Ix, options: &Options) -> Result<()> {
+    if let Some(("couleur", typed)) = options.focused.as_ref().map(|(name, value)| (name.as_str(), value.as_str())) {
+        return staff::commands::autocomplete_color(ix, typed).await;
+    }
     let Some(guild_id) = ix.guild_id() else {
         return ix.autocomplete(Vec::new()).await;
     };
@@ -177,7 +183,7 @@ fn check_report(synced: actions::Synced) -> String {
 
 /// `/config annonces`.
 pub fn config_subcommand() -> SubCommandBuilder {
-    SubCommandBuilder::new("annonces", "Annonces Steam : salon de publication (sans option : affiche)")
+    SubCommandBuilder::new("annonces", "Annonces Steam : salon de publication")
         .option(
             ChannelBuilder::new("salon", "Salon où publier les annonces Steam du jeu")
                 .channel_types([ChannelType::GuildText, ChannelType::GuildAnnouncement]),

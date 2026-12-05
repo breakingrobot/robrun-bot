@@ -38,6 +38,7 @@ import {
   TICKETS,
   ticketLogEntries,
 } from './fixtures'
+import { registerInfosRoutes } from './infos'
 import { registerMatesRoutes } from './mates'
 import { registerMinuteursRoutes } from './minuteurs'
 import { registerNotificationsRoutes } from './notifications'
@@ -327,6 +328,8 @@ registerStatsRoutes({ route, requireGuild, fail: (status, message) => new HttpEr
 registerPublicPageRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 // Réglages de l'accueil : reglages-accueil.ts.
 registerWelcomeRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Panneaux d'information : infos.ts.
+registerInfosRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 
 const delay = (ms: number) =>
   // oxlint-disable-next-line promise/avoid-new -- seule façon d'attendre un minuteur

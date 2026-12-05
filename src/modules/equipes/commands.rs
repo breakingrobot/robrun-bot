@@ -158,7 +158,7 @@ pub async fn autocomplete(ix: &Ix, options: &Options) -> Result<()> {
 
 /// `/config equipes`.
 pub fn config_subcommand() -> SubCommandBuilder {
-    SubCommandBuilder::new("equipes", "Équipes : panneau, vocaux et fils d'équipe (sans option : affiche)")
+    SubCommandBuilder::new("equipes", "Équipes : panneau, vocaux et fils d'équipe")
         .option(ChannelBuilder::new("salon", "Salon du panneau des équipes").channel_types([ChannelType::GuildText]))
         .option(
             ChannelBuilder::new("categorie_vocaux", "Catégorie des vocaux d'équipe (3 places)")

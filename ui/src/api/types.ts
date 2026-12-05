@@ -57,6 +57,8 @@ export type Perm =
   | 'stats.voir' | 'stats.declarer' | 'stats.gerer'
   | 'site.page_publique'
   | 'accueil.regler'
+  | 'annonces.publier'
+  | 'infos.regler'
 
 // ---------------------------------------------------------------------------
 // Session — GET /api/me (toujours 200, même sans connexion)
@@ -241,3 +243,5 @@ export type * from './types-stats'
 export type * from './types-page-publique'
 // Réglages de l'accueil (bienvenue et départs) : types-reglages-accueil.ts.
 export type * from './types-reglages-accueil'
+// Panneaux d'information : types-infos.ts.
+export type * from './types-infos'

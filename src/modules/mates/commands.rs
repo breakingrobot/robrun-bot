@@ -330,11 +330,10 @@ pub async fn list(ix: &Ix) -> Result<()> {
 
 /// `/config mates`.
 pub fn config_subcommand() -> SubCommandBuilder {
-    SubCommandBuilder::new("mates", "Recherche de mates : salon du panneau et des appels (sans option : affiche)")
-        .option(
-            ChannelBuilder::new("salon", "Salon du panneau, où chaque recherche est publiée")
-                .channel_types([ChannelType::GuildText]),
-        )
+    SubCommandBuilder::new("mates", "Recherche de mates : salon du panneau et des appels").option(
+        ChannelBuilder::new("salon", "Salon du panneau, où chaque recherche est publiée")
+            .channel_types([ChannelType::GuildText]),
+    )
 }
 
 pub async fn config(ix: &Ix, options: &Options) -> Result<()> {

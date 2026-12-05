@@ -345,7 +345,7 @@ pub async fn setting(ix: &Ix, key: Option<&str>, value: Option<i64>) -> Result<(
 
 /// `/config minuteurs`.
 pub fn config_subcommand() -> SubCommandBuilder {
-    SubCommandBuilder::new("minuteurs", "Minuteurs : salon du tableau du clan (sans option : affiche)").option(
+    SubCommandBuilder::new("minuteurs", "Minuteurs : salon du tableau du clan").option(
         ChannelBuilder::new("salon", "Salon du tableau des minuteurs du clan").channel_types([ChannelType::GuildText]),
     )
 }

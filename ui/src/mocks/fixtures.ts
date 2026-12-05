@@ -165,6 +165,8 @@ export const ALL_PERMS: Perm[] = [
   'stats.gerer',
   'site.page_publique',
   'accueil.regler',
+  'annonces.publier',
+  'infos.regler',
 ]
 
 export const GUILDS: GuildAccess[] = [
@@ -289,6 +291,13 @@ export const ACTIONS: ActionDef[] = [
   action('stats.gerer', 'Stats', 'Corriger les années de prison déclarées par un autre membre', 'grade'),
   action('site.page_publique', 'Site', 'Activer et rédiger la page publique du clan', 'admin'),
   action('accueil.regler', 'Accueil', 'Régler les messages de bienvenue et de départ du serveur', 'admin'),
+  action('annonces.publier', 'Annonces', 'Publier une annonce du staff dans un salon, au nom du bot', 'lead'),
+  action(
+    'infos.regler',
+    "Panneaux d'information",
+    "Rédiger le règlement, l'aide et le recrutement, ouvrir ou fermer le recrutement, voir qui a accepté le règlement",
+    'admin',
+  ),
 ]
 
 export const permissionLevels = new Map<Perm, Level>([['site.stats', 'lead']])

@@ -196,7 +196,7 @@ async fn history(ix: &Ix, user: Id<UserMarker>, name: &str) -> Result<()> {
 
 /// `/config sanctions`.
 pub fn config_subcommand() -> SubCommandBuilder {
-    SubCommandBuilder::new("sanctions", "Sanctions : rôle Modo (sans option : affiche)")
+    SubCommandBuilder::new("sanctions", "Sanctions : rôle Modo")
         .option(RoleBuilder::new("role_modo", "Rôle Modo : sanctions ouvertes à ses membres du clan"))
         .option(BooleanBuilder::new("sans_modo", "Oui : retire le rôle Modo, seuls les niveaux comptent"))
 }

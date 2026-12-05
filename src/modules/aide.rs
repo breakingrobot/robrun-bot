@@ -231,6 +231,13 @@ pub const CATALOGUE: &[Entry] = &[
         "Régler l'accueil depuis le site, avec l'aperçu",
         P(Perm::AccueilRegler),
     ),
+    entry(
+        "📌 Panneaux d'information",
+        "/infos modifier · recrutement · acceptations",
+        "Règlement, aide et recrutement, qui a accepté",
+        P(Perm::InfosRegler),
+    ),
+    entry("📌 Panneaux d'information", "/config infos", "Salons des panneaux, rôle d'acceptation", Admin),
 ];
 
 /// Sections et lignes visibles : `can` dit si la personne a un droit, `admin`

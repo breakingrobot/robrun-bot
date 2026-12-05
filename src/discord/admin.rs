@@ -20,7 +20,7 @@ use twilight_model::{
 use twilight_util::builder::command::CommandBuilder;
 
 pub fn config_definition() -> Command {
-    CommandBuilder::new("config", "Configuration des modules du bot", CommandType::ChatInput)
+    CommandBuilder::new("config", "Réglages des modules (sans option : affiche les réglages)", CommandType::ChatInput)
         .default_member_permissions(Permissions::MANAGE_GUILD)
         .contexts([InteractionContextType::Guild])
         .option(crate::modules::permissions::commands::config_subcommand())
@@ -40,6 +40,7 @@ pub fn config_definition() -> Command {
         .option(crate::modules::bonsplans::commands::config_subcommand())
         .option(crate::modules::annonces::commands::config_subcommand())
         .option(crate::modules::accueil::commands::config_subcommand())
+        .option(crate::modules::infos::commands::config_subcommand())
         .build()
 }
 
@@ -69,6 +70,7 @@ pub async fn handle_config(ix: &Ix, options: &Options) -> Result<()> {
         "sanctions" => crate::modules::sanctions::commands::config(ix, options).await,
         "bonsplans" => crate::modules::bonsplans::commands::config(ix, options).await,
         "annonces" => crate::modules::annonces::commands::config(ix, options).await,
+        "infos" => crate::modules::infos::commands::config(ix, options).await,
         _ => Ok(()),
     };
     // Sans option, la commande ne fait qu'afficher : rien à journaliser.
