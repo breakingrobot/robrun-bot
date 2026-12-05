@@ -51,6 +51,14 @@ impl Mentions {
     }
 }
 
+/// Client REST du bot. Défense en profondeur : une requête qui ne fixe pas ses
+/// mentions n'en autorise aucune, si bien qu'un « @everyone » ou un `<@&rôle>`
+/// saisi par un membre ne pingue personne au nom du bot. Les envois qui doivent
+/// pinguer (alerte raid, rappels…) passent par [`Mentions::Explicit`].
+pub fn http_client(token: String) -> twilight_http::Client {
+    twilight_http::Client::builder().token(token).default_allowed_mentions(Mentions::None.to_allowed()).build()
+}
+
 impl Outgoing {
     pub fn text(content: impl Into<String>) -> Self {
         Self { content: Some(content.into()), ..Default::default() }
@@ -186,4 +194,17 @@ pub async fn upsert(
 
 pub fn parse_id<T>(raw: &str) -> Option<Id<T>> {
     raw.parse().ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn the_http_client_pings_nobody_unless_a_request_says_so() {
+        let client = http_client("jeton".to_owned());
+        let allowed = client.default_allowed_mentions().expect("politique par défaut");
+        assert!(allowed.parse.is_empty() && allowed.users.is_empty() && allowed.roles.is_empty());
+        assert!(!allowed.replied_user);
+    }
 }
