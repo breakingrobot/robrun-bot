@@ -30,7 +30,8 @@ export const useUpdateCible = (guildId: string) =>
     ({ cibleId, body }: { cibleId: string; body: CibleInput }) =>
       api<CibleView>('PUT', `${g(guildId)}/cibles/${id(cibleId)}`, { body }),
     (cible) => `Fiche de ${cible.name} enregistrée.`,
-    [['cibles']],
+    // Un district nouveau rejoint le référentiel.
+    [['cibles'], ['raid', 'districts']],
   )
 
 export const useSetCibleStatus = (guildId: string) =>

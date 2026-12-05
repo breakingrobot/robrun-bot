@@ -10,7 +10,7 @@ const alert = (patch: Partial<RaidAlertView> = {}): RaidAlertView => ({
   id: 'a1',
   baseId: 'b1',
   teamName: 'Alpha',
-  baseLabel: 'District 3 · colonie 12 · terrain 7B',
+  baseLabel: 'Fall Rock T2 · colonie 12',
   raisedBy: { id: '44', name: 'Chloé', avatarUrl: null },
   raisedAt: RAISED,
   warnedCount: 2,
@@ -45,20 +45,25 @@ describe('alertStage', () => {
 })
 
 describe('checkSpot', () => {
-  it('borne district, colonie et terrain comme le bot', () => {
-    expect(checkSpot({ district: '3', colony: '12', plot: ' 7B ' })).toStrictEqual({
+  const rock = { id: 'd1', name: 'Fall Rock', tier: 2, label: 'Fall Rock T2' }
+
+  it('envoie un district et une colonie, sans terrain', () => {
+    expect(checkSpot({ district: 'fall rock', tier: '', colony: ' 12 ' }, [rock])).toStrictEqual({
       ok: true,
-      value: { district: 3, colony: 12, plot: '7B' },
+      value: { district: 'Fall Rock', tier: null, colony: 12 },
     })
-    expect(checkSpot({ district: '11', colony: '12', plot: '7' })).toStrictEqual({
+    expect(checkSpot({ district: 'Iron Gate', tier: '1', colony: '3' }, [rock])).toStrictEqual({
+      ok: true,
+      value: { district: 'Iron Gate', tier: 1, colony: 3 },
+    })
+  })
+
+  it('borne la colonie comme le bot et relaie les erreurs du district', () => {
+    expect(checkSpot({ district: 'Fall Rock', tier: '', colony: '52' }, [rock])).toStrictEqual({
       ok: false,
-      error: 'Le district va de 1 à 10.',
+      error: 'La colonie va de 1 à 51.',
     })
-    expect(checkSpot({ district: '3', colony: '0', plot: '7' })).toMatchObject({ ok: false })
-    expect(checkSpot({ district: '3', colony: '2.5', plot: '7' })).toMatchObject({ ok: false })
-    expect(checkSpot({ district: '3', colony: '12', plot: '  ' })).toStrictEqual({
-      ok: false,
-      error: 'Indiquez le numéro de terrain.',
-    })
+    expect(checkSpot({ district: 'Fall Rock', tier: '', colony: '2.5' }, [rock])).toMatchObject({ ok: false })
+    expect(checkSpot({ district: 'Iron Gate', tier: '', colony: '3' }, [rock])).toMatchObject({ ok: false })
   })
 })

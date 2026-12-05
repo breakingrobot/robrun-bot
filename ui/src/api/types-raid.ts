@@ -7,20 +7,54 @@
  * PUT  /api/guilds/:g/raid/alertes/:alert/arrive             → RaidAlertView (« J'arrive »)
  * POST /api/guilds/:g/raid/alertes/:alert/cloture  RaidAlertClose → RaidAlertView (lanceur, défenseur, `raid.gerer`)
  * PUT  /api/guilds/:g/raid/defense  RaidDefense              → RaidDefense (rôle Défense de la personne)
+ * GET  /api/guilds/:g/raid/districts                         → DistrictList (`raid.alerter` ou `cible.voir`)
+ * PUT  /api/guilds/:g/raid/districts/:district  DistrictInput → DistrictCorrection (`raid.districts`)
+ * DELETE /api/guilds/:g/raid/districts/:district             → 204 (`raid.districts`, district inutilisé)
  */
 
 import type { MemberRef } from './types'
 
 export type RaidOutcome = 'repousse' | 'raidee' | 'fausse_alerte'
 
+/** District nommé, tel qu'affiché en jeu. */
+export type DistrictView = {
+  id: string
+  name: string
+  /** 1 à 3 (T1 à T3). */
+  tier: number
+  /** « Fall Rock T2 ». */
+  label: string
+}
+
+export type DistrictEntry = DistrictView & {
+  /** Bases d'équipe (tous cycles) placées dans ce district. */
+  bases: number
+  cibles: number
+}
+
+export type DistrictList = {
+  /** Par nom. */
+  districts: DistrictEntry[]
+  /** `raid.districts` : corriger, fusionner, retirer. */
+  canManage: boolean
+}
+
+export type DistrictInput = { name: string; tier: number }
+
+export type DistrictCorrection = {
+  district: DistrictView
+  /** Le nom était celui d'un autre district : bases et cibles y sont passées. */
+  merged: boolean
+}
+
 export type RaidBaseView = {
   id: string
   teamId: string
   teamName: string
-  district: number
+  /** `null` : base déclarée avant les districts nommés (voir `label`). */
+  district: DistrictView | null
   colony: number
-  plot: string
-  /** « District 3 · colonie 12 · terrain 7B ». */
+  /** « Fall Rock T2 · colonie 12 » (« District 3 · colonie 12 » pour une ancienne base). */
   label: string
   updatedBy: MemberRef
   updatedAt: string
@@ -69,7 +103,8 @@ export type RaidBoard = {
   limits: RaidLimits
 }
 
-export type RaidBaseInput = { district: number; colony: number; plot: string }
+/** District « Fall Rock » (ou « Fall Rock T2 ») ; `tier` obligatoire pour un district nouveau. */
+export type RaidBaseInput = { district: string; tier?: number | null; colony: number }
 export type RaidAlertCreate = { baseId: string }
 export type RaidAlertClose = { outcome: RaidOutcome; attacker?: string | null }
 export type RaidDefense = { active: boolean }

@@ -154,4 +154,8 @@ export type ContractChecks = [
   Fits<G.GetPublicPageSettingsResponse, T.PublicPageSettings>,
   Fits<G.UpdatePublicPageResponse, T.PublicPageSettings>,
   Fits<T.PublicPageUpdate, G.PublicPageUpdate>,
+  // Districts nommés.
+  Fits<G.GetDistrictsResponse, T.DistrictList>,
+  Fits<G.CorrectDistrictResponse, T.DistrictCorrection>,
+  Fits<T.DistrictInput, G.DistrictInput>,
 ]

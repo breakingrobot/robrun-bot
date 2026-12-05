@@ -87,7 +87,7 @@ const ALERT: RaidAlertView = {
   id: 'a1',
   baseId: 'b1',
   teamName: 'Bravo',
-  baseLabel: 'District 3 · colonie 12 · terrain 7B',
+  baseLabel: 'Fall Rock T2 · colonie 12',
   raisedBy: elodie,
   raisedAt: '2026-12-05T15:58:00Z',
   warnedCount: 2,

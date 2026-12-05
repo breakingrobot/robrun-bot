@@ -9,6 +9,8 @@ import { BasesSection } from '@/pages/raid/BasesSection'
 import { jsonResponse, renderInGuild, TEST_GUILD } from '@/test/render'
 
 const elodie = { id: '42', name: 'Elodie', avatarUrl: null }
+const ROCK = { id: 'd1', name: 'Fall Rock', tier: 2, label: 'Fall Rock T2' }
+const DISTRICTS = { districts: [{ ...ROCK, bases: 1, cibles: 0 }], canManage: false }
 
 const BOARD: RaidBoard = {
   bases: [
@@ -16,10 +18,9 @@ const BOARD: RaidBoard = {
       id: 'b1',
       teamId: 't1',
       teamName: 'Alpha',
-      district: 3,
+      district: ROCK,
       colony: 12,
-      plot: '7B',
-      label: 'District 3 · colonie 12 · terrain 7B',
+      label: 'Fall Rock T2 · colonie 12',
       updatedBy: elodie,
       updatedAt: '2026-12-05T18:00:00Z',
     },
@@ -62,27 +63,50 @@ describe('bases du cycle', () => {
     expect(screen.queryByRole('button', { name: /Alerter/u })).not.toBeInTheDocument()
   })
 
-  it('déclarer la base d’une équipe vérifie l’emplacement avant l’envoi', async () => {
+  it('déclarer la base d’une équipe : district connu sans niveau, nouveau district avec son niveau', async () => {
     const user = userEvent.setup()
-    const fetchMock = vi.fn<typeof fetch>(() => jsonResponse({ ...BOARD.bases[0], teamName: 'Bravo' }))
+    const fetchMock = vi.fn<typeof fetch>((url) =>
+      String(url).endsWith('/raid/districts')
+        ? jsonResponse(DISTRICTS)
+        : jsonResponse({ ...BOARD.bases[0], teamName: 'Bravo' }),
+    )
     vi.stubGlobal('fetch', fetchMock)
     renderInGuild(<BasesSection guildId={TEST_GUILD.id} board={BOARD} canAct now={NOW} />)
+    const saves = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT')
 
     await user.click(screen.getByRole('button', { name: 'Déclarer la base de Bravo' }))
     const dialog = screen.getByRole('dialog')
-    await user.type(within(dialog).getByLabelText('District'), '12')
+    expect(within(dialog).queryByLabelText('Terrain')).not.toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText('District'), 'Exemple Nord')
     await user.type(within(dialog).getByLabelText('Colonie'), '4')
-    await user.type(within(dialog).getByLabelText('Terrain'), '9')
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('Le district va de 1 à 10.')
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('« Exemple Nord » est un nouveau district')
+    expect(saves()).toHaveLength(0)
 
-    await user.clear(within(dialog).getByLabelText('District'))
-    await user.type(within(dialog).getByLabelText('District'), '2')
+    await user.click(within(dialog).getByRole('radio', { name: 'T1' }))
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }))
-    const [url, init] = fetchMock.mock.calls[0] ?? []
+    const [url, init] = saves()[0] ?? []
     expect(url).toBe(`/api/guilds/${TEST_GUILD.id}/raid/bases/t2`)
-    expect(init?.body).toBe(JSON.stringify({ district: 2, colony: 4, plot: '9' }))
+    expect(init?.body).toBe(JSON.stringify({ district: 'Exemple Nord', tier: 1, colony: 4 }))
+  })
+
+  it('un district connu affiche son niveau sans le redemander', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.fn<typeof fetch>((url) =>
+      String(url).endsWith('/raid/districts') ? jsonResponse(DISTRICTS) : jsonResponse(BOARD.bases[0]),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    renderInGuild(<BasesSection guildId={TEST_GUILD.id} board={BOARD} canAct now={NOW} />)
+
+    await user.click(screen.getByRole('button', { name: 'Modifier' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByLabelText('District')).toHaveValue('Fall Rock')
+    expect(await within(dialog).findByText('Niveau connu : T2.')).toBeVisible()
+    await user.clear(within(dialog).getByLabelText('Colonie'))
+    await user.type(within(dialog).getByLabelText('Colonie'), '5')
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }))
+    const [, init] = fetchMock.mock.calls.find(([, i]) => i?.method === 'PUT') ?? []
+    expect(init?.body).toBe(JSON.stringify({ district: 'Fall Rock', tier: null, colony: 5 }))
   })
 
   it('hors du clan, ni alerte ni déclaration', () => {

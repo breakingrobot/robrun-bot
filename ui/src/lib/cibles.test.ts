@@ -6,12 +6,11 @@ import { checkCible, filterCibles, STATUS_LABELS } from '@/lib/cibles'
 const cible = (patch: Partial<CibleView> = {}): CibleView => ({
   id: 'c1',
   name: 'Entrepôt',
-  district: 3,
+  district: { id: 'd1', name: 'Fall Rock', tier: 2, label: 'Fall Rock T2' },
   colony: 12,
-  plot: '7B',
   clan: '[KRA]',
   notes: null,
-  label: 'District 3 · colonie 12 · terrain 7B',
+  label: 'Fall Rock T2 · colonie 12',
   status: 'reperee',
   serverId: 'EU-0 1810',
   captures: [1, 2],
@@ -50,23 +49,32 @@ describe('filterCibles', () => {
 })
 
 describe('checkCible', () => {
-  const draft = { name: ' Entrepôt ', district: '3', colony: '12', plot: ' 7B ', clan: '', notes: '  ' }
+  const rock = { id: 'd1', name: 'Fall Rock', tier: 2, label: 'Fall Rock T2' }
+  const draft = { name: ' Entrepôt ', district: 'Fall Rock T2', tier: '', colony: '12', clan: '', notes: '  ' }
 
-  it('prépare le corps de la requête', () => {
-    expect(checkCible(draft)).toStrictEqual({
+  it('prépare le corps de la requête, sans terrain', () => {
+    expect(checkCible(draft, [rock])).toStrictEqual({
       ok: true,
-      value: { name: 'Entrepôt', district: 3, colony: 12, plot: '7B', clan: '', notes: '' },
+      value: { name: 'Entrepôt', district: 'Fall Rock', tier: null, colony: 12, clan: '', notes: '' },
     })
+    // District vide : celui de la fiche reste (ancienne cible à district numéroté, par exemple).
+    expect(checkCible({ ...draft, district: '' }, [rock])).toMatchObject({ ok: true, value: { district: '' } })
   })
 
-  it('dit ce qui ne va pas, avec les bornes du bot', () => {
-    expect(checkCible({ ...draft, name: ' ' })).toStrictEqual({
+  it('dit ce qui ne va pas, avec les règles du bot', () => {
+    expect(checkCible({ ...draft, name: ' ' }, [rock])).toStrictEqual({
       ok: false,
       error: 'Donnez un nom à la cible (60 caractères au plus).',
     })
-    expect(checkCible({ ...draft, district: '11' })).toStrictEqual({ ok: false, error: 'Le district va de 1 à 10.' })
-    expect(checkCible({ ...draft, colony: 'x' })).toStrictEqual({ ok: false, error: 'La colonie va de 1 à 51.' })
-    expect(checkCible({ ...draft, notes: 'n'.repeat(1001) })).toStrictEqual({
+    expect(checkCible({ ...draft, district: 'Iron Gate' }, [rock])).toStrictEqual({
+      ok: false,
+      error: '« Iron Gate » est un nouveau district : précisez son niveau (T1, T2 ou T3).',
+    })
+    expect(checkCible({ ...draft, colony: 'x' }, [rock])).toStrictEqual({
+      ok: false,
+      error: 'La colonie va de 1 à 51.',
+    })
+    expect(checkCible({ ...draft, notes: 'n'.repeat(1001) }, [rock])).toStrictEqual({
       ok: false,
       error: 'Les notes tiennent en 1000 caractères.',
     })

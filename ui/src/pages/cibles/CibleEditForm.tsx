@@ -1,26 +1,30 @@
-// Correction d'une fiche : nom, emplacement, clan, notes (mêmes bornes que le bot ; un champ vidé s'efface).
+// Correction d'une fiche : nom, emplacement (district nommé et colonie), clan, notes (mêmes règles que le bot ;
+// un champ vidé s'efface, sauf le district : vide, il reste).
 
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 
 import { useUpdateCible } from '@/api/queries-cibles'
+import { districtsQuery } from '@/api/queries-raid'
 import type { CibleView } from '@/api/types'
 import { Button } from '@/atoms/Button'
 import { Input } from '@/atoms/Input'
 import { Textarea } from '@/atoms/Textarea'
 import { checkCible, CLAN_MAX, NAME_MAX, NOTES_MAX } from '@/lib/cibles'
 import type { CibleDraft } from '@/lib/cibles'
-import { COLONIES, DISTRICTS, PLOT_MAX } from '@/lib/raid'
+import { COLONIES } from '@/lib/raid'
 import { CharCount } from '@/molecules/CharCount'
+import { DistrictFields } from '@/molecules/DistrictFields'
 import { Field } from '@/molecules/Field'
 
 export type CibleEditFormProps = { guildId: string; cible: CibleView; onDone: () => void }
 
 const draftOf = (cible: CibleView): CibleDraft => ({
   name: cible.name,
-  district: String(cible.district),
+  district: cible.district?.name ?? '',
+  tier: '',
   colony: String(cible.colony),
-  plot: cible.plot ?? '',
   clan: cible.clan ?? '',
   notes: cible.notes ?? '',
 })
@@ -29,10 +33,12 @@ export const CibleEditForm = ({ guildId, cible, onDone }: CibleEditFormProps) =>
   const [draft, setDraft] = useState<CibleDraft>(() => draftOf(cible))
   const [error, setError] = useState<string | null>(null)
   const mutation = useUpdateCible(guildId)
+  const districts = useQuery(districtsQuery(guildId))
+  const known = districts.data?.districts ?? []
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const checked = checkCible(draft)
+    const checked = checkCible(draft, known)
     if (!checked.ok) {
       setError(checked.error)
       return
@@ -54,15 +60,15 @@ export const CibleEditForm = ({ guildId, cible, onDone }: CibleEditFormProps) =>
           {(props) => <Input {...props} maxLength={CLAN_MAX} value={draft.clan} onChange={set('clan')} />}
         </Field>
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Field label="District" hint={`1 à ${DISTRICTS}`}>
-          {(props) => <Input {...props} inputMode="numeric" value={draft.district} onChange={set('district')} />}
-        </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <DistrictFields
+          value={draft}
+          known={known}
+          onChange={(next) => setDraft((current) => ({ ...current, ...next }))}
+          keepHint={cible.district ? undefined : `Actuellement : ${cible.label}. Vide : inchangé.`}
+        />
         <Field label="Colonie" hint={`1 à ${COLONIES}`}>
           {(props) => <Input {...props} inputMode="numeric" value={draft.colony} onChange={set('colony')} />}
-        </Field>
-        <Field label="Terrain (facultatif)">
-          {(props) => <Input {...props} maxLength={PLOT_MAX} value={draft.plot} onChange={set('plot')} />}
         </Field>
       </div>
       <Field label="Notes (facultatif)" hint={<CharCount value={draft.notes} max={NOTES_MAX} />}>

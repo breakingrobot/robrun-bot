@@ -14,6 +14,8 @@ import type {
 } from '@/api/types'
 import { checkCible } from '@/lib/cibles'
 
+import { DISTRICTS, placeLabel, resolveDistrict } from './districts'
+import type { DistrictHolder } from './districts'
 import { ME, member, nextId, NOW } from './fixtures'
 
 type Route = (
@@ -30,22 +32,22 @@ export type CiblesDeps = {
 
 const HOUR = 3_600_000
 const iso = (at: number) => new Date(at).toISOString()
-const label = (district: number, colony: number, plot: string | null) =>
-  [`District ${district}`, `colonie ${colony}`, plot ? `terrain ${plot}` : null].filter(Boolean).join(' · ')
+type CibleState = Omit<CibleView, 'mine' | 'canEdit' | 'votes' | 'label'> & { voters: string[]; legacy: number }
 
-type CibleState = Omit<CibleView, 'mine' | 'canEdit' | 'votes' | 'label'> & { voters: string[] }
+/** Emplacement : district nommé (`null` : cible d'avant les districts nommés, numéro `legacy`), colonie. */
+type Seed = { name: string; spot: [CibleView['district'], number]; by: MemberRef; hoursAgo: number }
 
-type Seed = { name: string; spot: [number, number, string | null]; by: MemberRef; hoursAgo: number }
+const [ROCK = null, NORD = null] = DISTRICTS
 
 const cible = (
-  { name, spot: [district, colony, plot], by, hoursAgo }: Seed,
+  { name, spot: [district, colony], by, hoursAgo }: Seed,
   extra: Partial<CibleState> = {},
 ): CibleState => ({
   id: nextId(),
   name,
   district,
   colony,
-  plot,
+  legacy: 5,
   clan: null,
   notes: null,
   status: 'reperee',
@@ -64,7 +66,7 @@ const cible = (
 
 const CIBLES: CibleState[] = [
   cible(
-    { name: 'Entrepôt nord', spot: [3, 12, '7B'], by: member(2), hoursAgo: 20 },
+    { name: 'Entrepôt nord', spot: [ROCK, 12], by: member(2), hoursAgo: 20 },
     {
       clan: '[KRA]',
       notes: 'Deux tourelles côté route, porte blindée.\nPas de lumière après 2 h.',
@@ -72,10 +74,10 @@ const CIBLES: CibleState[] = [
       voters: [member(2).id, member(4).id, member(5).id],
     },
   ),
-  cible({ name: 'Ferme isolée', spot: [7, 40, null], by: ME, hoursAgo: 6 }, { status: 'planifiee', voters: [ME.id] }),
-  cible({ name: 'Bunker du lac', spot: [11, 3, '1A'], by: member(6), hoursAgo: 2 }, { status: 'vide' }),
+  cible({ name: 'Ferme isolée', spot: [NORD, 40], by: ME, hoursAgo: 6 }, { status: 'planifiee', voters: [ME.id] }),
+  cible({ name: 'Bunker du lac', spot: [ROCK, 3], by: member(6), hoursAgo: 2 }, { status: 'vide' }),
   cible(
-    { name: 'Usine', spot: [5, 22, '4'], by: member(3), hoursAgo: 24 * 9 },
+    { name: 'Usine', spot: [null, 22], by: member(3), hoursAgo: 24 * 9 },
     {
       status: 'raidee',
       serverId: 'EU-9',
@@ -85,15 +87,18 @@ const CIBLES: CibleState[] = [
   ),
 ]
 
+/** Cibles, pour le décompte et la fusion des districts. */
+export const cibleHolders = (): DistrictHolder[] => CIBLES
+
 const touch = (item: CibleState) => Object.assign(item, { updatedBy: ME, updatedAt: iso(Date.now()) })
 const manager = (guild: GuildAccess) => guild.perms.includes('cible.gerer')
 const isOpen = (item: CibleState) => item.closedAt === null
 
 const view = (item: CibleState, guild: GuildAccess): CibleView => {
-  const { voters, ...rest } = item
+  const { voters, legacy, ...rest } = item
   return {
     ...rest,
-    label: label(item.district, item.colony, item.plot),
+    label: placeLabel(item.district, item.colony, legacy),
     votes: voters.length,
     mine: voters.includes(ME.id),
     canEdit: guild.inGroup && isOpen(item) && (item.createdBy.id === ME.id || manager(guild)),
@@ -130,14 +135,16 @@ export const registerCiblesRoutes = ({ route, requireGuild, fail }: CiblesDeps) 
     const item = find(m[2] ?? '')
     editable(guild, item)
     const input = body as CibleInput
-    const checked = checkCible({
-      ...input,
-      district: String(input.district),
-      colony: String(input.colony),
-    })
+    const checked = checkCible(
+      { ...input, tier: input.tier ? String(input.tier) : '', colony: String(input.colony) },
+      DISTRICTS,
+    )
     if (!checked.ok) throw fail(422, checked.error)
-    const { name, district, colony, plot, clan, notes } = checked.value
-    Object.assign(item, { name, district, colony, plot: plot || null, clan: clan || null, notes: notes || null })
+    const { name, district, tier, colony, clan, notes } = checked.value
+    const where = district === '' ? null : resolveDistrict(district, tier)
+    if (where && !where.ok) throw fail(422, where.error)
+    Object.assign(item, { name, colony, clan: clan || null, notes: notes || null })
+    if (where) item.district = where.value
     return view(touch(item), guild)
   })
   route('PUT', `${G}/cibles/:cible/statut`, (m, _p, body): CibleView => {
