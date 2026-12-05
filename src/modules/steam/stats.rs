@@ -2,10 +2,9 @@
 //! de Paris) sur une période, et par membre sur un cycle.
 
 use crate::modules::cycle::service::Cycle;
-use crate::util::time::{DbTime, TIMEZONE};
+use crate::util::time::{DbTime, paris_day_start};
 use anyhow::Result;
-use chrono::NaiveDate;
-use chrono::{Datelike as _, DurationRound as _, Timelike as _};
+use jiff::{RoundMode, Timestamp, TimestampRound, Unit, civil::Date};
 use sqlx::SqlitePool;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -14,27 +13,28 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DailyPlaytime {
     pub user_id: String,
-    pub day: NaiveDate,
+    pub day: Date,
     pub seconds: i64,
 }
 
 /// Découpe une période aux minuits de Paris : secondes passées chaque jour.
-pub fn split_by_day(start: DbTime, end: DbTime) -> Vec<(NaiveDate, i64)> {
+pub fn split_by_day(start: DbTime, end: DbTime) -> Vec<(Date, i64)> {
     let mut parts = Vec::new();
     let mut cursor = start.0;
     while cursor < end.0 {
-        let day = cursor.with_timezone(&TIMEZONE).date_naive();
+        let day = DbTime(cursor).paris().date();
         // Minuit suivant à Paris ; un minuit inexistant n'arrive pas en Europe/Paris.
-        let next_midnight = day
-            .succ_opt()
-            .and_then(|next| next.and_hms_opt(0, 0, 0))
-            .and_then(|naive| naive.and_local_timezone(TIMEZONE).earliest())
-            .map_or(end.0, |midnight| midnight.with_timezone(&chrono::Utc));
+        let next_midnight = day.tomorrow().map_or(end.0, |next| paris_day_start(next).0);
         let stop = next_midnight.min(end.0);
-        parts.push((day, (stop - cursor).num_seconds()));
+        parts.push((day, (stop - cursor).as_secs()));
         cursor = stop;
     }
     parts
+}
+
+/// Instant arrondi à l'unité inférieure (seconde, heure).
+fn floor(at: Timestamp, unit: Unit) -> Timestamp {
+    at.round(TimestampRound::new().smallest(unit).mode(RoundMode::Floor)).unwrap_or(at)
 }
 
 /// Découpe une période aux heures pleines : secondes passées dans chaque heure
@@ -42,17 +42,15 @@ pub fn split_by_day(start: DbTime, end: DbTime) -> Vec<(NaiveDate, i64)> {
 /// sont des heures entières : les heures pleines UTC tombent sur celles de Paris.
 pub fn split_by_hour(start: DbTime, end: DbTime) -> Vec<(u8, u8, i64)> {
     // À la seconde près : les morceaux s'additionnent alors exactement.
-    let second = chrono::Duration::seconds(1);
-    let (start, end) =
-        (start.0.duration_trunc(second).unwrap_or(start.0), end.0.duration_trunc(second).unwrap_or(end.0));
+    let (start, end) = (floor(start.0, Unit::Second), floor(end.0, Unit::Second));
     let mut parts = Vec::new();
     let mut cursor = start;
     while cursor < end {
-        let hour_start = cursor.duration_trunc(chrono::Duration::hours(1)).unwrap_or(cursor);
-        let stop = (hour_start + chrono::Duration::hours(1)).min(end);
-        let local = cursor.with_timezone(&TIMEZONE);
-        let weekday = local.weekday().num_days_from_monday() as u8;
-        parts.push((weekday, local.hour() as u8, (stop - cursor).num_seconds()));
+        let hour_start = floor(cursor, Unit::Hour);
+        let stop = (hour_start + jiff::SignedDuration::from_hours(1)).min(end);
+        let local = DbTime(cursor).paris();
+        let weekday = local.weekday().to_monday_zero_offset() as u8;
+        parts.push((weekday, local.hour() as u8, (stop - cursor).as_secs()));
         cursor = stop;
     }
     parts
@@ -148,7 +146,7 @@ pub async fn daily(
     from: DbTime,
     to: DbTime,
 ) -> Result<Vec<DailyPlaytime>> {
-    let mut totals: BTreeMap<(String, NaiveDate), i64> = BTreeMap::new();
+    let mut totals: BTreeMap<(String, Date), i64> = BTreeMap::new();
     for (user_id, start, end) in sessions(db, guild, user, from, to).await? {
         for (day, seconds) in split_by_day(start, end) {
             *totals.entry((user_id.clone(), day)).or_default() += seconds;
@@ -163,7 +161,7 @@ pub async fn daily(
 pub async fn cycle_totals(db: &SqlitePool, guild: &str, cycle: &Cycle) -> Result<Vec<(String, i64)>> {
     let mut totals: BTreeMap<String, i64> = BTreeMap::new();
     for (user_id, start, end) in sessions(db, guild, None, cycle.opened_at, cycle.wipe_at).await? {
-        *totals.entry(user_id).or_default() += (end.0 - start.0).num_seconds().max(0);
+        *totals.entry(user_id).or_default() += (end.0 - start.0).as_secs().max(0);
     }
     let mut totals: Vec<(String, i64)> = totals.into_iter().collect();
     totals.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
@@ -174,15 +172,14 @@ pub async fn cycle_totals(db: &SqlitePool, guild: &str, cycle: &Cycle) -> Result
 mod tests {
     use super::*;
     use crate::modules::steam::{State, service::observe_linked};
-    use chrono::TimeZone as _;
 
     /// Heure de Paris (UTC+1 en décembre).
-    fn paris(day: u32, hour: u32, minute: u32) -> DbTime {
-        DbTime(TIMEZONE.with_ymd_and_hms(2026, 12, day, hour, minute, 0).unwrap().with_timezone(&chrono::Utc))
+    fn paris(day: i8, hour: i8, minute: i8) -> DbTime {
+        crate::util::time::paris(2026, 12, day, hour, minute, 0)
     }
 
-    fn date(day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(2026, 12, day).unwrap()
+    fn date(day: i8) -> Date {
+        jiff::civil::date(2026, 12, day)
     }
 
     #[test]
@@ -200,10 +197,10 @@ mod tests {
         assert_eq!(split_by_hour(paris(7, 10, 15), paris(7, 10, 20)), [(0, 10, 5 * 60)]);
         assert!(split_by_hour(paris(5, 10, 0), paris(5, 10, 0)).is_empty());
         // Fractions de seconde : la somme des morceaux reste la durée de la session.
-        let half = chrono::Duration::milliseconds(600);
+        let half = jiff::SignedDuration::from_millis(600);
         let parts = split_by_hour(
             DbTime(paris(5, 9, 40).0 + half),
-            DbTime(paris(5, 10, 0).0 + half + chrono::Duration::minutes(10)),
+            DbTime(paris(5, 10, 0).0 + half + jiff::SignedDuration::from_mins(10)),
         );
         assert_eq!(parts.iter().map(|p| p.2).sum::<i64>(), 30 * 60);
     }
@@ -211,8 +208,8 @@ mod tests {
     #[test]
     fn hours_follow_paris_across_the_summer_time_change() {
         // 29 mars 2026, 1 h 30 → 3 h 30 à Paris : une heure réelle sautée (2 h n'existe pas).
-        let start = DbTime(TIMEZONE.with_ymd_and_hms(2026, 3, 29, 1, 30, 0).unwrap().with_timezone(&chrono::Utc));
-        let end = DbTime(TIMEZONE.with_ymd_and_hms(2026, 3, 29, 3, 30, 0).unwrap().with_timezone(&chrono::Utc));
+        let start = crate::util::time::paris(2026, 3, 29, 1, 30, 0);
+        let end = crate::util::time::paris(2026, 3, 29, 3, 30, 0);
         assert_eq!(split_by_hour(start, end), [(6, 1, 30 * 60), (6, 3, 30 * 60)]);
     }
 
@@ -286,12 +283,12 @@ mod tests {
         play(&db, "g2", "u1", paris(6, 10, 0), paris(6, 12, 0)).await;
 
         let rows = daily(&db, "g1", None, paris(5, 0, 0), paris(8, 0, 0)).await.unwrap();
-        let seen: Vec<(&str, NaiveDate, i64)> = rows.iter().map(|r| (r.user_id.as_str(), r.day, r.seconds)).collect();
+        let seen: Vec<(&str, Date, i64)> = rows.iter().map(|r| (r.user_id.as_str(), r.day, r.seconds)).collect();
         assert_eq!(seen, [("u1", date(5), 3600), ("u1", date(6), 2 * 3600), ("u2", date(6), 1800)]);
 
         // Un seul membre, et une période qui coupe une session.
         let rows = daily(&db, "g1", Some("u1"), paris(6, 0, 30), paris(6, 20, 30)).await.unwrap();
-        let seen: Vec<(NaiveDate, i64)> = rows.iter().map(|r| (r.day, r.seconds)).collect();
+        let seen: Vec<(Date, i64)> = rows.iter().map(|r| (r.day, r.seconds)).collect();
         assert_eq!(seen, [(date(6), 30 * 60 + 30 * 60)]);
         // Borné au serveur.
         assert!(daily(&db, "g3", None, paris(5, 0, 0), paris(8, 0, 0)).await.unwrap().is_empty());

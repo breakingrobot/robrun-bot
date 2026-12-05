@@ -312,7 +312,7 @@ pub fn kind_menu() -> Vec<Component> {
 
 /// Absences du membre, avec de quoi en retirer une ou en déclarer une autre.
 pub fn absences(list: &[Absence]) -> (String, Vec<Component>) {
-    let day = |d: chrono::NaiveDate| d.format("%d/%m/%Y").to_string();
+    let day = |d: jiff::civil::Date| d.strftime("%d/%m/%Y").to_string();
     let label = |a: &Absence| {
         let period = if a.starts_on == a.ends_on {
             day(a.starts_on)
@@ -354,11 +354,10 @@ mod tests {
     use crate::modules::equipes::service::{Member, Role, Team};
     use crate::modules::ops::compose::compose;
     use crate::util::format::{V2_COMPONENT_LIMIT, V2_TEXT_LIMIT};
-    use chrono::TimeZone as _;
     use std::collections::HashMap;
 
-    fn utc(day: u32, hour: u32, minute: u32) -> DbTime {
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, day, hour, minute, 0).unwrap())
+    fn utc(day: i8, hour: i8, minute: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, day, hour, minute, 0)
     }
 
     fn op(kind: Kind, title: &str) -> Op {
@@ -488,7 +487,7 @@ mod tests {
 
     #[test]
     fn absences_are_listed_with_a_way_to_remove_them() {
-        let day = |n| chrono::NaiveDate::from_ymd_opt(2026, 12, n).unwrap();
+        let day = |n| jiff::civil::date(2026, 12, n);
         let list = [
             Absence {
                 id: "a1".to_owned(),

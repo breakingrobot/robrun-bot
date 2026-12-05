@@ -17,7 +17,7 @@ pub mod service;
 pub mod views;
 
 use crate::{modules::permissions::Roles, util::time::DbTime};
-use chrono::Duration;
+use jiff::SignedDuration;
 use std::collections::HashSet;
 
 /// Districts de la carte, colonies par district (voir `docs/recherche-rob-run.md`).
@@ -140,23 +140,23 @@ pub fn may_raise(limits: Limits, recent: &Recent, bypass: bool, now: DbTime) -> 
         return Ok(());
     }
     if let Some(closed) = recent.base_closed_at {
-        let free = closed.0 + Duration::minutes(limits.base_cooldown_minutes);
+        let free = closed.0 + SignedDuration::from_mins(limits.base_cooldown_minutes);
         if now.0 < free {
             return Err(format!(
                 "Cette base sort d'une alerte : nouvelle alerte possible <t:{}:R>. Un Lieutenant peut passer outre.",
-                free.timestamp()
+                free.as_second()
             ));
         }
     }
-    let hour_ago = now.0 - Duration::hours(1);
+    let hour_ago = now.0 - SignedDuration::from_hours(1);
     let mut recent_raises: Vec<_> = recent.raised_last_hour.iter().filter(|at| at.0 > hour_ago).collect();
     if i64::try_from(recent_raises.len()).unwrap_or(i64::MAX) >= limits.hourly_limit {
         recent_raises.sort();
-        let free = recent_raises.first().map_or(now.0, |oldest| oldest.0 + Duration::hours(1));
+        let free = recent_raises.first().map_or(now.0, |oldest| oldest.0 + SignedDuration::from_hours(1));
         return Err(format!(
             "Tu as lancé {} alertes en une heure : nouvelle alerte possible <t:{}:R>, ou demande à un Lieutenant.",
             recent_raises.len(),
-            free.timestamp()
+            free.as_second()
         ));
     }
     Ok(())
@@ -188,11 +188,11 @@ pub fn plan(watch: &Watch, now: DbTime) -> Vec<Step> {
     if watch.closed_at.is_some() {
         return if watch.has_voice { vec![Step::RemoveVoice] } else { Vec::new() };
     }
-    if now.0 >= watch.raised_at.0 + Duration::hours(AUTO_CLOSE_HOURS) {
+    if now.0 >= watch.raised_at.0 + SignedDuration::from_hours(AUTO_CLOSE_HOURS) {
         return vec![Step::AutoClose];
     }
     let silent = watch.responders == 0 && watch.escalated_at.is_none();
-    if silent && now.0 >= watch.raised_at.0 + Duration::seconds(ESCALATION_SECONDS) {
+    if silent && now.0 >= watch.raised_at.0 + SignedDuration::from_secs(ESCALATION_SECONDS) {
         return vec![Step::Escalate];
     }
     Vec::new()
@@ -200,7 +200,7 @@ pub fn plan(watch: &Watch, now: DbTime) -> Vec<Step> {
 
 /// La suppression du vocal a échoué assez longtemps : on l'oublie.
 pub fn voice_removal_given_up(closed_at: DbTime, now: DbTime) -> bool {
-    now.0 >= closed_at.0 + Duration::hours(VOICE_RETRY_HOURS)
+    now.0 >= closed_at.0 + SignedDuration::from_hours(VOICE_RETRY_HOURS)
 }
 
 /// Porteurs du rôle Défense (identifiant, rôles) qui sont du clan : quelqu'un
@@ -226,10 +226,9 @@ pub fn may_close(user: &str, raiser: &str, responders: &[String], manager: bool)
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone as _;
 
-    fn at(hour: u32, minute: u32, second: u32) -> DbTime {
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, 5, hour, minute, second).unwrap())
+    fn at(hour: i8, minute: i8, second: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, 5, hour, minute, second)
     }
 
     #[test]

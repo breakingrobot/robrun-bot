@@ -17,15 +17,18 @@ fn thread_query(filter: &str) -> String {
 }
 
 pub async fn find_by_id(db: &SqlitePool, id: &str) -> Result<Option<Thread>> {
-    Ok(sqlx::query_as(&thread_query("`id` = ? LIMIT 1")).bind(id).fetch_optional(db).await?)
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(thread_query("`id` = ? LIMIT 1"))).bind(id).fetch_optional(db).await?)
 }
 
 pub async fn find_by_thread_number(db: &SqlitePool, number: i64) -> Result<Option<Thread>> {
-    Ok(sqlx::query_as(&thread_query("`thread_number` = ? LIMIT 1")).bind(number).fetch_optional(db).await?)
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(thread_query("`thread_number` = ? LIMIT 1")))
+        .bind(number)
+        .fetch_optional(db)
+        .await?)
 }
 
 pub async fn find_open_by_user_id(db: &SqlitePool, user_id: &str) -> Result<Option<Thread>> {
-    Ok(sqlx::query_as(&thread_query("`user_id` = ? AND `status` = ? LIMIT 1"))
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(thread_query("`user_id` = ? AND `status` = ? LIMIT 1")))
         .bind(user_id)
         .bind(thread_status::OPEN)
         .fetch_optional(db)
@@ -33,11 +36,14 @@ pub async fn find_open_by_user_id(db: &SqlitePool, user_id: &str) -> Result<Opti
 }
 
 pub async fn find_by_channel_id(db: &SqlitePool, channel_id: &str) -> Result<Option<Thread>> {
-    Ok(sqlx::query_as(&thread_query("`channel_id` = ? LIMIT 1")).bind(channel_id).fetch_optional(db).await?)
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(thread_query("`channel_id` = ? LIMIT 1")))
+        .bind(channel_id)
+        .fetch_optional(db)
+        .await?)
 }
 
 pub async fn find_by_channel_and_status(db: &SqlitePool, channel_id: &str, status: i64) -> Result<Option<Thread>> {
-    Ok(sqlx::query_as(&thread_query("`channel_id` = ? AND `status` = ? LIMIT 1"))
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(thread_query("`channel_id` = ? AND `status` = ? LIMIT 1")))
         .bind(channel_id)
         .bind(status)
         .fetch_optional(db)
@@ -45,7 +51,7 @@ pub async fn find_by_channel_and_status(db: &SqlitePool, channel_id: &str, statu
 }
 
 pub async fn closed_threads_by_user(db: &SqlitePool, user_id: &str) -> Result<Vec<Thread>> {
-    Ok(sqlx::query_as(&thread_query("`status` = ? AND `user_id` = ? ORDER BY `created_at` DESC"))
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(thread_query("`status` = ? AND `user_id` = ? ORDER BY `created_at` DESC")))
         .bind(thread_status::CLOSED)
         .bind(user_id)
         .fetch_all(db)
@@ -62,21 +68,26 @@ pub async fn closed_thread_count(db: &SqlitePool, user_id: &str) -> Result<i64> 
 }
 
 pub async fn open_threads(db: &SqlitePool) -> Result<Vec<Thread>> {
-    Ok(sqlx::query_as(&thread_query("`status` = ?")).bind(thread_status::OPEN).fetch_all(db).await?)
-}
-
-pub async fn threads_to_close(db: &SqlitePool) -> Result<Vec<Thread>> {
-    Ok(sqlx::query_as(&thread_query("`status` = ? AND `scheduled_close_at` IS NOT NULL AND `scheduled_close_at` <= ?"))
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(thread_query("`status` = ?")))
         .bind(thread_status::OPEN)
-        .bind(now_db())
         .fetch_all(db)
         .await?)
 }
 
+pub async fn threads_to_close(db: &SqlitePool) -> Result<Vec<Thread>> {
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(thread_query(
+        "`status` = ? AND `scheduled_close_at` IS NOT NULL AND `scheduled_close_at` <= ?",
+    )))
+    .bind(thread_status::OPEN)
+    .bind(now_db())
+    .fetch_all(db)
+    .await?)
+}
+
 pub async fn threads_to_suspend(db: &SqlitePool) -> Result<Vec<Thread>> {
-    Ok(sqlx::query_as(&thread_query(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(thread_query(
         "`status` = ? AND `scheduled_suspend_at` IS NOT NULL AND `scheduled_suspend_at` <= ?",
-    ))
+    )))
     .bind(thread_status::OPEN)
     .bind(now_db())
     .fetch_all(db)
@@ -94,11 +105,11 @@ pub const AUTO_CLOSE_WARNING_METADATA: &str = r#"{"autoCloseWarning":true}"#;
 pub async fn inactive_threads(db: &SqlitePool, cutoff: &str) -> Result<Vec<Thread>> {
     const LAST_EXCHANGE: &str = "COALESCE((SELECT MAX(m.`created_at`) FROM `thread_messages` m \
          WHERE m.`thread_id` = `threads`.`id` AND m.`message_type` IN (?2, ?3)), `threads`.`created_at`)";
-    Ok(sqlx::query_as(&thread_query(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(thread_query(&format!(
         "`status` = ?1 AND `scheduled_close_at` IS NULL AND {LAST_EXCHANGE} <= ?4 \
          AND NOT EXISTS (SELECT 1 FROM `thread_messages` w WHERE w.`thread_id` = `threads`.`id` \
              AND w.`metadata` = ?5 AND w.`created_at` >= {LAST_EXCHANGE})"
-    )))
+    ))))
     .bind(thread_status::OPEN)
     .bind(message_type::FROM_USER)
     .bind(message_type::TO_USER)
@@ -630,21 +641,22 @@ pub async fn search_threads(
           OR EXISTS (SELECT 1 FROM `thread_messages` m WHERE m.`thread_id` = t.`id`
                      AND m.`message_type` IN (?4, ?5, ?6) AND m.`body` LIKE ?2 ESCAPE '\\'))
          AND (?3 IS NULL OR t.`status` = ?3)";
-    let (total,): (i64,) = sqlx::query_as(&format!("SELECT COUNT(*) FROM `threads` t WHERE {filter}"))
-        .bind(query)
-        .bind(&pattern)
-        .bind(status)
-        .bind(message_type::FROM_USER)
-        .bind(message_type::TO_USER)
-        .bind(message_type::CHAT)
-        .fetch_one(db)
-        .await?;
-    let rows = sqlx::query_as(&format!(
+    let (total,): (i64,) =
+        sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM `threads` t WHERE {filter}")))
+            .bind(query)
+            .bind(&pattern)
+            .bind(status)
+            .bind(message_type::FROM_USER)
+            .bind(message_type::TO_USER)
+            .bind(message_type::CHAT)
+            .fetch_one(db)
+            .await?;
+    let rows = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT t.`id`, t.`status`, t.`user_id`, t.`user_name`, t.`created_at`, t.`thread_number`,
                 (SELECT COUNT(*) FROM `thread_messages` m WHERE m.`thread_id` = t.`id` AND m.`message_type` IN (?4, ?5)) AS exchanges
          FROM `threads` t WHERE {filter}
          ORDER BY t.`created_at` DESC LIMIT ?7 OFFSET ?8"
-    ))
+    )))
     .bind(query)
     .bind(&pattern)
     .bind(status)

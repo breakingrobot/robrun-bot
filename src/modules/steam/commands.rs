@@ -13,7 +13,10 @@ use crate::{
         audit::{self, Action, Entry},
         permissions::{self, Perm},
     },
-    util::{format::field, time::DbTime},
+    util::{
+        format::field,
+        time::{DbTime, days},
+    },
 };
 use anyhow::Result;
 use twilight_model::{
@@ -239,7 +242,7 @@ pub async fn show_profile(ix: &Ix, guild_id: Id<GuildMarker>, target: Id<UserMar
     }
     let link = &presence.link;
     let now = DbTime::now();
-    let week = service::playtime(db, &guild, &user, DbTime(now.0 - chrono::Duration::days(7)), now).await?;
+    let week = service::playtime(db, &guild, &user, DbTime(now.0 - days(7)), now).await?;
     let account = format!(
         "[{}]({}){}{}",
         link.persona_name.as_deref().unwrap_or("Profil Steam"),

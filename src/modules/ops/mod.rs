@@ -19,7 +19,7 @@ pub mod service;
 pub mod views;
 
 use crate::util::time::DbTime;
-use chrono::{Duration, NaiveTime, TimeZone as _, Utc};
+use jiff::{SignedDuration, ToSpan as _, civil::Date, tz::TimeZone};
 
 /// Type d'op.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -236,14 +236,24 @@ const COMBAT_MINUTES: i64 = 30;
 /// Commerce : les enchères ouvrent 3 h 30 avant le combat et ferment 1 h avant.
 const COMMERCE_AUCTION_LEAD: (i64, i64) = (210, 60);
 /// District : revendications de 07 h à 16 h UTC le jour du combat.
-const DISTRICT_CLAIMS_UTC: (u32, u32) = (7, 16);
+const DISTRICT_CLAIMS_UTC: (i8, i8) = (7, 16);
 /// Combats de commerce (UTC) : 3 h 30 après chacune des six ouvertures d'enchères.
-const COMMERCE_COMBATS_UTC: [(u32, u32); 6] = [(0, 30), (4, 30), (8, 30), (12, 30), (16, 30), (20, 30)];
+const COMMERCE_COMBATS_UTC: [(i8, i8); 6] = [(0, 30), (4, 30), (8, 30), (12, 30), (16, 30), (20, 30)];
 /// Combat de district par défaut (UTC).
-const DISTRICT_COMBAT_UTC: (u32, u32) = (18, 0);
+const DISTRICT_COMBAT_UTC: (i8, i8) = (18, 0);
 
-fn minutes(n: i64) -> Duration {
-    Duration::minutes(n)
+fn minutes(n: i64) -> SignedDuration {
+    SignedDuration::from_mins(n)
+}
+
+/// Jour UTC d'un instant.
+fn utc_day(at: DbTime) -> Date {
+    TimeZone::UTC.to_datetime(at.0).date()
+}
+
+/// Instant `HH:MM` UTC du jour `day`.
+fn utc_at(day: Date, hour: i8, minute: i8) -> DbTime {
+    DbTime(TimeZone::UTC.to_timestamp(day.at(hour, minute, 0, 0)).expect("heure UTC valide"))
 }
 
 /// Phases d'un conflit dont le combat commence à `combat` ; vide pour une op
@@ -255,10 +265,8 @@ pub fn phases(kind: Kind, combat: DbTime) -> Vec<Phase> {
             (DbTime(combat.0 - minutes(open)), DbTime(combat.0 - minutes(close)))
         }
         Kind::District => {
-            let day = combat.0.date_naive();
-            let at = |hour| {
-                DbTime(Utc.from_utc_datetime(&day.and_time(NaiveTime::from_hms_opt(hour, 0, 0).expect("heure valide"))))
-            };
+            let day = utc_day(combat);
+            let at = |hour| utc_at(day, hour, 0);
             let (open, close) = (at(DISTRICT_CLAIMS_UTC.0), at(DISTRICT_CLAIMS_UTC.1));
             // Combat avancé avant la fin des revendications : elles s'arrêtent au combat.
             (open.min(combat), close.min(combat))
@@ -281,20 +289,17 @@ pub fn current_phase(phases: &[Phase], now: DbTime) -> Option<Phase> {
 /// Heure de combat proposée dans le formulaire : le prochain combat de commerce
 /// (ou de district) après `now`.
 pub fn next_combat(kind: Kind, now: DbTime) -> DbTime {
-    let slots: &[(u32, u32)] = match kind {
+    let slots: &[(i8, i8)] = match kind {
         Kind::District => &[DISTRICT_COMBAT_UTC],
         _ => &COMMERCE_COMBATS_UTC,
     };
-    let today = now.0.date_naive();
+    let today = utc_day(now);
     (0..=1)
-        .flat_map(|offset| {
-            let day = today + Duration::days(offset);
-            slots.iter().map(move |&(h, m)| {
-                Utc.from_utc_datetime(&day.and_time(NaiveTime::from_hms_opt(h, m, 0).expect("heure valide")))
-            })
+        .flat_map(|offset: i64| {
+            let day = today + offset.days();
+            slots.iter().map(move |&(h, m)| utc_at(day, h, m))
         })
-        .find(|slot| *slot > now.0)
-        .map(DbTime)
+        .find(|slot| *slot > now)
         .expect("un créneau existe dans les 24 h")
 }
 
@@ -317,10 +322,10 @@ pub enum Reminder {
 }
 
 impl Reminder {
-    pub fn lead(self) -> Duration {
+    pub fn lead(self) -> SignedDuration {
         match self {
-            Self::Hour => Duration::hours(1),
-            Self::Quarter => Duration::minutes(15),
+            Self::Hour => SignedDuration::from_hours(1),
+            Self::Quarter => SignedDuration::from_mins(15),
         }
     }
 }
@@ -329,7 +334,7 @@ impl Reminder {
 /// manqué (bot arrêté) n'est pas rattrapé une fois le suivant atteint.
 pub fn reminder_due(starts: DbTime, now: DbTime, hour_sent: bool, quarter_sent: bool) -> Option<Reminder> {
     let left = starts.0 - now.0;
-    if left <= Duration::zero() {
+    if left <= SignedDuration::ZERO {
         None
     } else if left <= Reminder::Quarter.lead() {
         (!quarter_sent).then_some(Reminder::Quarter)
@@ -354,7 +359,7 @@ pub enum VoiceStep {
 }
 
 pub fn voice_step(starts: DbTime, now: DbTime, has_voice: bool, already_opened: bool) -> VoiceStep {
-    let expired = now.0 >= starts.0 + Duration::hours(VOICE_MAX_HOURS);
+    let expired = now.0 >= starts.0 + SignedDuration::from_hours(VOICE_MAX_HOURS);
     if expired {
         return if has_voice { VoiceStep::Remove } else { VoiceStep::Keep };
     }
@@ -366,8 +371,8 @@ pub fn voice_step(starts: DbTime, now: DbTime, has_voice: bool, already_opened: 
 /// est retentée jusqu'à une heure après son échéance (clôture, ou 6 h après le
 /// début), puis abandonnée : le salon reste, la tâche ne boucle pas.
 pub fn voice_removal_given_up(starts: DbTime, closed_at: Option<DbTime>, now: DbTime) -> bool {
-    let deadline = closed_at.map_or(starts.0 + Duration::hours(VOICE_MAX_HOURS), |closed| closed.0);
-    now.0 >= deadline + Duration::hours(1)
+    let deadline = closed_at.map_or(starts.0 + SignedDuration::from_hours(VOICE_MAX_HOURS), |closed| closed.0);
+    now.0 >= deadline + SignedDuration::from_hours(1)
 }
 
 /// Ce que la tâche de fond doit faire pour une op, à cet instant.
@@ -408,8 +413,8 @@ pub fn plan(op: &service::Op, now: DbTime) -> Vec<Step> {
 mod tests {
     use super::*;
 
-    fn utc(day: u32, hour: u32, minute: u32) -> DbTime {
-        DbTime(Utc.with_ymd_and_hms(2026, 12, day, hour, minute, 0).unwrap())
+    fn utc(day: i8, hour: i8, minute: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, day, hour, minute, 0)
     }
 
     #[test]

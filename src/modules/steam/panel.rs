@@ -265,8 +265,7 @@ mod tests {
     use super::*;
     use crate::discord::components::{v2_text, v2_usage};
     use crate::modules::steam::service::Link;
-    use crate::util::{format::V2_COMPONENT_LIMIT, time::DbTime};
-    use chrono::TimeZone as _;
+    use crate::util::format::V2_COMPONENT_LIMIT;
 
     fn presence(user: &str, state: State) -> Presence {
         Presence {
@@ -279,7 +278,7 @@ mod tests {
                 hidden: false,
             },
             state,
-            since: DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, 5, 18, 0, 0).unwrap()),
+            since: crate::util::time::utc(2026, 12, 5, 18, 0, 0),
         }
     }
 

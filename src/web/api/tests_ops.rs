@@ -5,14 +5,13 @@ use super::{
     tests_lot1::{App, other_uri, uri},
     *,
 };
-use crate::util::time::TIMEZONE;
 use axum::body::Body;
 use serde_json::{Value, json};
 use tower::ServiceExt as _;
 
 /// Demain, heure de Paris (`YYYY-MM-DD`).
 fn tomorrow() -> String {
-    (DbTime::now().0.with_timezone(&TIMEZONE).date_naive() + chrono::Duration::days(1)).to_string()
+    (DbTime::now().paris().date() + jiff::ToSpan::days(1)).to_string()
 }
 
 /// Op de raid créée demain à 21 h par la Lieutenante (45).

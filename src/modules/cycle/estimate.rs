@@ -7,7 +7,6 @@
 use crate::util::http;
 use crate::util::time::DbTime;
 use anyhow::{Context as _, Result};
-use chrono::TimeZone as _;
 use serde::Deserialize;
 use std::time::Duration;
 
@@ -39,7 +38,7 @@ struct Body {
 /// Lit une réponse ; `None` pour un serveur de jeu que personne n'a signalé.
 pub fn parse(body: &str) -> Result<Option<Estimate>> {
     let body: Body = serde_json::from_str(body).context("réponse de ROB RUN Status illisible")?;
-    let time = |seconds: Option<i64>| seconds.and_then(|s| chrono::Utc.timestamp_opt(s, 0).single()).map(DbTime);
+    let time = |seconds: Option<i64>| seconds.and_then(|s| jiff::Timestamp::from_second(s).ok()).map(DbTime);
     Ok(match (body.known, time(body.opened), time(body.next_wipe)) {
         (true, Some(opened), Some(wipe)) if wipe > opened => Some(Estimate { opened, wipe, exact: body.exact }),
         _ => None,
@@ -68,7 +67,7 @@ mod tests {
     use super::*;
 
     fn unix(seconds: i64) -> DbTime {
-        DbTime(chrono::Utc.timestamp_opt(seconds, 0).unwrap())
+        DbTime(jiff::Timestamp::from_second(seconds).unwrap())
     }
 
     #[test]

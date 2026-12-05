@@ -7,7 +7,7 @@
 //! serveur s'il est indiqué (champ `guild`, `guild_id` ou `guildId`). Les autres
 //! champs (identifiants de membres, contenu des requêtes…) ne sont pas gardés.
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use std::{
     collections::{BTreeMap, VecDeque},
     fmt,
@@ -42,7 +42,7 @@ fn shorten(text: &str, limit: usize) -> String {
 /// Avertissement ou erreur copié du journal.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LogEvent {
-    pub at: DateTime<Utc>,
+    pub at: Timestamp,
     /// `WARN` ou `ERROR`.
     pub level: &'static str,
     /// Module d'origine (`robrun_bot::modules::equipes`…).
@@ -121,7 +121,7 @@ impl ErrorLayer {
 }
 
 /// Événement gardé, à partir des champs lus.
-fn log_event(level: Level, target: &str, fields: Fields, at: DateTime<Utc>) -> LogEvent {
+fn log_event(level: Level, target: &str, fields: Fields, at: Timestamp) -> LogEvent {
     let mut message = fields.message.unwrap_or_default();
     // L'erreur jointe : première ligne seulement (pas de chaîne de causes ni de trace).
     if let Some(detail) = fields.detail.as_deref().and_then(|d| d.lines().map(str::trim).find(|l| !l.is_empty())) {
@@ -146,7 +146,7 @@ impl<S: Subscriber> Layer<S> for ErrorLayer {
         }
         let mut fields = Fields::default();
         event.record(&mut fields);
-        self.0.push(log_event(*metadata.level(), metadata.target(), fields, Utc::now()));
+        self.0.push(log_event(*metadata.level(), metadata.target(), fields, Timestamp::now()));
     }
 }
 
@@ -157,20 +157,20 @@ pub struct ShardHealth {
     pub connected: bool,
     /// Latence moyenne des derniers battements de cœur, en millisecondes.
     pub latency_ms: Option<u64>,
-    pub seen_at: DateTime<Utc>,
+    pub seen_at: Timestamp,
 }
 
 /// Santé du processus (dans `Ctx`).
 pub struct Health {
     pub started: Instant,
-    pub started_at: DateTime<Utc>,
+    pub started_at: Timestamp,
     pub errors: Arc<ErrorLog>,
     shards: Mutex<BTreeMap<u32, ShardHealth>>,
 }
 
 impl Health {
     pub fn new(errors: Arc<ErrorLog>) -> Self {
-        Self { started: Instant::now(), started_at: Utc::now(), errors, shards: Mutex::default() }
+        Self { started: Instant::now(), started_at: Timestamp::now(), errors, shards: Mutex::default() }
     }
 
     /// Relève l'état d'un shard (appelé par la boucle de réception).
@@ -179,7 +179,7 @@ impl Health {
             id: shard.id().number(),
             connected: matches!(shard.state(), twilight_gateway::ShardState::Active),
             latency_ms: shard.latency().average().map(|d| d.as_millis() as u64),
-            seen_at: Utc::now(),
+            seen_at: Timestamp::now(),
         };
         lock(&self.shards).insert(state.id, state);
     }
@@ -207,7 +207,7 @@ mod tests {
 
     fn event(guild: Option<&str>, message: &str) -> LogEvent {
         LogEvent {
-            at: Utc::now(),
+            at: Timestamp::now(),
             level: "WARN",
             target: "test".into(),
             message: message.into(),

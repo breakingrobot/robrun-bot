@@ -262,21 +262,22 @@ pub async fn leave_in(tx: &mut Transaction<'_, Sqlite>, guild: &str, team_id: &s
     if removed == 0 {
         return Ok(Left::NotMember);
     }
-    let heir: Option<(String,)> = sqlx::query_as(&format!(
+    let heir: Option<(String,)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT "userId" FROM "TeamMember" WHERE "teamId" = ? ORDER BY {SENIORITY} LIMIT 1"#
-    ))
+    )))
     .bind(team_id)
     .fetch_optional(&mut **tx)
     .await?;
     let outcome = match heir {
         None => {
             // L'équipe supprimée est rendue : ses salons Discord restent à retirer.
-            let gone: Team =
-                sqlx::query_as(&format!(r#"DELETE FROM "Team" WHERE "guildId" = ? AND "id" = ? RETURNING {COLUMNS}"#))
-                    .bind(guild)
-                    .bind(team_id)
-                    .fetch_one(&mut **tx)
-                    .await?;
+            let gone: Team = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+                r#"DELETE FROM "Team" WHERE "guildId" = ? AND "id" = ? RETURNING {COLUMNS}"#
+            )))
+            .bind(guild)
+            .bind(team_id)
+            .fetch_one(&mut **tx)
+            .await?;
             Left::Disbanded(gone)
         }
         Some((heir,)) => {
@@ -356,27 +357,30 @@ pub async fn edit(db: &SqlitePool, guild: &str, team_id: &str, name: &str, color
 /// Supprime une équipe et ses inscriptions, même d'un cycle clos, et la rend
 /// (sans ses membres) : ses salons Discord restent à retirer.
 pub async fn delete(db: &SqlitePool, guild: &str, team_id: &str) -> Result<Option<Team>> {
-    Ok(sqlx::query_as(&format!(r#"DELETE FROM "Team" WHERE "guildId" = ? AND "id" = ? RETURNING {COLUMNS}"#))
-        .bind(guild)
-        .bind(team_id)
-        .fetch_optional(db)
-        .await?)
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        r#"DELETE FROM "Team" WHERE "guildId" = ? AND "id" = ? RETURNING {COLUMNS}"#
+    )))
+    .bind(guild)
+    .bind(team_id)
+    .fetch_optional(db)
+    .await?)
 }
 
 /// Une équipe et ses membres.
 pub async fn team(db: &SqlitePool, guild: &str, team_id: &str) -> Result<Option<Team>> {
-    let found: Option<Team> =
-        sqlx::query_as(&format!(r#"SELECT {COLUMNS} FROM "Team" WHERE "guildId" = ? AND "id" = ?"#))
-            .bind(guild)
-            .bind(team_id)
-            .fetch_optional(db)
-            .await?;
+    let found: Option<Team> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        r#"SELECT {COLUMNS} FROM "Team" WHERE "guildId" = ? AND "id" = ?"#
+    )))
+    .bind(guild)
+    .bind(team_id)
+    .fetch_optional(db)
+    .await?;
     let Some(mut team) = found else {
         return Ok(None);
     };
-    team.members = sqlx::query_as(&format!(
+    team.members = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT "userId", "role" FROM "TeamMember" WHERE "teamId" = ? ORDER BY {SENIORITY}"#
-    ))
+    )))
     .bind(team_id)
     .fetch_all(db)
     .await?;
@@ -606,9 +610,9 @@ pub async fn slots(db: &SqlitePool, guild: &str) -> Result<HashMap<String, Strin
 
 /// Équipes d'un cycle, dans l'ordre de leur création, avec leurs membres.
 pub async fn board(db: &SqlitePool, guild: &str, cycle_id: &str) -> Result<Vec<Team>> {
-    let mut teams: Vec<Team> = sqlx::query_as(&format!(
+    let mut teams: Vec<Team> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT {COLUMNS} FROM "Team" WHERE "guildId" = ? AND "cycleId" = ? ORDER BY "createdAt", "id""#
-    ))
+    )))
     .bind(guild)
     .bind(cycle_id)
     .fetch_all(db)
@@ -635,7 +639,6 @@ pub async fn board(db: &SqlitePool, guild: &str, cycle_id: &str) -> Result<Vec<T
 mod tests {
     use super::*;
     use crate::modules::cycle::service::{self as cycles, NewCycle, Opened, WipeSource};
-    use chrono::TimeZone as _;
 
     async fn temp_db() -> (SqlitePool, std::path::PathBuf) {
         let dir = std::env::temp_dir().join(format!("equipes-test-{}", uuid::Uuid::new_v4()));
@@ -643,8 +646,8 @@ mod tests {
         (db, dir)
     }
 
-    fn at(day: u32, hour: u32) -> DbTime {
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, day, hour, 0, 0).unwrap())
+    fn at(day: i8, hour: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, day, hour, 0, 0)
     }
 
     /// Cycle en cours de `guild` sur `server_id`.

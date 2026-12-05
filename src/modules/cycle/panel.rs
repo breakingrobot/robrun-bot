@@ -259,10 +259,9 @@ mod tests {
     use super::*;
     use crate::discord::components::{v2_text, v2_usage};
     use crate::util::format::{V2_COMPONENT_LIMIT, V2_TEXT_LIMIT};
-    use chrono::TimeZone as _;
 
-    fn at(day: u32, hour: u32) -> DbTime {
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, day, hour, 0, 0).unwrap())
+    fn at(day: i8, hour: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, day, hour, 0, 0)
     }
 
     fn cycle(server_id: &str, source: WipeSource) -> Cycle {

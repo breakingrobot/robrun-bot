@@ -167,10 +167,9 @@ pub fn phase_text(op: &Op, kind: PhaseKind) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone as _;
 
-    fn utc(day: u32, hour: u32, minute: u32) -> DbTime {
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, day, hour, minute, 0).unwrap())
+    fn utc(day: i8, hour: i8, minute: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, day, hour, minute, 0)
     }
 
     /// Une op créée 30 min avant reçoit le premier rappel tout de suite : le texte

@@ -34,12 +34,12 @@ pub fn welcome_due(sent_count: i64, first_sent: DbTime, now: DbTime) -> bool {
     let Some(days) = usize::try_from(sent_count - 1).ok().and_then(|index| WELCOME_RELAUNCHES.get(index)) else {
         return false;
     };
-    now.0 - first_sent.0 >= chrono::Duration::days(*days)
+    now.0 - first_sent.0 >= crate::util::time::days(*days)
 }
 
 /// Délai sans second message pour le même coéquipier : une déconnexion brève
 /// ouvre une nouvelle session de jeu, elle ne mérite pas un nouveau message.
-pub const WATCH_COOLDOWN: chrono::Duration = chrono::Duration::hours(1);
+pub const WATCH_COOLDOWN: jiff::SignedDuration = jiff::SignedDuration::from_hours(1);
 
 /// Messages « ton coéquipier est en jeu » à envoyer : (abonné, coéquipier).
 ///
@@ -79,10 +79,9 @@ pub fn watch_alerts(
 mod tests {
     use super::*;
     use crate::modules::equipes::service::{Member, Role};
-    use chrono::TimeZone as _;
 
-    fn at(day: u32, hour: u32) -> DbTime {
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, day, hour, 0, 0).unwrap())
+    fn at(day: i8, hour: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, day, hour, 0, 0)
     }
 
     #[test]
@@ -153,7 +152,7 @@ mod tests {
                 &set(&["a"]),
                 &HashSet::new(),
                 &last,
-                DbTime(at(1, 20).0 + chrono::Duration::minutes(30))
+                DbTime(at(1, 20).0 + jiff::SignedDuration::from_mins(30))
             )
             .is_empty()
         );

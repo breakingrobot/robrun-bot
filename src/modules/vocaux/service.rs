@@ -117,7 +117,6 @@ pub async fn sweep(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone as _;
 
     async fn temp_db() -> (SqlitePool, std::path::PathBuf) {
         let dir = std::env::temp_dir().join(format!("vocaux-test-{}", uuid::Uuid::new_v4()));
@@ -125,8 +124,8 @@ mod tests {
         (db, dir)
     }
 
-    fn at(minute: u32) -> DbTime {
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, 4, 21, minute, 0).unwrap())
+    fn at(minute: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, 4, 21, minute, 0)
     }
 
     #[tokio::test]
@@ -159,7 +158,7 @@ mod tests {
             "occupe" => Some(3),
             _ => None,
         };
-        let swept = sweep(&db, "g1", occupants, DbTime(at(10).0 + chrono::Duration::seconds(5))).await.unwrap();
+        let swept = sweep(&db, "g1", occupants, DbTime(at(10).0 + jiff::SignedDuration::from_secs(5))).await.unwrap();
         // Le vocal tout juste créé attend encore son propriétaire.
         assert_eq!(swept, Sweep { delete: vec!["vide".into()], forgotten: vec!["disparu".into()] });
         let left: Vec<String> = rooms(&db, "g1").await.unwrap().into_iter().map(|(c, _)| c).collect();

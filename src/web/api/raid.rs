@@ -19,7 +19,7 @@ use crate::{
             views,
         },
     },
-    util::time::TIMEZONE,
+    util::time::DbTime,
 };
 use axum::{
     extract::{Path, State},
@@ -42,8 +42,8 @@ fn plain_times(message: &str) -> String {
         let tail = &rest[start..];
         let parsed = tail.find('>').and_then(|end| {
             let seconds = tail[3..end].split(':').next()?.parse::<i64>().ok()?;
-            let at = chrono::DateTime::from_timestamp(seconds, 0)?.with_timezone(&TIMEZONE);
-            Some((format!("à {}", at.format("%H:%M")), end + 1))
+            let at = DbTime(jiff::Timestamp::from_second(seconds).ok()?).paris();
+            Some((format!("à {}", at.strftime("%H:%M")), end + 1))
         });
         match parsed {
             Some((text, used)) => {
@@ -548,7 +548,7 @@ mod tests {
     #[test]
     fn discord_timestamps_read_as_paris_times_on_the_site() {
         // 2026-12-05 20:07 UTC = 21:07 à Paris.
-        let at = chrono::DateTime::parse_from_rfc3339("2026-12-05T20:07:00Z").unwrap().timestamp();
+        let at = "2026-12-05T20:07:00Z".parse::<jiff::Timestamp>().unwrap().as_second();
         assert_eq!(
             plain_times(&format!("Nouvelle alerte possible <t:{at}:R>, ou demande à un Lieutenant.")),
             "Nouvelle alerte possible à 21:07, ou demande à un Lieutenant."

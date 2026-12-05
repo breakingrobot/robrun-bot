@@ -26,13 +26,12 @@ use crate::{
         panneaux::{self, Panneau, Salons},
         permissions::Perm,
     },
-    util::time::{DbTime, format_date_label},
+    util::time::{DbTime, days, format_date_label},
 };
 use axum::{
     extract::{Path, State},
     http::StatusCode,
 };
-use chrono::DateTime;
 use serde::{Deserialize, Serialize};
 use twilight_model::id::{Id, marker::GuildMarker};
 use utoipa::{IntoParams, ToSchema};
@@ -97,7 +96,7 @@ pub fn summary(cycle: &Cycle, now: DbTime) -> CycleSummary {
         wipe_source: cycle.source().into(),
         closed_at: cycle.closed_at.map(iso_db),
         day: if running { cycle::day_of(cycle.opened_at, cycle.wipe_at, now) } else { None },
-        seconds_left: (running && cycle.wipe_at > now).then(|| (cycle.wipe_at.0 - now.0).num_seconds()),
+        seconds_left: (running && cycle.wipe_at > now).then(|| (cycle.wipe_at.0 - now.0).as_secs()),
     }
 }
 
@@ -295,8 +294,9 @@ pub async fn show(
 
 /// Instant ISO 8601 saisi (`2026-12-01T17:00:00Z`, ou avec décalage).
 fn parse_instant(raw: &str, field: &str) -> ApiResult<DbTime> {
-    DateTime::parse_from_rfc3339(raw.trim())
-        .map(|time| DbTime(time.to_utc()))
+    raw.trim()
+        .parse::<jiff::Timestamp>()
+        .map(DbTime)
         .map_err(|_| ApiError::invalid(format!("{field} illisible : date ISO 8601 attendue (2026-12-01T17:00:00Z).")))
 }
 
@@ -336,7 +336,7 @@ fn timing(open: &CycleOpen, now: DbTime) -> ApiResult<(DbTime, DbTime, WipeSourc
             let (opened, wipe) = cycle::running_week(opened, now);
             Ok((opened, wipe, WipeSource::Computed))
         }
-        (None, Some(wipe)) => Ok((DbTime(wipe.0 - chrono::Duration::days(CYCLE_DAYS)), wipe, WipeSource::Manual)),
+        (None, Some(wipe)) => Ok((DbTime(wipe.0 - days(CYCLE_DAYS)), wipe, WipeSource::Manual)),
         (Some(opened), Some(wipe)) if wipe > opened => Ok((opened, wipe, WipeSource::Manual)),
         (Some(_), Some(_)) => Err(ApiError::invalid("Le wipe doit suivre l'ouverture du serveur de jeu.")),
     }
@@ -578,10 +578,9 @@ pub async fn cast_vote(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone as _;
 
-    fn at(day: u32, hour: u32) -> DbTime {
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, day, hour, 0, 0).unwrap())
+    fn at(day: i8, hour: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, day, hour, 0, 0)
     }
 
     fn input(opened: Option<&str>, wipe: Option<&str>) -> CycleOpen {

@@ -254,7 +254,7 @@ mod tests {
         set_watch(&db, "g1", "u1", false).await.unwrap();
         assert!(watchers(&db, "g1").await.unwrap().is_empty());
 
-        let at = DbTime(chrono::DateTime::from_timestamp(1_796_000_000, 0).unwrap());
+        let at = DbTime(jiff::Timestamp::from_second(1_796_000_000).unwrap());
         record_watch_notice(&db, "g1", "u1", "u2", at).await.unwrap();
         record_watch_notice(&db, "g1", "u1", "u2", at).await.unwrap();
         let notices = watch_notices(&db, "g1").await.unwrap();
@@ -269,7 +269,7 @@ mod tests {
     #[tokio::test]
     async fn welcomes_wait_until_the_member_links() {
         let (db, dir) = temp_db().await;
-        let at = DbTime(chrono::DateTime::from_timestamp(1_796_000_000, 0).unwrap());
+        let at = DbTime(jiff::Timestamp::from_second(1_796_000_000).unwrap());
         record_welcome(&db, "g1", "u1", at).await.unwrap();
         record_welcome(&db, "g1", "u2", at).await.unwrap();
         record_welcome(&db, "g1", "u2", at).await.unwrap();

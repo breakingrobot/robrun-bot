@@ -264,7 +264,7 @@ pub async fn add_absence(ix: &Ix, from: &str, until: Option<&str>, reason: Optio
             Ok(added) => added,
             Err(message) => return say(ix, message).await,
         };
-    let day = |d: chrono::NaiveDate| d.format("%d/%m/%Y").to_string();
+    let day = |d: jiff::civil::Date| d.strftime("%d/%m/%Y").to_string();
     let period = if absence.starts_on == absence.ends_on {
         format!("le {}", day(absence.starts_on))
     } else {

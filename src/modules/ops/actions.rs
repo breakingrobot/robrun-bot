@@ -10,10 +10,10 @@ use super::{
 use crate::{
     context::Ctx,
     modules::cycle::{normalize_server_id, service::Cycle},
-    util::time::{DbTime, TIMEZONE, parse_event_date},
+    util::time::{DbTime, days, parse_event_date},
 };
 use anyhow::Result;
-use chrono::{Duration, NaiveDate};
+use jiff::{SignedDuration, civil::Date};
 
 /// Titre d'op : 60 caractères au plus.
 pub const TITLE_MAX: usize = 60;
@@ -57,15 +57,15 @@ fn optional(value: &Option<String>) -> Option<&str> {
 /// Lit et vérifie le formulaire. `cycles` : cycles en cours du serveur.
 pub fn parse_form(form: &OpForm, cycles: &[Cycle], now: DbTime) -> Result<Parsed, String> {
     let kind = form.kind.ok_or("Choisis le type d'op.")?;
-    let today = now.0.with_timezone(&TIMEZONE).format("%d/%m/%Y").to_string();
+    let today = now.paris().strftime("%d/%m/%Y").to_string();
     let date = optional(&form.date).unwrap_or(&today);
     let starts_at = parse_event_date(date, &form.time).ok_or(
         "Date ou heure illisible : date `JJ/MM/AAAA` et heure `HH:MM`, heure de Paris (ex. 12/12/2026 et 21:00).",
     )?;
-    if starts_at.0 < now.0 - Duration::minutes(LATE_MINUTES) {
+    if starts_at.0 < now.0 - SignedDuration::from_mins(LATE_MINUTES) {
         return Err("Cette heure est déjà passée : vérifie la date.".to_owned());
     }
-    if starts_at.0 > now.0 + Duration::days(AHEAD_DAYS) {
+    if starts_at.0 > now.0 + days(AHEAD_DAYS) {
         return Err(format!("Une op se prévoit au plus {AHEAD_DAYS} jours à l'avance."));
     }
     let size = check_size(kind, form.size)?;
@@ -164,8 +164,8 @@ pub async fn close(
 }
 
 /// Lit un jour `JJ/MM/AAAA`.
-pub fn parse_day(raw: &str) -> Option<NaiveDate> {
-    NaiveDate::parse_from_str(raw.trim(), "%d/%m/%Y").ok()
+pub fn parse_day(raw: &str) -> Option<Date> {
+    Date::strptime("%d/%m/%Y", raw.trim()).ok()
 }
 
 /// Déclare une absence (`au` vide : un seul jour) et met à jour les ops touchées.
@@ -214,10 +214,9 @@ pub async fn remove_absence(ctx: &Ctx, guild: &str, user: &str, id: &str) -> Res
 mod tests {
     use super::*;
     use crate::modules::cycle::service::WipeSource;
-    use chrono::TimeZone as _;
 
-    fn utc(day: u32, hour: u32) -> DbTime {
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, day, hour, 0, 0).unwrap())
+    fn utc(day: i8, hour: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, day, hour, 0, 0)
     }
 
     fn form(kind: Kind, date: Option<&str>, time: &str) -> OpForm {
@@ -232,7 +231,7 @@ mod tests {
     fn the_form_reads_paris_time_and_defaults_to_today() {
         // 5 décembre, 10 h UTC = 11 h à Paris.
         let parsed = parse_form(&form(Kind::Commerce, None, "17:30"), &[], utc(5, 10)).unwrap();
-        assert_eq!(parsed.starts_at, DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, 5, 16, 30, 0).unwrap()));
+        assert_eq!(parsed.starts_at, crate::util::time::utc(2026, 12, 5, 16, 30, 0));
         assert_eq!((parsed.kind, parsed.title.as_str(), parsed.size), (Kind::Commerce, "Conflit de commerce", Some(3)));
         assert_eq!(parsed.cycle_id, None);
 
@@ -275,7 +274,7 @@ mod tests {
 
     #[test]
     fn days_are_typed_the_french_way() {
-        assert_eq!(parse_day(" 24/12/2026 "), NaiveDate::from_ymd_opt(2026, 12, 24));
+        assert_eq!(parse_day(" 24/12/2026 "), Some(jiff::civil::date(2026, 12, 24)));
         assert_eq!(parse_day("2026-12-24"), None);
     }
 }

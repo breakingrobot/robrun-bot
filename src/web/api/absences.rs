@@ -15,10 +15,9 @@ use crate::{
         },
         permissions::{Perm, service as permissions},
     },
-    util::time::DbTime,
+    util::time::{self, DbTime},
 };
 use axum::extract::{Path, State};
-use chrono::Duration;
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
@@ -226,7 +225,7 @@ pub async fn attendance(
     };
     let gid = guild_id.to_string();
     let to = DbTime::now();
-    let from = DbTime(to.0 - Duration::days(days));
+    let from = DbTime(to.0 - time::days(days));
     let (ops, tallies) = service::attendance(&ctx.db, &gid, from).await?;
     let roles = permissions::roles(&ctx.db, &gid).await?;
     let mut ids = membres::clan_members(&ctx, guild_id, &roles);

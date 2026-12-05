@@ -5,10 +5,9 @@ use super::{ApiError, ApiQuery, ApiResult, Session, clan::Sight, iso_db, json, m
 use crate::{
     context::Context,
     modules::{permissions::Perm, steam::stats},
-    util::time::DbTime,
+    util::time::{self, DbTime},
 };
 use axum::extract::{Path, State};
-use chrono::Duration;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use utoipa::{IntoParams, ToSchema};
@@ -87,7 +86,7 @@ pub async fn heatmap(
         .map(|p| p.link.user_id)
         .collect();
     let to = DbTime::now();
-    let from = DbTime(to.0 - Duration::days(days));
+    let from = DbTime(to.0 - time::days(days));
     let cells = stats::heatmap(&ctx.db, &gid, from, to, &skip)
         .await?
         .into_iter()

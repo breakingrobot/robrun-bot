@@ -161,7 +161,6 @@ mod tests {
     use super::*;
     use crate::discord::components::v2_text;
     use crate::modules::cycle::service::{NewCycle, Opened, WipeSource};
-    use chrono::TimeZone as _;
     use std::sync::Mutex;
 
     /// Relève les messages au lieu de les envoyer.
@@ -188,8 +187,8 @@ mod tests {
         }
     }
 
-    fn at(day: u32, hour: u32) -> DbTime {
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, day, hour, 0, 0).unwrap())
+    fn at(day: i8, hour: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, day, hour, 0, 0)
     }
 
     async fn temp_db() -> (SqlitePool, std::path::PathBuf) {
@@ -294,7 +293,7 @@ mod tests {
         .execute(&db)
         .await
         .unwrap();
-        for (start, end) in [(at(2, 20), at(2, 22)), (DbTime(at(1, 0).0 - chrono::Duration::days(3)), at(1, 0))] {
+        for (start, end) in [(at(2, 20), at(2, 22)), (DbTime(at(1, 0).0 - crate::util::time::days(3)), at(1, 0))] {
             sqlx::query(
                 r#"INSERT INTO "PlaySession" ("guildId", "userId", "startedAt", "lastSeenAt", "endedAt")
                    VALUES ('g1', 'u1', ?, ?, ?)"#,

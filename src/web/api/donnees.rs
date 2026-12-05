@@ -10,17 +10,19 @@ use crate::{
     util::time::{DbTime, paris_day_start},
 };
 use anyhow::Result;
-use chrono::{Duration, NaiveDate};
+use jiff::{ToSpan as _, civil::Date};
 use sqlx::SqlitePool;
 use std::collections::HashMap;
 
 /// Un cycle du serveur Discord, en cours ou clos.
 pub async fn cycle(db: &SqlitePool, guild: &str, id: &str) -> Result<Option<Cycle>> {
-    Ok(sqlx::query_as(&format!(r#"SELECT {COLUMNS} FROM "Cycle" WHERE "guildId" = ? AND "id" = ?"#))
-        .bind(guild)
-        .bind(id)
-        .fetch_optional(db)
-        .await?)
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        r#"SELECT {COLUMNS} FROM "Cycle" WHERE "guildId" = ? AND "id" = ?"#
+    )))
+    .bind(guild)
+    .bind(id)
+    .fetch_optional(db)
+    .await?)
 }
 
 /// Cycles clos, le plus récent d'abord, par page ; et leur nombre.
@@ -30,10 +32,10 @@ pub async fn archive_page(db: &SqlitePool, guild: &str, limit: i64, offset: i64)
             .bind(guild)
             .fetch_one(db)
             .await?;
-    let rows = sqlx::query_as(&format!(
+    let rows = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT {COLUMNS} FROM "Cycle" WHERE "guildId" = ? AND "closedAt" IS NOT NULL
            ORDER BY "closedAt" DESC, "id" LIMIT ? OFFSET ?"#
-    ))
+    )))
     .bind(guild)
     .bind(limit)
     .bind(offset)
@@ -77,7 +79,7 @@ async fn sessions(
 
 /// Secondes de `[start, end[` comprises dans `[from, to[`.
 fn overlap(start: DbTime, end: DbTime, from: DbTime, to: DbTime) -> i64 {
-    (end.0.min(to.0) - start.0.max(from.0)).num_seconds().max(0)
+    (end.0.min(to.0) - start.0.max(from.0)).as_secs().max(0)
 }
 
 /// Temps de jeu d'un membre par jour de Paris, `days` jours à partir de
@@ -87,20 +89,20 @@ pub async fn playtime_by_day(
     db: &SqlitePool,
     guild: &str,
     user: &str,
-    first_day: NaiveDate,
+    first_day: Date,
     days: u32,
-) -> Result<Vec<(NaiveDate, i64)>> {
-    let day_list: Vec<NaiveDate> = first_day.iter_days().take(days as usize).collect();
+) -> Result<Vec<(Date, i64)>> {
+    let day_list: Vec<Date> = first_day.series(1.day()).take(days as usize).collect();
     let Some(last) = day_list.last() else {
         return Ok(Vec::new());
     };
-    let (from, to) = (paris_day_start(first_day), paris_day_start(*last + Duration::days(1)));
+    let (from, to) = (paris_day_start(first_day), paris_day_start(*last + 1.day()));
     let sessions = sessions(db, guild, Some(user), from, to).await?;
     Ok(day_list
         .into_iter()
         .map(|day| {
             // Bornes de Paris : un jour de changement d'heure dure 23 ou 25 heures.
-            let (start, end) = (paris_day_start(day), paris_day_start(day + Duration::days(1)));
+            let (start, end) = (paris_day_start(day), paris_day_start(day + 1.day()));
             (day, sessions.iter().map(|(_, a, b)| overlap(*a, *b, start, end)).sum())
         })
         .collect())
@@ -159,7 +161,6 @@ pub async fn teams_of(db: &SqlitePool, guild: &str, user: &str) -> Result<Vec<Me
 mod tests {
     use super::*;
     use crate::modules::steam::{State, service as steam};
-    use chrono::TimeZone as _;
 
     async fn temp_db() -> (SqlitePool, std::path::PathBuf) {
         let dir = std::env::temp_dir().join(format!("site-test-{}", uuid::Uuid::new_v4()));
@@ -168,12 +169,12 @@ mod tests {
     }
 
     /// Heure de Paris en décembre (UTC+1).
-    fn paris(day: u32, hour: u32, minute: u32) -> DbTime {
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, day, hour, minute, 0).unwrap() - Duration::hours(1))
+    fn paris(day: i8, hour: i8, minute: i8) -> DbTime {
+        DbTime(crate::util::time::utc(2026, 12, day, hour, minute, 0).0 - jiff::SignedDuration::from_hours(1))
     }
 
-    fn day(d: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(2026, 12, d).unwrap()
+    fn day(d: i8) -> Date {
+        jiff::civil::date(2026, 12, d)
     }
 
     #[tokio::test]

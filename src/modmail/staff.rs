@@ -31,7 +31,7 @@ pub async fn claims_of(db: &SqlitePool, thread_ids: &[String]) -> Result<HashMap
     let placeholders = vec!["?"; thread_ids.len()].join(", ");
     let sql =
         format!(r#"SELECT "threadId", "staffId", "staffName" FROM "TicketClaim" WHERE "threadId" IN ({placeholders})"#);
-    let mut query = sqlx::query_as::<_, Claim>(&sql);
+    let mut query = sqlx::query_as::<_, Claim>(sqlx::AssertSqlSafe(sql));
     for id in thread_ids {
         query = query.bind(id);
     }
@@ -96,25 +96,27 @@ impl Modmail {
             .bind(thread_status::OPEN)
             .fetch_one(&self.db)
             .await?;
-        let (opened,): (i64,) =
-            sqlx::query_as(&format!("SELECT COUNT(*) FROM `threads` WHERE `created_at` >= {since}"))
-                .fetch_one(&self.db)
-                .await?;
-        let (closed,): (i64,) =
-            sqlx::query_as(&format!("SELECT COUNT(*) FROM `threads` WHERE `status` = ? AND `created_at` >= {since}"))
-                .bind(thread_status::CLOSED)
-                .fetch_one(&self.db)
-                .await?;
+        let (opened,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT COUNT(*) FROM `threads` WHERE `created_at` >= {since}"
+        )))
+        .fetch_one(&self.db)
+        .await?;
+        let (closed,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT COUNT(*) FROM `threads` WHERE `status` = ? AND `created_at` >= {since}"
+        )))
+        .bind(thread_status::CLOSED)
+        .fetch_one(&self.db)
+        .await?;
 
         // Première réponse de chaque ticket récent : délai et auteur.
-        let firsts: Vec<(String, f64)> = sqlx::query_as(&format!(
+        let firsts: Vec<(String, f64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT f.`user_id`, (julianday(f.`created_at`) - julianday(t.`created_at`)) * 1440
              FROM `threads` t
              JOIN (SELECT `thread_id`, MIN(`id`) AS mid FROM `thread_messages` WHERE `message_type` = ? GROUP BY `thread_id`) x
                ON x.`thread_id` = t.`id`
              JOIN `thread_messages` f ON f.`id` = x.mid
              WHERE t.`created_at` >= {since}"
-        ))
+        )))
         .bind(message_type::TO_USER)
         .fetch_all(&self.db)
         .await?;
@@ -123,10 +125,10 @@ impl Modmail {
         let median_first_response = delays.get(delays.len() / 2).map(|m| humanize_minutes(*m));
         let unanswered = (opened - firsts.len() as i64).max(0);
 
-        let replies: Vec<(String, String, i64, i64)> = sqlx::query_as(&format!(
+        let replies: Vec<(String, String, i64, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT `user_id`, MAX(`user_name`), COUNT(*), COUNT(DISTINCT `thread_id`) FROM `thread_messages`
              WHERE `message_type` = ? AND `user_id` IS NOT NULL AND `created_at` >= {since} GROUP BY `user_id`"
-        ))
+        )))
         .bind(message_type::TO_USER)
         .fetch_all(&self.db)
         .await?;

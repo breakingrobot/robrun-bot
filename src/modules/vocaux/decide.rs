@@ -57,7 +57,7 @@ pub fn joined_hub(current: Option<&str>, hub: Option<&str>) -> bool {
 
 /// Vocaux à supprimer : vides, et créés depuis plus que le délai de grâce.
 pub fn empty_rooms(rooms: &[Room], now: DbTime) -> Vec<String> {
-    let grace = chrono::Duration::seconds(GRACE_SECONDS);
+    let grace = jiff::SignedDuration::from_secs(GRACE_SECONDS);
     rooms
         .iter()
         .filter(|room| room.occupants == 0 && now.0 - room.created_at.0 >= grace)
@@ -81,13 +81,12 @@ pub fn decide(situation: &Situation<'_>) -> Vec<Action> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone as _;
 
-    fn at(second: u32) -> DbTime {
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, 4, 21, 0, second).unwrap())
+    fn at(second: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, 4, 21, 0, second)
     }
 
-    fn room(channel: &str, occupants: usize, created: u32) -> Room {
+    fn room(channel: &str, occupants: usize, created: i8) -> Room {
         Room { channel_id: channel.into(), occupants, created_at: at(created) }
     }
 
@@ -125,7 +124,7 @@ mod tests {
         assert_eq!(decide(&situation(None, Access::Allowed, &rooms)), [Action::Delete("vide".into())]);
         assert_eq!(empty_rooms(&rooms, at(59)), ["vide"]);
         // Une fois le délai passé, le vocal neuf resté vide part aussi.
-        let later = DbTime(at(50).0 + chrono::Duration::seconds(GRACE_SECONDS));
+        let later = DbTime(at(50).0 + jiff::SignedDuration::from_secs(GRACE_SECONDS));
         assert_eq!(empty_rooms(&rooms, later), ["vide", "neuf"]);
     }
 

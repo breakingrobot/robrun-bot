@@ -87,11 +87,9 @@ pub async fn lookup(server_id: &str) -> Result<Lookup> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::util::time::DbTime;
 
     fn estimate() -> Estimate {
-        use chrono::TimeZone as _;
-        let at = |day| DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, day, 17, 0, 0).unwrap());
+        let at = |day| crate::util::time::utc(2026, 12, day, 17, 0, 0);
         Estimate { opened: at(1), wipe: at(8), exact: false }
     }
 

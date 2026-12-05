@@ -42,11 +42,13 @@ pub enum LinkOutcome {
 const LINK_COLUMNS: &str = r#""userId", "steamId", "personaName", "avatarUrl", "verified", "hidden""#;
 
 pub async fn link_of(db: &SqlitePool, guild: &str, user: &str) -> Result<Option<Link>> {
-    Ok(sqlx::query_as(&format!(r#"SELECT {LINK_COLUMNS} FROM "SteamLink" WHERE "guildId" = ? AND "userId" = ?"#))
-        .bind(guild)
-        .bind(user)
-        .fetch_optional(db)
-        .await?)
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        r#"SELECT {LINK_COLUMNS} FROM "SteamLink" WHERE "guildId" = ? AND "userId" = ?"#
+    )))
+    .bind(guild)
+    .bind(user)
+    .fetch_optional(db)
+    .await?)
 }
 
 pub async fn link(db: &SqlitePool, new: NewLink<'_>) -> Result<LinkOutcome> {
@@ -184,7 +186,7 @@ pub async fn playtime(db: &SqlitePool, guild: &str, user: &str, from: DbTime, to
     .bind(from)
     .fetch_all(db)
     .await?;
-    Ok(sessions.into_iter().map(|(start, end)| (end.0.min(to.0) - start.0.max(from.0)).num_seconds().max(0)).sum())
+    Ok(sessions.into_iter().map(|(start, end)| (end.0.min(to.0) - start.0.max(from.0)).as_secs().max(0)).sum())
 }
 
 /// `observe` pour les tests : lie d'abord le membre s'il ne l'est pas.
@@ -204,7 +206,7 @@ pub async fn observe_linked(db: &SqlitePool, guild: &str, user: &str, state: &St
 
 /// Ferme les sessions en cours dont le membre n'a plus été vu depuis `gap`
 /// (arrêt du bot) : elles se terminent à leur dernier passage. Renvoie leur nombre.
-pub async fn close_stale_sessions(db: &SqlitePool, now: DbTime, gap: chrono::Duration) -> Result<u64> {
+pub async fn close_stale_sessions(db: &SqlitePool, now: DbTime, gap: jiff::SignedDuration) -> Result<u64> {
     let closed = sqlx::query(
         r#"UPDATE "PlaySession" SET "endedAt" = "lastSeenAt" WHERE "endedAt" IS NULL AND "lastSeenAt" < ?"#,
     )
@@ -270,7 +272,7 @@ pub async fn unlink(db: &SqlitePool, guild: &str, user: &str) -> Result<bool> {
         .await?
         .rows_affected();
     for table in ["SteamPresence", "PlaySession", "SteamWelcome", "SteamWatch"] {
-        sqlx::query(&format!(r#"DELETE FROM "{table}" WHERE "guildId" = ? AND "userId" = ?"#))
+        sqlx::query(sqlx::AssertSqlSafe(format!(r#"DELETE FROM "{table}" WHERE "guildId" = ? AND "userId" = ?"#)))
             .bind(guild)
             .bind(user)
             .execute(&mut *tx)
@@ -368,8 +370,7 @@ mod tests {
     }
 
     fn at(minutes: i64) -> DbTime {
-        use chrono::TimeZone as _;
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, 5, 18, 0, 0).unwrap() + chrono::Duration::minutes(minutes))
+        DbTime(crate::util::time::utc(2026, 12, 5, 18, 0, 0).0 + jiff::SignedDuration::from_mins(minutes))
     }
 
     #[tokio::test]
@@ -419,7 +420,7 @@ mod tests {
         observe_linked(&db, "g1", "u2", &State::InGame, at(118)).await.unwrap();
 
         // Le bot redémarre deux heures plus tard : au-delà de 5 minutes sans nouvelle, la session est close.
-        assert_eq!(close_stale_sessions(&db, at(120), chrono::Duration::minutes(5)).await.unwrap(), 1);
+        assert_eq!(close_stale_sessions(&db, at(120), jiff::SignedDuration::from_mins(5)).await.unwrap(), 1);
         // Toujours en jeu au redémarrage : c'est une nouvelle session, le trou n'est pas compté.
         let change = observe_linked(&db, "g1", "u1", &State::InGame, at(121)).await.unwrap();
         assert!(change.started && !change.state_changed);

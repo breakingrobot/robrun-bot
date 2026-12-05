@@ -2,9 +2,9 @@
 
 use super::{Kind, Outcome, Reminder, Status};
 use crate::util::ids::new_id;
-use crate::util::time::{DbTime, TIMEZONE, paris_day_start};
+use crate::util::time::{DbDate, DbTime, paris_day_start};
 use anyhow::Result;
-use chrono::{Days, NaiveDate};
+use jiff::civil::Date;
 use sqlx::{Sqlite, SqlitePool, Transaction};
 use std::collections::HashMap;
 
@@ -106,13 +106,13 @@ pub struct NewOp<'a> {
 }
 
 /// Jour (heure de Paris) d'un instant.
-pub fn paris_day(at: DbTime) -> NaiveDate {
-    at.0.with_timezone(&TIMEZONE).date_naive()
+pub fn paris_day(at: DbTime) -> Date {
+    at.paris().date()
 }
 
 /// Bornes UTC `[début, fin[` d'une période de jours inclus, heure de Paris.
-fn day_bounds(starts_on: NaiveDate, ends_on: NaiveDate) -> (DbTime, DbTime) {
-    let after = ends_on.checked_add_days(Days::new(1)).unwrap_or(ends_on);
+fn day_bounds(starts_on: Date, ends_on: Date) -> (DbTime, DbTime) {
+    let after = ends_on.tomorrow().unwrap_or(ends_on);
     (paris_day_start(starts_on), paris_day_start(after))
 }
 
@@ -153,18 +153,20 @@ pub async fn create(db: &SqlitePool, new: NewOp<'_>, now: DbTime) -> Result<Op> 
 }
 
 pub async fn get(db: &SqlitePool, guild: &str, id: &str) -> Result<Option<Op>> {
-    Ok(sqlx::query_as(&format!(r#"SELECT {OP_COLUMNS} FROM "Op" WHERE "guildId" = ? AND "id" = ?"#))
-        .bind(guild)
-        .bind(id)
-        .fetch_optional(db)
-        .await?)
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        r#"SELECT {OP_COLUMNS} FROM "Op" WHERE "guildId" = ? AND "id" = ?"#
+    )))
+    .bind(guild)
+    .bind(id)
+    .fetch_optional(db)
+    .await?)
 }
 
 /// Ops ouvertes d'un serveur (à venir ou en cours), de la plus proche à la plus lointaine.
 pub async fn open(db: &SqlitePool, guild: &str) -> Result<Vec<Op>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT {OP_COLUMNS} FROM "Op" WHERE "guildId" = ? AND "closedAt" IS NULL ORDER BY "startsAt", "id""#
-    ))
+    )))
     .bind(guild)
     .fetch_all(db)
     .await?)
@@ -173,19 +175,19 @@ pub async fn open(db: &SqlitePool, guild: &str) -> Result<Vec<Op>> {
 /// Ops que suit la tâche de fond, tous serveurs : les ouvertes, et les closes
 /// dont le vocal n'a pas encore pu être supprimé.
 pub async fn watched_everywhere(db: &SqlitePool) -> Result<Vec<Op>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT {OP_COLUMNS} FROM "Op" WHERE "closedAt" IS NULL OR "voiceChannelId" IS NOT NULL ORDER BY "startsAt""#
-    ))
+    )))
     .fetch_all(db)
     .await?)
 }
 
 /// Ops closes d'un serveur, des plus récentes aux plus anciennes.
 pub async fn closed(db: &SqlitePool, guild: &str, limit: i64) -> Result<Vec<Op>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT {OP_COLUMNS} FROM "Op" WHERE "guildId" = ? AND "closedAt" IS NOT NULL
            ORDER BY "startsAt" DESC, "id" LIMIT ?"#
-    ))
+    )))
     .bind(guild)
     .bind(limit)
     .fetch_all(db)
@@ -306,7 +308,7 @@ pub async fn mark_reminded(db: &SqlitePool, guild: &str, id: &str, reminder: Rem
         Reminder::Hour => "remindedHourAt",
         Reminder::Quarter => "remindedQuarterAt",
     };
-    sqlx::query(&format!(r#"UPDATE "Op" SET "{column}" = ? WHERE "guildId" = ? AND "id" = ?"#))
+    sqlx::query(sqlx::AssertSqlSafe(format!(r#"UPDATE "Op" SET "{column}" = ? WHERE "guildId" = ? AND "id" = ?"#)))
         .bind(now)
         .bind(guild)
         .bind(id)
@@ -363,10 +365,10 @@ pub struct Absence {
     pub id: String,
     #[sqlx(rename = "userId")]
     pub user_id: String,
-    #[sqlx(rename = "startsOn")]
-    pub starts_on: NaiveDate,
-    #[sqlx(rename = "endsOn")]
-    pub ends_on: NaiveDate,
+    #[sqlx(rename = "startsOn", try_from = "DbDate")]
+    pub starts_on: Date,
+    #[sqlx(rename = "endsOn", try_from = "DbDate")]
+    pub ends_on: Date,
     pub reason: Option<String>,
 }
 
@@ -374,14 +376,14 @@ pub struct Absence {
 pub const ABSENCE_MAX_DAYS: i64 = 60;
 
 /// Vérifie une période d'absence ; message d'erreur prêt à afficher.
-pub fn check_absence(starts_on: NaiveDate, ends_on: NaiveDate, today: NaiveDate) -> Result<(), String> {
+pub fn check_absence(starts_on: Date, ends_on: Date, today: Date) -> Result<(), String> {
     if ends_on < starts_on {
         return Err("La fin de l'absence est avant son début.".to_owned());
     }
     if ends_on < today {
         return Err("Cette absence est déjà passée.".to_owned());
     }
-    if (ends_on - starts_on).num_days() >= ABSENCE_MAX_DAYS {
+    if i64::from((ends_on - starts_on).get_days()) >= ABSENCE_MAX_DAYS {
         return Err(format!("Une absence dure au plus {ABSENCE_MAX_DAYS} jours."));
     }
     Ok(())
@@ -393,8 +395,8 @@ pub async fn add_absence(
     db: &SqlitePool,
     guild: &str,
     user: &str,
-    starts_on: NaiveDate,
-    ends_on: NaiveDate,
+    starts_on: Date,
+    ends_on: Date,
     reason: Option<&str>,
     now: DbTime,
 ) -> Result<(Absence, u64)> {
@@ -477,7 +479,7 @@ pub async fn remove_absence(db: &SqlitePool, guild: &str, user: &str, id: &str) 
     Ok(true)
 }
 
-async fn covered(tx: &mut Transaction<'_, Sqlite>, guild: &str, user: &str, day: NaiveDate) -> Result<bool> {
+async fn covered(tx: &mut Transaction<'_, Sqlite>, guild: &str, user: &str, day: Date) -> Result<bool> {
     let day = day.to_string();
     let found: Option<(i64,)> = sqlx::query_as(
         r#"SELECT 1 FROM "OpAbsence" WHERE "guildId" = ? AND "userId" = ? AND "startsOn" <= ? AND "endsOn" >= ?"#,
@@ -492,7 +494,7 @@ async fn covered(tx: &mut Transaction<'_, Sqlite>, guild: &str, user: &str, day:
 }
 
 /// Absences du membre qui ne sont pas encore finies à `today`.
-pub async fn absences(db: &SqlitePool, guild: &str, user: &str, today: NaiveDate) -> Result<Vec<Absence>> {
+pub async fn absences(db: &SqlitePool, guild: &str, user: &str, today: Date) -> Result<Vec<Absence>> {
     Ok(sqlx::query_as(
         r#"SELECT "id", "userId", "startsOn", "endsOn", "reason" FROM "OpAbsence"
            WHERE "guildId" = ? AND "userId" = ? AND "endsOn" >= ? ORDER BY "startsOn", "id""#,
@@ -505,7 +507,7 @@ pub async fn absences(db: &SqlitePool, guild: &str, user: &str, today: NaiveDate
 }
 
 /// Absences de tous les membres en cours ou à venir à `today`.
-pub async fn all_absences(db: &SqlitePool, guild: &str, today: NaiveDate) -> Result<Vec<Absence>> {
+pub async fn all_absences(db: &SqlitePool, guild: &str, today: Date) -> Result<Vec<Absence>> {
     Ok(sqlx::query_as(
         r#"SELECT "id", "userId", "startsOn", "endsOn", "reason" FROM "OpAbsence"
            WHERE "guildId" = ? AND "endsOn" >= ? ORDER BY "startsOn", "userId""#,
@@ -560,7 +562,6 @@ pub async fn attendance(db: &SqlitePool, guild: &str, since: DbTime) -> Result<(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone as _;
 
     async fn temp_db() -> (SqlitePool, std::path::PathBuf) {
         let dir = std::env::temp_dir().join(format!("ops-test-{}", uuid::Uuid::new_v4()));
@@ -568,12 +569,12 @@ mod tests {
         (db, dir)
     }
 
-    fn at(day: u32, hour: u32) -> DbTime {
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, day, hour, 0, 0).unwrap())
+    fn at(day: i8, hour: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, day, hour, 0, 0)
     }
 
-    fn day(n: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(2026, 12, n).unwrap()
+    fn day(n: i8) -> Date {
+        jiff::civil::date(2026, 12, n)
     }
 
     fn new_op(guild: &str, starts_at: DbTime) -> NewOp<'_> {
@@ -639,8 +640,9 @@ mod tests {
         let later = create(&db, new_op("g1", at(14, 22)), at(9, 15)).await.unwrap();
         assert_eq!(statuses(&db, "g1", &later.id).await, [("u1".to_owned(), Status::Absent, true)]);
         // Le 14 à 23 h 30 UTC, c'est déjà le 15 à Paris : hors période.
-        let next_day =
-            create(&db, new_op("g1", DbTime(at(14, 23).0 + chrono::Duration::minutes(30))), at(9, 15)).await.unwrap();
+        let next_day = create(&db, new_op("g1", DbTime(at(14, 23).0 + jiff::SignedDuration::from_mins(30))), at(9, 15))
+            .await
+            .unwrap();
         assert!(statuses(&db, "g1", &next_day.id).await.is_empty());
 
         assert_eq!(absences(&db, "g1", "u1", day(10)).await.unwrap(), std::slice::from_ref(&absence));
@@ -673,7 +675,7 @@ mod tests {
         assert_eq!(check_absence(day(14), day(12), day(10)).unwrap_err(), "La fin de l'absence est avant son début.");
         assert_eq!(check_absence(day(1), day(5), day(10)).unwrap_err(), "Cette absence est déjà passée.");
         assert!(check_absence(day(1), day(10), day(10)).is_ok(), "en cours");
-        let far = day(1).checked_add_days(Days::new(60)).unwrap();
+        let far = day(1) + jiff::ToSpan::days(60);
         assert!(check_absence(day(1), far, day(1)).is_err());
     }
 

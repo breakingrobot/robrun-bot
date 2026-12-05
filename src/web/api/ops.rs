@@ -25,14 +25,14 @@ use crate::{
         },
         permissions::Perm,
     },
-    util::time::DbTime,
+    util::time::{DbTime, days},
 };
 use axum::{
     extract::{Path, State},
     http::{StatusCode, header},
     response::{IntoResponse, Response as HttpResponse},
 };
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use twilight_model::id::{Id, marker::GuildMarker};
 use utoipa::ToSchema;
@@ -507,8 +507,8 @@ pub struct OpCreate {
 
 /// Jour `YYYY-MM-DD` du site, en `JJ/MM/AAAA` des parcours communs.
 pub(super) fn french_day(raw: &str) -> ApiResult<String> {
-    NaiveDate::parse_from_str(raw.trim(), "%Y-%m-%d")
-        .map(|day| day.format("%d/%m/%Y").to_string())
+    Date::strptime("%Y-%m-%d", raw.trim())
+        .map(|day| day.strftime("%d/%m/%Y").to_string())
         .map_err(|_| ApiError::invalid("Date illisible : AAAA-MM-JJ attendu."))
 }
 
@@ -648,7 +648,7 @@ pub async fn calendar(
     let guild_id = session.require(&guild, Perm::OpRepondre)?;
     let gid = guild_id.to_string();
     let now = DbTime::now();
-    let since = DbTime(now.0 - chrono::Duration::days(CALENDAR_PAST_DAYS));
+    let since = DbTime(now.0 - days(CALENDAR_PAST_DAYS));
     let mut ops = service::open(&ctx.db, &gid).await?;
     ops.extend(service::closed(&ctx.db, &gid, 200).await?.into_iter().filter(|op| op.starts_at >= since));
     let channel = config::get(&ctx.db, &gid).await?.channel_id;

@@ -5,7 +5,7 @@ use super::{Outcome, Recent, Spot};
 use crate::util::ids::new_id;
 use crate::util::time::DbTime;
 use anyhow::Result;
-use chrono::Duration;
+use jiff::SignedDuration;
 use sqlx::SqlitePool;
 
 const BASE_COLUMNS: &str = r#"b."id", b."teamId", t."name" AS "teamName", b."cycleId", b."district", b."colony",
@@ -162,10 +162,10 @@ pub async fn save_base(
     if done.rows_affected() == 0 {
         return Ok(None);
     }
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT {BASE_COLUMNS} FROM "RaidBase" b JOIN "Team" t ON t."id" = b."teamId"
            WHERE b."guildId" = ? AND b."teamId" = ?"#
-    ))
+    )))
     .bind(guild)
     .bind(team_id)
     .fetch_optional(db)
@@ -174,12 +174,12 @@ pub async fn save_base(
 
 /// Bases des équipes des cycles en cours, dans l'ordre des équipes.
 pub async fn bases(db: &SqlitePool, guild: &str) -> Result<Vec<Base>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT {BASE_COLUMNS} FROM "RaidBase" b
            JOIN "Team" t ON t."id" = b."teamId"
            JOIN "Cycle" c ON c."id" = b."cycleId" AND c."closedAt" IS NULL
            WHERE b."guildId" = ? ORDER BY t."createdAt", t."id""#
-    ))
+    )))
     .bind(guild)
     .fetch_all(db)
     .await?)
@@ -201,13 +201,13 @@ pub async fn titular_teams(db: &SqlitePool, guild: &str, user: &str) -> Result<V
 
 /// Bases des équipes de `user` (titulaire ou remplaçant), pour l'alerte en un clic.
 pub async fn my_bases(db: &SqlitePool, guild: &str, user: &str) -> Result<Vec<Base>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT {BASE_COLUMNS} FROM "RaidBase" b
            JOIN "Team" t ON t."id" = b."teamId"
            JOIN "TeamMember" m ON m."teamId" = t."id" AND m."userId" = ?
            JOIN "Cycle" c ON c."id" = b."cycleId" AND c."closedAt" IS NULL
            WHERE b."guildId" = ? ORDER BY t."createdAt", t."id""#
-    ))
+    )))
     .bind(user)
     .bind(guild)
     .fetch_all(db)
@@ -230,7 +230,7 @@ pub async fn recent(db: &SqlitePool, guild: &str, base_id: &str, user: &str, now
     )
     .bind(guild)
     .bind(user)
-    .bind(DbTime(now.0 - Duration::hours(1)))
+    .bind(DbTime(now.0 - SignedDuration::from_hours(1)))
     .fetch_all(db)
     .await?;
     Ok(Recent {
@@ -241,9 +241,9 @@ pub async fn recent(db: &SqlitePool, guild: &str, base_id: &str, user: &str, now
 }
 
 async fn open_on(db: &SqlitePool, guild: &str, base_id: &str) -> Result<Option<Alert>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT {ALERT_COLUMNS} FROM "RaidAlert" WHERE "guildId" = ? AND "baseId" = ? AND "closedAt" IS NULL"#
-    ))
+    )))
     .bind(guild)
     .bind(base_id)
     .fetch_optional(db)
@@ -283,19 +283,21 @@ pub async fn raise(db: &SqlitePool, guild: &str, base: &Base, by: &str, now: DbT
 }
 
 pub async fn get(db: &SqlitePool, guild: &str, id: &str) -> Result<Option<Alert>> {
-    Ok(sqlx::query_as(&format!(r#"SELECT {ALERT_COLUMNS} FROM "RaidAlert" WHERE "guildId" = ? AND "id" = ?"#))
-        .bind(guild)
-        .bind(id)
-        .fetch_optional(db)
-        .await?)
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        r#"SELECT {ALERT_COLUMNS} FROM "RaidAlert" WHERE "guildId" = ? AND "id" = ?"#
+    )))
+    .bind(guild)
+    .bind(id)
+    .fetch_optional(db)
+    .await?)
 }
 
 /// Alertes ouvertes d'un serveur, la plus récente d'abord.
 pub async fn open(db: &SqlitePool, guild: &str) -> Result<Vec<Alert>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT {ALERT_COLUMNS} FROM "RaidAlert" WHERE "guildId" = ? AND "closedAt" IS NULL
            ORDER BY "raisedAt" DESC, "id""#
-    ))
+    )))
     .bind(guild)
     .fetch_all(db)
     .await?)
@@ -303,10 +305,10 @@ pub async fn open(db: &SqlitePool, guild: &str) -> Result<Vec<Alert>> {
 
 /// Alertes closes, la plus récente d'abord.
 pub async fn history(db: &SqlitePool, guild: &str, limit: i64) -> Result<Vec<Alert>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT {ALERT_COLUMNS} FROM "RaidAlert" WHERE "guildId" = ? AND "closedAt" IS NOT NULL
            ORDER BY "raisedAt" DESC, "id" LIMIT ?"#
-    ))
+    )))
     .bind(guild)
     .bind(limit)
     .fetch_all(db)
@@ -315,9 +317,9 @@ pub async fn history(db: &SqlitePool, guild: &str, limit: i64) -> Result<Vec<Ale
 
 /// Alertes que la tâche de fond suit, tous serveurs : ouvertes, ou closes avec un vocal.
 pub async fn watched_everywhere(db: &SqlitePool) -> Result<Vec<Alert>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT {ALERT_COLUMNS} FROM "RaidAlert" WHERE "closedAt" IS NULL OR "voiceChannelId" IS NOT NULL"#
-    ))
+    )))
     .fetch_all(db)
     .await?)
 }
@@ -458,7 +460,6 @@ mod tests {
     use super::*;
     use crate::modules::cycle::service::{self as cycles, NewCycle, Opened, WipeSource};
     use crate::modules::equipes::service::{self as equipes, Created, NewTeam, Role};
-    use chrono::TimeZone as _;
 
     async fn temp_db() -> (SqlitePool, std::path::PathBuf) {
         let dir = std::env::temp_dir().join(format!("raid-test-{}", uuid::Uuid::new_v4()));
@@ -466,8 +467,8 @@ mod tests {
         (db, dir)
     }
 
-    fn at(day: u32, hour: u32, minute: u32) -> DbTime {
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, day, hour, minute, 0).unwrap())
+    fn at(day: i8, hour: i8, minute: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, day, hour, minute, 0)
     }
 
     /// Cycle en cours de `guild` avec l'équipe « Alpha » (u1 capitaine, u2 titulaire, u3 remplaçant).

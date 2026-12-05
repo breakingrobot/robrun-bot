@@ -72,7 +72,7 @@ pub(crate) fn verify(ctx: &Ctx, value: &str) -> Option<Vec<u8>> {
 
 fn verify_session(ctx: &Ctx, value: &str) -> Option<Viewer> {
     let viewer: Viewer = serde_json::from_slice(&verify(ctx, value)?).ok()?;
-    (viewer.exp > chrono::Utc::now().timestamp()).then_some(viewer)
+    (viewer.exp > jiff::Timestamp::now().as_second()).then_some(viewer)
 }
 
 pub(crate) fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
@@ -195,7 +195,7 @@ pub async fn callback(State(ctx): State<Context>, headers: HeaderMap, Query(quer
     let viewer = Viewer {
         id: user.id,
         name: user.global_name.unwrap_or(user.username),
-        exp: chrono::Utc::now().timestamp() + SESSION_DAYS * 86_400,
+        exp: jiff::Timestamp::now().as_second() + SESSION_DAYS * 86_400,
     };
     tracing::info!(user = %viewer.id, "connexion au site");
     let session = sign(&ctx, &serde_json::to_vec(&viewer).expect("session sérialisable"));
@@ -242,7 +242,7 @@ pub async fn logout(State(ctx): State<Context>) -> Response {
 /// En-tête `Cookie` d'une session valide (tests de l'API).
 #[cfg(test)]
 pub(crate) fn test_session_cookie(ctx: &Ctx, id: Id<UserMarker>, name: &str) -> String {
-    let viewer = Viewer { id, name: name.to_owned(), exp: chrono::Utc::now().timestamp() + 3600 };
+    let viewer = Viewer { id, name: name.to_owned(), exp: jiff::Timestamp::now().as_second() + 3600 };
     format!("{SESSION_COOKIE}={}", sign(ctx, &serde_json::to_vec(&viewer).expect("session sérialisable")))
 }
 

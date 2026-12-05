@@ -231,10 +231,9 @@ mod tests {
     use crate::modules::raid::Outcome;
     use crate::util::format::{V2_COMPONENT_LIMIT, V2_TEXT_LIMIT};
     use crate::util::time::DbTime;
-    use chrono::TimeZone as _;
 
-    fn at(hour: u32, minute: u32) -> DbTime {
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, 5, hour, minute, 0).unwrap())
+    fn at(hour: i8, minute: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, 5, hour, minute, 0)
     }
 
     fn buttons(components: &[Component]) -> Vec<String> {

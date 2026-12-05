@@ -104,18 +104,18 @@ pub const COLUMNS: &str = r#""id", "serverId", "serverName", "openedAt", "wipeAt
 
 /// Cycles en cours du serveur Discord, le prochain wipe d'abord.
 pub async fn active(db: &SqlitePool, guild: &str) -> Result<Vec<Cycle>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT {COLUMNS} FROM "Cycle" WHERE "guildId" = ? AND "closedAt" IS NULL ORDER BY "wipeAt", "createdAt""#
-    ))
+    )))
     .bind(guild)
     .fetch_all(db)
     .await?)
 }
 
 async fn active_on(db: &SqlitePool, guild: &str, server_id: &str) -> Result<Option<Cycle>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT {COLUMNS} FROM "Cycle" WHERE "guildId" = ? AND "serverId" = ? AND "closedAt" IS NULL"#
-    ))
+    )))
     .bind(guild)
     .bind(server_id)
     .fetch_optional(db)
@@ -181,9 +181,9 @@ pub async fn close(db: &SqlitePool, guild: &str, id: &str, now: DbTime) -> Resul
 /// Cycles clos, le plus récent d'abord (vérifications des tests ; le site pagine à part).
 #[cfg(test)]
 pub async fn archive(db: &SqlitePool, guild: &str, limit: i64) -> Result<Vec<Cycle>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT {COLUMNS} FROM "Cycle" WHERE "guildId" = ? AND "closedAt" IS NOT NULL ORDER BY "closedAt" DESC LIMIT ?"#
-    ))
+    )))
     .bind(guild)
     .bind(limit)
     .fetch_all(db)
@@ -210,10 +210,10 @@ struct GuildCycle {
 pub async fn due_reminders(db: &SqlitePool, now: DbTime) -> Result<Vec<DueReminder>> {
     // Seuls les cycles à moins d'un jour du wipe peuvent avoir un rappel dû.
     let day_ahead = DbTime(now.0 + Reminder::Day.lead());
-    let rows: Vec<GuildCycle> = sqlx::query_as(&format!(
+    let rows: Vec<GuildCycle> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT "guildId", {COLUMNS} FROM "Cycle"
            WHERE "closedAt" IS NULL AND "wipeAt" > ? AND "wipeAt" <= ? ORDER BY "wipeAt""#
-    ))
+    )))
     .bind(now)
     .bind(day_ahead)
     .fetch_all(db)
@@ -234,7 +234,7 @@ pub async fn mark_reminded(db: &SqlitePool, guild: &str, id: &str, reminder: Rem
         Reminder::Day => "remindedDayAt",
         Reminder::Hour => "remindedHourAt",
     };
-    sqlx::query(&format!(r#"UPDATE "Cycle" SET "{column}" = ? WHERE "guildId" = ? AND "id" = ?"#))
+    sqlx::query(sqlx::AssertSqlSafe(format!(r#"UPDATE "Cycle" SET "{column}" = ? WHERE "guildId" = ? AND "id" = ?"#)))
         .bind(now)
         .bind(guild)
         .bind(id)
@@ -275,9 +275,9 @@ pub async fn set_wipe(
 
 /// Cycles encore ouverts dont le wipe est passé, avec leur serveur Discord.
 pub async fn wiped(db: &SqlitePool, now: DbTime) -> Result<Vec<(String, Cycle)>> {
-    let rows: Vec<GuildCycle> = sqlx::query_as(&format!(
+    let rows: Vec<GuildCycle> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT "guildId", {COLUMNS} FROM "Cycle" WHERE "closedAt" IS NULL AND "wipeAt" <= ? ORDER BY "wipeAt""#
-    ))
+    )))
     .bind(now)
     .fetch_all(db)
     .await?;
@@ -395,7 +395,6 @@ pub async fn tally(db: &SqlitePool, guild: &str) -> Result<Vec<Tally>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone as _;
 
     async fn temp_db() -> (SqlitePool, std::path::PathBuf) {
         let dir = std::env::temp_dir().join(format!("cycle-test-{}", uuid::Uuid::new_v4()));
@@ -403,8 +402,8 @@ mod tests {
         (db, dir)
     }
 
-    fn at(day: u32, hour: u32) -> DbTime {
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, day, hour, 0, 0).unwrap())
+    fn at(day: i8, hour: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, day, hour, 0, 0)
     }
 
     fn new(server_id: &str) -> NewCycle<'_> {

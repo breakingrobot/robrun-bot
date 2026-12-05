@@ -18,13 +18,13 @@ use crate::{
         permissions::{Perm, service as permissions},
         steam::{self, ProfileRef, State as SteamState, service as links},
     },
-    util::time::{DbTime, TIMEZONE},
+    util::time::{DbTime, days},
 };
 use axum::{
     extract::{Path, State},
     http::StatusCode,
 };
-use chrono::Duration;
+use jiff::ToSpan as _;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
 use twilight_model::id::{
@@ -223,7 +223,7 @@ pub async fn list(State(ctx): State<Context>, session: Session, Path(guild): Pat
     let sight = Sight::of(&session, guild_id);
     let roster = roster(&ctx, &gid).await?;
     let now = DbTime::now();
-    let week = donnees::playtime_by_member(&ctx.db, &gid, DbTime(now.0 - Duration::days(WEEK_DAYS)), now).await?;
+    let week = donnees::playtime_by_member(&ctx.db, &gid, DbTime(now.0 - days(WEEK_DAYS)), now).await?;
     let last = steam::stats::last_sessions(&ctx.db, &gid).await?;
     let roles = permissions::roles(&ctx.db, &gid).await?;
     let mut ids = clan_members(&ctx, guild_id, &roles);
@@ -301,8 +301,8 @@ pub struct MemberSheet {
 async fn sheet(ctx: &Ctx, session: &Session, guild_id: Id<GuildMarker>, user: &str) -> ApiResult<MemberSheet> {
     let gid = guild_id.to_string();
     let presence = links::roster(&ctx.db, &gid).await?.into_iter().find(|p| p.link.user_id == user);
-    let today = DbTime::now().0.with_timezone(&TIMEZONE).date_naive();
-    let first = today - Duration::days(i64::from(SHEET_DAYS) - 1);
+    let today = DbTime::now().paris().date();
+    let first = today - (i64::from(SHEET_DAYS) - 1).days();
     let days = donnees::playtime_by_day(&ctx.db, &gid, user, first, SHEET_DAYS).await?;
     let teams = donnees::teams_of(&ctx.db, &gid, user).await?;
     let slot = equipes::slots(&ctx.db, &gid).await?.remove(user);
@@ -313,7 +313,7 @@ async fn sheet(ctx: &Ctx, session: &Session, guild_id: Id<GuildMarker>, user: &s
         presence: presence.as_ref().map(SteamPresence::from),
         playtime_by_day: days
             .into_iter()
-            .map(|(day, seconds)| DayPlaytime { day: day.format("%Y-%m-%d").to_string(), seconds })
+            .map(|(day, seconds)| DayPlaytime { day: day.strftime("%Y-%m-%d").to_string(), seconds })
             .collect(),
         teams: teams
             .into_iter()

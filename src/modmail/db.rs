@@ -204,7 +204,7 @@ async fn migrate(pool: &SqlitePool) -> Result<()> {
         sqlx::query("INSERT INTO `knex_migrations` (`name`, `batch`, `migration_time`) VALUES (?, ?, ?)")
             .bind(migration.name)
             .bind(batch)
-            .bind(chrono::Utc::now().timestamp_millis())
+            .bind(jiff::Timestamp::now().as_millisecond())
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;

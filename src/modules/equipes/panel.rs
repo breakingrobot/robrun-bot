@@ -81,13 +81,12 @@ mod tests {
     use super::*;
     use crate::modules::cycle::service::{NewCycle, Opened, WipeSource};
     use crate::util::time::DbTime;
-    use chrono::TimeZone as _;
 
-    fn at(day: u32) -> DbTime {
-        DbTime(chrono::Utc.with_ymd_and_hms(2026, 12, day, 18, 0, 0).unwrap())
+    fn at(day: i8) -> DbTime {
+        crate::util::time::utc(2026, 12, day, 18, 0, 0)
     }
 
-    async fn declare(db: &SqlitePool, guild: &str, server_id: &str, day: u32) -> String {
+    async fn declare(db: &SqlitePool, guild: &str, server_id: &str, day: i8) -> String {
         let new = NewCycle {
             guild,
             server_id,
