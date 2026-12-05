@@ -45,6 +45,7 @@ export type Perm =
   | 'op.repondre' | 'op.creer' | 'op.assiduite'
   | 'raid.alerter' | 'raid.gerer'
   | 'ticket.candidature'
+  | 'notifications.regler' | 'notifications.defauts'
 
 // ---------------------------------------------------------------------------
 // Session — GET /api/me (toujours 200, même sans connexion)
@@ -203,3 +204,6 @@ export type * from './types-clan'
 export type * from './types-ops'
 // Alerte raid : types-raid.ts.
 export type * from './types-raid'
+
+// Notifications personnelles : types-notifications.ts.
+export type * from './types-notifications'

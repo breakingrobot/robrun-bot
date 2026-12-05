@@ -72,4 +72,12 @@ export type ContractChecks = [
   Fits<T.RaidAlertCreate, G.RaidAlertCreate>,
   Fits<T.RaidAlertClose, G.RaidAlertClose>,
   Fits<T.RaidDefense, G.RaidDefense>,
+  // Notifications personnelles.
+  Fits<G.GetNotificationsResponse, T.NotificationSettings>,
+  Fits<G.SetNotificationChoiceResponse, T.NotificationSettings>,
+  Fits<G.SetQuietHoursResponse, T.NotificationSettings>,
+  Fits<G.ClearQuietHoursResponse, T.NotificationSettings>,
+  Fits<G.SetNotificationDefaultResponse, T.NotificationSettings>,
+  Fits<T.NotificationChoiceInput, G.NotificationChoiceInput>,
+  Fits<T.QuietHoursView, G.QuietHoursView>,
 ]

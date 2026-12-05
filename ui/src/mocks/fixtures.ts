@@ -141,6 +141,8 @@ export const ALL_PERMS: Perm[] = [
   'raid.alerter',
   'raid.gerer',
   'ticket.candidature',
+  'notifications.regler',
+  'notifications.defauts',
 ]
 
 export const GUILDS: GuildAccess[] = [
@@ -196,6 +198,13 @@ export const ACTIONS: ActionDef[] = [
     'grade',
   ),
   action('ticket.candidature', 'Tickets', 'Accepter ou refuser une candidature', 'lead'),
+  action(
+    'notifications.regler',
+    'Notifications',
+    'Régler ses notifications personnelles et ses heures de silence',
+    'membre',
+  ),
+  action('notifications.defauts', 'Notifications', 'Fixer les notifications par défaut du serveur', 'lead'),
 ]
 
 export const permissionLevels = new Map<Perm, Level>([['site.stats', 'lead']])

@@ -33,7 +33,8 @@ export const TOPIC_DOMAINS: Record<LiveTopic, readonly (readonly string[])[]> = 
   // Présence Steam : qui est en jeu, temps de jeu, carte de chaleur, trios en jeu.
   steam: [['accueil'], ['membres'], ['activite'], ['equipes'], ['cycles', 'detail']],
   journal: [['journal']],
-  config: [['config'], ['permissions'], ['health']],
+  // Les défauts des notifications sont des réglages du serveur.
+  config: [['config'], ['permissions'], ['health'], ['notifications']],
   // Ops, réponses et absences (la composition suit les équipes : le bot publie aussi ce sujet).
   ops: [['ops']],
   // Bases, alertes et défenseurs (le bot le publie aussi quand les équipes changent).
