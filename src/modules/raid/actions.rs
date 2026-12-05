@@ -98,8 +98,7 @@ pub async fn correct_district(
         Ok(input) => input,
         Err(message) => return Ok(Err(message)),
     };
-    let tier = input.tier.unwrap_or(current.tier);
-    let corrected = districts::service::correct(&ctx.db, guild, id, &input.name, tier, by, DbTime::now()).await?;
+    let corrected = districts::service::correct(&ctx.db, guild, id, &input.name, input.tier, by, DbTime::now()).await?;
     let target = match &corrected {
         districts::service::Corrected::Updated(district)
         | districts::service::Corrected::Merged { into: district, .. } => district.id.clone(),

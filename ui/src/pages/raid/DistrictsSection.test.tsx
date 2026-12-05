@@ -66,5 +66,7 @@ describe('DistrictsSection', () => {
     await user.type(name, 'fall rock')
     expect(within(dialog).getByText('Fusion avec Fall Rock T2 : ses bases et cibles s’y ajoutent.')).toBeVisible()
     expect(within(dialog).getByRole('button', { name: 'Fusionner' })).toBeVisible()
+    // Le district qui existait garde son niveau.
+    expect(within(dialog).getByRole('radio', { name: 'T2' })).toBeChecked()
   })
 })

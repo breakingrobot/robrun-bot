@@ -100,13 +100,14 @@ pub enum Corrected {
     NotFound,
 }
 
-/// Corrige le nom et le niveau d'un district (`name` déjà vérifié par `parse`).
+/// Corrige le nom et le niveau d'un district (`name` déjà vérifié par `parse`). Sans niveau, il reste celui du
+/// district corrigé, ou celui du district qui existait en cas de fusion.
 pub async fn correct(
     db: &SqlitePool,
     guild: &str,
     id: &str,
     name: &str,
-    tier: i64,
+    tier: Option<i64>,
     by: &str,
     now: DbTime,
 ) -> Result<Corrected> {
@@ -114,6 +115,7 @@ pub async fn correct(
     let twin = find(db, guild, name).await?.filter(|other| other.id != current.id);
     let mut tx = db.begin().await?;
     let target = twin.as_ref().map_or(id, |twin| twin.id.as_str());
+    let tier = tier.unwrap_or(twin.as_ref().unwrap_or(&current).tier);
     if twin.is_some() {
         for table in [r#""RaidBase""#, r#""Cible""#] {
             sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -235,14 +237,16 @@ mod tests {
         .await
         .unwrap();
 
-        assert_eq!(correct(&db, "g2", &gate.id, "Iron Gate", 2, "x", at(11)).await.unwrap(), Corrected::NotFound);
-        let Corrected::Updated(fixed) = correct(&db, "g1", &gate.id, "Iron Gates", 2, "lead", at(11)).await.unwrap()
+        assert_eq!(correct(&db, "g2", &gate.id, "Iron Gate", Some(2), "x", at(11)).await.unwrap(), Corrected::NotFound);
+        let Corrected::Updated(fixed) =
+            correct(&db, "g1", &gate.id, "Iron Gates", Some(2), "lead", at(11)).await.unwrap()
         else {
             panic!("correction")
         };
         assert_eq!((fixed.id.as_str(), fixed.label().as_str()), (&*gate.id, "Iron Gates T2"));
 
-        let merged = correct(&db, "g1", &typo.id, "Fall Rock", 2, "lead", at(12)).await.unwrap();
+        // Fusion sans niveau précisé : le district qui existait garde le sien (T2), pas celui du doublon (T3).
+        let merged = correct(&db, "g1", &typo.id, "Fall Rock", None, "lead", at(12)).await.unwrap();
         assert_eq!(merged, Corrected::Merged { from: typo.clone(), into: rock.clone() });
         let listed = list(&db, "g1").await.unwrap();
         let rock_uses = listed.iter().find(|l| l.district.id == rock.id).map(|l| (l.bases, l.cibles));

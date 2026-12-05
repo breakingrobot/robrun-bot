@@ -35,10 +35,8 @@ export const DistrictDialog = ({ guildId, district, known }: DistrictDialogProps
   const [tier, setTier] = useState(String(district.tier))
   const [error, setError] = useState<string | null>(null)
   const mutation = useCorrectDistrict(guildId)
-  const twin = findDistrict(
-    readDistrict(name).name,
-    known.filter((other) => other.id !== district.id),
-  )
+  const others = known.filter((other) => other.id !== district.id)
+  const twin = findDistrict(readDistrict(name).name, others)
 
   const change = (next: boolean) => {
     setOpen(next)
@@ -87,7 +85,12 @@ export const DistrictDialog = ({ guildId, district, known }: DistrictDialogProps
                 {...props}
                 maxLength={DISTRICT_NAME_MAX}
                 value={name}
-                onChange={(event) => setName(event.target.value)}
+                onChange={(event) => {
+                  setName(event.target.value)
+                  // Fusion : le district qui existait garde son niveau (modifiable ensuite).
+                  const other = findDistrict(readDistrict(event.target.value).name, others)
+                  if (other) setTier(String(other.tier))
+                }}
               />
             )}
           </Field>
