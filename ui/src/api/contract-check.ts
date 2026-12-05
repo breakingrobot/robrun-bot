@@ -61,4 +61,15 @@ export type ContractChecks = [
   Fits<G.CreateAbsenceResponse, T.AbsenceCreated>,
   Fits<T.AbsenceCreate, G.AbsenceCreate>,
   Fits<G.GetOpsAttendanceResponse, T.Attendance>,
+  // Alerte raid.
+  Fits<G.GetRaidResponse, T.RaidBoard>,
+  Fits<G.SaveRaidBaseResponse, T.RaidBaseView>,
+  Fits<G.RaiseRaidAlertResponse, T.RaidAlertView>,
+  Fits<G.RespondRaidAlertResponse, T.RaidAlertView>,
+  Fits<G.CloseRaidAlertResponse, T.RaidAlertView>,
+  Fits<G.SetRaidDefenseResponse, T.RaidDefense>,
+  Fits<T.RaidBaseInput, G.RaidBaseInput>,
+  Fits<T.RaidAlertCreate, G.RaidAlertCreate>,
+  Fits<T.RaidAlertClose, G.RaidAlertClose>,
+  Fits<T.RaidDefense, G.RaidDefense>,
 ]

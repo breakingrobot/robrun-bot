@@ -12,7 +12,16 @@ import type { LiveTopic } from '@/api/types-site'
 /** `*` : des changements ont été perdus (connexion lente ou reprise), tout recharger. */
 export type LiveMessage = LiveTopic | '*'
 
-export const LIVE_TOPICS: readonly LiveTopic[] = ['equipes', 'vocaux', 'cycles', 'steam', 'journal', 'config', 'ops']
+export const LIVE_TOPICS: readonly LiveTopic[] = [
+  'equipes',
+  'vocaux',
+  'cycles',
+  'steam',
+  'journal',
+  'config',
+  'ops',
+  'raid',
+]
 
 /** Domaines (`['guild', id, …domaine]`) rechargés pour chaque sujet. */
 export const TOPIC_DOMAINS: Record<LiveTopic, readonly (readonly string[])[]> = {
@@ -27,6 +36,8 @@ export const TOPIC_DOMAINS: Record<LiveTopic, readonly (readonly string[])[]> = 
   config: [['config'], ['permissions'], ['health']],
   // Ops, réponses et absences (la composition suit les équipes : le bot publie aussi ce sujet).
   ops: [['ops']],
+  // Bases, alertes et défenseurs (le bot le publie aussi quand les équipes changent).
+  raid: [['raid']],
 }
 
 export const isLiveMessage = (value: string): value is LiveMessage =>

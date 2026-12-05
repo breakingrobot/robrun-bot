@@ -292,7 +292,7 @@ pub async fn toggle_defense(ix: &Ix) -> Result<()> {
         return Ok(());
     }
     ix.defer(true).await?;
-    match actions::toggle_defense(&ix.ctx, &guild, &ix.user_id().to_string()).await? {
+    match actions::set_defense(&ix.ctx, &guild, &ix.user_id().to_string(), None).await? {
         Ok(true) => say(ix, "🛡️ Rôle Défense activé : tu seras prévenu des raids sur les bases du clan.").await,
         Ok(false) => say(ix, "🛡️ Rôle Défense coupé : tu ne seras plus appelé pour les raids.").await,
         Err(message) => say(ix, message).await,

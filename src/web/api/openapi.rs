@@ -189,6 +189,12 @@ pub struct ConfigStatus {
         super::absences::create,
         super::absences::delete,
         super::absences::attendance,
+        super::raid::show,
+        super::raid::save_base,
+        super::raid::raise,
+        super::raid::respond,
+        super::raid::close,
+        super::raid::set_defense,
     ),
     components(schemas(PermKey, LevelKey, RoleRef, ConfigStatus)),
     tags(
@@ -201,6 +207,7 @@ pub struct ConfigStatus {
         (name = "equipes", description = "Équipes, réserve et créneaux"),
         (name = "membres", description = "Membres, comptes Steam et temps de jeu"),
         (name = "ops", description = "Ops du clan, réponses, absences et assiduité"),
+        (name = "raid", description = "Alerte raid : bases des équipes, alertes, défenseurs"),
     )
 )]
 pub struct ApiDoc;

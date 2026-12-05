@@ -2167,6 +2167,349 @@
         ],
         "type": "object"
       },
+      "RaidAlertClose": {
+        "description": "Clôture d'une alerte.",
+        "properties": {
+          "attacker": {
+            "description": "Clan attaquant, 60 caractères au plus.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/RaidOutcome"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "RaidAlertCreate": {
+        "description": "Alerte à lancer.",
+        "properties": {
+          "baseId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "baseId"
+        ],
+        "type": "object"
+      },
+      "RaidAlertView": {
+        "description": "Une alerte, ouverte ou close.",
+        "properties": {
+          "attacker": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "baseId": {
+            "description": "Base visée ; `null` si l'équipe a disparu depuis.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "baseLabel": {
+            "type": "string"
+          },
+          "canClose": {
+            "description": "La personne connectée peut clore (elle l'a lancée, elle arrive, ou `raid.gerer`).",
+            "type": "boolean"
+          },
+          "closedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "closedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MemberRef",
+                "description": "Absent avec `closedAt` : close d'office."
+              }
+            ]
+          },
+          "escalatedAt": {
+            "description": "Appel à tout le rôle Défense.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "messageUrl": {
+            "description": "Message de l'alerte sur Discord.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mine": {
+            "description": "La personne connectée a répondu « J'arrive ».",
+            "type": "boolean"
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RaidOutcome"
+              }
+            ]
+          },
+          "raisedAt": {
+            "type": "string"
+          },
+          "raisedBy": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "responders": {
+            "description": "« J'arrive », dans l'ordre des réponses.",
+            "items": {
+              "$ref": "#/components/schemas/MemberRef"
+            },
+            "type": "array"
+          },
+          "teamName": {
+            "type": "string"
+          },
+          "voiceChannelId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "warnedCount": {
+            "description": "Défenseurs en jeu prévenus en premier.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "baseId",
+          "teamName",
+          "baseLabel",
+          "raisedBy",
+          "raisedAt",
+          "warnedCount",
+          "escalatedAt",
+          "voiceChannelId",
+          "messageUrl",
+          "responders",
+          "mine",
+          "canClose",
+          "closedAt",
+          "closedBy",
+          "outcome",
+          "attacker"
+        ],
+        "type": "object"
+      },
+      "RaidBaseInput": {
+        "description": "Emplacement d'une base.",
+        "properties": {
+          "colony": {
+            "description": "1 à 51.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "district": {
+            "description": "1 à 10.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "plot": {
+            "description": "Numéro de terrain, 20 caractères au plus.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "district",
+          "colony",
+          "plot"
+        ],
+        "type": "object"
+      },
+      "RaidBaseView": {
+        "description": "Base d'une équipe d'un cycle en cours.",
+        "properties": {
+          "colony": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "district": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "description": "« District 3 · colonie 12 · terrain 7 ».",
+            "type": "string"
+          },
+          "plot": {
+            "type": "string"
+          },
+          "teamId": {
+            "type": "string"
+          },
+          "teamName": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "$ref": "#/components/schemas/MemberRef"
+          }
+        },
+        "required": [
+          "id",
+          "teamId",
+          "teamName",
+          "district",
+          "colony",
+          "plot",
+          "label",
+          "updatedBy",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "RaidBoard": {
+        "description": "Tableau de l'alerte raid.",
+        "properties": {
+          "bases": {
+            "description": "Bases des équipes des cycles en cours.",
+            "items": {
+              "$ref": "#/components/schemas/RaidBaseView"
+            },
+            "type": "array"
+          },
+          "canManage": {
+            "description": "`raid.gerer` : toute base, toute alerte, sans délai.",
+            "type": "boolean"
+          },
+          "defense": {
+            "description": "Rôle Défense de la personne ; `null` : aucun rôle réglé.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "history": {
+            "description": "Dernières alertes closes, la plus récente d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/RaidAlertView"
+            },
+            "type": "array"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/RaidLimits"
+          },
+          "myBaseIds": {
+            "description": "Bases de l'équipe de la personne (alerte en un clic).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "open": {
+            "description": "Alertes en cours, la plus récente d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/RaidAlertView"
+            },
+            "type": "array"
+          },
+          "teams": {
+            "description": "Équipes dont la personne peut déclarer la base (titulaire ; `raid.gerer` : toutes).",
+            "items": {
+              "$ref": "#/components/schemas/RaidTeamChoice"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "bases",
+          "open",
+          "history",
+          "myBaseIds",
+          "teams",
+          "canManage",
+          "defense",
+          "limits"
+        ],
+        "type": "object"
+      },
+      "RaidDefense": {
+        "description": "Rôle Défense voulu.",
+        "properties": {
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "active"
+        ],
+        "type": "object"
+      },
+      "RaidLimits": {
+        "description": "Délais anti-abus du serveur.",
+        "properties": {
+          "baseCooldownMinutes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "hourlyLimit": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "baseCooldownMinutes",
+          "hourlyLimit"
+        ],
+        "type": "object"
+      },
+      "RaidOutcome": {
+        "description": "Issue d'une alerte close à la main.",
+        "enum": [
+          "repousse",
+          "raidee",
+          "fausse_alerte"
+        ],
+        "type": "string"
+      },
+      "RaidTeamChoice": {
+        "description": "Équipe dont la personne connectée peut déclarer la base.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
       "ReserveJoin": {
         "description": "Inscription à la réserve.",
         "properties": {
@@ -5790,6 +6133,455 @@
         ]
       }
     },
+    "/api/guilds/{guild}/raid": {
+      "get": {
+        "operationId": "getRaid",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RaidBoard"
+                }
+              }
+            },
+            "description": "Tableau de l'alerte raid"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Bases du cycle, alertes en cours et historique (`raid.alerter`).",
+        "tags": [
+          "raid"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/raid/alertes": {
+      "post": {
+        "operationId": "raiseRaidAlert",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RaidAlertCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RaidAlertView"
+                }
+              }
+            },
+            "description": "Alerte lancée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Base inconnue sur un cycle en cours"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Alerte déjà en cours ou délai anti-abus"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Lance une alerte : défenseurs en jeu prévenus, puis tout le rôle Défense au bout d'une minute.",
+        "tags": [
+          "raid"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/raid/alertes/{alert}/arrive": {
+      "put": {
+        "operationId": "respondRaidAlert",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de l'alerte",
+            "in": "path",
+            "name": "alert",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RaidAlertView"
+                }
+              }
+            },
+            "description": "Alerte à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Alerte introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Alerte close"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "« J'arrive » sur une alerte en cours.",
+        "tags": [
+          "raid"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/raid/alertes/{alert}/cloture": {
+      "post": {
+        "operationId": "closeRaidAlert",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de l'alerte",
+            "in": "path",
+            "name": "alert",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RaidAlertClose"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RaidAlertView"
+                }
+              }
+            },
+            "description": "Alerte close"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Alerte introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Déjà close, ou ni lanceur, ni défenseur, ni staff"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Clôt une alerte : qui l'a lancée, un défenseur, ou `raid.gerer`.",
+        "tags": [
+          "raid"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/raid/bases/{team}": {
+      "put": {
+        "operationId": "saveRaidBase",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de l'équipe",
+            "in": "path",
+            "name": "team",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RaidBaseInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RaidBaseView"
+                }
+              }
+            },
+            "description": "Base enregistrée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant ou pas titulaire de l'équipe"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Emplacement invalide, équipe inconnue ou hors du clan"
+          }
+        },
+        "summary": "Déclare ou corrige la base d'une équipe : titulaire de l'équipe, ou `raid.gerer`.",
+        "tags": [
+          "raid"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/raid/defense": {
+      "put": {
+        "operationId": "setRaidDefense",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RaidDefense"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RaidDefense"
+                }
+              }
+            },
+            "description": "Rôle à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Aucun rôle Défense réglé, ou Discord refuse"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Active ou coupe le rôle Défense de la personne connectée.",
+        "tags": [
+          "raid"
+        ]
+      }
+    },
     "/api/logs/{thread}": {
       "get": {
         "operationId": "getTicketLog",
@@ -6050,6 +6842,10 @@
     {
       "description": "Ops du clan, réponses, absences et assiduité",
       "name": "ops"
+    },
+    {
+      "description": "Alerte raid : bases des équipes, alertes, défenseurs",
+      "name": "raid"
     }
   ]
 }

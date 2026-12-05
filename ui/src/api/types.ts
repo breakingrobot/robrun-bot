@@ -201,3 +201,5 @@ export type LogEntry = {
 export type * from './types-clan'
 // Ops, réponses, absences et assiduité : types-ops.ts.
 export type * from './types-ops'
+// Alerte raid : types-raid.ts.
+export type * from './types-raid'

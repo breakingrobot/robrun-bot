@@ -10,6 +10,7 @@
 | `/steam …` | Selon l'action, voir [Steam](#steam) | Liaison du compte, profil et temps de jeu, visibilité, alerte. |
 | `/equipe …` | Selon l'action, voir [Équipes](#équipes) | Rejoindre, quitter, créer, gérer une équipe ; réserve ; créneau habituel. |
 | `/op …` | Selon l'action, voir [Ops](#ops) | Créer, clore ou annuler une op ; ops prévues ; absences. |
+| `/raid …` | Selon l'action, voir [Alerte raid](#alerte-raid) | Base de son équipe, alerte, rôle Défense, clôture. |
 | Clic droit → *Applications* | Voir [plus bas](#actions-au-clic-droit) | Raccourcis des tickets sur un membre ou un message. |
 
 L'usage courant passe par les **panneaux** permanents (boutons et menus) ; les commandes en sont le doublon, avec
@@ -69,6 +70,8 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `op.repondre` | Ops | Voir les ops, y répondre et déclarer ses absences | Soldats |
 | `op.creer` | Ops | Créer, clore ou annuler une op | Lieutenants |
 | `op.assiduite` | Ops | Voir l'assiduité et les absences de tous les membres (site) | Lieutenants |
+| `raid.alerter` | Alerte raid | Voir les bases, déclarer celle de son équipe, alerter, répondre « J'arrive » | Soldats |
+| `raid.gerer` | Alerte raid | Corriger toute base, clore toute alerte, alerter sans délai anti-abus | Lieutenants |
 | `membre.fiche` | Membres | Fiche d'un autre membre sur le site ; voir les comptes Steam masqués | Lieutenants |
 | `site.journal` | Site | Journal du staff sur le site | « Gérer le serveur » |
 | `site.stats` | Site | Réservée aux statistiques du serveur (aucune page ne l'utilise pour l'instant) | « Gérer le serveur » |
@@ -178,6 +181,36 @@ porte **Présent**, **Retard** et **Absent**, et se met à jour à chaque répon
 - **Assiduité** (site, `op.assiduite`) : pour chaque membre, ses réponses aux ops closes de la période (annulées
   exclues), les ops sans réponse et la part des ops où il est venu.
 
+## Alerte raid
+
+Une base attaquée, et le clan prévenu en quelques secondes. `/config raid salon:#… role_defense:@…` règle le salon
+d'alerte et le rôle **Défense** (qui veut être prévenu des raids). Un panneau y liste les bases des équipes du cycle
+et les alertes en cours, avec les boutons **Alerte raid**, **Base de mon équipe** et **Rôle Défense**.
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/raid base district: colonie: terrain: [equipe:]` | `raid.alerter` (titulaire de l'équipe) | Déclare ou corrige la base de son équipe : district (1 à 10), colonie (1 à 51), terrain (texte libre, 20 caractères). Une base par équipe et par cycle. Avec `raid.gerer`, `equipe:` vise n'importe quelle équipe. Journalisé. |
+| `/raid alerte [base:]` | `raid.alerter` | Lance l'alerte sur une base (par défaut celle de son équipe). N'importe quel membre peut alerter sur n'importe quelle base. Journalisé. |
+| `/raid bases` | `raid.alerter` | Bases du cycle, alertes en cours et les cinq dernières alertes closes. |
+| `/raid defense` | `raid.alerter` | Active ou coupe son rôle Défense. |
+| `/raid clore alerte: issue: [attaquant:]` | Qui a lancé l'alerte, un défenseur, ou `raid.gerer` | **Repoussé**, **Base raidée** ou **Fausse alerte**, avec le clan attaquant (60 caractères). Journalisé. |
+| `/config raid [salon:] [role_defense:] [categorie_vocaux:] [sans_vocaux:] [delai_base:] [alertes_par_heure:]` | « Gérer le serveur » | Salon du panneau et des alertes, rôle Défense, catégorie des vocaux de défense ; `sans_vocaux:true` retire la catégorie. Délais anti-abus (voir plus bas). |
+
+- **Message de l'alerte** : publié dans le salon d'alerte avec la base visée, qui l'a lancée, les défenseurs qui
+  arrivent, et les boutons **J'arrive** et **Clore**. Il se met à jour à chaque réponse et à la clôture.
+- **Escalade** : les porteurs du rôle Défense **vus en jeu** (compte Steam lié) reçoivent un message privé et sont
+  mentionnés dans le salon. Au bout d'**une minute** sans « J'arrive », tout le rôle Défense est mentionné. Si
+  personne n'est en jeu, le rôle est appelé tout de suite ; sans rôle Défense réglé, c'est le rôle membre qui
+  est appelé. Celui qui lance l'alerte n'est pas prévenu de la sienne.
+- **Anti-abus** : pas de nouvelle alerte sur une base tant qu'une y est ouverte, ni dans les 5 minutes qui suivent
+  sa clôture (`delai_base:`, 0 à 60) ; 3 alertes par heure et par personne au plus (`alertes_par_heure:`, 1 à 20).
+  `raid.gerer` passe outre les deux délais, pas la règle d'une alerte ouverte par base.
+- **Vocal de défense** : avec `categorie_vocaux:`, un vocal « 🛡️ Défense <équipe> » est créé à l'alerte et
+  supprimé à la clôture. Si Discord refuse de le supprimer, le bot réessaie pendant 1 h, puis l'oublie.
+- **Clôture d'office** : une alerte oubliée se clôt seule au bout de **2 h**, sans issue (« close d'office »).
+- **Rôle Défense** : le bot le pose et le retire lui-même ; il lui faut « Gérer les rôles » et un rôle placé
+  au-dessus du rôle Défense.
+
 ## Vocaux à la demande
 
 `/config vocal entree:… categorie:…` : rejoindre le salon d'entrée crée un vocal dans la catégorie et y déplace le
@@ -195,7 +228,7 @@ Soldat et lance l'accueil Steam ; refuser note la décision. Les deux sont journ
 
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`, assistant d'installation), compte Steam
 lié ou délié pour un autre membre, cycle ouvert, modifié ou clos, équipe modifiée, supprimée, reconduite ou complétée
-par le staff, candidature acceptée ou refusée, op créée, close ou annulée. Même journal pour les gestes faits depuis Discord et depuis le site.
+par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close. Même journal pour les gestes faits depuis Discord et depuis le site.
 
 - Sur le site : `/serveurs/<serveur>/journal`, filtrable par action (`site.journal`, « Gérer le serveur » par
   défaut).
@@ -245,6 +278,7 @@ exemple :
 | Équipes | Panneau des équipes, catégorie des vocaux d'équipe, salon des fils (facultatifs) |
 | Vocaux à la demande | Salon d'entrée, catégorie des vocaux |
 | Ops | Salon des ops, catégorie des vocaux d'op (facultative) |
+| Alerte raid | Salon d'alerte, rôle Défense, catégorie des vocaux de défense (facultative) |
 | Tickets | Serveur relié au module, salon des logs (si le module est configuré) |
 
 Un salon ou un rôle réglé puis supprimé est signalé. Les réglages facultatifs (▫️) n'empêchent pas un

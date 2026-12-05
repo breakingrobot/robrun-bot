@@ -14,6 +14,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/cycles/<cycle>` | [Bilan d'un cycle](#cycles) : objectifs, équipes, temps de jeu | Membres du clan |
 | `/serveurs/<serveur>/equipes` | [Équipes](#équipes) et réserve d'un cycle | Membres du clan (s'inscrire : `equipe.rejoindre`, tout gérer : `equipe.gerer`) |
 | `/serveurs/<serveur>/ops` | [Ops](#ops) : ops à venir, réponses, absences, assiduité, agenda | `op.repondre` (Soldats par défaut ; créer, clore : `op.creer` ; assiduité : `op.assiduite`) |
+| `/serveurs/<serveur>/raid` | [Alerte raid](#alerte-raid) : alertes en cours, bases du cycle, historique, rôle Défense | `raid.alerter` (Soldats par défaut ; corriger toute base, clore toute alerte : `raid.gerer`) |
 | `/serveurs/<serveur>/membres` | [Membres](#membres) : comptes Steam, présence, filtre d'inactivité | `steam.voir` (Soldats par défaut) |
 | `/serveurs/<serveur>/membres/<id>` | [Fiche d'un membre](#fiche-dun-membre) | Soi-même, ou `membre.fiche` (Lieutenants par défaut) |
 | `/serveurs/<serveur>/activite` | [Heures de jeu](#heures-de-jeu) du clan | `steam.voir` |
@@ -152,6 +153,23 @@ Discord ([Ops](modules.md#ops)) : le message de l'op et le panneau du salon des 
   et les absences déclarées de tout le clan.
 - **Agenda (.ics)** télécharge les ops ouvertes et celles du dernier mois au format iCalendar, à importer dans un
   agenda ; une op annulée y reste, marquée annulée.
+
+### Alerte raid
+
+Les alertes en cours, les bases des équipes du cycle, puis les trente dernières alertes closes. Mêmes règles et
+mêmes effets que sur Discord ([Alerte raid](modules.md#alerte-raid)) : le message de l'alerte, le panneau du salon
+d'alerte et les appels suivent chaque geste fait ici.
+
+- Chaque alerte en cours montre la base visée, qui l'a lancée, l'étape de l'appel (défenseurs en jeu prévenus et
+  compte à rebours avant l'appel au rôle Défense, ou rôle appelé), les défenseurs qui arrivent, le vocal de défense
+  et le lien vers le message sur Discord.
+- Les membres du clan répondent **J'arrive** d'un clic et **alertent** depuis la carte d'une base (après
+  confirmation). Une base déjà en alerte n'a plus de bouton.
+- Les titulaires d'une équipe **déclarent** ou **modifient** sa base ; avec `raid.gerer` (Lieutenants), toutes les
+  bases. Journalisé.
+- **Clore** apparaît pour qui a lancé l'alerte, pour qui a répondu « J'arrive » et pour `raid.gerer` : issue
+  (repoussé, base raidée, fausse alerte) et clan attaquant. Journalisé.
+- L'interrupteur **Rôle Défense**, en haut de la page, pose ou retire son rôle Défense (s'il est réglé).
 
 ### Membres
 

@@ -23,6 +23,8 @@ use twilight_model::id::marker::RoleMarker;
 pub const NO_ALERT: &str = "Cette alerte n'existe pas (ou plus) sur ce serveur.";
 pub const NO_BASE: &str = "Cette base n'est pas déclarée sur un cycle en cours.";
 pub const NOT_TITULAR: &str = "Seuls les titulaires d'une équipe déclarent sa base ; un Lieutenant peut la corriger.";
+pub const ROLE_REFUSED: &str = "Le bot ne peut pas changer ce rôle : il lui faut « Gérer les rôles », et son rôle \
+                                 doit être au-dessus du rôle Défense. Un admin vérifie avec `/config etat`.";
 pub const NO_DEFENSE_ROLE: &str =
     "Aucun rôle Défense n'est réglé : un admin le règle avec `/config raid role_defense:@…`.";
 
@@ -213,8 +215,9 @@ async fn after_close(ctx: &Ctx, closed: Alert) -> Result<Alert> {
     Ok(service::get(&ctx.db, &guild, &closed.id).await?.unwrap_or(closed))
 }
 
-/// Active ou coupe le rôle Défense de `user`. `true` : la personne est désormais prévenue.
-pub async fn toggle_defense(ctx: &Ctx, guild: &str, user: &str) -> Result<Result<bool, String>> {
+/// Active (`Some(true)`), coupe (`Some(false)`) ou bascule (`None`) le rôle
+/// Défense de `user`. Renvoie l'état final : `true`, la personne est prévenue.
+pub async fn set_defense(ctx: &Ctx, guild: &str, user: &str, want: Option<bool>) -> Result<Result<bool, String>> {
     let role = config::get(&ctx.db, guild).await?.defense_role_id;
     let (Some(guild_id), Some(user_id), Some(role)) =
         (parse_id(guild), parse_id(user), role.as_deref().and_then(parse_id::<RoleMarker>))
@@ -225,20 +228,28 @@ pub async fn toggle_defense(ctx: &Ctx, guild: &str, user: &str) -> Result<Result
         Some(member) => member.roles().contains(&role),
         None => ctx.http.guild_member(guild_id, user_id).await?.model().await?.roles.contains(&role),
     };
-    let done = if has {
-        ctx.http.remove_guild_member_role(guild_id, user_id, role).reason("Rôle Défense coupé").await
-    } else {
+    let target = want.unwrap_or(!has);
+    if target == has {
+        return Ok(Ok(has));
+    }
+    let done = if target {
         ctx.http.add_guild_member_role(guild_id, user_id, role).reason("Rôle Défense activé").await
+    } else {
+        ctx.http.remove_guild_member_role(guild_id, user_id, role).reason("Rôle Défense coupé").await
     };
     match done {
-        Ok(_) => Ok(Ok(!has)),
+        Ok(_) => Ok(Ok(target)),
         Err(error) => {
             tracing::warn!(%guild, %error, "rôle Défense : changement impossible");
-            Ok(Err("Le bot ne peut pas changer ce rôle : il lui faut « Gérer les rôles », et son rôle doit être \
-                    au-dessus du rôle Défense. Un admin vérifie avec `/config etat`."
-                .to_owned()))
+            Ok(Err(ROLE_REFUSED.to_owned()))
         }
     }
+}
+
+/// La personne porte-t-elle le rôle Défense ? `None` sans rôle réglé.
+pub fn has_defense(ctx: &Ctx, guild: &str, user: &str, role: Option<&str>) -> Option<bool> {
+    let (guild_id, user_id, role) = (parse_id(guild)?, parse_id(user)?, role.and_then(parse_id::<RoleMarker>)?);
+    Some(ctx.cache.member(guild_id, user_id).is_some_and(|member| member.roles().contains(&role)))
 }
 
 #[cfg(test)]
