@@ -72,8 +72,10 @@ La ville fonctionne par matchs : pas de réapparition de butin ni de délai de b
 - L'alarme la plus haute prévient le propriétaire et son clan, en jeu seulement et aux seuls joueurs connectés. Un
   relais Discord est donc le seul moyen de prévenir les absents. [Fan]
 - Depuis le 4 décembre, le pseudo du propriétaire d'une colonie est caché hors de son groupe et de son clan. [Officiel]
-- Une base se désigne par district (10), colonie (1 à 51) et terrain (31 par colonie). Aucune convention de
-  numérotation des terrains n'est documentée : champs libres. [Fan]
+- En jeu, une base se repère par son district, nommé avec son niveau (T1, T2 ou T3 ; par exemple « Fall Rock T2 »),
+  et son numéro de colonie (1 à 51). Le numéro de la base (terrain) n'est pas visible en jeu. Les noms des
+  districts ne sont pas documentés : le bot les apprend des déclarations. (Source : joueur du clan, 5 décembre
+  2026.)
 
 ## Conflits
 

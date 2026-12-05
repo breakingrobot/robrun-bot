@@ -108,6 +108,7 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `stats.voir` | Stats | Voir les classements, les distinctions et les résultats du clan | Soldats |
 | `stats.declarer` | Stats | Déclarer ses années de prison du cycle | Soldats |
 | `stats.gerer` | Stats | Corriger les années de prison déclarées par un autre membre, même hors délai | Lieutenants |
+| `raid.districts` | Alerte raid | Corriger le nom ou le niveau d'un district, fusionner un doublon, le retirer ([Districts](#districts)) | Leads |
 | `site.page_publique` | Site | Activer et rédiger la [page publique](#page-publique) du clan (site) ; il faut aussi le rôle membre du clan pour enregistrer | « Gérer le serveur » |
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
@@ -231,7 +232,8 @@ et les alertes en cours, avec les boutons **Alerte raid**, **Base de mon équipe
 
 | Commande | Pour qui | Contenu |
 |---|---|---|
-| `/raid base district: colonie: terrain: [equipe:]` | `raid.alerter` (titulaire de l'équipe) | Déclare ou corrige la base de son équipe : district (1 à 10), colonie (1 à 51), terrain (texte libre, 20 caractères). Une base par équipe et par cycle. Avec `raid.gerer`, `equipe:` vise n'importe quelle équipe. Journalisé. |
+| `/raid base district: colonie: [niveau:] [equipe:]` | `raid.alerter` (titulaire de l'équipe) | Déclare ou corrige la base de son équipe : district nommé avec son niveau (voir [Districts](#districts)), colonie (1 à 51). Une base par équipe et par cycle ; deux équipes peuvent partager une colonie. Avec `raid.gerer`, `equipe:` vise n'importe quelle équipe. Journalisé. |
+| `/raid district district: [nom:] [niveau:] [supprimer:]` | `raid.districts` | Corrige le nom ou le niveau d'un district ; le nom d'un autre district fusionne les deux (ses bases et cibles passent dans celui qui existait). `supprimer:true` retire un district qui ne sert plus. Journalisé. |
 | `/raid alerte [base:]` | `raid.alerter` | Lance l'alerte sur une base (par défaut celle de son équipe). N'importe quel membre peut alerter sur n'importe quelle base. Journalisé. |
 | `/raid bases` | `raid.alerter` | Bases du cycle, alertes en cours et les cinq dernières alertes closes. |
 | `/raid defense` | `raid.alerter` | Active ou coupe son rôle Défense. |
@@ -256,6 +258,23 @@ et les alertes en cours, avec les boutons **Alerte raid**, **Base de mon équipe
   au-dessus du rôle Défense (@everyone est refusé). Quelqu'un qui n'est plus du clan n'est plus prévenu, et peut
   toujours couper son rôle (bouton, `/raid defense`, site) ; seul l'activer demande d'être du clan.
 
+### Districts
+
+En jeu, une base se repère par son **district**, nommé avec son niveau (« Fall Rock T2 »), et son numéro de
+**colonie** (1 à 51). Le numéro de terrain n'est pas visible en jeu : le bot ne le demande pas. Bases et cibles
+s'affichent « Fall Rock T2 · colonie 12 ».
+
+- **Liste du serveur** : chaque serveur Discord a sa liste de districts, alimentée par les déclarations (bases et
+  cibles, depuis Discord ou le site). Un nom nouveau s'ajoute avec son niveau : `district:Fall Rock T2`, ou
+  `district:Fall Rock` et `niveau:T2`. L'option `district:` propose les districts connus (autocomplétion).
+- **Niveau fixe** : le niveau d'un district connu ne se redemande pas ; un niveau différent est refusé, avec la
+  commande à demander au staff (`/raid district`).
+- **Correction** : `/raid district` (ou la section **Districts** du site) corrige une faute de frappe, fusionne un
+  doublon et retire un district inutilisé (`raid.districts`, Leads par défaut). Les fiches de cibles ouvertes et le
+  panneau du raid se mettent à jour.
+- **Anciennes données** : une base ou une cible enregistrée avant les districts nommés reste lisible sous la forme
+  « District 3 · colonie 12 » ; une nouvelle déclaration la passe au district nommé.
+
 ## Cibles de raid
 
 Les bases adverses repérées pendant le cycle, une **fiche par cible** dans un salon forum. `/config cibles
@@ -264,18 +283,18 @@ forum:#cibles` règle le forum ; le bot y publie un panneau « 🎯 Cibles de ra
 
 | Commande | Pour qui | Contenu |
 |---|---|---|
-| `/cible nouvelle capture: nom: district: colonie: [terrain:] [clan:] [notes:] [serveur:] [capture2:] [capture3:] [capture4:]` | `cible.voir` | Repère une cible à partir de 1 à 4 captures (PNG, JPEG, WebP ou GIF, 5 Mo chacune) : nom (60 caractères), district (1 à 10), colonie (1 à 51), terrain (20 caractères), clan supposé (60), notes (1 000). `serveur:` choisit le cycle quand plusieurs sont en cours. Ouvre sa fiche dans le forum. Journalisé. |
+| `/cible nouvelle capture: nom: district: colonie: [niveau:] [clan:] [notes:] [serveur:] [capture2:] [capture3:] [capture4:]` | `cible.voir` | Repère une cible à partir de 1 à 4 captures (PNG, JPEG, WebP ou GIF, 5 Mo chacune) : nom (60 caractères), district nommé avec son niveau (voir [Districts](#districts)), colonie (1 à 51), clan supposé (60), notes (1 000). Plusieurs cibles peuvent partager une colonie. `serveur:` choisit le cycle quand plusieurs sont en cours. Ouvre sa fiche dans le forum. Journalisé. |
 | `/cible liste` | `cible.voir` | Les 20 cibles ouvertes les plus soutenues. |
 | `/cible statut cible: statut:` | Auteur de la fiche, ou `cible.gerer` | **Repérée**, **Planifiée**, **Raidée** ou **Vide**. Journalisé. |
 | `/cible interet cible:` | `cible.voir` | Ajoute ou retire son intérêt (un vote par membre). |
-| `/cible modifier cible: [nom:] [district:] [colonie:] [terrain:] [clan:] [notes:]` | Auteur de la fiche, ou `cible.gerer` | Seules les options données changent ; pour vider un champ, bouton **Modifier** ou **Clan et notes** de la fiche. Journalisé. |
+| `/cible modifier cible: [nom:] [district:] [niveau:] [colonie:] [clan:] [notes:]` | Auteur de la fiche, ou `cible.gerer` | Seules les options données changent ; pour vider un champ, bouton **Modifier** ou **Clan et notes** de la fiche. Journalisé. |
 | `/cible op cible: heure: [date:]` | `op.creer` | Crée une op de **raid** « Raid · <nom> » sur le serveur de jeu de la cible (voir [Ops](#ops)) ; la cible passe **Planifiée**. Refusé tant qu'une op née de la cible est ouverte. Journalisé (création de l'op et conversion). |
 | `/config cibles [forum:]` | « Gérer le serveur » | Salon forum des fiches (sans option : affiche le réglage). |
 
 - **Formulaire guidé** : le bouton **Nouvelle cible** du panneau ouvre un formulaire avec l'envoi des captures, le
   nom et l'emplacement (le serveur de jeu se choisit d'abord s'il y a plusieurs cycles). Clan et notes se
   complètent ensuite par le bouton **Clan et notes** de la fiche.
-- **Fiche** : titre « nom · D<district> C<colonie> » (le statut est dans la fiche : Discord limite les renommages
+- **Fiche** : titre « nom · Fall Rock T2 C12 » (district, niveau, colonie) (le statut est dans la fiche : Discord limite les renommages
   d'un fil), captures, emplacement, clan, notes, intéressés, op liée. Menu de statut et boutons **Intéressé**,
   **Modifier**, **Clan et notes**, **Lancer en op** et 🌐 (la fiche sur le site). Elle se met à jour à chaque geste,
   depuis Discord comme depuis le site.

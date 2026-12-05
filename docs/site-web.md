@@ -14,7 +14,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/cycles/<cycle>` | [Bilan d'un cycle](#cycles) : objectifs, équipes, temps de jeu | Membres du clan |
 | `/serveurs/<serveur>/equipes` | [Équipes](#équipes) et réserve d'un cycle | Membres du clan (s'inscrire : `equipe.rejoindre`, tout gérer : `equipe.gerer`) |
 | `/serveurs/<serveur>/ops` | [Ops](#ops) : ops à venir, réponses, absences, assiduité, agenda | `op.repondre` (Soldats par défaut ; créer, clore : `op.creer` ; assiduité : `op.assiduite`) |
-| `/serveurs/<serveur>/raid` | [Alerte raid](#alerte-raid) : alertes en cours, bases du cycle, historique, rôle Défense | `raid.alerter` (Soldats par défaut ; corriger toute base, clore toute alerte : `raid.gerer`) |
+| `/serveurs/<serveur>/raid` | [Alerte raid](#alerte-raid) : alertes en cours, bases du cycle, historique, rôle Défense | `raid.alerter` (Soldats par défaut ; corriger toute base, clore toute alerte : `raid.gerer` ; corriger les districts : `raid.districts`) |
 | `/serveurs/<serveur>/cibles` | [Cibles de raid](#cibles-de-raid) : galerie des bases repérées, intérêt, fiche, op de raid, archives du wipe | `cible.voir` (Soldats par défaut ; corriger toute fiche, exporter : `cible.gerer`) ; actions strictes : « Gérer le serveur » sans rang du clan n'y a pas accès |
 | `/serveurs/<serveur>/clans` | [Clans](#clans) adverses : statut, bilan, notes du staff, affrontements | `clan.voir` (Soldats par défaut ; ajouter, noter : `clan.gerer` ; statut, suppression : `clan.statut`) |
 | `/serveurs/<serveur>/minuteurs` | [Minuteurs](#minuteurs) : lancer, mes minuteurs, minuteurs du clan, améliorations, durées de référence | `minuteur.utiliser` (Soldats par défaut ; durées de référence : `minuteur.regler`, Leads) |
@@ -179,7 +179,13 @@ d'alerte et les appels suivent chaque geste fait ici.
 - Les membres du clan répondent **J'arrive** d'un clic et **alertent** depuis la carte d'une base (après
   confirmation). Une base déjà en alerte n'a plus de bouton.
 - Les titulaires d'une équipe **déclarent** ou **modifient** sa base ; avec `raid.gerer` (Lieutenants), toutes les
-  bases. Journalisé.
+  bases. Journalisé. Le district se choisit dans la liste des districts connus du serveur ou se saisit librement ;
+  le niveau (T1 à T3) n'est demandé que pour un district nouveau. Plus de numéro de terrain : il n'est pas visible
+  en jeu ([Districts](modules.md#districts)).
+- La section **Districts** liste les districts du serveur, avec le nombre de bases et de cibles de chacun. Avec
+  `raid.districts` (Leads), **Corriger** change le nom ou le niveau (le nom d'un autre district fusionne les deux)
+  et **Retirer** supprime un district qui ne sert plus. Journalisé. La liste est visible avec `raid.alerter` ou
+  `cible.voir`.
 - **Clore** apparaît pour qui a lancé l'alerte, pour qui a répondu « J'arrive » et pour `raid.gerer` : issue
   (repoussé, base raidée, fausse alerte) et clan attaquant. Journalisé.
 - L'interrupteur **Rôle Défense**, en haut de la page, pose ou retire son rôle Défense (s'il est réglé).
@@ -194,7 +200,8 @@ effets que sur Discord ([Cibles de raid](modules.md#cibles-de-raid)) : la fiche 
   le bouton **Intéressé** (un clic ajoute son intérêt, un second le retire ; membres du clan).
 - Un clic sur la capture ouvre la **fiche** (`?cible=…`, lien du bouton 🌐 de la fiche Discord) : toutes les
   captures en grand, notes, dates, lien vers la fiche sur Discord.
-- L'auteur de la fiche, ou `cible.gerer` (Lieutenants), change le **statut** et **modifie** la fiche. Journalisé.
+- L'auteur de la fiche, ou `cible.gerer` (Lieutenants), change le **statut** et **modifie** la fiche (district
+  laissé vide : inchangé). Journalisé.
 - Avec `op.creer` (Lieutenants) : **Créer l'op de raid** (jour et heure de Paris) sur le serveur de jeu de la
   cible, qui passe « Planifiée ». Journalisé.
 - Avec `cible.gerer` : **Exporter en CSV** (toutes les cibles, séparateur `;`). Chaque export est journalisé.
