@@ -72,4 +72,13 @@ export type ContractChecks = [
   Fits<T.RaidAlertCreate, G.RaidAlertCreate>,
   Fits<T.RaidAlertClose, G.RaidAlertClose>,
   Fits<T.RaidDefense, G.RaidDefense>,
+  // Recherche de mates.
+  Fits<G.GetMatesResponse, T.MatesBoard>,
+  Fits<G.LaunchMatesSearchResponse, T.MatesSearchView>,
+  Fits<G.JoinMatesSearchResponse, T.MatesSearchView>,
+  Fits<G.LeaveMatesSearchResponse, T.MatesSearchView>,
+  Fits<G.CloseMatesSearchResponse, T.MatesSearchView>,
+  Fits<G.SetMatesSubscriptionsResponse, T.MatesSubscriptions>,
+  Fits<T.MatesSearchCreate, G.MatesSearchCreate>,
+  Fits<T.MatesSubscriptions, G.MatesSubscriptions>,
 ]

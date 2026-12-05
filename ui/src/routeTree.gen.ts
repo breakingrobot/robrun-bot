@@ -21,6 +21,7 @@ import { Route as ServeursGuildIdActiviteRouteImport } from './routes/serveurs.$
 import { Route as ServeursGuildIdConfigurationRouteImport } from './routes/serveurs.$guildId.configuration'
 import { Route as ServeursGuildIdEquipesRouteImport } from './routes/serveurs.$guildId.equipes'
 import { Route as ServeursGuildIdJournalRouteImport } from './routes/serveurs.$guildId.journal'
+import { Route as ServeursGuildIdMatesRouteImport } from './routes/serveurs.$guildId.mates'
 import { Route as ServeursGuildIdOpsRouteImport } from './routes/serveurs.$guildId.ops'
 import { Route as ServeursGuildIdPermissionsRouteImport } from './routes/serveurs.$guildId.permissions'
 import { Route as ServeursGuildIdRaidRouteImport } from './routes/serveurs.$guildId.raid'
@@ -91,6 +92,11 @@ const ServeursGuildIdJournalRoute = ServeursGuildIdJournalRouteImport.update({
   path: '/journal',
   getParentRoute: () => ServeursGuildIdRoute,
 } as any)
+const ServeursGuildIdMatesRoute = ServeursGuildIdMatesRouteImport.update({
+  id: '/mates',
+  path: '/mates',
+  getParentRoute: () => ServeursGuildIdRoute,
+} as any)
 const ServeursGuildIdOpsRoute = ServeursGuildIdOpsRouteImport.update({
   id: '/ops',
   path: '/ops',
@@ -149,6 +155,7 @@ export interface FileRoutesByFullPath {
   '/serveurs/$guildId/configuration': typeof ServeursGuildIdConfigurationRoute
   '/serveurs/$guildId/equipes': typeof ServeursGuildIdEquipesRoute
   '/serveurs/$guildId/journal': typeof ServeursGuildIdJournalRoute
+  '/serveurs/$guildId/mates': typeof ServeursGuildIdMatesRoute
   '/serveurs/$guildId/ops': typeof ServeursGuildIdOpsRoute
   '/serveurs/$guildId/permissions': typeof ServeursGuildIdPermissionsRoute
   '/serveurs/$guildId/raid': typeof ServeursGuildIdRaidRoute
@@ -170,6 +177,7 @@ export interface FileRoutesByTo {
   '/serveurs/$guildId/configuration': typeof ServeursGuildIdConfigurationRoute
   '/serveurs/$guildId/equipes': typeof ServeursGuildIdEquipesRoute
   '/serveurs/$guildId/journal': typeof ServeursGuildIdJournalRoute
+  '/serveurs/$guildId/mates': typeof ServeursGuildIdMatesRoute
   '/serveurs/$guildId/ops': typeof ServeursGuildIdOpsRoute
   '/serveurs/$guildId/permissions': typeof ServeursGuildIdPermissionsRoute
   '/serveurs/$guildId/raid': typeof ServeursGuildIdRaidRoute
@@ -193,6 +201,7 @@ export interface FileRoutesById {
   '/serveurs/$guildId/configuration': typeof ServeursGuildIdConfigurationRoute
   '/serveurs/$guildId/equipes': typeof ServeursGuildIdEquipesRoute
   '/serveurs/$guildId/journal': typeof ServeursGuildIdJournalRoute
+  '/serveurs/$guildId/mates': typeof ServeursGuildIdMatesRoute
   '/serveurs/$guildId/ops': typeof ServeursGuildIdOpsRoute
   '/serveurs/$guildId/permissions': typeof ServeursGuildIdPermissionsRoute
   '/serveurs/$guildId/raid': typeof ServeursGuildIdRaidRoute
@@ -217,6 +226,7 @@ export interface FileRouteTypes {
     | '/serveurs/$guildId/configuration'
     | '/serveurs/$guildId/equipes'
     | '/serveurs/$guildId/journal'
+    | '/serveurs/$guildId/mates'
     | '/serveurs/$guildId/ops'
     | '/serveurs/$guildId/permissions'
     | '/serveurs/$guildId/raid'
@@ -238,6 +248,7 @@ export interface FileRouteTypes {
     | '/serveurs/$guildId/configuration'
     | '/serveurs/$guildId/equipes'
     | '/serveurs/$guildId/journal'
+    | '/serveurs/$guildId/mates'
     | '/serveurs/$guildId/ops'
     | '/serveurs/$guildId/permissions'
     | '/serveurs/$guildId/raid'
@@ -260,6 +271,7 @@ export interface FileRouteTypes {
     | '/serveurs/$guildId/configuration'
     | '/serveurs/$guildId/equipes'
     | '/serveurs/$guildId/journal'
+    | '/serveurs/$guildId/mates'
     | '/serveurs/$guildId/ops'
     | '/serveurs/$guildId/permissions'
     | '/serveurs/$guildId/raid'
@@ -367,6 +379,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ServeursGuildIdJournalRouteImport
       parentRoute: typeof ServeursGuildIdRoute
     }
+    '/serveurs/$guildId/mates': {
+      id: '/serveurs/$guildId/mates'
+      path: '/mates'
+      fullPath: '/serveurs/$guildId/mates'
+      preLoaderRoute: typeof ServeursGuildIdMatesRouteImport
+      parentRoute: typeof ServeursGuildIdRoute
+    }
     '/serveurs/$guildId/ops': {
       id: '/serveurs/$guildId/ops'
       path: '/ops'
@@ -431,6 +450,7 @@ interface ServeursGuildIdRouteChildren {
   ServeursGuildIdConfigurationRoute: typeof ServeursGuildIdConfigurationRoute
   ServeursGuildIdEquipesRoute: typeof ServeursGuildIdEquipesRoute
   ServeursGuildIdJournalRoute: typeof ServeursGuildIdJournalRoute
+  ServeursGuildIdMatesRoute: typeof ServeursGuildIdMatesRoute
   ServeursGuildIdOpsRoute: typeof ServeursGuildIdOpsRoute
   ServeursGuildIdPermissionsRoute: typeof ServeursGuildIdPermissionsRoute
   ServeursGuildIdRaidRoute: typeof ServeursGuildIdRaidRoute
@@ -447,6 +467,7 @@ const ServeursGuildIdRouteChildren: ServeursGuildIdRouteChildren = {
   ServeursGuildIdConfigurationRoute: ServeursGuildIdConfigurationRoute,
   ServeursGuildIdEquipesRoute: ServeursGuildIdEquipesRoute,
   ServeursGuildIdJournalRoute: ServeursGuildIdJournalRoute,
+  ServeursGuildIdMatesRoute: ServeursGuildIdMatesRoute,
   ServeursGuildIdOpsRoute: ServeursGuildIdOpsRoute,
   ServeursGuildIdPermissionsRoute: ServeursGuildIdPermissionsRoute,
   ServeursGuildIdRaidRoute: ServeursGuildIdRaidRoute,

@@ -141,6 +141,8 @@ export const ALL_PERMS: Perm[] = [
   'raid.alerter',
   'raid.gerer',
   'ticket.candidature',
+  'mates.chercher',
+  'mates.gerer',
 ]
 
 export const GUILDS: GuildAccess[] = [
@@ -196,6 +198,13 @@ export const ACTIONS: ActionDef[] = [
     'grade',
   ),
   action('ticket.candidature', 'Tickets', 'Accepter ou refuser une candidature', 'lead'),
+  action(
+    'mates.chercher',
+    'Recherche de mates',
+    "Chercher des mates, rejoindre un groupe, s'abonner aux activités",
+    'membre',
+  ),
+  action('mates.gerer', 'Recherche de mates', 'Clore toute recherche de mates', 'grade'),
 ]
 
 export const permissionLevels = new Map<Perm, Level>([['site.stats', 'lead']])
