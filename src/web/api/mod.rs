@@ -12,6 +12,7 @@ mod absences;
 mod accueil;
 mod activite;
 mod clan;
+mod clans;
 mod cycles;
 mod donnees;
 mod equipes;
@@ -31,6 +32,8 @@ pub(crate) mod tickets;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_clans;
 #[cfg(test)]
 mod tests_lot1;
 #[cfg(test)]

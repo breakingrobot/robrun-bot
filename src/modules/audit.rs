@@ -72,6 +72,14 @@ actions! {
     RaidBase => "raid.base", "🏠 Base d'équipe déclarée";
     RaidAlert => "raid.alert", "🚨 Alerte raid lancée";
     RaidClose => "raid.close", "🏁 Alerte raid close";
+    ClanCreate => "clan.create", "🏴 Clan adverse ajouté";
+    ClanEdit => "clan.edit", "🏴 Clan adverse modifié";
+    ClanStatus => "clan.status", "🤝 Statut d'un clan changé";
+    ClanDelete => "clan.delete", "🗑️ Clan adverse supprimé";
+    ClanNote => "clan.note", "📝 Note sur un clan ajoutée";
+    ClanNoteDelete => "clan.note_delete", "📝 Note sur un clan retirée";
+    ClanClash => "clan.clash", "⚔️ Affrontement noté";
+    ClanClashDelete => "clan.clash_delete", "⚔️ Affrontement retiré";
 }
 
 /// Une action à journaliser.

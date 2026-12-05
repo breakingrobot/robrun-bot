@@ -248,6 +248,399 @@
         ],
         "type": "object"
       },
+      "ClanBoard": {
+        "description": "Liste des clans.",
+        "properties": {
+          "canManage": {
+            "description": "`clan.gerer` : ajouter, modifier, noter (membre du clan).",
+            "type": "boolean"
+          },
+          "canSetStatus": {
+            "description": "`clan.statut` : statut et suppression.",
+            "type": "boolean"
+          },
+          "clans": {
+            "description": "Par nom.",
+            "items": {
+              "$ref": "#/components/schemas/ClanSummaryView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "clans",
+          "canManage",
+          "canSetStatus"
+        ],
+        "type": "object"
+      },
+      "ClanClashInput": {
+        "description": "Affrontement à noter.",
+        "properties": {
+          "date": {
+            "description": "Jour `YYYY-MM-DD` (heure de Paris) ; absent : maintenant.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "description": "Précision, 200 caractères au plus.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/ClanOutcome"
+          },
+          "time": {
+            "description": "`HH:MM` ; absent : midi si la date est donnée.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "ClanClashSource": {
+        "description": "D'où vient un affrontement : saisi par le staff, alerte raid ou op close.",
+        "enum": [
+          "manuel",
+          "alerte",
+          "op"
+        ],
+        "type": "string"
+      },
+      "ClanClashView": {
+        "description": "Affrontement de l'historique.",
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "note": {
+            "description": "Précision : clan attaquant, résultat de l'op, précision saisie.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ClanOutcome"
+              }
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/ClanClashSource"
+          },
+          "sourceId": {
+            "description": "Saisie (retirable), alerte ou op d'origine.",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "sourceId",
+          "at",
+          "outcome",
+          "title",
+          "note"
+        ],
+        "type": "object"
+      },
+      "ClanDetailView": {
+        "description": "Fiche complète d'un clan.",
+        "properties": {
+          "canManage": {
+            "type": "boolean"
+          },
+          "canSetStatus": {
+            "type": "boolean"
+          },
+          "clan": {
+            "$ref": "#/components/schemas/ClanView"
+          },
+          "clashes": {
+            "description": "Le plus récent d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/ClanClashView"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "description": "La plus récente d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/ClanNoteView"
+            },
+            "type": "array"
+          },
+          "tally": {
+            "$ref": "#/components/schemas/ClanTally"
+          }
+        },
+        "required": [
+          "clan",
+          "notes",
+          "clashes",
+          "tally",
+          "canManage",
+          "canSetStatus"
+        ],
+        "type": "object"
+      },
+      "ClanEdit": {
+        "description": "Nom et tag d'un clan.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "tag": {
+            "description": "Absent, `null` ou vide : tag retiré.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "ClanInput": {
+        "description": "Clan à ajouter.",
+        "properties": {
+          "name": {
+            "description": "40 caractères au plus.",
+            "type": "string"
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ClanStatus",
+                "description": "Absent : neutre. Un autre statut demande `clan.statut`."
+              }
+            ]
+          },
+          "tag": {
+            "description": "2 à 8 lettres ou chiffres, crochets facultatifs ; absent ou vide : pas de tag.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "ClanNoteInput": {
+        "description": "Note à écrire.",
+        "properties": {
+          "body": {
+            "description": "1000 caractères au plus.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "type": "object"
+      },
+      "ClanNoteView": {
+        "description": "Note du staff.",
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "body": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "body",
+          "author",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "ClanOutcome": {
+        "description": "Issue d'un affrontement, pour nous.",
+        "enum": [
+          "victoire",
+          "defaite",
+          "nul"
+        ],
+        "type": "string"
+      },
+      "ClanStatus": {
+        "description": "Statut diplomatique d'un clan.",
+        "enum": [
+          "allie",
+          "treve",
+          "neutre",
+          "hostile"
+        ],
+        "type": "string"
+      },
+      "ClanStatusInput": {
+        "description": "Statut voulu.",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/ClanStatus"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "ClanSummaryView": {
+        "description": "Un clan dans la liste, avec son bilan.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "lastClashAt": {
+            "description": "Dernier affrontement connu.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "notes": {
+            "description": "Notes du staff.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ClanStatus"
+          },
+          "statusChangedAt": {
+            "type": "string"
+          },
+          "tag": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tally": {
+            "$ref": "#/components/schemas/ClanTally"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tag",
+          "status",
+          "statusChangedAt",
+          "tally",
+          "lastClashAt",
+          "notes"
+        ],
+        "type": "object"
+      },
+      "ClanTally": {
+        "description": "Bilan : victoires, défaites, nuls.",
+        "properties": {
+          "defeats": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "draws": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "victories": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "victories",
+          "defeats",
+          "draws"
+        ],
+        "type": "object"
+      },
+      "ClanView": {
+        "description": "Fiche d'un clan.",
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ClanStatus"
+          },
+          "statusChangedAt": {
+            "type": "string"
+          },
+          "tag": {
+            "description": "Sans crochets ; `null` : pas de tag connu.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "$ref": "#/components/schemas/MemberRef"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tag",
+          "status",
+          "statusChangedAt",
+          "createdBy",
+          "createdAt",
+          "updatedBy",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
       "CompositionView": {
         "description": "Composition par trios entiers (op liée à un cycle en cours).",
         "properties": {
@@ -1913,7 +2306,10 @@
           "op.assiduite",
           "raid.alerter",
           "raid.gerer",
-          "ticket.candidature"
+          "ticket.candidature",
+          "clan.voir",
+          "clan.gerer",
+          "clan.statut"
         ],
         "type": "string"
       },
@@ -3542,6 +3938,729 @@
         "summary": "Carte de chaleur des heures de connexion du clan (`steam.voir`). Les comptes\nmasqués n'y comptent que pour le staff (`membre.fiche`) et pour eux-mêmes.",
         "tags": [
           "membres"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/clans": {
+      "get": {
+        "operationId": "getClans",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClanBoard"
+                }
+              }
+            },
+            "description": "Liste des clans"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Clans adverses du serveur avec leur bilan (`clan.voir`).",
+        "tags": [
+          "clans"
+        ]
+      },
+      "post": {
+        "operationId": "createClan",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClanInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClanView"
+                }
+              }
+            },
+            "description": "Clan ajouté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant (un statut autre que neutre demande `clan.statut`)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nom ou tag déjà pris"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nom ou tag invalide, ou hors du clan"
+          }
+        },
+        "summary": "Ajoute un clan (`clan.gerer`, membre du clan).",
+        "tags": [
+          "clans"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/clans/{clan}": {
+      "delete": {
+        "operationId": "deleteClan",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du clan",
+            "in": "path",
+            "name": "clan",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Fiche supprimée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Clan introuvable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Supprime la fiche d'un clan, ses notes et ses saisies (`clan.statut`, membre du clan).",
+        "tags": [
+          "clans"
+        ]
+      },
+      "get": {
+        "operationId": "getClan",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du clan",
+            "in": "path",
+            "name": "clan",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClanDetailView"
+                }
+              }
+            },
+            "description": "Fiche du clan"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Clan introuvable"
+          }
+        },
+        "summary": "Fiche d'un clan : notes du staff et historique des affrontements (`clan.voir`).",
+        "tags": [
+          "clans"
+        ]
+      },
+      "put": {
+        "operationId": "editClan",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du clan",
+            "in": "path",
+            "name": "clan",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClanEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClanView"
+                }
+              }
+            },
+            "description": "Fiche à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Clan introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nom ou tag déjà pris"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nom ou tag invalide, ou hors du clan"
+          }
+        },
+        "summary": "Renomme un clan ou change son tag (`clan.gerer`, membre du clan).",
+        "tags": [
+          "clans"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/clans/{clan}/affrontements": {
+      "post": {
+        "operationId": "addClanClash",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du clan",
+            "in": "path",
+            "name": "clan",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClanClashInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClanClashView"
+                }
+              }
+            },
+            "description": "Affrontement noté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Clan introuvable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Date invalide ou future, précision trop longue, ou hors du clan"
+          }
+        },
+        "summary": "Note un affrontement avec un clan (`clan.gerer`, membre du clan).",
+        "tags": [
+          "clans"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/clans/{clan}/affrontements/{clash}": {
+      "delete": {
+        "operationId": "deleteClanClash",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du clan",
+            "in": "path",
+            "name": "clan",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la saisie",
+            "in": "path",
+            "name": "clash",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Affrontement retiré"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Clan ou saisie introuvable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Retire un affrontement saisi (`clan.gerer`, membre du clan) ; ceux des alertes et des ops restent.",
+        "tags": [
+          "clans"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/clans/{clan}/notes": {
+      "post": {
+        "operationId": "addClanNote",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du clan",
+            "in": "path",
+            "name": "clan",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClanNoteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClanNoteView"
+                }
+              }
+            },
+            "description": "Note ajoutée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Clan introuvable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Note vide ou trop longue, ou hors du clan"
+          }
+        },
+        "summary": "Écrit une note du staff sur un clan (`clan.gerer`, membre du clan).",
+        "tags": [
+          "clans"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/clans/{clan}/notes/{note}": {
+      "delete": {
+        "operationId": "deleteClanNote",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du clan",
+            "in": "path",
+            "name": "clan",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la note",
+            "in": "path",
+            "name": "note",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Note retirée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Clan ou note introuvable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Retire une note (`clan.gerer`, membre du clan).",
+        "tags": [
+          "clans"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/clans/{clan}/statut": {
+      "put": {
+        "operationId": "setClanStatus",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant du clan",
+            "in": "path",
+            "name": "clan",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClanStatusInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClanView"
+                }
+              }
+            },
+            "description": "Fiche à jour"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Clan introuvable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Change le statut d'un clan (`clan.statut`, membre du clan).",
+        "tags": [
+          "clans"
         ]
       }
     },
@@ -6846,6 +7965,10 @@
     {
       "description": "Alerte raid : bases des équipes, alertes, défenseurs",
       "name": "raid"
+    },
+    {
+      "description": "Clans adverses : statut, tag, notes du staff, affrontements",
+      "name": "clans"
     }
   ]
 }

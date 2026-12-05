@@ -195,6 +195,16 @@ pub struct ConfigStatus {
         super::raid::respond,
         super::raid::close,
         super::raid::set_defense,
+        super::clans::list,
+        super::clans::show,
+        super::clans::create,
+        super::clans::edit,
+        super::clans::set_status,
+        super::clans::delete,
+        super::clans::add_note,
+        super::clans::delete_note,
+        super::clans::add_clash,
+        super::clans::delete_clash,
     ),
     components(schemas(PermKey, LevelKey, RoleRef, ConfigStatus)),
     tags(
@@ -208,6 +218,7 @@ pub struct ConfigStatus {
         (name = "membres", description = "Membres, comptes Steam et temps de jeu"),
         (name = "ops", description = "Ops du clan, réponses, absences et assiduité"),
         (name = "raid", description = "Alerte raid : bases des équipes, alertes, défenseurs"),
+        (name = "clans", description = "Clans adverses : statut, tag, notes du staff, affrontements"),
     )
 )]
 pub struct ApiDoc;
