@@ -88,7 +88,7 @@ impl Kind {
             Self::ProductionTimer => {
                 "Un minuteur de production arrive à échéance. Pas de salon : la mention devient un message privé."
             }
-            Self::MatesSearch => "Un groupe se cherche pour une activité suivie. Mention : salon des mates.",
+            Self::MatesSearch => "Un groupe se cherche pour une activité suivie. Mention : salon des recherches.",
         }
     }
 

@@ -66,7 +66,7 @@ const KINDS: KindDef[] = [
   {
     kind: 'mates',
     label: "Recherche de mates d'une activité suivie",
-    description: 'Un groupe se cherche pour une activité suivie. Mention : salon des mates.',
+    description: 'Un groupe se cherche pour une activité suivie. Mention : salon des recherches.',
     imposed: false,
     factoryDefault: 'mention',
   },
