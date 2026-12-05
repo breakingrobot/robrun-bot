@@ -19,6 +19,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/clans` | [Clans](#clans) adverses : statut, bilan, notes du staff, affrontements | `clan.voir` (Soldats par défaut ; ajouter, noter : `clan.gerer` ; statut, suppression : `clan.statut`) |
 | `/serveurs/<serveur>/minuteurs` | [Minuteurs](#minuteurs) : lancer, mes minuteurs, minuteurs du clan, améliorations, durées de référence | `minuteur.utiliser` (Soldats par défaut ; durées de référence : `minuteur.regler`, Leads) |
 | `/serveurs/<serveur>/sanctions` | [Sanctions](#sanctions) : membres sanctionnés, historique, avertir, noter, lever | `sanction.voir` (Leads par défaut, ou rôle Modo ; avertir, noter, lever : `sanction.gerer`) |
+| `/serveurs/<serveur>/encyclopedie` | [Encyclopédie](#encyclopédie) : braquages, revente et calculateur de sac, trocs de Lenny, clés, cartes, calculateurs | `encyclopedie.consulter` (Soldats par défaut ; corriger : `encyclopedie.modifier` ; lancer en op : `op.creer`) |
 | `/serveurs/<serveur>/membres` | [Membres](#membres) : comptes Steam, présence, filtre d'inactivité | `steam.voir` (Soldats par défaut) |
 | `/serveurs/<serveur>/membres/<id>` | [Fiche d'un membre](#fiche-dun-membre) | Soi-même, ou `membre.fiche` (Lieutenants par défaut) |
 | `/serveurs/<serveur>/activite` | [Heures de jeu](#heures-de-jeu) du clan | `steam.voir` |
@@ -261,6 +262,22 @@ Pour le staff (`sanction.voir`) et le rôle Modo. Mêmes règles et mêmes effet
 - **Nouvelle sanction** (`sanction.gerer` ou rôle Modo, membre du clan ; « Gérer le serveur » sans rang lit sans rien enregistrer) : un membre du clan, avertissement ou note,
   motif (1 000 caractères) ; pour un avertissement, prévenir le membre en message privé ou non.
 - **Lever** : motif facultatif ; jamais une sanction qui vous vise.
+
+### Encyclopédie
+
+Les fiches du jeu et les calculateurs, les mêmes que `/encyclopedie` sur Discord ([Encyclopédie](modules.md#encyclopédie)).
+
+- **Braquages** : butin, temps pour tout ouvrir, matériel et rentabilité ($ par minute et part de chacun) selon le
+  groupe (solo, duo, trio). **Lancer en op** (`op.creer`) crée une op de braquage à son nom (titre modifiable), publiée comme toute op.
+- **Revente** : prix de base de chaque objet ; en saisissant des quantités, le **sac** s'additionne au multiplicateur
+  du niveau de notoriété choisi (objets volés ou cargo). Un objet sans prix connu est signalé, pas compté.
+- Chaque outil et chaque clé indique les braquages qui le demandent.
+- **Trocs de Lenny**, **Clés** et **Cartes** (liens externes).
+- **Calculateurs** : années de prison (règle du cycle), décodeurs (défense nue + fusibles, décodeurs en poche),
+  blanchiment (durée pour un montant, montant blanchi en un temps donné).
+- Avec `encyclopedie.modifier` (Lieutenants, membres du clan) : **Ajouter**, **Corriger** et **Supprimer** une fiche,
+  **Corriger le barème**. Ce qui n'est pas connu se laisse vide. Chaque fiche affiche sa date de vérification et qui
+  l'a corrigée. Journalisé ; les pages ouvertes se mettent à jour.
 
 ### Membres
 

@@ -2,6 +2,7 @@
 
 import type { LucideIcon } from 'lucide-react'
 import {
+  BookOpen,
   CalendarClock,
   Crosshair,
   Flag,
@@ -43,6 +44,7 @@ export type GuildPageKey =
   | 'clans'
   | 'mates'
   | 'notifications'
+  | 'encyclopedie'
 
 /** Routes d'un serveur sans autre paramètre que `guildId` (la fiche est traitée à part). */
 export type GuildPagePath =
@@ -63,6 +65,7 @@ export type GuildPagePath =
   | '/serveurs/$guildId/clans'
   | '/serveurs/$guildId/mates'
   | '/serveurs/$guildId/notifications'
+  | '/serveurs/$guildId/encyclopedie'
 
 export type GuildPage = {
   key: GuildPageKey
@@ -108,6 +111,13 @@ export const GUILD_PAGES: GuildPage[] = [
     label: 'Mes notifications',
     to: '/serveurs/$guildId/notifications',
     icon: Bell,
+    section: 'serveur',
+  },
+  {
+    key: 'encyclopedie',
+    label: 'Encyclopédie',
+    to: '/serveurs/$guildId/encyclopedie',
+    icon: BookOpen,
     section: 'serveur',
   },
 ]
@@ -164,6 +174,9 @@ export const canSeePage = (guild: GuildAccess, key: GuildPageKey): boolean => {
     }
     case 'notifications': {
       return hasPerm(guild, 'notifications.regler')
+    }
+    case 'encyclopedie': {
+      return hasPerm(guild, 'encyclopedie.consulter')
     }
   }
 }

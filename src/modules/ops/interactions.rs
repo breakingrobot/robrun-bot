@@ -97,6 +97,11 @@ pub async fn component(ix: &Ix, custom_id: &CustomId<'_>, data: &MessageComponen
 /// Formulaire de création, pré-rempli : titre, date, heure (prochain combat
 /// pour un conflit), effectif, et serveur de jeu s'il y en a plusieurs.
 async fn create_modal(ix: &Ix, kind: Kind) -> Result<()> {
+    create_modal_titled(ix, kind, None).await
+}
+
+/// Même formulaire, titre pré-rempli (« Lancer en op » depuis l'encyclopédie).
+pub async fn create_modal_titled(ix: &Ix, kind: Kind, title: Option<&str>) -> Result<()> {
     if !permissions::require(ix, Perm::OpCreer).await? {
         return Ok(());
     }
@@ -116,7 +121,13 @@ async fn create_modal(ix: &Ix, kind: Kind) -> Result<()> {
         label(
             "Titre",
             Some("Facultatif"),
-            field("titre", kind.label(), Some(kind.label().to_owned()), TITLE_MAX as u16, false),
+            field(
+                "titre",
+                kind.label(),
+                Some(title.map_or_else(|| kind.label().to_owned(), |t| t.chars().take(TITLE_MAX).collect())),
+                TITLE_MAX as u16,
+                false,
+            ),
         ),
         label("Date", Some("JJ/MM/AAAA"), field("date", "12/12/2026", Some(date), 10, true)),
         label(time_label, Some("HH:MM, heure de Paris"), field("heure", "21:00", time, 5, true)),

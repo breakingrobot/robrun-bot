@@ -199,6 +199,140 @@
         ],
         "type": "object"
       },
+      "BaremeInput": {
+        "description": "Barème saisi : listes de 5 (notoriété) ou de 3 (décodeurs, fusibles) valeurs.",
+        "properties": {
+          "cargoPercent": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "decoderSeconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "decoders": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "fuses": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "launderingPerHour": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stolenPercent": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "stolenPercent",
+          "cargoPercent",
+          "launderingPerHour",
+          "decoders",
+          "fuses",
+          "decoderSeconds"
+        ],
+        "type": "object"
+      },
+      "BaremeView": {
+        "description": "Barème des calculateurs, et règle de prison (celle du cycle, non modifiable ici).",
+        "properties": {
+          "cargoPercent": {
+            "description": "Multiplicateurs du cargo, notoriété 1 à 5, en %.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "checkedOn": {
+            "type": "string"
+          },
+          "decoderSeconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "decoders": {
+            "description": "Défense retirée par un décodeur I, II, III.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "fuses": {
+            "description": "Défense ajoutée par un fusible I, II, III.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "jailYearCost": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "jailYearsMax": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "launderingPerHour": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stolenPercent": {
+            "description": "Multiplicateurs de revente des objets volés, notoriété 1 à 5, en %.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MemberRef"
+              }
+            ]
+          }
+        },
+        "required": [
+          "stolenPercent",
+          "cargoPercent",
+          "launderingPerHour",
+          "decoders",
+          "fuses",
+          "decoderSeconds",
+          "jailYearCost",
+          "jailYearsMax",
+          "checkedOn",
+          "updatedBy",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
       "Board": {
         "description": "Tableau des équipes d'un cycle.",
         "properties": {
@@ -1211,6 +1345,205 @@
         "required": [
           "day",
           "seconds"
+        ],
+        "type": "object"
+      },
+      "EncyclopediePage": {
+        "properties": {
+          "bareme": {
+            "$ref": "#/components/schemas/BaremeView"
+          },
+          "canEdit": {
+            "description": "`encyclopedie.modifier`.",
+            "type": "boolean"
+          },
+          "canLaunchOp": {
+            "description": "`op.creer` : bouton « Lancer en op » des braquages.",
+            "type": "boolean"
+          },
+          "fiches": {
+            "items": {
+              "$ref": "#/components/schemas/FicheView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "fiches",
+          "bareme",
+          "canEdit",
+          "canLaunchOp"
+        ],
+        "type": "object"
+      },
+      "FicheInputBody": {
+        "description": "Fiche saisie sur le site. Seul le nom est obligatoire (et le lien d'une carte).",
+        "properties": {
+          "durationSeconds": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "gives": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FicheKind"
+          },
+          "material": {
+            "description": "10 objets au plus, 40 caractères chacun.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "60 caractères au plus.",
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "price": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "description": "`https://…`, obligatoire pour une carte.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "type": "object"
+      },
+      "FicheKind": {
+        "description": "Sorte de fiche.",
+        "enum": [
+          "objet",
+          "troc",
+          "braquage",
+          "cle",
+          "carte"
+        ],
+        "type": "string"
+      },
+      "FicheView": {
+        "description": "Une fiche. Ce qui n'est pas connu vaut `null`.",
+        "properties": {
+          "checkedOn": {
+            "description": "Jour de vérification, `AAAA-MM-JJ`.",
+            "type": "string"
+          },
+          "durationSeconds": {
+            "description": "Braquage : temps pour tout ouvrir.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "gives": {
+            "description": "Troc : ce que Lenny demande.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FicheKind"
+          },
+          "material": {
+            "description": "Braquage : matériel.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "price": {
+            "description": "Prix de revente de base (objet, notoriété 1) ou butin (braquage), en $.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MemberRef",
+                "description": "`null` : fiche de départ, jamais corrigée."
+              }
+            ]
+          },
+          "url": {
+            "description": "Carte : lien.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "price",
+          "durationSeconds",
+          "material",
+          "gives",
+          "url",
+          "notes",
+          "source",
+          "checkedOn",
+          "updatedBy",
+          "updatedAt"
         ],
         "type": "object"
       },
@@ -2957,7 +3290,9 @@
           "notifications.regler",
           "notifications.defauts",
           "sanction.voir",
-          "sanction.gerer"
+          "sanction.gerer",
+          "encyclopedie.consulter",
+          "encyclopedie.modifier"
         ],
         "type": "string"
       },
@@ -7106,6 +7441,345 @@
         ]
       }
     },
+    "/api/guilds/{guild}/encyclopedie": {
+      "get": {
+        "operationId": "getEncyclopedie",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EncyclopediePage"
+                }
+              }
+            },
+            "description": "Fiches et barème"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          }
+        },
+        "summary": "Encyclopédie du serveur : fiches et barème (amorcés à la première lecture).",
+        "tags": [
+          "encyclopedie"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/encyclopedie/bareme": {
+      "put": {
+        "operationId": "saveBareme",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BaremeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BaremeView"
+                }
+              }
+            },
+            "description": "Barème corrigé"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Valeur hors bornes ou hors du clan"
+          }
+        },
+        "summary": "Corrige le barème des calculateurs ; il est daté du jour.",
+        "tags": [
+          "encyclopedie"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/encyclopedie/fiches": {
+      "post": {
+        "operationId": "createFiche",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FicheInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FicheView"
+                }
+              }
+            },
+            "description": "Fiche ajoutée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Même nom pour la même sorte"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Saisie invalide ou hors du clan"
+          }
+        },
+        "summary": "Ajoute une fiche.",
+        "tags": [
+          "encyclopedie"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/encyclopedie/fiches/{fiche}": {
+      "delete": {
+        "operationId": "deleteFiche",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la fiche",
+            "in": "path",
+            "name": "fiche",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Fiche supprimée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Fiche introuvable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Hors du clan"
+          }
+        },
+        "summary": "Supprime une fiche (elle n'est pas recréée par l'amorçage).",
+        "tags": [
+          "encyclopedie"
+        ]
+      },
+      "put": {
+        "operationId": "updateFiche",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifiant de la fiche",
+            "in": "path",
+            "name": "fiche",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FicheInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FicheView"
+                }
+              }
+            },
+            "description": "Fiche corrigée"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Fiche introuvable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Même nom pour la même sorte"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Saisie invalide ou hors du clan"
+          }
+        },
+        "summary": "Corrige une fiche ; elle est datée du jour.",
+        "tags": [
+          "encyclopedie"
+        ]
+      }
+    },
     "/api/guilds/{guild}/equipes/{team}": {
       "delete": {
         "operationId": "deleteTeam",
@@ -11019,6 +11693,10 @@
     {
       "description": "Sanctions : avertissements, notes, levées",
       "name": "sanctions"
+    },
+    {
+      "description": "Encyclopédie : fiches du jeu et barème des calculateurs",
+      "name": "encyclopedie"
     }
   ]
 }

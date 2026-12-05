@@ -16,6 +16,7 @@ mod clan;
 mod clans;
 mod cycles;
 mod donnees;
+mod encyclopedie;
 mod equipes;
 mod journal;
 mod live;
@@ -41,6 +42,8 @@ mod tests;
 mod tests_cibles;
 #[cfg(test)]
 mod tests_clans;
+#[cfg(test)]
+mod tests_encyclopedie;
 #[cfg(test)]
 mod tests_lot1;
 #[cfg(test)]
@@ -95,6 +98,8 @@ pub fn router() -> Router<Context> {
         .merge(lot1::routes())
         // Lot 2 : ops et présences.
         .merge(lot2::routes())
+        // Lot 3 : encyclopédie.
+        .merge(encyclopedie::routes())
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)
         .layer(middleware::from_fn(csrf))

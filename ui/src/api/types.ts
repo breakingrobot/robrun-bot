@@ -51,6 +51,7 @@ export type Perm =
   | 'mates.chercher' | 'mates.gerer'
   | 'notifications.regler' | 'notifications.defauts'
   | 'sanction.voir' | 'sanction.gerer'
+  | 'encyclopedie.consulter' | 'encyclopedie.modifier'
 
 // ---------------------------------------------------------------------------
 // Session — GET /api/me (toujours 200, même sans connexion)
@@ -222,3 +223,5 @@ export type * from './types-mates'
 export type * from './types-notifications'
 // Sanctions : types-sanctions.ts.
 export type * from './types-sanctions'
+// Encyclopédie : types-encyclopedie.ts.
+export type * from './types-encyclopedie'

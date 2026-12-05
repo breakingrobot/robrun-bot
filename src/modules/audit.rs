@@ -92,6 +92,9 @@ actions! {
     SanctionWarn => "sanction.warn", "⚠️ Avertissement donné";
     SanctionNote => "sanction.note", "📝 Note du staff";
     SanctionLift => "sanction.lift", "↩️ Sanction levée";
+    EncyclopedieFiche => "encyclopedie.fiche", "📚 Fiche de l'encyclopédie enregistrée";
+    EncyclopedieSuppression => "encyclopedie.suppression", "🗑️ Fiche de l'encyclopédie supprimée";
+    EncyclopedieBareme => "encyclopedie.bareme", "📚 Barème de l'encyclopédie corrigé";
 }
 
 /// Une action à journaliser.

@@ -16,6 +16,7 @@
 | `/mates …` | Selon l'action, voir [Recherche de mates](#recherche-de-mates) | Chercher des mates, rejoindre, quitter, clore, abonnements. |
 | `/notifications …` | Selon l'action, voir [Notifications personnelles](#notifications-personnelles) | Message privé, mention ou rien pour chaque type ; heures de silence ; défauts du serveur. |
 | `/sanction …` | Staff et rôle Modo, voir [Sanctions](#sanctions) | Avertir, noter, lever, historique d'un membre. |
+| `/encyclopedie …` | `encyclopedie.consulter`, voir [Encyclopédie](#encyclopédie) | Braquages (et « Lancer en op »), fiches, revente, calculateurs. |
 | Clic droit → *Applications* | Voir [plus bas](#actions-au-clic-droit) | Raccourcis des tickets sur un membre ou un message. |
 | `/cible …` | Selon l'action, voir [Cibles de raid](#cibles-de-raid) | Repérer une base adverse, statut, intérêt, op de raid. |
 
@@ -95,6 +96,8 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `notifications.defauts` | Notifications | Fixer les notifications par défaut du serveur (journalisé) | Leads |
 | `sanction.voir` | Sanctions | Voir l'historique des sanctions ([Sanctions](#sanctions)) ; le rôle Modo y donne aussi accès | Leads |
 | `sanction.gerer` | Sanctions | Avertir un membre, noter un fait, lever une sanction ; le rôle Modo y donne aussi accès | Leads |
+| `encyclopedie.consulter` | Encyclopédie | Consulter l'encyclopédie et ses calculateurs | Soldats |
+| `encyclopedie.modifier` | Encyclopédie | Corriger les fiches et le barème de l'encyclopédie (site) | Lieutenants |
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
 
@@ -417,6 +420,33 @@ avertissements actifs, le staff décide.
   prévenir autrement.
 - **Départ du serveur** : les sanctions restent, comme le journal du staff.
 
+## Encyclopédie
+
+Les fiches du jeu et ses calculateurs, propres à chaque serveur. À la première consultation, le bot amorce les seules
+données sûres du relevé communautaire du 4 décembre 2026 : les huit braquages dont on connaît butin, temps et
+matériel, les clés et outils qu'ils demandent (sans prix : inconnu), et le barème (notoriété, blanchiment,
+décodeurs). Aucun troc de Lenny ni aucune carte n'y figure : ces sections partent vides. Une donnée inconnue reste
+**vide** plutôt qu'inventée ; le staff la complète sur le [site](site-web.md#encyclopédie) (`encyclopedie.modifier`).
+Chaque fiche porte sa **date de vérification** (celle du relevé, puis celle de la dernière correction) et sa source.
+Une fiche supprimée ne revient pas.
+
+| Commande | Droit | Effet |
+|---|---|---|
+| `/encyclopedie braquage cible: [joueurs:]` | `encyclopedie.consulter` | Butin, temps pour tout ouvrir, matériel, rentabilité ($ par minute, part de chacun) ; bouton **Lancer en op**. |
+| `/encyclopedie fiche nom:` | `encyclopedie.consulter` | Fiche d'un objet, d'un troc, d'une clé (avec les braquages qui la demandent) ou d'une carte (lien). |
+| `/encyclopedie revente objet: [quantite:] [notoriete:] [cargo:]` | `encyclopedie.consulter` | Prix de revente au niveau de notoriété choisi, et à chaque niveau ; `cargo:true` applique le multiplicateur du cargo. Le site additionne tout un sac. |
+| `/encyclopedie prison argent:` | `encyclopedie.consulter` | Années de prison au wipe, avec la règle du [cycle](#cycle) (1 an par 500 000 $, 40 ans au plus), et ce qui manque pour l'année suivante. |
+| `/encyclopedie decodeurs defense: [fusibles_1..3:] [decodeurs_1..3:]` | `encyclopedie.consulter` | Défense totale (valeur nue + fusibles) et le moins de décodeurs à poser, parmi ceux qu'on a (vide : sans limite), avec le temps de pose. |
+| `/encyclopedie blanchiment montant:` | `encyclopedie.consulter` | Temps de blanchiment au bureau nu. |
+| `/encyclopedie rentabilite [joueurs:]` | `encyclopedie.consulter` | Braquages classés par dollars par minute. |
+
+- **Lancer en op** n'apparaît qu'avec `op.creer`. Il ouvre le formulaire de création d'op ([Ops](#ops)), type
+  braquage et titre pré-rempli : même droit, même publication et même journal que `/op creer`. Sur le site, le
+  formulaire demande titre, jour, heure et serveur de jeu (pas d'effectif).
+- **Décodeurs** : un palier laissé vide est sans limite. À nombre égal, le calcul garde les décodeurs les plus forts
+  (ils ne s'achètent pas). Au-delà d'une défense de 2 000, le calcul est refusé.
+- **Rentabilité** : butin ÷ temps pour tout ouvrir ; le coût du matériel n'est pas déduit (prix inconnus).
+
 ## Vocaux à la demande
 
 `/config vocal entree:… categorie:…` : rejoindre le salon d'entrée crée un vocal dans la catégorie et y déplace le
@@ -434,7 +464,7 @@ Soldat et lance l'accueil Steam ; refuser note la décision. Les deux sont journ
 
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`, assistant d'installation), compte Steam
 lié ou délié pour un autre membre, cycle ouvert, modifié ou clos, équipe modifiée, supprimée, reconduite ou complétée
-par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close, notification par défaut changée, avertissement, note ou levée d'une sanction. Même journal pour les gestes faits depuis Discord et depuis le site.
+par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close, notification par défaut changée, avertissement, note ou levée d'une sanction, fiche de l'encyclopédie ajoutée, corrigée ou supprimée, barème de l'encyclopédie corrigé. Même journal pour les gestes faits depuis Discord et depuis le site.
 Minuteurs : durée de référence modifiée (`/minuteur reglage`, page Minuteurs).
 
 - Sur le site : `/serveurs/<serveur>/journal`, filtrable par action (`site.journal`, « Gérer le serveur » par

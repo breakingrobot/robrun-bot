@@ -154,6 +154,8 @@ export const ALL_PERMS: Perm[] = [
   'notifications.defauts',
   'sanction.voir',
   'sanction.gerer',
+  'encyclopedie.consulter',
+  'encyclopedie.modifier',
 ]
 
 export const GUILDS: GuildAccess[] = [
@@ -262,6 +264,8 @@ export const ACTIONS: ActionDef[] = [
     'Avertir un membre, noter un fait, lever une sanction (rôle Modo aussi)',
     'lead',
   ),
+  action('encyclopedie.consulter', 'Encyclopédie', "Consulter l'encyclopédie et ses calculateurs", 'membre'),
+  action('encyclopedie.modifier', 'Encyclopédie', "Corriger les fiches et le barème de l'encyclopédie", 'grade'),
 ]
 
 export const permissionLevels = new Map<Perm, Level>([['site.stats', 'lead']])

@@ -127,4 +127,11 @@ export type ContractChecks = [
   Fits<G.LiftSanctionResponse, T.SanctionView>,
   Fits<T.SanctionCreate, G.SanctionCreate>,
   Fits<T.SanctionLift, G.SanctionLift>,
+  // Encyclopédie.
+  Fits<G.GetEncyclopedieResponse, T.EncyclopediePage>,
+  Fits<G.CreateFicheResponse, T.FicheView>,
+  Fits<G.UpdateFicheResponse, T.FicheView>,
+  Fits<G.SaveBaremeResponse, T.BaremeView>,
+  Fits<T.FicheInput, G.FicheInputBody>,
+  Fits<T.BaremeInput, G.BaremeInput>,
 ]

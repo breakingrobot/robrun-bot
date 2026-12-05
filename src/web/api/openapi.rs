@@ -232,6 +232,12 @@ pub struct ConfigStatus {
         super::sanctions::show,
         super::sanctions::create,
         super::sanctions::lift,
+        // Lot 3 : encyclopédie.
+        super::encyclopedie::show,
+        super::encyclopedie::create,
+        super::encyclopedie::update,
+        super::encyclopedie::delete,
+        super::encyclopedie::save_bareme,
     ),
     components(schemas(PermKey, LevelKey, RoleRef, ConfigStatus)),
     tags(
@@ -251,6 +257,7 @@ pub struct ConfigStatus {
         (name = "mates", description = "Recherche de mates : recherches de groupe, abonnements, joueurs seuls en jeu"),
         (name = "notifications", description = "Notifications personnelles, heures de silence, défauts du staff"),
         (name = "sanctions", description = "Sanctions : avertissements, notes, levées"),
+        (name = "encyclopedie", description = "Encyclopédie : fiches du jeu et barème des calculateurs"),
     )
 )]
 pub struct ApiDoc;

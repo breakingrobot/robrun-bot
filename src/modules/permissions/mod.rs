@@ -146,6 +146,8 @@ perms! {
     NotificationsDefauts => "notifications.defauts", "Notifications", "Fixer les notifications par défaut du serveur", Lead, false;
     SanctionVoir => "sanction.voir", "Sanctions", "Voir l'historique des sanctions (le rôle Modo y donne aussi accès)", Lead, false;
     SanctionGerer => "sanction.gerer", "Sanctions", "Avertir un membre, noter un fait, lever une sanction (rôle Modo aussi)", Lead, false;
+    EncyclopedieConsulter => "encyclopedie.consulter", "Encyclopédie", "Consulter l'encyclopédie et ses calculateurs", Membre, false;
+    EncyclopedieModifier => "encyclopedie.modifier", "Encyclopédie", "Corriger les fiches et le barème de l'encyclopédie", Grade, false;
 }
 
 impl Perm {

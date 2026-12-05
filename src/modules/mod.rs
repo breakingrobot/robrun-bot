@@ -5,6 +5,7 @@ pub mod cibles;
 pub mod clans;
 pub mod cycle;
 pub mod depart;
+pub mod encyclopedie;
 pub mod equipes;
 pub mod installation;
 pub mod mates;
