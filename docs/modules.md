@@ -239,11 +239,13 @@ clôture par le staff).
 |---|---|---|
 | `/stats classement [categorie:] [periode:]` | `stats.voir` | Les dix premiers d'une catégorie (temps de jeu par défaut), sa propre place, les résultats du clan. Période : cycle en cours (sinon le dernier clos) ou tous les temps. |
 | `/stats fiche [membre:]` | `stats.voir` | Chiffres d'un membre du clan sur le cycle et de tous les temps. |
-| `/stats prison annees: [membre:]` | `stats.declarer` (membre du clan) ; `membre:` : `stats.gerer` | Déclare ses années de prison du cycle en cours, ou du dernier clos depuis moins de **48 h** ; 0 efface. Le staff corrige la déclaration d'un membre, même hors délai. Journalisé. |
+| `/stats prison annees: [membre:] [cycle:]` | `stats.declarer` (membre du clan) ; `membre:` : `stats.gerer` | Déclare ses années de prison d'un cycle en cours ou clos depuis moins de **48 h** ; 0 efface. S'il y en a plusieurs (le cycle vient de finir et le suivant est ouvert), `cycle:` dit lequel. Le staff corrige la déclaration d'un membre, même hors délai. Journalisé. |
 
 - **Distinctions de fin de cycle** : le premier de chaque catégorie (ex æquo compris) reçoit une distinction —
   ⏱️ Pilier du serveur, 📋 Toujours présent, 🛡️ Rempart, ⚡ Éclair, ⛓️ Taulard. Elles paraissent dans le **bilan du
-  wipe** (module Cycle) et sur la page Classements du site, provisoires tant que le cycle est en cours.
+  wipe** (module Cycle), calculées à ce moment-là. La page Classements du site les recalcule à chaque visite (clan
+  actuel, déclarations faites pendant les 48 h) : provisoires tant que le cycle est en cours, elles peuvent ensuite
+  différer du bilan publié.
 - Les années de prison se déclarent aussi sur le site ; même règle, même journal.
 
 ## Vocaux à la demande

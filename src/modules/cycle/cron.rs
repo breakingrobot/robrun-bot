@@ -98,7 +98,12 @@ async fn close(
     if !service::close(db, guild, &cycle.id, now).await? {
         return Ok(false);
     }
-    let bilan = summary::build(db, guild, cycle, &out.clan(guild).await?, now).await?;
+    // Sans liste du clan lisible, le bilan part quand même, sans distinction.
+    let clan = out.clan(guild).await.unwrap_or_else(|error| {
+        tracing::warn!(%guild, ?error, "membres du clan illisibles : bilan sans distinction");
+        HashSet::new()
+    });
+    let bilan = summary::build(db, guild, cycle, &clan, now).await?;
     summary::archive_goals(db, guild, &cycle.id, &bilan.goals, now).await?;
     if let Some(channel) = config::get(db, guild).await?.announce_channel_id {
         // Le bilan ne part qu'une fois : un envoi refusé est tracé, pas retenté.
@@ -178,6 +183,8 @@ mod tests {
         fail: bool,
         /// Membres actuels du clan.
         clan: HashSet<String>,
+        /// La liste du clan ne se lit pas.
+        clan_fails: bool,
     }
 
     impl Recorder {
@@ -197,6 +204,9 @@ mod tests {
         }
 
         async fn clan(&self, _guild: &str) -> Result<HashSet<String>> {
+            if self.clan_fails {
+                anyhow::bail!("cache illisible");
+            }
             Ok(self.clan.clone())
         }
     }
@@ -359,6 +369,19 @@ mod tests {
         assert_eq!(tick(&db, at(8, 18), &out).await.unwrap(), Report::default());
         assert!(out.take().is_empty());
 
+        db.close().await;
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn the_summary_goes_out_even_when_the_clan_cannot_be_read() {
+        let (db, dir) = temp_db().await;
+        open(&db, "g1").await;
+        announce_in(&db, "g1", "20", None).await;
+        let out = Recorder { clan_fails: true, ..Default::default() };
+        assert_eq!(tick(&db, at(8, 17), &out).await.unwrap().closed.len(), 1);
+        let sent = out.take();
+        assert!(sent.iter().any(|(_, text)| text.contains("Aucune distinction ce cycle.")), "{sent:?}");
         db.close().await;
         let _ = std::fs::remove_dir_all(dir);
     }

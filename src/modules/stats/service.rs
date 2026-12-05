@@ -320,11 +320,16 @@ pub async fn submit(db: &SqlitePool, new: Submission<'_>, now: DbTime) -> Result
     Ok(Ok(Submitted { cycle, before, years }))
 }
 
-/// Cycle où déclarer par défaut : celui en cours au wipe le plus proche,
-/// sinon le dernier clos s'il l'est depuis moins de 48 h.
-pub async fn declarable(db: &SqlitePool, guild: &str, now: DbTime) -> Result<Option<Cycle>> {
-    let listed = cycles(db, guild, 5).await?;
-    Ok(super::default_cycle(&listed).filter(|cycle| may_declare(cycle, false, now).is_ok()).cloned())
+/// Cycles où un membre peut déclarer : en cours (wipe le plus proche d'abord),
+/// puis clos depuis moins de 48 h (le plus récent d'abord).
+pub async fn declarable(db: &SqlitePool, guild: &str, now: DbTime) -> Result<Vec<Cycle>> {
+    let mut listed: Vec<Cycle> =
+        cycles(db, guild, 20).await?.into_iter().filter(|cycle| may_declare(cycle, false, now).is_ok()).collect();
+    listed.sort_by_key(|cycle| match cycle.closed_at {
+        None => (0, cycle.wipe_at.unix(), cycle.id.clone()),
+        Some(closed) => (1, -closed.unix(), cycle.id.clone()),
+    });
+    Ok(listed)
 }
 
 /// Distinctions d'un cycle pour son bilan, déjà rédigées.
@@ -556,9 +561,13 @@ mod tests {
         assert_eq!(journal_line("u1", &done), "<@u1> : 25 ans de prison sur le cycle EU-0 1810");
 
         cycles::close(&db, "g1", &mine.id, at(8, 18)).await.unwrap();
-        assert_eq!(declarable(&db, "g1", at(9, 0)).await.unwrap().map(|c| c.id), Some(mine.id.clone()));
+        let ids = |cycles: Vec<Cycle>| cycles.into_iter().map(|c| c.id).collect::<Vec<_>>();
+        assert_eq!(ids(declarable(&db, "g1", at(9, 0)).await.unwrap()), std::slice::from_ref(&mine.id));
+        // Le cycle suivant ouvre : celui qui vient de finir reste déclarable, en second.
+        let next = open_cycle(&db, "g1", "EU-0 1811", at(8, 19)).await;
+        assert_eq!(ids(declarable(&db, "g1", at(9, 0)).await.unwrap()), [next.id.clone(), mine.id.clone()]);
         assert!(submit(&db, ask(mine_id, 30, false), at(11, 0)).await.unwrap().is_err(), "clos depuis plus de 48 h");
-        assert_eq!(declarable(&db, "g1", at(11, 0)).await.unwrap(), None);
+        assert_eq!(ids(declarable(&db, "g1", at(11, 0)).await.unwrap()), std::slice::from_ref(&next.id));
         let fixed = submit(&db, ask(mine_id, 30, true), at(11, 0)).await.unwrap().unwrap();
         assert_eq!(fixed.before, Some(25), "le staff corrige");
     }

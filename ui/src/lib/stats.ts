@@ -18,6 +18,15 @@ export const CATEGORY_HINTS: Record<StatsCategory, string> = {
   prison: 'Années de prison déclarées au wipe.',
 }
 
+/** Libellés courts des onglets sur téléphone. */
+export const CATEGORY_SHORT: Record<StatsCategory, string> = {
+  temps_de_jeu: 'Jeu',
+  assiduite: 'Ops',
+  defenses: 'Défenses',
+  reactivite: 'Réponse',
+  prison: 'Prison',
+}
+
 /** Années saisies : entier de 0 à 40 (0 efface la déclaration). */
 export const checkYears = (raw: string): { years: number } | { error: string } => {
   const text = raw.trim()

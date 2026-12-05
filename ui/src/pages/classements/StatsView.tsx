@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import type { StatsCategory, StatsResponse } from '@/api/types'
 import { ToggleGroup, ToggleGroupItem } from '@/atoms/ToggleGroup'
-import { CATEGORY_HINTS, myLine } from '@/lib/stats'
+import { CATEGORY_HINTS, CATEGORY_SHORT, myLine } from '@/lib/stats'
 import { Section } from '@/molecules/Section'
 import { AwardsList } from '@/pages/classements/AwardsList'
 import { CATEGORY_ICONS } from '@/pages/classements/category-icons'
@@ -37,7 +37,7 @@ export const StatsView = ({ guildId, data, userId, sheets }: StatsViewProps) => 
           title="Distinctions"
           description={
             data.awardsFinal
-              ? 'Publiées avec le bilan du wipe.'
+              ? 'Recalculées avec le clan et les déclarations d’aujourd’hui : le bilan du wipe garde celles du moment.'
               : 'Provisoires : elles seront publiées avec le bilan du wipe.'
           }
         >
@@ -61,7 +61,8 @@ export const StatsView = ({ guildId, data, userId, sheets }: StatsViewProps) => 
             return (
               <ToggleGroupItem key={item.category} value={item.category}>
                 <Icon aria-hidden />
-                {item.label}
+                <span className="sm:hidden">{CATEGORY_SHORT[item.category]}</span>
+                <span className="hidden sm:inline">{item.label}</span>
               </ToggleGroupItem>
             )
           })}
@@ -74,6 +75,7 @@ export const StatsView = ({ guildId, data, userId, sheets }: StatsViewProps) => 
             key={data.jail.cycleId}
             guildId={guildId}
             jail={data.jail}
+            canDeclare={data.canDeclare}
             canManage={data.canManage}
             clanMembers={data.clanMembers}
           />

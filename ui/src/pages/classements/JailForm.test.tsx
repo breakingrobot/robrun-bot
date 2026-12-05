@@ -15,7 +15,7 @@ describe('années de prison', () => {
     const user = userEvent.setup()
     const fetchMock = vi.fn<typeof fetch>(() => jsonResponse({ cycleId: 'c1', userId: '1', years: 40 }))
     vi.stubGlobal('fetch', fetchMock)
-    renderInGuild(<JailForm guildId={TEST_GUILD.id} jail={OPEN} canManage={false} clanMembers={[]} />)
+    renderInGuild(<JailForm guildId={TEST_GUILD.id} jail={OPEN} canDeclare canManage={false} clanMembers={[]} />)
 
     await user.type(screen.getByLabelText('Années de prison'), '40')
     await user.click(screen.getByRole('button', { name: 'Déclarer' }))
@@ -30,7 +30,7 @@ describe('années de prison', () => {
     const user = userEvent.setup()
     const fetchMock = vi.fn<typeof fetch>()
     vi.stubGlobal('fetch', fetchMock)
-    renderInGuild(<JailForm guildId={TEST_GUILD.id} jail={OPEN} canManage={false} clanMembers={[]} />)
+    renderInGuild(<JailForm guildId={TEST_GUILD.id} jail={OPEN} canDeclare canManage={false} clanMembers={[]} />)
 
     await user.type(screen.getByLabelText('Années de prison'), '41')
     await user.click(screen.getByRole('button', { name: 'Déclarer' }))
@@ -41,7 +41,7 @@ describe('années de prison', () => {
 
   it('un cycle clos depuis plus de 48 h ne se déclare plus', () => {
     const closed = { ...OPEN, years: 12, open: false }
-    renderInGuild(<JailForm guildId={TEST_GUILD.id} jail={closed} canManage={false} clanMembers={[]} />)
+    renderInGuild(<JailForm guildId={TEST_GUILD.id} jail={closed} canDeclare canManage={false} clanMembers={[]} />)
     expect(screen.queryByRole('button', { name: 'Déclarer' })).toBeNull()
     expect(screen.getByText(/12 ans déclarés/u)).toBeVisible()
   })
@@ -51,7 +51,7 @@ describe('années de prison', () => {
     const fetchMock = vi.fn<typeof fetch>(() => jsonResponse({ cycleId: 'c1', userId: '43', years: 5 }))
     vi.stubGlobal('fetch', fetchMock)
     const bruno = { id: '43', name: 'Bruno', avatarUrl: null }
-    renderInGuild(<JailForm guildId={TEST_GUILD.id} jail={OPEN} canManage clanMembers={[bruno]} />)
+    renderInGuild(<JailForm guildId={TEST_GUILD.id} jail={OPEN} canDeclare canManage clanMembers={[bruno]} />)
 
     await user.click(screen.getByRole('combobox'))
     await user.click(screen.getByRole('option', { name: /Bruno/u }))
@@ -60,5 +60,25 @@ describe('années de prison', () => {
 
     const [, init] = fetchMock.mock.calls[0] ?? []
     expect(init?.body).toBe(JSON.stringify({ cycleId: 'c1', years: 5, userId: '43' }))
+  })
+
+  it('une seule année s’accorde au singulier', () => {
+    const closed = { ...OPEN, years: 1, open: false }
+    renderInGuild(<JailForm guildId={TEST_GUILD.id} jail={closed} canDeclare canManage={false} clanMembers={[]} />)
+    expect(screen.getByText(/1 an déclaré pour ce cycle/u)).toBeVisible()
+  })
+
+  it('hors du clan, le staff doit choisir un membre', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.fn<typeof fetch>()
+    vi.stubGlobal('fetch', fetchMock)
+    const bruno = { id: '43', name: 'Bruno', avatarUrl: null }
+    renderInGuild(<JailForm guildId={TEST_GUILD.id} jail={OPEN} canDeclare={false} canManage clanMembers={[bruno]} />)
+
+    await user.type(screen.getByLabelText('Années de prison'), '5')
+    await user.click(screen.getByRole('button', { name: 'Déclarer' }))
+
+    expect(screen.getByText(/Choisissez le membre/u)).toBeVisible()
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

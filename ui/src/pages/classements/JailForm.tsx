@@ -15,6 +15,8 @@ import { MemberPicker } from '@/molecules/MemberPicker'
 export type JailFormProps = {
   guildId: string
   jail: StatsJail
+  /** Membre du clan avec `stats.declarer` : peut déclarer pour soi. */
+  canDeclare: boolean
   canManage: boolean
   /** Membres du clan que le staff peut corriger. */
   clanMembers: MemberRef[]
@@ -22,7 +24,7 @@ export type JailFormProps = {
 
 const yearsLabel = (years: number) => `${years} an${years > 1 ? 's' : ''}`
 
-export const JailForm = ({ guildId, jail, canManage, clanMembers }: JailFormProps) => {
+export const JailForm = ({ guildId, jail, canDeclare, canManage, clanMembers }: JailFormProps) => {
   const mutation = useDeclareJail(guildId)
   const [target, setTarget] = useState<MemberRef | null>(null)
   const [draft, setDraft] = useState(jail.years === null ? '' : String(jail.years))
@@ -31,7 +33,9 @@ export const JailForm = ({ guildId, jail, canManage, clanMembers }: JailFormProp
   if (!jail.open && !canManage) {
     return (
       <p className="text-sm text-ink-muted">
-        {jail.years === null ? 'Rien de déclaré pour ce cycle. ' : `${yearsLabel(jail.years)} déclarés pour ce cycle. `}
+        {jail.years === null
+          ? 'Rien de déclaré pour ce cycle. '
+          : `${yearsLabel(jail.years)} déclaré${jail.years > 1 ? 's' : ''} pour ce cycle. `}
         La déclaration est close (48 h après le wipe) : un Lieutenant peut encore la corriger.
       </p>
     )
@@ -50,6 +54,10 @@ export const JailForm = ({ guildId, jail, canManage, clanMembers }: JailFormProp
       setError(checked.error)
       return
     }
+    if (!target && !canDeclare) {
+      setError('Choisissez le membre dont vous corrigez la déclaration.')
+      return
+    }
     setError(null)
     const body: JailDeclare = { cycleId: jail.cycleId, years: checked.years }
     if (target) body.userId = target.id
@@ -66,7 +74,7 @@ export const JailForm = ({ guildId, jail, canManage, clanMembers }: JailFormProp
               members={clanMembers}
               value={target}
               onChange={choose}
-              placeholder="Vous-même"
+              placeholder={canDeclare ? 'Vous-même' : 'Choisir un membre'}
             />
           )}
         </Field>

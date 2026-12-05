@@ -105,6 +105,7 @@ async fn route(ix: &Ix) -> Result<()> {
                 "equipe" => crate::modules::equipes::commands::autocomplete(ix, &options).await,
                 "op" => crate::modules::ops::commands::autocomplete(ix, &options).await,
                 "raid" => crate::modules::raid::commands::autocomplete(ix, &options).await,
+                "stats" => crate::modules::stats::commands::autocomplete(ix, &options).await,
                 _ => ix.autocomplete(Vec::new()).await,
             }
         }

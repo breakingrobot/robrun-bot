@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     discord::{
-        interaction::{Ix, Reply},
+        interaction::{Ix, Reply, choice},
         options::Options,
         site,
     },
@@ -58,7 +58,8 @@ pub fn definition() -> Command {
                         .min_value(0)
                         .max_value(i64::from(JAIL_YEARS_MAX)),
                 )
-                .option(UserBuilder::new("membre", "Staff : corriger la déclaration d'un membre")),
+                .option(UserBuilder::new("membre", "Staff : corriger la déclaration d'un membre"))
+                .option(StringBuilder::new("cycle", "Cycle (s'il y en a plusieurs à déclarer)").autocomplete(true)),
         )
         .build()
 }
@@ -75,10 +76,36 @@ pub async fn handle(ix: &Ix, options: &Options) -> Result<()> {
         "prison" => {
             let target = options.user("membre").unwrap_or_else(|| ix.user_id());
             let name = if target == ix.user_id() { ix.username() } else { options.user_name(target) };
-            prison(ix, options.integer("annees").unwrap_or_default(), target, &name).await
+            let cycle = options.string("cycle");
+            prison(ix, options.integer("annees").unwrap_or_default(), target, &name, cycle.as_deref()).await
         }
         _ => Ok(()),
     }
+}
+
+/// Cycles proposés à `/stats prison cycle:` : ceux encore déclarables (le staff : les derniers).
+pub async fn autocomplete(ix: &Ix, options: &Options) -> Result<()> {
+    let Some(guild_id) = ix.guild_id() else {
+        return ix.autocomplete(Vec::new()).await;
+    };
+    if !permissions::can(ix, Perm::StatsDeclarer).await? {
+        return ix.autocomplete(Vec::new()).await;
+    }
+    let (db, guild) = (&ix.ctx.db, guild_id.to_string());
+    let cycles = if permissions::can(ix, Perm::StatsGerer).await? {
+        service::cycles(db, &guild, 25).await?
+    } else {
+        service::declarable(db, &guild, DbTime::now()).await?
+    };
+    let typed = options.focused.as_ref().map(|(_, value)| value.to_lowercase()).unwrap_or_default();
+    let choices = cycles
+        .iter()
+        .map(|cycle| (service::period_label(Some(cycle)), cycle.id.clone()))
+        .filter(|(label, _)| label.to_lowercase().contains(&typed))
+        .take(25)
+        .map(|(label, id)| choice(&truncate(&label, 100), id))
+        .collect();
+    ix.autocomplete(choices).await
 }
 
 /// Réponse éphémère, en tenant compte d'une réponse différée.
@@ -131,7 +158,7 @@ async fn sheet(ix: &Ix, target: Id<UserMarker>) -> Result<()> {
 }
 
 /// Déclare (ou corrige, pour le staff) les années de prison du cycle.
-async fn prison(ix: &Ix, years: i64, target: Id<UserMarker>, name: &str) -> Result<()> {
+async fn prison(ix: &Ix, years: i64, target: Id<UserMarker>, name: &str, cycle: Option<&str>) -> Result<()> {
     let Some(guild_id) = ix.guild_id() else { return Ok(()) };
     if !permissions::require(ix, Perm::StatsDeclarer).await? {
         return Ok(());
@@ -145,13 +172,26 @@ async fn prison(ix: &Ix, years: i64, target: Id<UserMarker>, name: &str) -> Resu
     }
     let (db, guild, now) = (&ix.ctx.db, guild_id.to_string(), DbTime::now());
     let manager = permissions::can(ix, Perm::StatsGerer).await?;
-    let cycle = match service::declarable(db, &guild, now).await? {
-        Some(cycle) => Some(cycle),
-        // Le staff corrige aussi un cycle clos depuis longtemps : le dernier.
-        None if manager => default_cycle(&service::cycles(db, &guild, CYCLES_READ).await?).cloned(),
-        None => None,
+    let cycle = match cycle.map(str::trim).filter(|c| !c.is_empty()) {
+        // Cycle choisi : `submit` vérifie qu'il est du serveur et encore déclarable.
+        Some(id) => match service::cycle(db, &guild, id).await? {
+            Some(cycle) => cycle,
+            None => return say(ix, service::NO_CYCLE).await,
+        },
+        None => match service::declarable(db, &guild, now).await?.as_slice() {
+            [only] => only.clone(),
+            [] if manager => match default_cycle(&service::cycles(db, &guild, CYCLES_READ).await?) {
+                // Le staff corrige aussi un cycle clos depuis longtemps : le dernier.
+                Some(cycle) => cycle.clone(),
+                None => return say(ix, service::NO_DECLARABLE).await,
+            },
+            [] => return say(ix, service::NO_DECLARABLE).await,
+            _ => {
+                return say(ix, "Plusieurs cycles sont ouverts à la déclaration : précise lequel (option `cycle`).")
+                    .await;
+            }
+        },
     };
-    let Some(cycle) = cycle else { return say(ix, service::NO_DECLARABLE).await };
     let (user, me) = (target.to_string(), ix.user_id().to_string());
     let ask = Submission { guild: &guild, cycle_id: &cycle.id, user: &user, years, by: &me, manager };
     let done = match service::submit(db, ask, now).await? {

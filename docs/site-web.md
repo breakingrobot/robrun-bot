@@ -181,7 +181,7 @@ Discord ([Stats et classements](modules.md#stats-et-classements)) : seuls les me
 - **Résultats du clan** : ops réussies sur ops closes (taux de réussite), raids repoussés, bases raidées, fausses
   alertes.
 - **Distinctions** du cycle : le premier de chaque catégorie, ex æquo compris ; provisoires tant que le cycle est en
-  cours, publiées avec le bilan du wipe.
+  cours. Elles sont recalculées à chaque visite : le bilan du wipe garde celles du moment de la clôture.
 - **Classements** : temps de jeu, assiduité aux ops, défenses rejointes, temps de réponse, années de prison ; votre
   ligne est mise en avant et votre place rappelée.
 - **Années de prison** : les membres du clan déclarent les leurs pour le cycle montré, jusqu'à 48 h après le wipe ;

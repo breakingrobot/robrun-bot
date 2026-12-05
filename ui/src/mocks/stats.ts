@@ -90,12 +90,16 @@ const board = (category: StatsCategory, factor: number, cycleId: string | null):
     return { member: who, value: lowerIsBetter ? base : base * factor }
   })
     .filter((line) => line.value > 0)
-    .toSorted((a, b) => (lowerIsBetter ? a.value - b.value : b.value - a.value))
-  const lines = values.map((line, index) => {
-    const previous = values[index - 1]
-    const rank = previous && previous.value === line.value ? index : index + 1
-    return { rank, member: line.member, value: line.value, display: DISPLAY[category](line.value) }
-  })
+    .toSorted(
+      (a, b) => (lowerIsBetter ? a.value - b.value : b.value - a.value) || a.member.id.localeCompare(b.member.id),
+    )
+  // Ex æquo : même rang que le précédent (1, 1, 3), comme le bot.
+  const lines: StatsBoardView['lines'] = []
+  for (const [index, line] of values.entries()) {
+    const previous = lines.at(-1)
+    const rank = previous && previous.value === line.value ? previous.rank : index + 1
+    lines.push({ rank, member: line.member, value: line.value, display: DISPLAY[category](line.value) })
+  }
   return { category, label: LABELS[category], lowerIsBetter, lines }
 }
 
