@@ -15,6 +15,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/equipes` | [Équipes](#équipes) et réserve d'un cycle | Membres du clan (s'inscrire : `equipe.rejoindre`, tout gérer : `equipe.gerer`) |
 | `/serveurs/<serveur>/ops` | [Ops](#ops) : ops à venir, réponses, absences, assiduité, agenda | `op.repondre` (Soldats par défaut ; créer, clore : `op.creer` ; assiduité : `op.assiduite`) |
 | `/serveurs/<serveur>/raid` | [Alerte raid](#alerte-raid) : alertes en cours, bases du cycle, historique, rôle Défense | `raid.alerter` (Soldats par défaut ; corriger toute base, clore toute alerte : `raid.gerer`) |
+| `/serveurs/<serveur>/encyclopedie` | [Encyclopédie](#encyclopédie) : braquages, revente et calculateur de sac, trocs de Lenny, clés, cartes, calculateurs | `encyclopedie.consulter` (Soldats par défaut ; corriger : `encyclopedie.modifier` ; lancer en op : `op.creer`) |
 | `/serveurs/<serveur>/membres` | [Membres](#membres) : comptes Steam, présence, filtre d'inactivité | `steam.voir` (Soldats par défaut) |
 | `/serveurs/<serveur>/membres/<id>` | [Fiche d'un membre](#fiche-dun-membre) | Soi-même, ou `membre.fiche` (Lieutenants par défaut) |
 | `/serveurs/<serveur>/activite` | [Heures de jeu](#heures-de-jeu) du clan | `steam.voir` |
@@ -170,6 +171,21 @@ d'alerte et les appels suivent chaque geste fait ici.
 - **Clore** apparaît pour qui a lancé l'alerte, pour qui a répondu « J'arrive » et pour `raid.gerer` : issue
   (repoussé, base raidée, fausse alerte) et clan attaquant. Journalisé.
 - L'interrupteur **Rôle Défense**, en haut de la page, pose ou retire son rôle Défense (s'il est réglé).
+
+### Encyclopédie
+
+Les fiches du jeu et les calculateurs, les mêmes que `/encyclopedie` sur Discord ([Encyclopédie](modules.md#encyclopédie)).
+
+- **Braquages** : butin, temps pour tout ouvrir, matériel et rentabilité ($ par minute et part de chacun) selon le
+  groupe (solo, duo, trio). **Lancer en op** (`op.creer`) crée une op de braquage à son nom, publiée comme toute op.
+- **Revente** : prix de base de chaque objet ; en saisissant des quantités, le **sac** s'additionne au multiplicateur
+  du niveau de notoriété choisi (objets volés ou cargo). Un objet sans prix connu est signalé, pas compté.
+- **Trocs de Lenny**, **Clés** (avec les braquages qui les demandent) et **Cartes** (liens externes).
+- **Calculateurs** : années de prison (règle du cycle), décodeurs (défense nue + fusibles, décodeurs en poche),
+  blanchiment (durée pour un montant, montant blanchi en un temps donné).
+- Avec `encyclopedie.modifier` (Lieutenants, membres du clan) : **Ajouter**, **Corriger** et **Supprimer** une fiche,
+  **Corriger le barème**. Ce qui n'est pas connu se laisse vide. Chaque fiche affiche sa date de vérification et qui
+  l'a corrigée. Journalisé ; les pages ouvertes se mettent à jour.
 
 ### Membres
 

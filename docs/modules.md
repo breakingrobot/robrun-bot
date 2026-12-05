@@ -11,6 +11,7 @@
 | `/equipe …` | Selon l'action, voir [Équipes](#équipes) | Rejoindre, quitter, créer, gérer une équipe ; réserve ; créneau habituel. |
 | `/op …` | Selon l'action, voir [Ops](#ops) | Créer, clore ou annuler une op ; ops prévues ; absences. |
 | `/raid …` | Selon l'action, voir [Alerte raid](#alerte-raid) | Base de son équipe, alerte, rôle Défense, clôture. |
+| `/encyclopedie …` | `encyclopedie.consulter`, voir [Encyclopédie](#encyclopédie) | Braquages (et « Lancer en op »), fiches, revente, calculateurs. |
 | Clic droit → *Applications* | Voir [plus bas](#actions-au-clic-droit) | Raccourcis des tickets sur un membre ou un message. |
 
 L'usage courant passe par les **panneaux** permanents (boutons et menus) ; les commandes en sont le doublon, avec
@@ -76,6 +77,8 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `site.journal` | Site | Journal du staff sur le site | « Gérer le serveur » |
 | `site.stats` | Site | Réservée aux statistiques du serveur (aucune page ne l'utilise pour l'instant) | « Gérer le serveur » |
 | `ticket.candidature` | Tickets | Accepter ou refuser une candidature depuis le ticket ([Tickets](tickets.md#candidatures)) | Leads |
+| `encyclopedie.consulter` | Encyclopédie | Consulter l'encyclopédie et ses calculateurs | Soldats |
+| `encyclopedie.modifier` | Encyclopédie | Corriger les fiches et le barème de l'encyclopédie (site) | Lieutenants |
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
 
@@ -212,6 +215,31 @@ et les alertes en cours, avec les boutons **Alerte raid**, **Base de mon équipe
   au-dessus du rôle Défense (@everyone est refusé). Quelqu'un qui n'est plus du clan n'est plus prévenu, et peut
   toujours couper son rôle (bouton, `/raid defense`, site) ; seul l'activer demande d'être du clan.
 
+## Encyclopédie
+
+Les fiches du jeu et ses calculateurs, propres à chaque serveur. À la première consultation, le bot amorce les seules
+données sûres du relevé communautaire du 4 décembre 2026 : les huit braquages dont on connaît butin, temps et
+matériel, les clés et outils qu'ils demandent (sans prix : inconnu), et le barème (notoriété, blanchiment,
+décodeurs). Aucun troc de Lenny ni aucune carte n'y figure : ces sections partent vides. Une donnée inconnue reste
+**vide** plutôt qu'inventée ; le staff la complète sur le [site](site-web.md#encyclopédie) (`encyclopedie.modifier`).
+Chaque fiche porte sa **date de vérification** (celle du relevé, puis celle de la dernière correction) et sa source.
+Une fiche supprimée ne revient pas.
+
+| Commande | Droit | Effet |
+|---|---|---|
+| `/encyclopedie braquage cible: [joueurs:]` | `encyclopedie.consulter` | Butin, temps pour tout ouvrir, matériel, rentabilité ($ par minute, part de chacun) ; bouton **Lancer en op**. |
+| `/encyclopedie fiche nom:` | `encyclopedie.consulter` | Fiche d'un objet, d'un troc, d'une clé (avec les braquages qui la demandent) ou d'une carte (lien). |
+| `/encyclopedie revente objet: [quantite:] [notoriete:]` | `encyclopedie.consulter` | Prix de revente au niveau de notoriété choisi, et à chaque niveau. Le site additionne tout un sac. |
+| `/encyclopedie prison argent:` | `encyclopedie.consulter` | Années de prison au wipe, avec la règle du [cycle](#cycle) (1 an par 500 000 $, 40 ans au plus), et ce qui manque pour l'année suivante. |
+| `/encyclopedie decodeurs defense: [fusibles_1..3:] [decodeurs_1..3:]` | `encyclopedie.consulter` | Défense totale (valeur nue + fusibles) et le moins de décodeurs à poser, parmi ceux qu'on a (vide : sans limite), avec le temps de pose. |
+| `/encyclopedie blanchiment montant:` | `encyclopedie.consulter` | Temps de blanchiment au bureau nu. |
+| `/encyclopedie rentabilite [joueurs:]` | `encyclopedie.consulter` | Braquages classés par dollars par minute. |
+
+- **Lancer en op** ouvre le formulaire de création d'op ([Ops](#ops)), type braquage et titre pré-rempli : même
+  droit (`op.creer`), même publication et même journal que `/op creer`.
+- **Décodeurs** : à nombre égal, le calcul garde les décodeurs les plus forts (ils ne s'achètent pas).
+- **Rentabilité** : butin ÷ temps pour tout ouvrir ; le coût du matériel n'est pas déduit (prix inconnus).
+
 ## Vocaux à la demande
 
 `/config vocal entree:… categorie:…` : rejoindre le salon d'entrée crée un vocal dans la catégorie et y déplace le
@@ -229,7 +257,7 @@ Soldat et lance l'accueil Steam ; refuser note la décision. Les deux sont journ
 
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`, assistant d'installation), compte Steam
 lié ou délié pour un autre membre, cycle ouvert, modifié ou clos, équipe modifiée, supprimée, reconduite ou complétée
-par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close. Même journal pour les gestes faits depuis Discord et depuis le site.
+par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, fiche de l'encyclopédie ajoutée, corrigée ou supprimée, barème de l'encyclopédie corrigé. Même journal pour les gestes faits depuis Discord et depuis le site.
 
 - Sur le site : `/serveurs/<serveur>/journal`, filtrable par action (`site.journal`, « Gérer le serveur » par
   défaut).
