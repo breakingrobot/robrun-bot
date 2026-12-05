@@ -145,6 +145,8 @@ export type ContractChecks = [
   Fits<G.GetAnnoncesResponse, T.AnnoncesBoard>,
   Fits<G.SummarizeAnnonceResponse, T.AnnonceView>,
   Fits<T.AnnonceSummaryInput, G.AnnonceSummaryInput>,
+  Fits<G.PublishStaffAnnonceResponse, T.StaffAnnonceView>,
+  Fits<T.StaffAnnonceInput, G.StaffAnnonceInput>,
   // Classements.
   Fits<G.GetStatsResponse, T.StatsResponse>,
   Fits<G.DeclareJailYearsResponse, T.JailDeclared>,

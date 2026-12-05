@@ -23,7 +23,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/sanctions` | [Sanctions](#sanctions) : membres sanctionnés, historique, avertir, noter, lever | `sanction.voir` (Leads par défaut, ou rôle Modo ; avertir, noter, lever : `sanction.gerer`) |
 | `/serveurs/<serveur>/encyclopedie` | [Encyclopédie](#encyclopédie) : braquages, revente et calculateur de sac, trocs de Lenny, clés, cartes, calculateurs | `encyclopedie.consulter` (Soldats par défaut ; corriger : `encyclopedie.modifier` ; lancer en op : `op.creer`) |
 | `/serveurs/<serveur>/bons-plans` | [Bons plans](#bons-plans) : liste classée, propositions, relecture | `bonplan.proposer` (Soldats par défaut ; relire, retirer : `bonplan.valider`) |
-| `/serveurs/<serveur>/annonces` | [Annonces](#annonces) : historique des annonces Steam du jeu, résumés du staff | `annonces.voir` (Soldats par défaut ; résumer : `annonces.gerer`, Leads) |
+| `/serveurs/<serveur>/annonces` | [Annonces](#annonces) : historique des annonces Steam du jeu, résumés et annonces du staff | `annonces.voir` (Soldats par défaut ; résumer : `annonces.gerer`, Leads ; publier : `annonces.publier`, Leads) |
 | `/serveurs/<serveur>/classements` | [Classements](#classements) : classements par cycle ou de tous les temps, distinctions, résultats du clan, années de prison | `stats.voir` (Soldats par défaut ; déclarer : `stats.declarer` ; corriger un membre : `stats.gerer`) |
 | `/serveurs/<serveur>/membres` | [Membres](#membres) : comptes Steam, présence, filtre d'inactivité | `steam.voir` (Soldats par défaut) |
 | `/serveurs/<serveur>/membres/<id>` | [Fiche d'un membre](#fiche-dun-membre) | Soi-même, ou `membre.fiche` (Lieutenants par défaut) |
@@ -315,6 +315,14 @@ Les cinquante dernières annonces Steam du jeu, la plus récente d'abord ([Annon
 - Le résumé du staff s'affiche en tête (« En bref »), avec son auteur.
 - Avec `annonces.gerer` (Leads) et membre du clan : **Rédiger un résumé** / **Modifier le résumé** (1000 caractères ;
   vider le champ le retire). Le message Discord suit ; journalisé.
+- **Publier une annonce** (`annonces.publier`, Leads, et membre du clan) : le même message que `/annonces publier`
+  ([Annonce libre du staff](modules.md#annonce-libre-du-staff)). Salon (seuls ceux où le bot peut écrire et que vous
+  voyez sont proposés), titre, texte en Markdown Discord, couleur (pastilles ou code `#RRGGBB`), image `https://`
+  facultative, mention (aucune par défaut, @here, @everyone ou un rôle mentionnable ; @here et @everyone demandent que
+  vous ayez vous-même le droit de les mentionner dans le salon). L'**aperçu** à côté montre le bandeau, le
+  titre, le texte brut et la mention ; les images hébergées ailleurs que sur Discord y restent un lien. Journalisé.
+- **Annonces du staff** : les vingt dernières publiées (depuis Discord ou le site), dans les salons que vous voyez,
+  avec l'auteur, le salon, la date et le lien vers le message.
 
 ### Classements
 

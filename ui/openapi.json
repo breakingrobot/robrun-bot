@@ -202,6 +202,10 @@
             "description": "`annonces.gerer` et du clan : rédiger les résumés.",
             "type": "boolean"
           },
+          "canPublish": {
+            "description": "`annonces.publier` et du clan : publier une annonce du staff.",
+            "type": "boolean"
+          },
           "channelConfigured": {
             "description": "Un salon de publication est réglé (sinon rien n'est relevé).",
             "type": "boolean"
@@ -212,12 +216,37 @@
               "$ref": "#/components/schemas/AnnonceView"
             },
             "type": "array"
+          },
+          "mentionRoles": {
+            "description": "Rôles mentionnables proposés à la mention, hors rôles gérés (vide sans `canPublish`).",
+            "items": {
+              "$ref": "#/components/schemas/Role"
+            },
+            "type": "array"
+          },
+          "publishChannels": {
+            "description": "Salons où le bot peut publier (vide sans `canPublish`).",
+            "items": {
+              "$ref": "#/components/schemas/ChannelRef"
+            },
+            "type": "array"
+          },
+          "staffItems": {
+            "description": "Annonces du staff des salons que la personne voit, la plus récente d'abord.",
+            "items": {
+              "$ref": "#/components/schemas/StaffAnnonceView"
+            },
+            "type": "array"
           }
         },
         "required": [
           "items",
           "canManage",
-          "channelConfigured"
+          "channelConfigured",
+          "canPublish",
+          "publishChannels",
+          "mentionRoles",
+          "staffItems"
         ],
         "type": "object"
       },
@@ -754,6 +783,22 @@
         },
         "required": [
           "userId"
+        ],
+        "type": "object"
+      },
+      "ChannelRef": {
+        "description": "Salon Discord (nom lu dans le cache du bot).",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
         ],
         "type": "object"
       },
@@ -3919,6 +3964,7 @@
           "stats.declarer",
           "stats.gerer",
           "site.page_publique",
+          "annonces.publier",
           "infos.regler"
         ],
         "type": "string"
@@ -4938,6 +4984,113 @@
         },
         "required": [
           "slot"
+        ],
+        "type": "object"
+      },
+      "StaffAnnonceInput": {
+        "description": "Annonce à publier.",
+        "properties": {
+          "channelId": {
+            "type": "string"
+          },
+          "color": {
+            "description": "Nom d'une couleur proposée ou `#RRGGBB` ; vide : bleu.",
+            "type": "string"
+          },
+          "imageUrl": {
+            "description": "Adresse `https://` ; vide : pas d'image.",
+            "type": "string"
+          },
+          "mention": {
+            "description": "`aucune` (par défaut), `here`, `everyone` ou `role`.",
+            "type": "string"
+          },
+          "roleId": {
+            "description": "Rôle mentionné avec `mention: role`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "description": "Markdown Discord, 4000 caractères au plus.",
+            "type": "string"
+          },
+          "title": {
+            "description": "256 caractères au plus.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channelId",
+          "title",
+          "text"
+        ],
+        "type": "object"
+      },
+      "StaffAnnonceView": {
+        "description": "Annonce du staff publiée par le bot.",
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "bodyHtml": {
+            "description": "Texte rendu (Markdown Discord), HTML sûr.",
+            "type": "string"
+          },
+          "channelId": {
+            "type": "string"
+          },
+          "channelName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "color": {
+            "description": "Couleur du bandeau (0xRRGGBB).",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mention": {
+            "description": "Mention qui a accompagné l'annonce (`@here`, `@everyone`, `@Rôle`) ; aucune : `null`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "messageUrl": {
+            "type": "string"
+          },
+          "postedAt": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "bodyHtml",
+          "color",
+          "imageUrl",
+          "mention",
+          "channelId",
+          "channelName",
+          "messageUrl",
+          "author",
+          "postedAt"
         ],
         "type": "object"
       },
@@ -6417,7 +6570,79 @@
             "description": "Droit insuffisant"
           }
         },
-        "summary": "Historique des annonces Steam du jeu (`annonces.voir`).",
+        "summary": "Historique des annonces Steam du jeu et des annonces du staff (`annonces.voir`).",
+        "tags": [
+          "annonces"
+        ]
+      }
+    },
+    "/api/guilds/{guild}/annonces/publier": {
+      "post": {
+        "operationId": "publishStaffAnnonce",
+        "parameters": [
+          {
+            "description": "Identifiant du serveur",
+            "in": "path",
+            "name": "guild",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffAnnonceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffAnnonceView"
+                }
+              }
+            },
+            "description": "Annonce publiée"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Pas connecté"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Droit insuffisant"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Saisie invalide, salon où le bot ne peut pas écrire, ou hors du clan"
+          }
+        },
+        "summary": "Publie une annonce du staff au nom du bot (`annonces.publier`, membre du clan).",
         "tags": [
           "annonces"
         ]
@@ -13739,7 +13964,7 @@
       "name": "bonsplans"
     },
     {
-      "description": "Annonces Steam du jeu et résumés du staff",
+      "description": "Annonces Steam du jeu, résumés et annonces du staff",
       "name": "annonces"
     },
     {

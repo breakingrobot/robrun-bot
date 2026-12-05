@@ -56,6 +56,7 @@ export type Perm =
   | 'annonces.voir' | 'annonces.gerer'
   | 'stats.voir' | 'stats.declarer' | 'stats.gerer'
   | 'site.page_publique'
+  | 'annonces.publier'
   | 'infos.regler'
 
 // ---------------------------------------------------------------------------
