@@ -39,7 +39,9 @@ export const SanctionsView = ({ guildId, board, membre, sheets }: SanctionsViewP
       >
         {board.sanctions.length === 0 ? (
           <EmptyState title="Aucune sanction" icon={<Gavel aria-hidden />}>
-            Avertir ou noter : bouton « Nouvelle sanction », ou /sanction sur Discord.
+            {board.canManage
+              ? 'Avertir ou noter : bouton « Nouvelle sanction », ou /sanction sur Discord.'
+              : 'Rien n’est consigné ici pour l’instant.'}
           </EmptyState>
         ) : (
           <ul className="grid gap-2">

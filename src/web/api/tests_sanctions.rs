@@ -125,7 +125,9 @@ async fn an_admin_outside_the_clan_reads_but_records_nothing_in_their_name() {
     let app = App::new().await;
     app.grant_manage_guild(47);
     let (status, board) = app.get(47, &uri("/sanctions")).await;
-    assert_eq!((status, board["canManage"].as_bool()), (StatusCode::OK, Some(true)), "{board}");
+    // Il lit, mais rien ne lui propose d'enregistrer : ni bouton, ni levée, ni liste de membres.
+    assert_eq!((status, board["canManage"].as_bool()), (StatusCode::OK, Some(false)), "{board}");
+    assert_eq!(board["candidates"], json!([]));
     assert_eq!(create(&app, 47, warning("42", "Spam")).await.0, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(app.journal().await.is_empty());
 }

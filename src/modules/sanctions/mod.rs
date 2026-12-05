@@ -118,6 +118,8 @@ pub struct Tally {
 }
 
 impl Tally {
+    /// Décompte d'une liste (le bot compte en base : `service::tally_of`).
+    #[cfg(test)]
     pub fn of(sanctions: &[Sanction]) -> Self {
         let mut tally = Self::default();
         for sanction in sanctions {
@@ -211,19 +213,53 @@ pub fn history_lines(sanctions: &[Sanction]) -> Vec<String> {
         .collect()
 }
 
-/// Historique d'un membre, dans la limite d'un message.
-pub fn history_text(name: &str, sanctions: &[Sanction]) -> String {
-    let tally = Tally::of(sanctions);
-    let head = if sanctions.is_empty() {
+/// Historique d'un membre, dans la limite d'un message : décompte complet
+/// (`tally`, compté en base), puis les sanctions `shown`, les plus récentes.
+pub fn history_text(name: &str, tally: Tally, shown: &[Sanction]) -> String {
+    let total = tally.active_warnings + tally.notes + tally.lifted;
+    let head = if total == 0 {
         format!("**{name}** — Aucune sanction.")
     } else {
         format!("**{name}** — {} · aucune exclusion automatique", tally.label().to_lowercase())
     };
-    let budget = crate::util::format::MESSAGE_LIMIT - head.len() - 2;
-    let body = crate::util::format::bounded_lines(&history_lines(sanctions), budget, |n| {
+    // Sanctions non lues (au-delà de `shown`) : annoncées avec celles qui ne tiennent pas.
+    let unread = total.saturating_sub(shown.len());
+    let overflow = |n: usize| {
+        let n = n + unread;
         format!("… et {n} plus ancienne{} (tout l'historique sur le site)", crate::util::format::plural(n))
-    });
+    };
+    // Place gardée pour l'annonce des non lues, ajoutée si aucune ligne n'est coupée.
+    let reserve = if unread > 0 { overflow(0).len() + 1 } else { 0 };
+    let budget = crate::util::format::MESSAGE_LIMIT - head.len() - 2 - reserve;
+    let lines = history_lines(shown);
+    let mut body = crate::util::format::bounded_lines(&lines, budget, overflow);
+    let cut = body != lines.join("\n");
+    if unread > 0 && !cut {
+        body = if body.is_empty() { overflow(0) } else { format!("{body}\n{}", overflow(0)) };
+    }
     if body.is_empty() { head } else { format!("{head}\n\n{body}") }
+}
+
+/// Refus d'un rôle Modo : @everyone (`guild` : son identifiant), rôle géré par
+/// une intégration, ou rôle d'un rang (il ouvrirait les sanctions à tout le rang).
+pub fn modo_role_refusal(
+    role: &str,
+    guild: &str,
+    ranks: &crate::modules::permissions::Roles,
+    managed: bool,
+) -> Option<String> {
+    if role == guild {
+        return Some("@everyone ne peut pas être le rôle Modo : choisis un rôle à part.".to_owned());
+    }
+    if managed {
+        return Some("Ce rôle est géré par une intégration : choisis un rôle à part pour les Modos.".to_owned());
+    }
+    let is_rank = [&ranks.member, &ranks.grade, &ranks.lead].into_iter().any(|r| r.as_deref() == Some(role));
+    is_rank.then(|| {
+        "Ce rôle est celui d'un rang du clan : il ouvrirait les sanctions à tout le rang. Crée un rôle Modo à part, \
+         puis `/config sanctions role_modo:@…`."
+            .to_owned()
+    })
 }
 
 #[cfg(test)]
@@ -259,7 +295,11 @@ mod tests {
         assert!(!holds_modo(true, Some("8"), &roles), "autre rôle");
         assert!(!holds_modo(true, None, &roles), "aucun rôle Modo réglé");
         let opened: Vec<_> = Perm::ALL.iter().filter(|p| opened_by_modo(**p)).map(|p| p.key()).collect();
-        assert_eq!(opened, ["sanction.voir", "sanction.gerer"], "tickets et sanctions seulement");
+        assert_eq!(
+            opened,
+            ["sanction.voir", "sanction.gerer"],
+            "les sanctions seulement (les tickets se règlent dans le module ticket)"
+        );
     }
 
     #[test]
@@ -321,12 +361,36 @@ mod tests {
             lines[0],
             "⚠️ **Avertissement** · 01/12/2026 20:00 · par Lina\n> Insultes en vocal\n↩️ Levée par Marc"
         );
-        let text = history_text("Elodie", &[Sanction::sample("s2", "42", Kind::Note)]);
+        let note = Tally { notes: 1, ..Tally::default() };
+        let text = history_text("Elodie", note, &[Sanction::sample("s2", "42", Kind::Note)]);
         assert!(text.starts_with("**Elodie** — 1 note · aucune exclusion automatique"), "{text}");
-        assert!(history_text("Elodie", &[]).contains("Aucune sanction"));
+        assert!(history_text("Elodie", Tally::default(), &[]).contains("Aucune sanction"));
         let many: Vec<_> = (0..40)
             .map(|i| Sanction { reason: "x".repeat(300), ..Sanction::sample(&i.to_string(), "42", Kind::Note) })
             .collect();
-        assert!(history_text("Elodie", &many).len() <= crate::util::format::MESSAGE_LIMIT);
+        let forty = Tally { notes: 40, ..Tally::default() };
+        assert!(history_text("Elodie", forty, &many).len() <= crate::util::format::MESSAGE_LIMIT);
+    }
+
+    #[test]
+    fn the_history_counts_everything_even_beyond_what_it_shows() {
+        // 30 sanctions dont 3 avertissements actifs parmi les plus anciennes : seules 2 sont montrées.
+        let tally = Tally { active_warnings: 3, notes: 27, lifted: 0 };
+        let shown = [Sanction::sample("s1", "42", Kind::Note), Sanction::sample("s2", "42", Kind::Note)];
+        let text = history_text("Elodie", tally, &shown);
+        assert!(text.starts_with("**Elodie** — 3 avertissements actifs · 27 notes"), "{text}");
+        assert!(text.ends_with("… et 28 plus anciennes (tout l'historique sur le site)"), "{text}");
+    }
+
+    #[test]
+    fn the_modo_role_is_a_role_apart() {
+        use crate::modules::permissions::Roles;
+        let ranks = Roles { member: Some("1".into()), grade: Some("2".into()), lead: Some("3".into()) };
+        assert_eq!(modo_role_refusal("8", "10", &ranks, false), None);
+        assert!(modo_role_refusal("10", "10", &ranks, false).unwrap().contains("@everyone"));
+        for rank in ["1", "2", "3"] {
+            assert!(modo_role_refusal(rank, "10", &ranks, false).unwrap().contains("rang"), "{rank}");
+        }
+        assert!(modo_role_refusal("8", "10", &ranks, true).unwrap().contains("géré"));
     }
 }

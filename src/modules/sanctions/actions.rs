@@ -42,7 +42,10 @@ pub async fn sanction(
     let mut sanction = service::create(&ctx.db, &guild, &new, DbTime::now()).await?;
     if kind == Kind::Warning && notify {
         let delivered = notify_member(ctx, guild_id, &sanction).await;
-        service::set_notified(&ctx.db, &guild, &sanction.id, delivered).await?;
+        // La sanction existe déjà : un échec ici ne doit priver ni du journal ni du direct.
+        if let Err(error) = service::set_notified(&ctx.db, &guild, &sanction.id, delivered).await {
+            tracing::warn!(?error, "avertissement : remise du message privé non enregistrée");
+        }
         sanction.notified = Some(delivered);
     }
     ctx.events.publish(guild_id, Topic::Sanctions);

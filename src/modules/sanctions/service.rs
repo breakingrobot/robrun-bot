@@ -212,6 +212,22 @@ pub async fn tallies(db: &SqlitePool, guild: &str) -> Result<Vec<MemberTally>> {
     .await?)
 }
 
+/// Décompte d'un membre, sur tout son historique.
+pub async fn tally_of(db: &SqlitePool, guild: &str, user: &str) -> Result<super::Tally> {
+    let (active_warnings, notes, lifted): (i64, i64, i64) = sqlx::query_as(
+        r#"SELECT COALESCE(SUM("liftedAt" IS NULL AND "kind" = 'avertissement'), 0),
+                  COALESCE(SUM("liftedAt" IS NULL AND "kind" <> 'avertissement'), 0),
+                  COALESCE(SUM("liftedAt" IS NOT NULL), 0)
+           FROM "Sanction" WHERE "guildId" = ? AND "userId" = ?"#,
+    )
+    .bind(guild)
+    .bind(user)
+    .fetch_one(db)
+    .await?;
+    let count = |n: i64| usize::try_from(n).unwrap_or_default();
+    Ok(super::Tally { active_warnings: count(active_warnings), notes: count(notes), lifted: count(lifted) })
+}
+
 /// Rôle Modo du serveur.
 pub async fn modo_role(db: &SqlitePool, guild: &str) -> Result<Option<String>> {
     let row: Option<(Option<String>,)> =
@@ -302,6 +318,9 @@ mod tests {
         let rows: Vec<_> = counted.iter().map(|t| (t.user_id.as_str(), t.active_warnings, t.notes, t.lifted)).collect();
         assert_eq!(rows, vec![("42", 1, 1, 1), ("43", 0, 1, 0)]);
         assert_eq!(counted[1].user_name, "Bruno");
+        let elodie = tally_of(&db, "g1", "42").await.unwrap();
+        assert_eq!(elodie, super::super::Tally { active_warnings: 1, notes: 1, lifted: 1 });
+        assert_eq!(tally_of(&db, "g1", "99").await.unwrap(), super::super::Tally::default());
         let _ = std::fs::remove_dir_all(dir);
     }
 

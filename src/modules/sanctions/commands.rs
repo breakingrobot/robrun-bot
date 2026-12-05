@@ -2,7 +2,7 @@
 //! l'historique d'un membre. `/config sanctions` règle le rôle Modo.
 
 use super::{
-    Kind, LIFT_REASON_MAX, REASON_MAX, actions, history_text, journal_created, journal_lifted,
+    Kind, LIFT_REASON_MAX, REASON_MAX, actions, history_text, journal_created, journal_lifted, modo_role_refusal,
     service::{self, Person},
 };
 use crate::{
@@ -28,7 +28,10 @@ use twilight_model::{
         interaction::InteractionContextType,
     },
     guild::Permissions,
-    id::{Id, marker::UserMarker},
+    id::{
+        Id,
+        marker::{RoleMarker, UserMarker},
+    },
 };
 use twilight_util::builder::command::{
     BooleanBuilder, CommandBuilder, RoleBuilder, StringBuilder, SubCommandBuilder, UserBuilder,
@@ -89,13 +92,17 @@ pub async fn autocomplete(ix: &Ix, options: &Options) -> Result<()> {
     let Some(guild_id) = ix.guild_id() else {
         return ix.autocomplete(Vec::new()).await;
     };
-    if !permissions::can(ix, Perm::SanctionGerer).await? {
+    // Les motifs s'y lisent : il faut aussi voir l'historique.
+    if !permissions::can(ix, Perm::SanctionGerer).await? || !permissions::can(ix, Perm::SanctionVoir).await? {
         return ix.autocomplete(Vec::new()).await;
     }
+    let me = ix.user_id().to_string();
     let typed = options.focused.as_ref().map(|(_, value)| value.to_lowercase()).unwrap_or_default();
     let choices = service::active(&ix.ctx.db, &guild_id.to_string(), 100)
         .await?
         .into_iter()
+        // Pas les sanctions qui visent la personne : elle ne peut pas les lever.
+        .filter(|s| s.user_id != me)
         .map(|s| {
             let label = format!("{} — {} du {}", s.user_name, s.kind().label(), format_date_label(s.created_at));
             (format!("{label} : {}", s.reason.replace('\n', " ")), s.id)
@@ -146,7 +153,8 @@ async fn create(ix: &Ix, target: (Id<UserMarker>, String), kind: Kind, reason: &
         None if kind == Kind::Warning => " Le membre n'est pas prévenu.",
         None => "",
     };
-    let text = format!("{} {} enregistré pour **{target_name}**.{delivery}", kind.emoji(), kind.label());
+    let done = if kind == Kind::Warning { "Avertissement enregistré" } else { "Note enregistrée" };
+    let text = format!("{} {done} pour **{target_name}**.{delivery}", kind.emoji());
     let page = site::Page::Sanctions { membre: Some(target_id) };
     ix.edit(Reply::text(text).with_components(site::row_for(&ix.ctx, guild_id, page))).await
 }
@@ -176,7 +184,9 @@ async fn history(ix: &Ix, user: Id<UserMarker>, name: &str) -> Result<()> {
     }
     let sanctions = service::list(&ix.ctx.db, &guild_id.to_string(), Some(&user.to_string()), HISTORY_SHOWN).await?;
     let name = display_name(&ix.ctx, guild_id, user).unwrap_or_else(|| name.to_owned());
-    let reply = Reply::ephemeral(history_text(&name, &sanctions)).with_components(site::row_for(
+    // Décompte en base : juste même au-delà des sanctions montrées, comme sur le site.
+    let tally = service::tally_of(&ix.ctx.db, &guild_id.to_string(), &user.to_string()).await?;
+    let reply = Reply::ephemeral(history_text(&name, tally, &sanctions)).with_components(site::row_for(
         &ix.ctx,
         guild_id,
         site::Page::Sanctions { membre: Some(user) },
@@ -202,6 +212,18 @@ pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
     if role.is_some() || clear {
         if !ix.has_permission(Permissions::MANAGE_GUILD) {
             return ix.reply(Reply::ephemeral(MANAGE_GUILD_ONLY)).await;
+        }
+        if let Some(role) = role.as_deref() {
+            let ranks = permissions::service::roles(&ix.ctx.db, &guild).await?;
+            let managed = role
+                .parse::<u64>()
+                .ok()
+                .and_then(Id::<RoleMarker>::new_checked)
+                .and_then(|id| ix.ctx.cache.role(id))
+                .is_some_and(|r| r.resource().managed);
+            if let Some(refusal) = modo_role_refusal(role, &guild, &ranks, managed) {
+                return ix.reply(Reply::ephemeral(refusal)).await;
+            }
         }
         service::set_modo_role(&ix.ctx.db, &guild, role.as_deref(), DbTime::now()).await?;
     }

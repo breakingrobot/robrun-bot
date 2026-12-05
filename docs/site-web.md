@@ -182,7 +182,7 @@ Pour le staff (`sanction.voir`) et le rôle Modo. Mêmes règles et mêmes effet
   y mène aussi. Aucune exclusion automatique.
 - **Dernières sanctions** : les cinquante plus récentes du serveur, levées comprises (barrées, avec qui les a levées
   et pourquoi). Pour un avertissement : prévenu en message privé, message refusé par Discord, ou pas prévenu.
-- **Nouvelle sanction** (`sanction.gerer` ou rôle Modo, membre du clan) : un membre du clan, avertissement ou note,
+- **Nouvelle sanction** (`sanction.gerer` ou rôle Modo, membre du clan ; « Gérer le serveur » sans rang lit sans rien enregistrer) : un membre du clan, avertissement ou note,
   motif (1 000 caractères) ; pour un avertissement, prévenir le membre en message privé ou non.
 - **Lever** : motif facultatif ; jamais une sanction qui vous vise.
 

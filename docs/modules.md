@@ -230,9 +230,9 @@ avertissements actifs, le staff décide.
 |---|---|---|
 | `/sanction avertir membre: motif: [prevenir:]` | `sanction.gerer` ou rôle Modo | Avertit un membre du clan (motif de 1 000 caractères au plus). Le membre reçoit le motif en message privé, sans le nom de l'auteur ; `prevenir:false` ne lui envoie rien. Journalisé. |
 | `/sanction noter membre: texte:` | `sanction.gerer` ou rôle Modo | Note un fait sur un membre du clan. Une note n'est jamais montrée au membre. Journalisé. |
-| `/sanction lever sanction: [motif:]` | `sanction.gerer` ou rôle Modo | Lève un avertissement ou une note (autocomplétion parmi les sanctions actives). Rien n'est effacé : la sanction reste dans l'historique, marquée levée, avec qui, quand et pourquoi. Journalisé. |
+| `/sanction lever sanction: [motif:]` | `sanction.gerer` ou rôle Modo | Lève un avertissement ou une note (autocomplétion parmi les sanctions actives, sauf celles qui te visent ; il faut aussi `sanction.voir`). Rien n'est effacé : la sanction reste dans l'historique, marquée levée, avec qui, quand et pourquoi. Journalisé. |
 | `/sanction historique membre:` | `sanction.voir` ou rôle Modo | Décompte (avertissements actifs, notes, levées) et les 25 dernières sanctions du membre ; tout l'historique sur le site. |
-| `/config sanctions [role_modo:] [sans_modo:]` | « Gérer le serveur » | Rôle Modo ; `sans_modo:true` le retire (seuls les niveaux comptent alors). |
+| `/config sanctions [role_modo:] [sans_modo:]` | « Gérer le serveur » | Rôle Modo, un rôle à part : @everyone, un rôle géré par une intégration et les rôles des rangs sont refusés. `sans_modo:true` le retire (seuls les niveaux comptent alors). |
 
 - **Qui peut être sanctionné** : un membre du clan (rôle Soldat, Lieutenant ou Lead), jamais soi-même. L'auteur doit
   lui aussi faire partie du clan : « Gérer le serveur » sans rang voit l'historique, sans rien enregistrer.

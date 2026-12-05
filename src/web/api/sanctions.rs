@@ -110,10 +110,12 @@ pub struct SanctionBoard {
     pub candidates: Vec<MemberRef>,
 }
 
-/// Droit `perm` sur le serveur (le rôle Modo compte, voir `Grants::can`) ; gérer en plus ?
+/// Droit `perm` sur le serveur (le rôle Modo compte, voir `Grants::can`) ; gérer en plus (membre du clan) ?
 fn rights(session: &Session, raw: &str, perm: Perm) -> ApiResult<(Id<GuildMarker>, bool)> {
     let guild_id = session.require(raw, perm)?;
-    Ok((guild_id, session.can(guild_id, Perm::SanctionGerer)))
+    // Gérer, c'est enregistrer en son nom : il faut aussi faire partie du clan.
+    let in_group = session.access.guild(guild_id).is_some_and(|g| g.in_group());
+    Ok((guild_id, in_group && session.can(guild_id, Perm::SanctionGerer)))
 }
 
 fn view(members: Members, sanction: &Sanction, me: &str, manage: bool) -> SanctionView {
@@ -231,13 +233,7 @@ pub async fn create(
 ) -> ApiResult {
     let (guild_id, manage) = rights(&session, &guild, Perm::SanctionGerer)?;
     require_member(&ctx, guild_id, session.viewer.id).await?;
-    let target_id = body
-        .user_id
-        .trim()
-        .parse::<u64>()
-        .ok()
-        .and_then(Id::<UserMarker>::new_checked)
-        .ok_or_else(|| ApiError::invalid("Membre inconnu."))?;
+    let target_id = super::parse_user(&body.user_id)?;
     require_member(&ctx, guild_id, target_id).await?;
     let (target_key, me) = (target_id.to_string(), session.viewer.id.to_string());
     let (target_name, my_name) = (name_of(&ctx, guild_id, target_id), session.actor_name(&ctx, guild_id));
