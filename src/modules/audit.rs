@@ -101,6 +101,7 @@ actions! {
     AnnonceResume => "annonces.resume", "📝 Résumé d'annonce";
     StatsPrison => "stats.prison", "⛓️ Années de prison déclarées";
     PagePublique => "page.publique", "🌐 Page publique modifiée";
+    AnnoncePubliee => "annonces.publier", "📣 Annonce du staff publiée";
 }
 
 /// Une action à journaliser.

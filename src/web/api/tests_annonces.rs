@@ -43,7 +43,11 @@ async fn the_announcements_are_for_the_clan() {
     assert_eq!(app.get(42, &other_uri("/annonces")).await.0, StatusCode::FORBIDDEN);
     let (status, board) = app.get(42, &uri("/annonces")).await;
     assert_eq!(status, StatusCode::OK, "{board}");
-    assert_eq!(board, json!({ "items": [], "canManage": false, "channelConfigured": false }));
+    let empty = json!({
+        "items": [], "canManage": false, "channelConfigured": false,
+        "canPublish": false, "publishChannels": [], "mentionRoles": [], "staffItems": []
+    });
+    assert_eq!(board, empty);
 
     seed(&app).await;
     let (_, board) = app.get(42, &uri("/annonces")).await;
@@ -93,4 +97,150 @@ async fn an_admin_outside_the_clan_writes_no_summary_in_their_name() {
     assert_eq!((status, board["canManage"].as_bool()), (StatusCode::OK, Some(false)), "{board}");
     assert_eq!(summarize(&app, 47, &id, "Résumé").await.0, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(app.journal().await.is_empty());
+}
+
+// --- Annonces du staff -------------------------------------------------------
+
+/// Salon des annonces du staff ; 501 : le bot n'y écrit pas ; 600 : sur l'autre serveur.
+const CHANNEL: u64 = 500;
+const MUTED: u64 = 501;
+const ELSEWHERE: u64 = 600;
+/// Rôle du bot : voir, écrire, intégrer des liens (sans mentionner @everyone).
+const BOT_ROLE: u64 = 800;
+
+/// Pose un salon textuel dans le cache ; `deny_bot` : le bot ne peut pas y écrire.
+fn add_channel(app: &App, id: u64, guild: u64, name: &str, deny_bot: bool) {
+    use twilight_model::gateway::payload::incoming::ChannelCreate;
+    let overwrites = if deny_bot {
+        json!([{ "id": BOT_ROLE.to_string(), "type": 0, "allow": "0", "deny": "2048" }])
+    } else {
+        json!([])
+    };
+    let channel = json!({
+        "id": id.to_string(), "type": 0, "guild_id": guild.to_string(), "name": name, "position": id,
+        "permission_overwrites": overwrites
+    });
+    app.ctx.cache.update(&ChannelCreate(serde_json::from_value(channel).unwrap()));
+}
+
+/// Pose le bot (utilisateur 2) sur le serveur, avec son rôle.
+fn add_bot(app: &App) {
+    use twilight_model::gateway::payload::incoming::{MemberAdd, RoleCreate};
+    let role = json!({
+        "id": BOT_ROLE.to_string(), "name": "Bot", "color": 0, "hoist": false, "managed": true, "mentionable": false,
+        "permissions": "19456", "position": 5, "flags": 0,
+        "colors": { "primary_color": 0, "secondary_color": null, "tertiary_color": null }
+    });
+    app.ctx.cache.update(&RoleCreate { guild_id: Id::new(GUILD), role: serde_json::from_value(role).unwrap() });
+    let member = json!({
+        "guild_id": GUILD.to_string(),
+        "user": { "id": "2", "username": "bot", "global_name": null, "avatar": null, "discriminator": "0", "bot": true },
+        "roles": [BOT_ROLE.to_string()], "joined_at": "2026-01-01T00:00:00.000000+00:00",
+        "deaf": false, "mute": false, "flags": 0
+    });
+    app.ctx.cache.update(&serde_json::from_value::<MemberAdd>(member).unwrap());
+}
+
+fn announcement(channel: u64) -> Value {
+    json!({
+        "channelId": channel.to_string(), "title": "Op ce soir", "text": "Rendez-vous **21 h**.",
+        "color": "orange", "imageUrl": "", "mention": "aucune", "roleId": null
+    })
+}
+
+async fn publish(app: &App, user: u64, body: Value) -> (StatusCode, Value) {
+    app.write(user, Method::POST, &uri("/annonces/publier"), body).await
+}
+
+#[tokio::test]
+async fn a_lead_sees_the_channels_where_the_bot_can_publish() {
+    let app = App::new().await;
+    add_bot(&app);
+    add_channel(&app, CHANNEL, GUILD, "annonces", false);
+    add_channel(&app, MUTED, GUILD, "lecture-seule", true);
+    let (_, board) = app.get(42, &uri("/annonces")).await;
+    assert_eq!((&board["canPublish"], &board["publishChannels"]), (&json!(false), &json!([])), "un Soldat, non");
+    assert_eq!(board["mentionRoles"], json!([]));
+    let (status, board) = app.get(46, &uri("/annonces")).await;
+    assert_eq!(status, StatusCode::OK, "{board}");
+    assert_eq!(board["canPublish"], true);
+    assert_eq!(board["publishChannels"], json!([{ "id": CHANNEL.to_string(), "name": "annonces" }]));
+    let roles: Vec<&str> =
+        board["mentionRoles"].as_array().unwrap().iter().filter_map(|r| r["name"].as_str()).collect();
+    assert!(roles.contains(&"Lead") && !roles.contains(&"@everyone"), "{roles:?}");
+}
+
+#[tokio::test]
+async fn publishing_needs_the_right_the_clan_and_a_channel_the_bot_can_write_in() {
+    let app = App::new().await;
+    add_bot(&app);
+    add_channel(&app, CHANNEL, GUILD, "annonces", false);
+    add_channel(&app, MUTED, GUILD, "lecture-seule", true);
+    add_channel(&app, ELSEWHERE, OTHER_GUILD, "ailleurs", false);
+    assert_eq!(publish(&app, 45, announcement(CHANNEL)).await.0, StatusCode::FORBIDDEN, "un Lieutenant, non");
+    let path = uri("/annonces/publier");
+    assert_eq!(app.write_without_csrf(46, Method::POST, &path, announcement(CHANNEL)).await, StatusCode::FORBIDDEN);
+    app.grant_manage_guild(47);
+    assert_eq!(
+        publish(&app, 47, announcement(CHANNEL)).await.0,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "admin hors du clan"
+    );
+
+    let refused = |patch: Value| {
+        let mut body = announcement(CHANNEL);
+        for (key, value) in patch.as_object().unwrap() {
+            body[key] = value.clone();
+        }
+        body
+    };
+    for (patch, expected) in [
+        (json!({ "title": "  " }), "Le titre est obligatoire."),
+        (json!({ "text": "x".repeat(4001) }), "4000 caractères"),
+        (json!({ "color": "fuchsia" }), "Couleur inconnue"),
+        (json!({ "imageUrl": "http://exemple.fr/a.png" }), "https://"),
+        (json!({ "mention": "tous" }), "Mention inconnue"),
+        (json!({ "mention": "everyone" }), "@everyone"),
+        (json!({ "mention": "role", "roleId": "300" }), "mentionnable"),
+        (json!({ "channelId": MUTED.to_string() }), "Envoyer des messages"),
+        (json!({ "channelId": ELSEWHERE.to_string() }), "Salon introuvable"),
+        (json!({ "channelId": "999" }), "Salon introuvable"),
+    ] {
+        let (status, body) = publish(&app, 46, refused(patch.clone())).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{patch} : {body}");
+        assert!(body["error"].as_str().unwrap().contains(expected), "{patch} : {body}");
+    }
+    assert!(app.journal().await.is_empty());
+}
+
+#[tokio::test]
+async fn the_staff_history_shows_what_the_viewer_can_see() {
+    use crate::modules::annonces::staff::{
+        Draft, Mention,
+        service::{self as staff, Posted},
+    };
+    let app = App::new().await;
+    add_channel(&app, CHANNEL, GUILD, "annonces", false);
+    let draft = Draft::parse("Op ce soir", "Rendez-vous **21 h**.", "orange", "", Mention::Here).unwrap();
+    let posted = |channel: &'static str, message: &'static str| Posted {
+        channel_id: channel,
+        message_id: message,
+        author_id: "46",
+        at: DbTime::now(),
+    };
+    staff::record(app.db(), &GUILD.to_string(), &draft, &posted("500", "900")).await.unwrap();
+    // Salon inconnu du bot (supprimé, ou que personne ne voit) : pas affichée.
+    staff::record(app.db(), &GUILD.to_string(), &draft, &posted("502", "901")).await.unwrap();
+    staff::record(app.db(), &OTHER_GUILD.to_string(), &draft, &posted("600", "902")).await.unwrap();
+
+    let (status, board) = app.get(42, &uri("/annonces")).await;
+    assert_eq!(status, StatusCode::OK, "{board}");
+    let items = board["staffItems"].as_array().unwrap();
+    assert_eq!(items.len(), 1, "{board}");
+    let item = &items[0];
+    assert_eq!((item["title"].as_str(), item["channelName"].as_str()), (Some("Op ce soir"), Some("annonces")));
+    assert_eq!(item["bodyHtml"].as_str().unwrap(), "<p>Rendez-vous <strong>21 h</strong>.</p>");
+    assert_eq!((item["color"].as_u64(), item["mention"].as_str()), (Some(0xe6_7e_22), Some("@here")));
+    assert_eq!(item["author"]["id"], "46");
+    assert_eq!(item["messageUrl"], format!("https://discord.com/channels/{GUILD}/500/900"));
 }

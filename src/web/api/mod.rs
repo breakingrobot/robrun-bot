@@ -12,6 +12,7 @@ mod absences;
 mod accueil;
 mod activite;
 mod annonces;
+mod annonces_staff;
 mod bonsplans;
 mod cibles;
 mod clan;

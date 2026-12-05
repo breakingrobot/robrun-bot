@@ -19,7 +19,7 @@
 | `/sanction …` | Staff et rôle Modo, voir [Sanctions](#sanctions) | Avertir, noter, lever, historique d'un membre. |
 | `/encyclopedie …` | `encyclopedie.consulter`, voir [Encyclopédie](#encyclopédie) | Braquages (et « Lancer en op »), fiches, revente, calculateurs. |
 | `/bonplan …` | Selon l'action, voir [Bons plans](#bons-plans) | Proposer, parcourir, voter ; relire pour le staff. |
-| `/annonces …` | Selon l'action, voir [Annonces](#annonces) | Dernières annonces Steam du jeu, résumé du staff, relevé immédiat. |
+| `/annonces …` | Selon l'action, voir [Annonces](#annonces) | Dernières annonces Steam du jeu, résumé du staff, relevé immédiat, annonce libre du staff. |
 | `/stats …` | Selon l'action, voir [Stats et classements](#stats-et-classements) | Classements, fiche d'un membre, années de prison. |
 | Clic droit → *Applications* | Voir [plus bas](#actions-au-clic-droit) | Raccourcis des tickets sur un membre ou un message. |
 
@@ -109,6 +109,7 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `stats.declarer` | Stats | Déclarer ses années de prison du cycle | Soldats |
 | `stats.gerer` | Stats | Corriger les années de prison déclarées par un autre membre, même hors délai | Lieutenants |
 | `site.page_publique` | Site | Activer et rédiger la [page publique](#page-publique) du clan (site) ; il faut aussi le rôle membre du clan pour enregistrer | « Gérer le serveur » |
+| `annonces.publier` | Annonces | Publier une [annonce du staff](#annonce-libre-du-staff) dans un salon, au nom du bot (membre du clan, journalisé) | Leads |
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
 
@@ -502,6 +503,7 @@ rédigé par un Lead. `/config annonces salon:#annonces` règle le salon ; le bo
 | `/annonces resume annonce:` | `annonces.gerer` (membre du clan) | Ouvre un formulaire prérempli : rédige, corrige ou retire (champ vide) le résumé. Le message de l'annonce se met à jour. Journalisé. |
 | `/annonces verifier` | `annonces.gerer` | Relève Steam tout de suite et publie les nouvelles annonces. |
 | `/config annonces [salon:] [arreter:]` | « Gérer le serveur » | Salon de publication (texte ou annonces) ; `arreter:true` arrête la publication, l'historique reste. |
+| `/annonces publier salon: [couleur:] [image:] [mention:] [role:]` | `annonces.publier` (membre du clan) | Ouvre un formulaire titre + texte, puis publie l'annonce au nom du bot dans le salon choisi. Voir [Annonce libre du staff](#annonce-libre-du-staff). Journalisé. |
 
 - **Message** : titre (lien vers Steam), date et auteur, le résumé du staff en tête (« 📝 En bref »), puis la patch
   note convertie du BBCode de Steam (titres, gras, listes, liens) et sa première image. Une patch note trop longue
@@ -514,6 +516,27 @@ rédigé par un Lead. `/config annonces salon:#annonces` règle le salon ; le bo
   7 jours n'est jamais publiée (bot arrêté longtemps, par exemple).
 - Si Discord refuse le message (droits du salon), l'annonce reste en attente et est retentée aux relevés suivants
   (quand Steam répond), pendant 7 jours ; au-delà, elle passe à l'historique sans message.
+
+### Annonce libre du staff
+
+`/annonces publier salon:#…` (droit `annonces.publier`, Leads par défaut, et rôle membre du clan) publie un message
+du staff **au nom du bot** : un embed avec un titre et un texte, saisis dans un formulaire.
+
+- **Formulaire** : titre (256 caractères), texte en Markdown Discord (4000 caractères, la limite des formulaires
+  Discord), image (prérempli avec `image:`). Un émoji ou une lettre accentuée compte pour plusieurs caractères dans
+  la limite totale de l'embed : un texte très chargé en émojis peut être refusé, raccourcis-le.
+- **Couleur** (`couleur:`) : bleu (par défaut), vert, jaune, orange, rouge, violet, rose, gris (proposées pendant la
+  saisie), ou un code hexadécimal `#RRGGBB`.
+- **Image** (`image:`) : une adresse `https://…`, affichée sous le texte.
+- **Mention** : **personne n'est pinguée par défaut**, même si le texte contient « @everyone » ou un rôle.
+  `mention:@here` / `mention:@everyone`, ou `role:@…`, ajoute la mention au-dessus de l'embed et ne pingue qu'elle.
+  Le bot doit avoir « Mentionner @everyone, @here et tous les rôles » dans le salon (ou le rôle doit être
+  mentionnable) ; sinon la commande le dit avant d'ouvrir le formulaire.
+- **Salon** : texte ou annonces, où le bot a « Voir le salon », « Envoyer des messages » et « Intégrer des liens ».
+  Sinon, la commande dit quelle permission donner. Si la publication échoue après le formulaire, le bot te renvoie
+  ton texte pour que tu ne le perdes pas.
+- **Journal** : titre, salon et mention, avec l'auteur. L'annonce rejoint l'historique « Annonces du staff » du site.
+- Même formulaire sur le site (page Annonces), mêmes règles, même journal.
 
 ## Stats et classements
 
@@ -597,7 +620,7 @@ ni bases, ni cibles, ni notes, ni serveur de jeu du cycle, ni identifiant de mem
 
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`, assistant d'installation), compte Steam
 lié ou délié pour un autre membre, cycle ouvert, modifié ou clos, équipe modifiée, supprimée, reconduite ou complétée
-par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close, notification par défaut changée, avertissement, note ou levée d'une sanction, fiche de l'encyclopédie ajoutée, corrigée ou supprimée, barème de l'encyclopédie corrigé, bon plan validé, refusé ou retiré, résumé d'annonce rédigé ou retiré, années de prison déclarées, page publique modifiée. Même journal pour les gestes faits depuis Discord et depuis le site.
+par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close, notification par défaut changée, avertissement, note ou levée d'une sanction, fiche de l'encyclopédie ajoutée, corrigée ou supprimée, barème de l'encyclopédie corrigé, bon plan validé, refusé ou retiré, résumé d'annonce rédigé ou retiré, années de prison déclarées, page publique modifiée, annonce du staff publiée. Même journal pour les gestes faits depuis Discord et depuis le site.
 Minuteurs : durée de référence modifiée (`/minuteur reglage`, page Minuteurs).
 
 - Sur le site : `/serveurs/<serveur>/journal`, filtrable par action (`site.journal`, « Gérer le serveur » par
