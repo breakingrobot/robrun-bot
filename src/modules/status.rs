@@ -209,6 +209,15 @@ pub async fn config_status(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Result<Confi
     ));
     // Lot 3 : annonces.
     modules.push(super::annonces::status(&super::annonces::config::get(db, &guild).await?, &channel));
+    // Panneaux d'information : règlement, aide, recrutement.
+    let accept_role = super::infos::service::accept_role(db, &guild).await?;
+    modules.push(super::infos::config::status(
+        &super::infos::service::all(db, &guild).await?,
+        accept_role.as_deref(),
+        &channel,
+        &role,
+        ctx.modmail.is_some(),
+    ));
 
     // Tickets : seulement si le module est configuré.
     if let Some(modmail) = &ctx.modmail {

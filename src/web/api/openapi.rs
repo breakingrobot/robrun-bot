@@ -252,6 +252,8 @@ pub struct ConfigStatus {
         super::page_publique::show,
         super::page_publique::settings,
         super::page_publique::update,
+        super::infos::show,
+        super::infos::update,
     ),
     components(schemas(PermKey, LevelKey, RoleRef, ConfigStatus)),
     tags(
@@ -276,6 +278,7 @@ pub struct ConfigStatus {
         (name = "annonces", description = "Annonces Steam du jeu et résumés du staff"),
         (name = "stats", description = "Classements, distinctions de fin de cycle, années de prison déclarées"),
         (name = "public", description = "Page publique du clan, lisible sans connexion"),
+        (name = "infos", description = "Panneaux d'information : règlement, aide, recrutement, acceptations"),
     )
 )]
 pub struct ApiDoc;
