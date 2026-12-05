@@ -1,7 +1,7 @@
 //! Départ d'un membre du serveur Discord : ses données personnelles de ce
 //! serveur sont effacées.
 //!
-//! Liaison Steam, présence, sessions de jeu, accueil, alertes, vote, créneau,
+//! Liaison Steam, présence, sessions de jeu, temps total relevé sur Steam, accueil, alertes, vote, créneau,
 //! réponses aux ops, absences, années de prison déclarées, acceptation du règlement, réglages de notifications,
 //! places en équipe et en réserve des cycles en cours, places et abonnements de la recherche de mates partent ensemble, en
 //! une transaction ; ses recherches de mates ouvertes sont closes d'office. Le journal du staff reste tel
@@ -27,6 +27,7 @@ const PERSONAL: &[&str] = &[
     "PlaySession",
     "SteamWelcome",
     "SteamWatch",
+    "SteamPlaytime",
     "CycleVote",
     "MemberSlot",
     "OpResponse",
@@ -309,6 +310,8 @@ mod tests {
         let link = steam::NewLink { guild, user, steam_id, verified: true, by: user };
         assert_eq!(steam::link(db, link).await.unwrap(), steam::LinkOutcome::Linked);
         steam::observe(db, guild, user, &State::InGame, at(2, 20)).await.unwrap();
+        let played = crate::modules::steam::api::Owned::Played { total_minutes: 600, recent_minutes: 60 };
+        assert!(crate::modules::steam::playtime::record(db, guild, user, steam_id, played, at(2, 20)).await.unwrap());
         store::record_welcome(db, guild, user, at(2, 8)).await.unwrap();
         store::set_watch(db, guild, user, true).await.unwrap();
         store::record_watch_notice(db, guild, user, "autre", at(2, 21)).await.unwrap();
@@ -403,6 +406,9 @@ mod tests {
         assert_eq!(traces(&db, "g1", "u1").await, 0);
         let jail = r#"SELECT COUNT(*) FROM "JailDeclaration" WHERE "guildId" = ? AND "userId" = ?"#;
         assert_eq!(count(&db, jail, "g1", "u1").await, 0, "années de prison déclarées");
+        let steam_total = r#"SELECT COUNT(*) FROM "SteamPlaytime" WHERE "guildId" = ? AND "userId" = ?"#;
+        assert_eq!(count(&db, steam_total, "g1", "u1").await, 0, "temps total relevé sur Steam");
+        assert_eq!(count(&db, steam_total, "g2", "u1").await, 1, "gardé sur l'autre serveur");
         let rules = r#"SELECT COUNT(*) FROM "InfoAcceptance" WHERE "guildId" = ? AND "userId" = ?"#;
         assert_eq!(count(&db, rules, "g1", "u1").await, 0, "acceptation du règlement");
         assert_eq!(count(&db, rules, "g1", "u2").await, 1);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { StatsBoardView, StatsCycle } from '@/api/types'
-import { checkYears, myLine, periodOptions, successRate } from '@/lib/stats'
+import { categoryHint, checkYears, myLine, periodOptions, successRate } from '@/lib/stats'
 
 const line = (id: string, rank: number) => ({
   rank,
@@ -45,5 +45,15 @@ describe('classements', () => {
       { value: 'c0', label: 'Cycle EU-0 1700' },
       { value: 'tout', label: 'Tous les temps' },
     ])
+  })
+
+  it('dit ce que compte chaque classement, le temps Steam valant pour tous les temps', () => {
+    expect(categoryHint('reactivite', 2)).toBe(
+      'Délai médian entre l’alerte et « J’arrive » : le plus rapide en tête. À partir de 2 défenses.',
+    )
+    expect(categoryHint('temps_steam', 2)).toBe(
+      'Temps total du compte Steam, relevé chaque jour, quelle que soit la période : détails de jeu privés et comptes masqués exclus. Le temps mesuré par le bot reste celui des cycles.',
+    )
+    expect(categoryHint('temps_de_jeu', 2)).toBe('Temps passé en jeu mesuré par le bot, compte Steam lié.')
   })
 })

@@ -803,6 +803,31 @@ async fn a_member_sheet_is_for_oneself_or_the_staff() {
 }
 
 #[tokio::test]
+async fn a_member_sheet_shows_the_last_steam_reading() {
+    use crate::modules::steam::{api::Owned, playtime};
+    let app = App::new().await;
+    app.link(42).await;
+    app.link(43).await;
+    let (status, body) = app.get(42, &uri("/membres/42")).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["steamPlaytime"], Value::Null, "pas encore relevé");
+
+    let (gid, at) = (GUILD.to_string(), crate::util::time::utc(2026, 12, 5, 9, 30, 0));
+    let played = Owned::Played { total_minutes: 1234, recent_minutes: 56 };
+    playtime::record(app.db(), &gid, "42", STEAM[0], played, at).await.unwrap();
+    playtime::record(app.db(), &gid, "43", STEAM[1], Owned::Private, at).await.unwrap();
+    let (_, body) = app.get(42, &uri("/membres/42")).await;
+    assert_eq!(
+        body["steamPlaytime"],
+        json!({ "totalMinutes": 1234, "recentMinutes": 56, "private": false, "checkedAt": "2026-12-05T09:30:00Z" })
+    );
+    // Détails de jeu privés : pas de chiffres, l'état « privé » (vu ici par le staff).
+    let (_, body) = app.get(45, &uri("/membres/43")).await;
+    assert_eq!(body["steamPlaytime"]["private"], true);
+    assert_eq!(body["steamPlaytime"]["totalMinutes"], Value::Null);
+}
+
+#[tokio::test]
 async fn steam_accounts_are_hidden_unlinked_and_linked_by_the_staff() {
     let app = App::new().await;
     app.link(42).await;

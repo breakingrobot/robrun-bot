@@ -1,10 +1,10 @@
 //! Stats et classements : temps de jeu, assiduité aux ops, défenses rejointes
-//! et temps de réponse aux alertes raid, années de prison déclarées, résultats
-//! collectifs. Classements par cycle et de tous les temps, distinctions de fin
+//! et temps de réponse aux alertes raid, années de prison déclarées, temps
+//! total relevé sur Steam, résultats collectifs. Classements par cycle et de tous les temps, distinctions de fin
 //! de cycle publiées avec le bilan du wipe.
 //!
 //! Tout est calculé à partir des tables des autres modules (sessions de jeu,
-//! réponses aux ops, « J'arrive ») ; seules les années de prison déclarées ont
+//! réponses aux ops, « J'arrive », relevé Steam quotidien) ; seules les années de prison déclarées ont
 //! leur table. Seuls les membres actuels du clan apparaissent.
 //!
 //! Ce fichier tient les règles pures (classement, ex æquo, distinctions,
@@ -27,6 +27,9 @@ pub const MIN_DEFENSES_FOR_SPEED: usize = 2;
 pub const DECLARE_GRACE_HOURS: i64 = 48;
 /// Lignes d'un classement montrées sur Discord (le site montre tout).
 pub const DISCORD_TOP: usize = 10;
+/// D'où vient le classement « Temps total Steam ».
+pub const STEAM_NOTE: &str = "Temps total du compte Steam, relevé chaque jour : les détails de jeu privés et les \
+                              comptes masqués ne sont pas classés. Le temps mesuré par le bot reste celui des cycles.";
 
 /// Catégorie de classement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -36,10 +39,13 @@ pub enum Category {
     Defenses,
     Reactivite,
     Prison,
+    /// Temps total du compte relevé sur Steam, quelle que soit la période.
+    TempsSteam,
 }
 
 impl Category {
-    pub const ALL: [Self; 5] = [Self::TempsDeJeu, Self::Assiduite, Self::Defenses, Self::Reactivite, Self::Prison];
+    pub const ALL: [Self; 6] =
+        [Self::TempsDeJeu, Self::Assiduite, Self::Defenses, Self::Reactivite, Self::Prison, Self::TempsSteam];
 
     pub fn code(self) -> &'static str {
         match self {
@@ -48,6 +54,7 @@ impl Category {
             Self::Defenses => "defenses",
             Self::Reactivite => "reactivite",
             Self::Prison => "prison",
+            Self::TempsSteam => "temps_steam",
         }
     }
 
@@ -62,6 +69,7 @@ impl Category {
             Self::Defenses => "Défenses rejointes",
             Self::Reactivite => "Temps de réponse aux alertes",
             Self::Prison => "Années de prison",
+            Self::TempsSteam => "Temps total Steam",
         }
     }
 
@@ -72,18 +80,27 @@ impl Category {
             Self::Defenses => "🛡️",
             Self::Reactivite => "⚡",
             Self::Prison => "⛓️",
+            Self::TempsSteam => "🎮",
         }
     }
 
-    /// Distinction de fin de cycle du premier de la catégorie.
-    pub fn award(self) -> &'static str {
+    /// Distinction de fin de cycle du premier de la catégorie ; `None` pour le
+    /// temps relevé sur Steam, qui ne dit rien du cycle.
+    pub fn award(self) -> Option<&'static str> {
         match self {
-            Self::TempsDeJeu => "Pilier du serveur",
-            Self::Assiduite => "Toujours présent",
-            Self::Defenses => "Rempart",
-            Self::Reactivite => "Éclair",
-            Self::Prison => "Taulard",
+            Self::TempsDeJeu => Some("Pilier du serveur"),
+            Self::Assiduite => Some("Toujours présent"),
+            Self::Defenses => Some("Rempart"),
+            Self::Reactivite => Some("Éclair"),
+            Self::Prison => Some("Taulard"),
+            Self::TempsSteam => None,
         }
+    }
+
+    /// La valeur vaut pour tous les temps, quelle que soit la période montrée
+    /// (temps total du compte Steam).
+    pub fn all_time_only(self) -> bool {
+        self == Self::TempsSteam
     }
 
     /// Le temps de réponse se classe du plus petit au plus grand.
@@ -100,8 +117,15 @@ impl Category {
             Self::Defenses => plural(value, "défense", "défenses"),
             Self::Reactivite => seconds(value),
             Self::Prison => plural(value, "an", "ans"),
+            Self::TempsSteam => hours(value),
         }
     }
+}
+
+/// Long temps de jeu en heures, comme Steam : `45 min`, `312 h 05 min`.
+pub fn hours(value: i64) -> String {
+    let minutes = value.max(0) / 60;
+    if minutes < 60 { format!("{minutes} min") } else { format!("{} h {:02} min", minutes / 60, minutes % 60) }
 }
 
 /// Délai court lisible : `45 s`, `2 min 05 s`, `1 h 10 min`.
@@ -125,6 +149,9 @@ pub struct Figures {
     pub responses: Vec<i64>,
     /// Années de prison déclarées.
     pub jail_years: i64,
+    /// Temps total du compte relevé sur Steam, en secondes ; `None` sans relevé
+    /// lisible (jamais relevé, détails de jeu privés, compte masqué).
+    pub steam_total: Option<i64>,
 }
 
 impl Figures {
@@ -139,6 +166,7 @@ impl Figures {
                 (self.responses.len() >= MIN_DEFENSES_FOR_SPEED).then(|| median(&self.responses)).flatten()
             }
             Category::Prison => positive(self.jail_years),
+            Category::TempsSteam => self.steam_total.and_then(positive),
         }
     }
 }
@@ -197,7 +225,7 @@ impl Award {
         format!(
             "{} **{}** — {} ({})",
             self.category.emoji(),
-            self.category.award(),
+            self.category.award().unwrap_or_default(),
             users.join(", "),
             self.category.display(self.value)
         )
@@ -208,6 +236,7 @@ impl Award {
 pub fn awards(figures: &HashMap<String, Figures>, members: &HashSet<String>) -> Vec<Award> {
     Category::ALL
         .into_iter()
+        .filter(|category| category.award().is_some())
         .filter_map(|category| {
             let board = rank(figures, members, category);
             let first = board.first()?;
@@ -353,6 +382,26 @@ mod tests {
         let mut cycle = Cycle::sample(id, WipeSource::Computed, opened, crate::modules::cycle::wipe_after(opened));
         cycle.closed_at = closed;
         cycle
+    }
+
+    #[test]
+    fn the_steam_total_ranks_all_time_and_wins_no_award() {
+        let all = figures(&[
+            ("u1", Figures { steam_total: Some(90 * 3600), playtime: 600, ..Figures::default() }),
+            ("u2", Figures { steam_total: Some(12 * 3600 + 300), ..Figures::default() }),
+            ("prive", Figures { steam_total: None, playtime: 60, ..Figures::default() }),
+            ("jamais", Figures { steam_total: Some(0), ..Figures::default() }),
+        ]);
+        let everyone = members(&["u1", "u2", "prive", "jamais"]);
+        let board = rank(&all, &everyone, Category::TempsSteam);
+        let lines: Vec<(&str, i64)> = board.iter().map(|line| (line.user.as_str(), line.value)).collect();
+        assert_eq!(lines, [("u1", 90 * 3600), ("u2", 12 * 3600 + 300)], "sans relevé ni temps : pas classé");
+        assert_eq!(Category::TempsSteam.display(12 * 3600 + 300), "12 h 05 min");
+        assert!(Category::TempsSteam.all_time_only() && !Category::TempsDeJeu.all_time_only());
+        // Le temps relevé sur Steam ne fait pas de distinction de cycle.
+        let awarded: Vec<Category> = awards(&all, &everyone).iter().map(|a| a.category).collect();
+        assert_eq!(awarded, [Category::TempsDeJeu]);
+        assert_eq!(Category::TempsSteam.award(), None);
     }
 
     #[test]

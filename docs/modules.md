@@ -151,11 +151,20 @@ défaut) ; bilan publié au wipe, puis le cycle passe à l'archive, consultable 
 Liaison du compte Steam, panneau « Qui est en jeu » et temps de jeu. La relève interroge Steam chaque minute si
 `STEAM_API_KEY` est réglée (sans clé : liaison possible, mais ni présence ni temps de jeu).
 
+**Temps total Steam** : Steam ne publie aucune statistique de ROB RUN, seulement le temps de jeu du compte. Une fois
+par jour, chaque membre du clan lié est relevé (`GetOwnedGames`, étalé sur la journée : quelques comptes par minute,
+bien sous la limite de l'API) : temps total et temps des 2 dernières semaines, gardés au dernier relevé. Il faut que
+les **détails de jeu** du profil soient publics ; sinon le membre apparaît « détails de jeu privés sur Steam ». Ce
+relevé s'affiche à côté du temps mesuré par le bot, qui reste la source des cycles, des jours, des classements par
+période et de la carte de chaleur. Rien sans `STEAM_API_KEY`. Un compte dont le relevé échoue (réponse illisible,
+erreur de Steam) est retenté une heure plus tard, après les autres ; si Steam refuse la clé ou limite les appels, le
+relevé reprend à la minute suivante. Le site n'est prévenu que lorsqu'un chiffre change.
+
 | Commande | Pour qui | Contenu |
 |---|---|---|
 | `/steam lier` | Soldats | Lien vers la connexion Steam du site (compte prouvé). Avec `profil:` (adresse, SteamID64, code ami ou nom personnalisé) et `membre:` : saisie par le staff (`steam.lier_autrui`), journalisée. |
-| `/steam delier [membre]` | Chacun le sien ; `steam.lier_autrui` pour les autres (journalisé) | Efface la liaison, la présence et le temps de jeu. |
-| `/steam profil [membre]` | `steam.voir` | Compte, état, temps de jeu sur 7 jours et sur le cycle en cours. Un compte masqué n'est montré qu'à son titulaire et à `membre.fiche`. |
+| `/steam delier [membre]` | Chacun le sien ; `steam.lier_autrui` pour les autres (journalisé) | Efface la liaison, la présence, le temps de jeu et le temps total relevé. |
+| `/steam profil [membre]` | `steam.voir` | Compte, état, temps de jeu sur 7 jours et sur le cycle en cours, temps total Steam et 2 dernières semaines (Steam). Détails de jeu privés : la marche à suivre sur son propre profil, l'état seul sur celui d'un autre. Un compte masqué n'est montré qu'à son titulaire et à `membre.fiche`. |
 | `/steam visible actif:` | Soldats | Masque ou montre son compte aux autres membres (absent du panneau une fois masqué). |
 | `/steam alerte actif:` | Soldats | Prévenu quand un coéquipier (équipe d'un cycle en cours) lance ROB RUN : message privé par défaut, ou mention dans le fil de l'équipe selon ses [notifications](#notifications-personnelles) ; une fois par coéquipier, pas de second message dans l'heure. |
 | `/config steam` | « Gérer le serveur » | Salons des panneaux « Qui est en jeu » et « Lier ton compte Steam », accueil en message privé. |
@@ -168,7 +177,7 @@ Panneau « Qui est en jeu » : membres liés regroupés par équipe des cycles e
 n'y figurent pas.
 
 **Départ du serveur** : quand un membre quitte le serveur Discord, ses données de ce serveur sont effacées d'un coup
-(liaison Steam, présence, sessions et temps de jeu, accueil, alertes, vote du prochain serveur, créneau, années de prison déclarées, places en
+(liaison Steam, présence, sessions et temps de jeu, temps total relevé sur Steam, accueil, alertes, vote du prochain serveur, créneau, années de prison déclarées, places en
 équipe et en réserve des cycles en cours, places et abonnements de la recherche de mates ; ses recherches encore ouvertes sont closes, les autres membres
 libérés). L'historique des recherches garde le nom de qui les a lancées, comme le journal. Un capitaine qui part laisse sa place comme s'il quittait l'équipe (plus
 ancien titulaire, à défaut plus ancien remplaçant) ; une équipe vidée est dissoute avec son vocal et son fil. Le
@@ -564,6 +573,7 @@ des classements sans rien effacer.
 | Défenses rejointes | « J'arrive » sur les alertes raid de la période, **fausses alertes exclues**. |
 | Temps de réponse | **Médiane** des délais entre le lancement de l'alerte et « J'arrive » ; à partir de **2 défenses**. Le plus rapide en tête. |
 | Années de prison | Années déclarées pour le cycle (0 à 40, le maximum d'un wipe) ; leur somme pour tous les temps. |
+| Temps total Steam | Dernier relevé quotidien du temps de jeu du compte Steam ([Steam](#steam)), **le même quelle que soit la période**. Ni détails de jeu privés, ni compte masqué. Pas de distinction de fin de cycle. |
 
 Les ex æquo partagent leur rang (1, 1, 3). Les **résultats du clan** accompagnent chaque classement : ops réussies ou
 échouées, raids repoussés, bases raidées, fausses alertes. Un cycle court de son ouverture à son wipe (ou à sa
@@ -571,8 +581,8 @@ clôture par le staff).
 
 | Commande | Pour qui | Contenu |
 |---|---|---|
-| `/stats classement [categorie:] [periode:]` | `stats.voir` | Les dix premiers d'une catégorie (temps de jeu par défaut), sa propre place, les résultats du clan. Période : cycle en cours (sinon le dernier clos) ou tous les temps. |
-| `/stats fiche [membre:]` | `stats.voir` | Chiffres d'un membre du clan sur le cycle et de tous les temps. |
+| `/stats classement [categorie:] [periode:]` | `stats.voir` | Les dix premiers d'une catégorie (temps de jeu par défaut), sa propre place, les résultats du clan. Période : cycle en cours (sinon le dernier clos) ou tous les temps ; le temps total Steam est toujours de tous les temps, résultats du clan compris. |
+| `/stats fiche [membre:]` | `stats.voir` | Chiffres d'un membre du clan sur le cycle et de tous les temps (temps total Steam avec ceux de tous les temps ; sur sa propre fiche, même si son compte est masqué). |
 | `/stats prison annees: [membre:] [cycle:]` | `stats.declarer` (membre du clan) ; `membre:` : `stats.gerer` | Déclare ses années de prison d'un cycle en cours ou clos depuis moins de **48 h** ; 0 efface. S'il y en a plusieurs (le cycle vient de finir et le suivant est ouvert), `cycle:` dit lequel. Le staff corrige la déclaration d'un membre, même hors délai. Journalisé. |
 
 - **Distinctions de fin de cycle** : le premier de chaque catégorie (ex æquo compris) reçoit une distinction —

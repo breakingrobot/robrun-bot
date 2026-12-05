@@ -1,5 +1,5 @@
 // Classements : contrôle des années de prison avant envoi (mêmes bornes que le bot), taux de réussite,
-// ligne de la personne connectée, choix de la période.
+// ligne de la personne connectée, choix de la période, ce que compte chaque catégorie.
 
 import type { StatsBoardView, StatsCategory, StatsCycle, StatsLine } from '@/api/types'
 
@@ -11,11 +11,13 @@ export const ALL_TIME = 'tout'
 
 /** Ce que compte chaque catégorie. */
 export const CATEGORY_HINTS: Record<StatsCategory, string> = {
-  temps_de_jeu: 'Temps passé en jeu, compte Steam lié.',
+  temps_de_jeu: 'Temps passé en jeu mesuré par le bot, compte Steam lié.',
   assiduite: 'Ops closes (hors annulées) où le membre a répondu Présent ou Retard.',
   defenses: 'Alertes raid rejointes avec « J’arrive », fausses alertes exclues.',
   reactivite: 'Délai médian entre l’alerte et « J’arrive » : le plus rapide en tête.',
   prison: 'Années de prison déclarées au wipe.',
+  temps_steam:
+    'Temps total du compte Steam, relevé chaque jour, quelle que soit la période : détails de jeu privés et comptes masqués exclus. Le temps mesuré par le bot reste celui des cycles.',
 }
 
 /** Libellés courts des onglets sur téléphone. */
@@ -25,7 +27,14 @@ export const CATEGORY_SHORT: Record<StatsCategory, string> = {
   defenses: 'Défenses',
   reactivite: 'Réponse',
   prison: 'Prison',
+  temps_steam: 'Steam',
 }
+
+/** Ce que compte une catégorie, avec le seuil du temps de réponse. */
+export const categoryHint = (category: StatsCategory, minDefensesForSpeed: number): string =>
+  category === 'reactivite'
+    ? `${CATEGORY_HINTS.reactivite} À partir de ${minDefensesForSpeed} défenses.`
+    : CATEGORY_HINTS[category]
 
 /** Années saisies : entier de 0 à 40 (0 efface la déclaration). */
 export const checkYears = (raw: string): { years: number } | { error: string } => {

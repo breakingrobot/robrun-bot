@@ -14,7 +14,7 @@ use crate::{
     },
     modules::{
         audit::{self, Action, Entry},
-        cycle::JAIL_YEARS_MAX,
+        cycle::{JAIL_YEARS_MAX, service::Cycle},
         permissions::{self, Perm},
     },
     util::{
@@ -122,7 +122,7 @@ async fn leaderboard(ix: &Ix, category: Category, all_time: bool) -> Result<()> 
     }
     let (db, guild, now) = (&ix.ctx.db, guild_id.to_string(), DbTime::now());
     let cycles = service::cycles(db, &guild, CYCLES_READ).await?;
-    let cycle = if all_time { None } else { default_cycle(&cycles) };
+    let cycle = shown_cycle(category, all_time, &cycles);
     let period = cycle.map_or_else(|| Period::all_time(now), |cycle| Period::cycle(cycle, now));
     let figures = service::figures(db, &guild, &period).await?;
     let members = service::clan_of(&ix.ctx, guild_id).await?;
@@ -131,6 +131,13 @@ async fn leaderboard(ix: &Ix, category: Category, all_time: bool) -> Result<()> 
     let text = board_text(category, &service::period_label(cycle), &board, &ix.user_id().to_string(), &collective);
     let row = site::row_for(&ix.ctx, guild_id, site::Page::Classements);
     ix.reply(Reply::ephemeral(text).with_components(row)).await
+}
+
+/// Cycle d'un classement : aucun (tous les temps) sur demande, ou pour une
+/// catégorie qui vaut pour tous les temps (titre et résultats du clan
+/// suivent) ; sinon le cycle par défaut.
+fn shown_cycle(category: Category, all_time: bool, cycles: &[Cycle]) -> Option<&Cycle> {
+    if all_time || category.all_time_only() { None } else { default_cycle(cycles) }
 }
 
 /// Fiche d'un membre : cycle par défaut et tous les temps.
@@ -150,7 +157,13 @@ async fn sheet(ix: &Ix, target: Id<UserMarker>) -> Result<()> {
         Some(cycle) => service::figures(db, &guild, &Period::cycle(cycle, now)).await?.remove(&user),
         None => None,
     };
-    let ever = service::figures(db, &guild, &Period::all_time(now)).await?.remove(&user).unwrap_or_default();
+    let mut ever = service::figures(db, &guild, &Period::all_time(now)).await?.remove(&user).unwrap_or_default();
+    // Sa propre fiche : son temps total Steam, même masqué aux autres (comme `/steam profil` et le site).
+    if target == ix.user_id()
+        && let Some(reading) = crate::modules::steam::playtime::reading(db, &guild, &user).await?
+    {
+        ever.steam_total = service::steam_total(&reading, true);
+    }
     let cycle_part = cycle.map(|cycle| (service::period_label(Some(cycle)), on_cycle.unwrap_or_default()));
     let text = sheet_text(&user, cycle_part.as_ref().map(|(label, figures)| (label.as_str(), figures)), &ever);
     let row = site::row_for(&ix.ctx, guild_id, site::Page::Classements);
@@ -225,6 +238,7 @@ pub fn collective_line(results: &Collective) -> String {
 
 /// Classement lisible : premiers de la catégorie, place de la personne, résultats du clan.
 pub fn board_text(category: Category, period: &str, board: &[Ranked], me: &str, results: &Collective) -> String {
+    let period = if category.all_time_only() { service::period_label(None) } else { period.to_owned() };
     let mut lines = vec![format!("## {} {} — {period}", category.emoji(), category.label())];
     if board.is_empty() {
         lines.push("Personne n'est encore classé sur cette période.".to_owned());
@@ -245,14 +259,19 @@ pub fn board_text(category: Category, period: &str, board: &[Ranked], me: &str, 
             super::MIN_DEFENSES_FOR_SPEED
         ));
     }
+    if category == Category::TempsSteam {
+        lines.push(format!("-# {}", super::STEAM_NOTE));
+    }
     lines.push(format!("### 🏁 Résultats du clan\n{}", collective_line(results)));
     truncate(&lines.join("\n"), MESSAGE_LIMIT)
 }
 
-/// Une ligne de fiche : chaque catégorie, « — » quand rien n'est classé.
-fn figures_line(figures: &Figures) -> String {
+/// Une ligne de fiche : chaque catégorie, « — » quand rien n'est classé. Sur
+/// un cycle (`all_time` faux), sans le temps total Steam, qui vaut pour tous les temps.
+fn figures_line(figures: &Figures, all_time: bool) -> String {
     let parts: Vec<String> = Category::ALL
         .into_iter()
+        .filter(|category| all_time || !category.all_time_only())
         .map(|category| {
             let value = figures.value(category).map_or_else(|| "—".to_owned(), |v| category.display(v));
             format!("{} {value}", category.emoji())
@@ -265,11 +284,12 @@ fn figures_line(figures: &Figures) -> String {
 pub fn sheet_text(user: &str, cycle: Option<(&str, &Figures)>, ever: &Figures) -> String {
     let mut lines = vec![format!("## 📊 Fiche de <@{user}>")];
     if let Some((label, figures)) = cycle {
-        lines.push(format!("**{label}**\n{}", figures_line(figures)));
+        lines.push(format!("**{label}**\n{}", figures_line(figures, false)));
     }
-    lines.push(format!("**Tous les temps**\n{}", figures_line(ever)));
+    lines.push(format!("**Tous les temps**\n{}", figures_line(ever, true)));
     lines.push(
-        "-# ⏱️ temps de jeu · 📋 ops (présent ou retard) · 🛡️ défenses · ⚡ réponse médiane · ⛓️ années de prison"
+        "-# ⏱️ temps de jeu (mesuré par le bot) · 📋 ops (présent ou retard) · 🛡️ défenses · ⚡ réponse médiane · \
+         ⛓️ années de prison · 🎮 temps total Steam (relevé chaque jour)"
             .to_owned(),
     );
     lines.join("\n")
@@ -299,12 +319,43 @@ mod tests {
     }
 
     #[test]
+    fn the_steam_board_and_its_clan_results_are_all_time() {
+        use crate::modules::cycle::service::{Cycle, WipeSource};
+        let opened = crate::util::time::utc(2026, 12, 1, 18, 0, 0);
+        let cycles = [Cycle::sample("EU-0", WipeSource::Computed, opened, crate::modules::cycle::wipe_after(opened))];
+        assert_eq!(shown_cycle(Category::TempsDeJeu, false, &cycles).map(|c| c.id.as_str()), Some("c-EU-0"));
+        assert!(shown_cycle(Category::TempsDeJeu, true, &cycles).is_none(), "tous les temps demandé");
+        assert!(shown_cycle(Category::TempsSteam, false, &cycles).is_none(), "temps total Steam : tous les temps");
+    }
+
+    #[test]
+    fn the_steam_board_is_all_time_and_says_where_it_comes_from() {
+        let board = [line(1, "u1", 90 * 3600)];
+        let text = board_text(Category::TempsSteam, "Cycle EU-0 1810", &board, "u1", &Collective::default());
+        assert!(text.starts_with("## 🎮 Temps total Steam — Tous les temps"), "quelle que soit la période : {text}");
+        assert!(text.contains("1. <@u1> — 90 h 00 min"), "{text}");
+        assert!(text.contains("relevé chaque jour"), "{text}");
+        assert!(text.contains("détails de jeu"), "les profils privés ne sont pas classés : {text}");
+    }
+
+    #[test]
     fn a_sheet_gives_every_category_for_the_cycle_and_all_time() {
         let cycle = Figures { playtime: 7200, responses: vec![30, 50], ..Figures::default() };
-        let ever = Figures { playtime: 7200, ops_attended: 4, responses: vec![30, 50], jail_years: 40 };
+        let ever = Figures {
+            playtime: 7200,
+            ops_attended: 4,
+            responses: vec![30, 50],
+            jail_years: 40,
+            steam_total: Some(90 * 3600),
+        };
         let text = sheet_text("u1", Some(("Cycle EU-0 1810", &cycle)), &ever);
-        assert!(text.contains("**Cycle EU-0 1810**\n⏱️ 2 h 00 min · 📋 — · 🛡️ 2 défenses · ⚡ 30 s · ⛓️ —"), "{text}");
+        assert!(
+            text.contains("**Cycle EU-0 1810**\n⏱️ 2 h 00 min · 📋 — · 🛡️ 2 défenses · ⚡ 30 s · ⛓️ —\n"),
+            "{text}"
+        );
         assert!(text.contains("**Tous les temps**\n⏱️ 2 h 00 min · 📋 4 ops"), "{text}");
+        assert!(text.contains("⛓️ 40 ans · 🎮 90 h 00 min"), "le temps total Steam, de tous les temps : {text}");
+        assert!(text.contains("🎮 temps total Steam"), "{text}");
         assert!(!sheet_text("u1", None, &ever).contains("Cycle"));
     }
 }

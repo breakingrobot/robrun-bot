@@ -32,11 +32,13 @@ describe('mise à jour en direct', () => {
     expect(queryKeysFor('42', '*')).toStrictEqual([['guild', '42'], ['me']])
   })
 
-  it('les classements suivent les cycles, les ops et les alertes', () => {
-    for (const topic of ['cycles', 'ops', 'raid'] as const) {
+  it('les classements suivent les cycles, les ops, les alertes et Steam', () => {
+    // Steam : temps total relevé (classement « Temps total Steam ») et sessions de jeu (temps de jeu).
+    for (const topic of ['cycles', 'ops', 'raid', 'steam'] as const) {
       expect(queryKeysFor('42', topic)).toContainEqual(['guild', '42', 'stats'])
     }
-    expect(queryKeysFor('42', 'steam')).not.toContainEqual(['guild', '42', 'stats'])
+    // La fiche d'un membre montre aussi le relevé Steam.
+    expect(queryKeysFor('42', 'steam')).toContainEqual(['guild', '42', 'membres'])
   })
 
   it('reconnexion : attente croissante, plafonnée', () => {
