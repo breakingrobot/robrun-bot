@@ -85,6 +85,7 @@ actions! {
     ClanNoteDelete => "clan.note_delete", "📝 Note sur un clan retirée";
     ClanClash => "clan.clash", "⚔️ Affrontement noté";
     ClanClashDelete => "clan.clash_delete", "⚔️ Affrontement retiré";
+    MinuteurReglage => "minuteur.reglage", "⏱️ Durée de minuteur modifiée";
 }
 
 /// Une action à journaliser.

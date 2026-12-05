@@ -7,6 +7,7 @@ pub mod cycle;
 pub mod depart;
 pub mod equipes;
 pub mod installation;
+pub mod minuteurs;
 pub mod ops;
 pub mod panneaux;
 pub mod permissions;

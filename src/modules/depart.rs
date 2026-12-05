@@ -32,6 +32,8 @@ const PERSONAL: &[&str] = &[
     "OpAbsence",
     "RaidResponder",
     "CibleVote",
+    "Timer",
+    "TimerUpgrade",
 ];
 
 /// Équipes touchées par un effacement : leurs salons et les panneaux suivent.
@@ -127,6 +129,8 @@ pub async fn traced_users(db: &SqlitePool, guild: &str) -> Result<Vec<String>> {
            UNION SELECT "userId" FROM "OpResponse" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "OpAbsence" WHERE "guildId" = ?1
            UNION SELECT "userId" FROM "RaidResponder" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "Timer" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "TimerUpgrade" WHERE "guildId" = ?1
            UNION SELECT m."userId" FROM "TeamMember" m JOIN "Cycle" c ON c."id" = m."cycleId"
                  WHERE c."guildId" = ?1 AND c."closedAt" IS NULL
            UNION SELECT r."userId" FROM "TeamReserve" r JOIN "Cycle" c ON c."id" = r."cycleId"
@@ -292,6 +296,18 @@ mod tests {
         let new = cibles::NewCible { guild, cycle_id: &cycle_id, details: &details, captures: &[], by: "lead" };
         let cible = cibles::create(db, new, at(2, 13)).await.unwrap();
         cibles::vote(db, guild, &cible.id, user, at(2, 13)).await.unwrap();
+        // Minuteur et améliorations mémorisées.
+        use crate::modules::minuteurs::{Kind, Upgrades, service as minuteurs};
+        let timer = minuteurs::NewTimer {
+            kind: Kind::Labo,
+            name: "Labo".to_owned(),
+            duration: jiff::SignedDuration::from_mins(60),
+            custom: false,
+        };
+        minuteurs::insert(db, guild, user, &timer, at(2, 13)).await.unwrap();
+        minuteurs::save_upgrades(db, guild, user, &Upgrades { fan: true, ..Upgrades::default() }, at(2, 13))
+            .await
+            .unwrap();
     }
 
     #[tokio::test]

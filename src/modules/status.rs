@@ -194,6 +194,7 @@ pub async fn config_status(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Result<Confi
         &crate::modules::cibles::config::get(db, &guild).await?,
         &channel,
     ));
+    modules.push(super::status_lot2::minuteurs(&crate::modules::minuteurs::config::get(db, &guild).await?, &channel));
 
     // Tickets : seulement si le module est configuré.
     if let Some(modmail) = &ctx.modmail {

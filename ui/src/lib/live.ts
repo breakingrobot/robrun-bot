@@ -23,6 +23,7 @@ export const LIVE_TOPICS: readonly LiveTopic[] = [
   'raid',
   'cibles',
   'clans',
+  'minuteurs',
 ]
 
 /** Domaines (`['guild', id, …domaine]`) rechargés pour chaque sujet. */
@@ -45,6 +46,8 @@ export const TOPIC_DOMAINS: Record<LiveTopic, readonly (readonly string[])[]> = 
   cibles: [['cibles']],
   // Fiches, notes et affrontements des clans adverses (une alerte raid close peut en ajouter un).
   clans: [['clans']],
+  // Minuteurs du clan, améliorations et durées de référence.
+  minuteurs: [['minuteurs']],
 }
 
 export const isLiveMessage = (value: string): value is LiveMessage =>

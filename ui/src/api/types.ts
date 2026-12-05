@@ -47,6 +47,7 @@ export type Perm =
   | 'ticket.candidature'
   | 'cible.voir' | 'cible.gerer'
   | 'clan.voir' | 'clan.gerer' | 'clan.statut'
+  | 'minuteur.utiliser' | 'minuteur.regler'
 
 // ---------------------------------------------------------------------------
 // Session — GET /api/me (toujours 200, même sans connexion)
@@ -209,3 +210,5 @@ export type * from './types-raid'
 export type * from './types-cibles'
 // Clans adverses : types-clans.ts.
 export type * from './types-clans'
+// Minuteurs de production : types-minuteurs.ts.
+export type * from './types-minuteurs'

@@ -16,6 +16,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/serveurs/<serveur>/ops` | [Ops](#ops) : ops à venir, réponses, absences, assiduité, agenda | `op.repondre` (Soldats par défaut ; créer, clore : `op.creer` ; assiduité : `op.assiduite`) |
 | `/serveurs/<serveur>/raid` | [Alerte raid](#alerte-raid) : alertes en cours, bases du cycle, historique, rôle Défense | `raid.alerter` (Soldats par défaut ; corriger toute base, clore toute alerte : `raid.gerer`) |
 | `/serveurs/<serveur>/clans` | [Clans](#clans) adverses : statut, bilan, notes du staff, affrontements | `clan.voir` (Soldats par défaut ; ajouter, noter : `clan.gerer` ; statut, suppression : `clan.statut`) |
+| `/serveurs/<serveur>/minuteurs` | [Minuteurs](#minuteurs) : lancer, mes minuteurs, minuteurs du clan, améliorations, durées de référence | `minuteur.utiliser` (Soldats par défaut ; durées de référence : `minuteur.regler`, Leads) |
 | `/serveurs/<serveur>/membres` | [Membres](#membres) : comptes Steam, présence, filtre d'inactivité | `steam.voir` (Soldats par défaut) |
 | `/serveurs/<serveur>/membres/<id>` | [Fiche d'un membre](#fiche-dun-membre) | Soi-même, ou `membre.fiche` (Lieutenants par défaut) |
 | `/serveurs/<serveur>/activite` | [Heures de jeu](#heures-de-jeu) du clan | `steam.voir` |
@@ -201,6 +202,21 @@ Les clans adverses, filtrables par statut (allié, trêve, neutre, hostile) et p
 - Avec `clan.gerer` (Lieutenants), un membre du clan **ajoute** un clan (neutre), le **modifie**, écrit ou retire
   une **note**, et **note** ou retire un affrontement saisi.
 - Avec `clan.statut` (Leads), il choisit le **statut** d'un clic (ou dès l'ajout) et **supprime** une fiche.
+
+### Minuteurs
+
+Mêmes règles et mêmes effets que sur Discord ([Minuteurs](modules.md#minuteurs-de-production)) : le tableau du
+clan sur Discord suit chaque geste fait ici, et le message privé d'échéance part pareil.
+
+- **Lancer un minuteur** : un bouton par type, avec la durée calculée pour vous ; nom et durée à la main
+  facultatifs (vérifiés avant l'envoi).
+- **Mes minuteurs** : temps restant à la seconde, barre d'avancement, **Relancer** et **Arrêter**. Les minuteurs
+  terminés restent deux jours.
+- **Minuteurs du clan** : tout ce qui tourne, le plus proche d'abord, avec son propriétaire.
+- **Mes améliorations** : culture (ventilateur, pompe à eau, lampe UV), réacteur du labo, outils d'ouverture.
+- **Durées de référence** (`minuteur.regler`, Leads par défaut) : une valeur par ligne, bornée ; chaque changement
+  est journalisé.
+- Hors du clan (admin sans rang), la page se consulte mais rien ne se lance.
 
 ### Membres
 

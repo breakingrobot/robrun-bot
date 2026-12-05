@@ -1,7 +1,7 @@
 //! Routes des pages du lot 2 : ops et présences, alerte raid, cibles de raid, clans adverses.
 //! Fusionnées dans le routeur de l'API (même garde, même CSRF, mêmes erreurs).
 
-use super::{absences, cibles, clans, ops, raid};
+use super::{absences, cibles, clans, minuteurs, ops, raid};
 use crate::context::Context;
 use axum::{
     Router,
@@ -42,4 +42,10 @@ pub fn routes() -> Router<Context> {
         .route("/guilds/{guild}/clans/{clan}/notes/{note}", delete(clans::delete_note))
         .route("/guilds/{guild}/clans/{clan}/affrontements", post(clans::add_clash))
         .route("/guilds/{guild}/clans/{clan}/affrontements/{clash}", delete(clans::delete_clash))
+        // Minuteurs : tableau, lancer, arrêter, relancer, améliorations, durées de référence.
+        .route("/guilds/{guild}/minuteurs", get(minuteurs::show).post(minuteurs::start))
+        .route("/guilds/{guild}/minuteurs/ameliorations", put(minuteurs::save_upgrades))
+        .route("/guilds/{guild}/minuteurs/reglages/{key}", put(minuteurs::save_setting))
+        .route("/guilds/{guild}/minuteurs/{timer}", delete(minuteurs::stop))
+        .route("/guilds/{guild}/minuteurs/{timer}/relance", post(minuteurs::relaunch))
 }

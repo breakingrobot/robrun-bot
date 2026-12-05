@@ -146,6 +146,8 @@ export const ALL_PERMS: Perm[] = [
   'clan.voir',
   'clan.gerer',
   'clan.statut',
+  'minuteur.utiliser',
+  'minuteur.regler',
 ]
 
 export const GUILDS: GuildAccess[] = [
@@ -226,6 +228,13 @@ export const ACTIONS: ActionDef[] = [
     "Changer le statut d'un clan (allié, trêve, neutre, hostile), supprimer sa fiche",
     'lead',
   ),
+  action(
+    'minuteur.utiliser',
+    'Minuteurs',
+    'Lancer ses minuteurs, mémoriser ses améliorations, voir le tableau du clan',
+    'membre',
+  ),
+  action('minuteur.regler', 'Minuteurs', 'Modifier les durées de référence des minuteurs du serveur', 'lead'),
 ]
 
 export const permissionLevels = new Map<Perm, Level>([['site.stats', 'lead']])

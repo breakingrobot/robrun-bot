@@ -33,11 +33,12 @@ pub enum Topic {
     Raid,
     Cibles,
     Clans,
+    Minuteurs,
 }
 
 impl Topic {
     #[cfg(test)]
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Equipes,
         Self::Vocaux,
         Self::Cycles,
@@ -48,6 +49,7 @@ impl Topic {
         Self::Raid,
         Self::Cibles,
         Self::Clans,
+        Self::Minuteurs,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -62,6 +64,7 @@ impl Topic {
             Self::Raid => "raid",
             Self::Cibles => "cibles",
             Self::Clans => "clans",
+            Self::Minuteurs => "minuteurs",
         }
     }
 }
@@ -172,7 +175,19 @@ mod tests {
         let names: Vec<&str> = Topic::ALL.iter().map(|t| t.as_str()).collect();
         assert_eq!(
             names,
-            ["equipes", "vocaux", "cycles", "steam", "journal", "config", "ops", "raid", "cibles", "clans"]
+            [
+                "equipes",
+                "vocaux",
+                "cycles",
+                "steam",
+                "journal",
+                "config",
+                "ops",
+                "raid",
+                "cibles",
+                "clans",
+                "minuteurs"
+            ]
         );
     }
 }

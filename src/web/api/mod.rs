@@ -23,6 +23,7 @@ mod lot1;
 mod lot2;
 mod me;
 mod membres;
+mod minuteurs;
 pub mod openapi;
 mod ops;
 mod permissions;
@@ -39,6 +40,8 @@ mod tests_cibles;
 mod tests_clans;
 #[cfg(test)]
 mod tests_lot1;
+#[cfg(test)]
+mod tests_minuteurs;
 #[cfg(test)]
 mod tests_ops;
 #[cfg(test)]

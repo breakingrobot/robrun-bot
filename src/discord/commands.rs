@@ -22,6 +22,7 @@ pub fn definitions(with_tickets: bool) -> Vec<Command> {
     commands.push(crate::modules::equipes::commands::definition());
     commands.push(crate::modules::ops::commands::definition());
     commands.push(crate::modules::raid::commands::definition());
+    commands.push(crate::modules::minuteurs::commands::definition());
     commands.push(crate::modules::aide::definition());
     commands.push(crate::modules::cibles::commands::definition());
     commands.push(crate::modules::clans::commands::definition());
@@ -91,6 +92,7 @@ async fn route(ix: &Ix) -> Result<()> {
                 "equipe" => crate::modules::equipes::commands::handle(ix, &options).await,
                 "op" => crate::modules::ops::commands::handle(ix, &options).await,
                 "raid" => crate::modules::raid::commands::handle(ix, &options).await,
+                "minuteur" => crate::modules::minuteurs::commands::handle(ix, &options).await,
                 "aide" => crate::modules::aide::handle(ix).await,
                 "cible" => crate::modules::cibles::commands::handle(ix, &options).await,
                 "clan" => crate::modules::clans::commands::handle(ix, &options).await,
@@ -109,6 +111,7 @@ async fn route(ix: &Ix) -> Result<()> {
                 "raid" => crate::modules::raid::commands::autocomplete(ix, &options).await,
                 "cible" => crate::modules::cibles::commands::autocomplete(ix, &options).await,
                 "clan" => crate::modules::clans::commands::autocomplete(ix, &options).await,
+                "minuteur" => crate::modules::minuteurs::commands::autocomplete(ix, &options).await,
                 _ => ix.autocomplete(Vec::new()).await,
             }
         }
@@ -139,6 +142,9 @@ async fn route(ix: &Ix) -> Result<()> {
                 crate::modules::cibles::views::NAMESPACE => {
                     crate::modules::cibles::interactions::component(ix, &custom_id, component).await
                 }
+                crate::modules::minuteurs::views::NAMESPACE => {
+                    crate::modules::minuteurs::interactions::component(ix, &custom_id, component).await
+                }
                 _ => Ok(()),
             }
         }
@@ -164,6 +170,9 @@ async fn route(ix: &Ix) -> Result<()> {
                 }
                 (crate::modules::cibles::views::NAMESPACE, _) => {
                     crate::modules::cibles::interactions::modal(ix, &custom_id, modal).await
+                }
+                (crate::modules::minuteurs::views::NAMESPACE, _) => {
+                    crate::modules::minuteurs::interactions::modal(ix, &custom_id, modal).await
                 }
                 _ => Ok(()),
             }

@@ -138,6 +138,8 @@ perms! {
     ClanVoir => "clan.voir", "Clans adverses", "Voir les clans adverses, les notes du staff et l'historique des affrontements", Membre, false;
     ClanGerer => "clan.gerer", "Clans adverses", "Ajouter ou modifier un clan, écrire ou retirer une note, noter un affrontement", Grade, false;
     ClanStatut => "clan.statut", "Clans adverses", "Changer le statut d'un clan (allié, trêve, neutre, hostile), supprimer sa fiche", Lead, false;
+    MinuteurUtiliser => "minuteur.utiliser", "Minuteurs", "Lancer ses minuteurs, mémoriser ses améliorations, voir le tableau du clan", Membre, false;
+    MinuteurRegler => "minuteur.regler", "Minuteurs", "Modifier les durées de référence des minuteurs du serveur", Lead, false;
 }
 
 impl Perm {

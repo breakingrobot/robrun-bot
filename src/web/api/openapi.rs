@@ -212,6 +212,12 @@ pub struct ConfigStatus {
         super::clans::delete_note,
         super::clans::add_clash,
         super::clans::delete_clash,
+        super::minuteurs::show,
+        super::minuteurs::start,
+        super::minuteurs::stop,
+        super::minuteurs::relaunch,
+        super::minuteurs::save_upgrades,
+        super::minuteurs::save_setting,
     ),
     components(schemas(PermKey, LevelKey, RoleRef, ConfigStatus)),
     tags(
@@ -227,6 +233,7 @@ pub struct ConfigStatus {
         (name = "raid", description = "Alerte raid : bases des équipes, alertes, défenseurs"),
         (name = "cibles", description = "Cibles de raid : galerie, statut, intérêt, conversion en op, export"),
         (name = "clans", description = "Clans adverses : statut, tag, notes du staff, affrontements"),
+        (name = "minuteurs", description = "Minuteurs de production, améliorations et durées de référence"),
     )
 )]
 pub struct ApiDoc;

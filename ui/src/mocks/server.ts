@@ -35,6 +35,7 @@ import {
   TICKETS,
   ticketLogEntries,
 } from './fixtures'
+import { registerMinuteursRoutes } from './minuteurs'
 import { registerOpsRoutes } from './ops'
 import { registerRaidRoutes } from './raid'
 
@@ -297,6 +298,8 @@ registerRaidRoutes({ route, requireGuild, fail: (status, message) => new HttpErr
 registerCiblesRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 // Clans adverses : clans.ts.
 registerClansRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Minuteurs : minuteurs.ts.
+registerMinuteursRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 
 const delay = (ms: number) =>
   // oxlint-disable-next-line promise/avoid-new -- seule façon d'attendre un minuteur
