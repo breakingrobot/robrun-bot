@@ -123,12 +123,43 @@ fn add_channel(app: &App, id: u64, guild: u64, name: &str, deny_bot: bool) {
     app.ctx.cache.update(&ChannelCreate(serde_json::from_value(channel).unwrap()));
 }
 
+/// Rôle du bot avec, en plus, « Mentionner @everyone, @here et tous les rôles ».
+const BOT_PINGS: &str = "150528";
+
 /// Pose le bot (utilisateur 2) sur le serveur, avec son rôle.
 fn add_bot(app: &App) {
+    add_bot_with(app, "19456");
+}
+
+/// Pose un salon que seul le bot voit (les membres, Lead compris, n'y ont pas accès).
+fn add_private_channel(app: &App, id: u64) {
+    use twilight_model::gateway::payload::incoming::ChannelCreate;
+    let channel = json!({
+        "id": id.to_string(), "type": 0, "guild_id": GUILD.to_string(), "name": "staff-prive", "position": id,
+        "permission_overwrites": [
+            { "id": GUILD.to_string(), "type": 0, "allow": "0", "deny": "1024" },
+            { "id": BOT_ROLE.to_string(), "type": 0, "allow": "1024", "deny": "0" }
+        ]
+    });
+    app.ctx.cache.update(&ChannelCreate(serde_json::from_value(channel).unwrap()));
+}
+
+/// Pose un rôle du serveur.
+fn add_role(app: &App, id: u64, name: &str, managed: bool, mentionable: bool) {
+    use twilight_model::gateway::payload::incoming::RoleCreate;
+    let role = json!({
+        "id": id.to_string(), "name": name, "color": 0, "hoist": false, "managed": managed,
+        "mentionable": mentionable, "permissions": "0", "position": 2, "flags": 0,
+        "colors": { "primary_color": 0, "secondary_color": null, "tertiary_color": null }
+    });
+    app.ctx.cache.update(&RoleCreate { guild_id: Id::new(GUILD), role: serde_json::from_value(role).unwrap() });
+}
+
+fn add_bot_with(app: &App, permissions: &str) {
     use twilight_model::gateway::payload::incoming::{MemberAdd, RoleCreate};
     let role = json!({
         "id": BOT_ROLE.to_string(), "name": "Bot", "color": 0, "hoist": false, "managed": true, "mentionable": false,
-        "permissions": "19456", "position": 5, "flags": 0,
+        "permissions": permissions, "position": 5, "flags": 0,
         "colors": { "primary_color": 0, "secondary_color": null, "tertiary_color": null }
     });
     app.ctx.cache.update(&RoleCreate { guild_id: Id::new(GUILD), role: serde_json::from_value(role).unwrap() });
@@ -165,9 +196,58 @@ async fn a_lead_sees_the_channels_where_the_bot_can_publish() {
     assert_eq!(status, StatusCode::OK, "{board}");
     assert_eq!(board["canPublish"], true);
     assert_eq!(board["publishChannels"], json!([{ "id": CHANNEL.to_string(), "name": "annonces" }]));
+    // Seuls les rôles mentionnables, hors rôles gérés par une intégration (le rôle du bot, par exemple).
+    add_role(&app, 700, "Raid", false, true);
+    add_role(&app, 701, "Intégration", true, true);
+    let (_, board) = app.get(46, &uri("/annonces")).await;
     let roles: Vec<&str> =
         board["mentionRoles"].as_array().unwrap().iter().filter_map(|r| r["name"].as_str()).collect();
-    assert!(roles.contains(&"Lead") && !roles.contains(&"@everyone"), "{roles:?}");
+    assert_eq!(roles, ["Raid"]);
+}
+
+#[tokio::test]
+async fn the_author_must_see_the_channel_and_may_only_ping_with_the_right() {
+    const PRIVATE: u64 = 502;
+    let app = App::new().await;
+    add_bot_with(&app, BOT_PINGS);
+    add_channel(&app, CHANNEL, GUILD, "annonces", false);
+    add_private_channel(&app, PRIVATE);
+    let (_, board) = app.get(46, &uri("/annonces")).await;
+    assert_eq!(board["publishChannels"], json!([{ "id": CHANNEL.to_string(), "name": "annonces" }]), "{board}");
+
+    let with = |patch: Value| {
+        let mut body = announcement(CHANNEL);
+        for (key, value) in patch.as_object().unwrap() {
+            body[key] = value.clone();
+        }
+        body
+    };
+    // Le bot peut pinguer, le Lead non : il ne pingue pas tout le serveur par le bot.
+    for (patch, expected) in [
+        (json!({ "mention": "everyone" }), "Tu n'as pas le droit de mentionner @everyone"),
+        (json!({ "mention": "here" }), "Tu n'as pas le droit de mentionner @everyone"),
+        (json!({ "mention": "role", "roleId": "300" }), "Tu n'as pas le droit de mentionner ce rôle"),
+        // Salon forgé que le Lead ne voit pas : rien n'en est révélé.
+        (json!({ "channelId": PRIVATE.to_string() }), "Salon introuvable"),
+    ] {
+        let (status, body) = publish(&app, 46, with(patch.clone())).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{patch} : {body}");
+        assert!(body["error"].as_str().unwrap().contains(expected), "{patch} : {body}");
+    }
+    assert!(app.journal().await.is_empty());
+}
+
+#[tokio::test]
+async fn once_sent_a_failed_history_does_not_turn_into_a_failure() {
+    use crate::modules::annonces::staff::{Draft, Mention, publish};
+    let app = App::new().await;
+    sqlx::query(r#"DROP TABLE "AnnonceStaff""#).execute(app.db()).await.unwrap();
+    let draft = Draft::parse("Op ce soir", "21 h", "", "", Mention::None).unwrap();
+    let mut live = app.ctx.events.subscribe();
+    let saved = publish::finish(&app.ctx, Id::new(GUILD), "500", "900", &draft, "46").await;
+    assert_eq!(saved.message_url(), format!("https://discord.com/channels/{GUILD}/500/900"));
+    assert_eq!(saved.title, "Op ce soir");
+    assert!(live.try_recv().is_ok(), "le site est prévenu quand même");
 }
 
 #[tokio::test]
@@ -217,7 +297,7 @@ async fn publishing_needs_the_right_the_clan_and_a_channel_the_bot_can_write_in(
 async fn the_staff_history_shows_what_the_viewer_can_see() {
     use crate::modules::annonces::staff::{
         Draft, Mention,
-        service::{self as staff, Posted},
+        service::{self as staff, Posted, StaffAnnonce},
     };
     let app = App::new().await;
     add_channel(&app, CHANNEL, GUILD, "annonces", false);
@@ -228,10 +308,10 @@ async fn the_staff_history_shows_what_the_viewer_can_see() {
         author_id: "46",
         at: DbTime::now(),
     };
-    staff::record(app.db(), &GUILD.to_string(), &draft, &posted("500", "900")).await.unwrap();
+    staff::insert(app.db(), &StaffAnnonce::new(&GUILD.to_string(), &draft, &posted("500", "900"))).await.unwrap();
     // Salon inconnu du bot (supprimé, ou que personne ne voit) : pas affichée.
-    staff::record(app.db(), &GUILD.to_string(), &draft, &posted("502", "901")).await.unwrap();
-    staff::record(app.db(), &OTHER_GUILD.to_string(), &draft, &posted("600", "902")).await.unwrap();
+    staff::insert(app.db(), &StaffAnnonce::new(&GUILD.to_string(), &draft, &posted("502", "901"))).await.unwrap();
+    staff::insert(app.db(), &StaffAnnonce::new(&OTHER_GUILD.to_string(), &draft, &posted("600", "902"))).await.unwrap();
 
     let (status, board) = app.get(42, &uri("/annonces")).await;
     assert_eq!(status, StatusCode::OK, "{board}");

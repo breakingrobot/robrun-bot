@@ -317,7 +317,8 @@ Les cinquante dernières annonces Steam du jeu, la plus récente d'abord ([Annon
 - **Publier une annonce** (`annonces.publier`, Leads, et membre du clan) : le même message que `/annonces publier`
   ([Annonce libre du staff](modules.md#annonce-libre-du-staff)). Salon (seuls ceux où le bot peut écrire et que vous
   voyez sont proposés), titre, texte en Markdown Discord, couleur (pastilles ou code `#RRGGBB`), image `https://`
-  facultative, mention (aucune par défaut, @here, @everyone ou un rôle). L'**aperçu** à côté montre le bandeau, le
+  facultative, mention (aucune par défaut, @here, @everyone ou un rôle mentionnable ; @here et @everyone demandent que
+  vous ayez vous-même le droit de les mentionner dans le salon). L'**aperçu** à côté montre le bandeau, le
   titre, le texte brut et la mention ; les images hébergées ailleurs que sur Discord y restent un lien. Journalisé.
 - **Annonces du staff** : les vingt dernières publiées (depuis Discord ou le site), dans les salons que vous voyez,
   avec l'auteur, le salon, la date et le lien vers le message.

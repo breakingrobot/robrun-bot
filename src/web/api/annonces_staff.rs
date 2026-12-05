@@ -27,7 +27,7 @@ use twilight_model::{
     guild::Permissions,
     id::{
         Id,
-        marker::{ChannelMarker, GuildMarker, UserMarker},
+        marker::{ChannelMarker, GuildMarker, RoleMarker, UserMarker},
     },
 };
 use utoipa::ToSchema;
@@ -131,6 +131,18 @@ fn publish_channels(ctx: &Ctx, guild_id: Id<GuildMarker>, viewer: Id<UserMarker>
     channels.into_iter().map(|(_, _, channel)| channel).collect()
 }
 
+/// Rôles proposés à la mention : mentionnables par tous, hors rôles gérés
+/// par une intégration (bots, abonnements), le plus haut d'abord.
+fn mention_roles(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Vec<RoleRef> {
+    guild_roles(ctx, guild_id)
+        .into_iter()
+        .filter(|role| {
+            let cached = role.id.parse::<Id<RoleMarker>>().ok().and_then(|id| ctx.cache.role(id));
+            cached.is_some_and(|cached| cached.resource().mentionable && !cached.resource().managed)
+        })
+        .collect()
+}
+
 /// Partie « annonces du staff » de la page Annonces.
 pub async fn board(ctx: &Ctx, session: &Session, guild_id: Id<GuildMarker>) -> ApiResult<StaffBoard> {
     let viewer = session.viewer.id;
@@ -147,7 +159,7 @@ pub async fn board(ctx: &Ctx, session: &Session, guild_id: Id<GuildMarker>) -> A
     Ok(StaffBoard {
         can_publish,
         publish_channels: if can_publish { publish_channels(ctx, guild_id, viewer) } else { Vec::new() },
-        mention_roles: if can_publish { guild_roles(ctx, guild_id) } else { Vec::new() },
+        mention_roles: if can_publish { mention_roles(ctx, guild_id) } else { Vec::new() },
         items,
     })
 }
@@ -198,8 +210,9 @@ pub async fn publish(
     let draft = Mention::parse(&body.mention, body.role_id.as_deref(), &guild_id.to_string())
         .and_then(|mention| Draft::parse(&body.title, &body.text, &body.color, &body.image_url, mention))
         .map_err(ApiError::invalid)?;
-    let me = session.viewer.id.to_string();
-    let saved = publish::publish(&ctx, guild_id, &body.channel_id, &draft, &me).await?.map_err(ApiError::invalid)?;
+    let saved = publish::publish(&ctx, guild_id, &body.channel_id, &draft, session.viewer.id)
+        .await?
+        .map_err(ApiError::invalid)?;
     record(&ctx, &session, guild_id, Entry::new(Action::AnnoncePubliee, None, draft.journal(&saved.channel_id))).await;
     Ok(created(&view(&ctx, &Members::new(&ctx, guild_id), &saved)))
 }

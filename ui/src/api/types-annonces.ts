@@ -41,7 +41,7 @@ export type AnnoncesBoard = {
   canPublish: boolean
   /** Salons où le bot peut publier (vide sans `canPublish`). */
   publishChannels: ChannelRef[]
-  /** Rôles à mentionner (vide sans `canPublish`). */
+  /** Rôles mentionnables proposés à la mention, hors rôles gérés (vide sans `canPublish`). */
   mentionRoles: Role[]
   /** Annonces du staff des salons que la personne voit, la plus récente d'abord. */
   staffItems: StaffAnnonceView[]

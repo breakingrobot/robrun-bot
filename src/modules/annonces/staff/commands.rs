@@ -94,7 +94,7 @@ pub async fn open_modal(ix: &Ix, options: &Options) -> Result<()> {
         let role = options.role("role").map(|id| id.to_string());
         let mention =
             Mention::parse(&options.string("mention").unwrap_or_default(), role.as_deref(), &guild_id.to_string())?;
-        publish::check_channel(&ix.ctx, guild_id, &channel, &mention)?;
+        publish::check_channel(&ix.ctx, guild_id, &channel, &mention, ix.user_id())?;
         Ok((color, image, mention))
     });
     let (color, image, mention) = match checked {
@@ -140,7 +140,7 @@ pub async fn submit(
         Err(message) => return keep_text(ix, &message, &title, &text).await,
     };
     ix.defer(true).await?;
-    let saved = match publish::publish(&ix.ctx, guild_id, &channel, &draft, &ix.user_id().to_string()).await {
+    let saved = match publish::publish(&ix.ctx, guild_id, &channel, &draft, ix.user_id()).await {
         Ok(Ok(saved)) => saved,
         Ok(Err(message)) => return keep_text(ix, &message, &draft.title, &draft.text).await,
         Err(error) => {

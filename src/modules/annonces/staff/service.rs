@@ -50,40 +50,46 @@ pub struct Posted<'a> {
     pub at: DbTime,
 }
 
+impl StaffAnnonce {
+    /// Annonce publiée, telle qu'elle sera gardée.
+    pub fn new(guild: &str, draft: &Draft, posted: &Posted<'_>) -> Self {
+        Self {
+            id: new_id(),
+            guild_id: guild.to_owned(),
+            channel_id: posted.channel_id.to_owned(),
+            message_id: posted.message_id.to_owned(),
+            title: draft.title.clone(),
+            text: draft.text.clone(),
+            color: i64::from(draft.color),
+            image_url: draft.image.clone(),
+            mention: draft.mention.code(),
+            author_id: posted.author_id.to_owned(),
+            posted_at: posted.at,
+        }
+    }
+}
+
 /// Garde la trace d'une annonce publiée.
-pub async fn record(db: &SqlitePool, guild: &str, draft: &Draft, posted: &Posted<'_>) -> Result<StaffAnnonce> {
-    let id = new_id();
+pub async fn insert(db: &SqlitePool, annonce: &StaffAnnonce) -> Result<()> {
     sqlx::query(
         r#"INSERT INTO "AnnonceStaff" ("id", "guildId", "channelId", "messageId", "title", "text", "color",
                                        "imageUrl", "mention", "authorId", "postedAt")
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"#,
     )
-    .bind(&id)
-    .bind(guild)
-    .bind(posted.channel_id)
-    .bind(posted.message_id)
-    .bind(&draft.title)
-    .bind(&draft.text)
-    .bind(i64::from(draft.color))
-    .bind(&draft.image)
-    .bind(draft.mention.code())
-    .bind(posted.author_id)
-    .bind(posted.at)
+    .bind(&annonce.id)
+    .bind(&annonce.guild_id)
+    .bind(&annonce.channel_id)
+    .bind(&annonce.message_id)
+    .bind(&annonce.title)
+    .bind(&annonce.text)
+    .bind(annonce.color)
+    .bind(&annonce.image_url)
+    .bind(&annonce.mention)
+    .bind(&annonce.author_id)
+    .bind(annonce.posted_at)
     .execute(db)
     .await?;
-    Ok(StaffAnnonce {
-        id,
-        guild_id: guild.to_owned(),
-        channel_id: posted.channel_id.to_owned(),
-        message_id: posted.message_id.to_owned(),
-        title: draft.title.clone(),
-        text: draft.text.clone(),
-        color: i64::from(draft.color),
-        image_url: draft.image.clone(),
-        mention: draft.mention.code(),
-        author_id: posted.author_id.to_owned(),
-        posted_at: posted.at,
-    })
+    Ok(())
 }
 
 /// Dernières annonces du staff, la plus récente d'abord.
@@ -109,6 +115,12 @@ mod tests {
         (dir, db)
     }
 
+    async fn record(db: &SqlitePool, guild: &str, draft: &Draft, posted: &Posted<'_>) -> StaffAnnonce {
+        let annonce = StaffAnnonce::new(guild, draft, posted);
+        insert(db, &annonce).await.unwrap();
+        annonce
+    }
+
     fn posted(message_id: &str, at: DbTime) -> Posted<'_> {
         Posted { channel_id: "55", message_id, author_id: "46", at }
     }
@@ -118,9 +130,9 @@ mod tests {
         let (dir, db) = open().await;
         let first = Draft::parse("Op ce soir", "21 h", "", "", Mention::None).unwrap();
         let second = Draft::parse("Wipe", "Jeudi", "rouge", "https://a.fr/i.png", Mention::Role(Id::new(300))).unwrap();
-        record(&db, "g1", &first, &posted("900", utc(2026, 12, 5, 18, 0, 0))).await.unwrap();
-        let saved = record(&db, "g1", &second, &posted("901", utc(2026, 12, 5, 19, 0, 0))).await.unwrap();
-        record(&db, "g2", &first, &posted("902", utc(2026, 12, 5, 20, 0, 0))).await.unwrap();
+        record(&db, "g1", &first, &posted("900", utc(2026, 12, 5, 18, 0, 0))).await;
+        let saved = record(&db, "g1", &second, &posted("901", utc(2026, 12, 5, 19, 0, 0))).await;
+        record(&db, "g2", &first, &posted("902", utc(2026, 12, 5, 20, 0, 0))).await;
 
         let listed = list(&db, "g1", 10).await.unwrap();
         assert_eq!(listed.iter().map(|a| a.title.as_str()).collect::<Vec<_>>(), ["Wipe", "Op ce soir"]);

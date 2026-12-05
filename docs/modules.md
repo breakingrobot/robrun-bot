@@ -109,7 +109,7 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `stats.declarer` | Stats | Déclarer ses années de prison du cycle | Soldats |
 | `stats.gerer` | Stats | Corriger les années de prison déclarées par un autre membre, même hors délai | Lieutenants |
 | `site.page_publique` | Site | Activer et rédiger la [page publique](#page-publique) du clan (site) ; il faut aussi le rôle membre du clan pour enregistrer | « Gérer le serveur » |
-| `annonces.publier` | Annonces | Publier une [annonce du staff](#annonce-libre-du-staff) dans un salon, au nom du bot (membre du clan, journalisé) | Leads |
+| `annonces.publier` | Annonces | Publier une [annonce du staff](#annonce-libre-du-staff) dans un salon, au nom du bot (membre du clan, journalisé) ; l'auteur doit voir le salon, et pouvoir lui-même mentionner @everyone, @here ou le rôle qu'il pingue | Leads |
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
 
@@ -530,11 +530,14 @@ du staff **au nom du bot** : un embed avec un titre et un texte, saisis dans un 
 - **Image** (`image:`) : une adresse `https://…`, affichée sous le texte.
 - **Mention** : **personne n'est pinguée par défaut**, même si le texte contient « @everyone » ou un rôle.
   `mention:@here` / `mention:@everyone`, ou `role:@…`, ajoute la mention au-dessus de l'embed et ne pingue qu'elle.
-  Le bot doit avoir « Mentionner @everyone, @here et tous les rôles » dans le salon (ou le rôle doit être
-  mentionnable) ; sinon la commande le dit avant d'ouvrir le formulaire.
-- **Salon** : texte ou annonces, où le bot a « Voir le salon », « Envoyer des messages » et « Intégrer des liens ».
-  Sinon, la commande dit quelle permission donner. Si la publication échoue après le formulaire, le bot te renvoie
-  ton texte pour que tu ne le perdes pas.
+  **Toi comme le bot** devez avoir « Mentionner @everyone, @here et tous les rôles » dans le salon (sauf pour un
+  rôle mentionnable) : le bot ne pingue jamais à ta place ce que tu ne pourrais pas pinguer toi-même. Sinon, la
+  commande le dit avant d'ouvrir le formulaire.
+- **Salon** : texte ou annonces, **que tu vois**, où le bot a « Voir le salon », « Envoyer des messages » et
+  « Intégrer des liens » (toi, tu n'as pas besoin d'y écrire). Un salon que tu ne vois pas est refusé comme
+  introuvable. Sinon, la commande dit quelle permission donner au bot. Tout est revérifié à l'envoi du formulaire.
+  Si la publication échoue après le formulaire, le bot te renvoie ton texte pour que tu ne le perdes pas ; une fois
+  le message publié, l'annonce compte comme publiée (journal compris), même si son historique n'a pas pu être gardé.
 - **Journal** : titre, salon et mention, avec l'auteur. L'annonce rejoint l'historique « Annonces du staff » du site.
 - Même formulaire sur le site (page Annonces), mêmes règles, même journal.
 

@@ -105,7 +105,7 @@ pub struct AnnoncesBoard {
     pub can_publish: bool,
     /// Salons où le bot peut publier (vide sans `canPublish`).
     pub publish_channels: Vec<ChannelRef>,
-    /// Rôles à mentionner (vide sans `canPublish`).
+    /// Rôles mentionnables proposés à la mention, hors rôles gérés (vide sans `canPublish`).
     pub mention_roles: Vec<RoleRef>,
     /// Annonces du staff des salons que la personne voit, la plus récente d'abord.
     pub staff_items: Vec<StaffAnnonceView>,

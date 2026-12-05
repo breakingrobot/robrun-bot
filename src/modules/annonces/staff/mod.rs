@@ -185,6 +185,34 @@ impl Mention {
     }
 }
 
+/// Salon inconnu, d'un autre serveur, ou que l'auteur ne voit pas : un seul
+/// message, qui ne révèle rien des salons privés.
+pub const NO_CHANNEL: &str =
+    "Salon introuvable sur ce serveur : choisis un salon textuel ou d'annonces que le bot voit.";
+
+/// Ce qui empêche l'auteur de publier dans un salon, d'après ses propres
+/// permissions (`None` : introuvables, le salon n'est pas vérifiable). Il doit
+/// voir le salon, et pouvoir lui-même pinguer la mention choisie ; écrire dans
+/// le salon n'est pas exigé (c'est le bot qui publie).
+pub fn author_problem(perms: Option<Permissions>, mention: &Mention, role_mentionable: bool) -> Option<&'static str> {
+    let Some(perms) = perms else {
+        return Some("Je ne retrouve pas tes droits dans ce salon pour l'instant : réessaie dans quelques minutes.");
+    };
+    if !perms.contains(Permissions::VIEW_CHANNEL) {
+        return Some(NO_CHANNEL);
+    }
+    let mention_all = perms.contains(Permissions::MENTION_EVERYONE);
+    match mention {
+        Mention::Here | Mention::Everyone if !mention_all => {
+            Some("Tu n'as pas le droit de mentionner @everyone dans ce salon : publie sans mention.")
+        }
+        Mention::Role(_) if !role_mentionable && !mention_all => {
+            Some("Tu n'as pas le droit de mentionner ce rôle (non mentionnable) dans ce salon : publie sans mention.")
+        }
+        _ => None,
+    }
+}
+
 /// Ce qui empêche le bot de publier l'annonce dans un salon, d'après ses
 /// permissions dans ce salon et le rôle à mentionner.
 pub fn channel_problem(perms: Permissions, mention: &Mention, role_mentionable: bool) -> Option<&'static str> {
@@ -371,6 +399,24 @@ mod tests {
         assert!(channel_problem(post, &role, false).unwrap().contains("mentionnable"));
         assert_eq!(channel_problem(post, &role, true), None);
         assert_eq!(channel_problem(post | Permissions::MENTION_EVERYONE, &role, false), None);
+    }
+
+    #[test]
+    fn the_author_must_see_the_channel_and_hold_the_right_to_ping() {
+        let sees = Permissions::VIEW_CHANNEL;
+        assert_eq!(author_problem(Some(sees), &Mention::None, false), None, "écrire n'est pas exigé de l'auteur");
+        // Salon privé : le même refus qu'un salon introuvable, rien n'est révélé.
+        assert_eq!(author_problem(Some(Permissions::SEND_MESSAGES), &Mention::None, false), Some(NO_CHANNEL));
+        let everyone = author_problem(Some(sees), &Mention::Everyone, false).unwrap();
+        assert_eq!(everyone, "Tu n'as pas le droit de mentionner @everyone dans ce salon : publie sans mention.");
+        assert_eq!(author_problem(Some(sees), &Mention::Here, false), Some(everyone));
+        assert_eq!(author_problem(Some(sees | Permissions::MENTION_EVERYONE), &Mention::Everyone, false), None);
+        let role = Mention::Role(Id::new(300));
+        assert!(author_problem(Some(sees), &role, false).unwrap().contains("ce rôle"));
+        assert_eq!(author_problem(Some(sees), &role, true), None, "rôle mentionnable : tout le monde peut");
+        // Droits de l'auteur introuvables (absent du cache) : le salon n'est pas vérifiable.
+        assert!(author_problem(None, &Mention::None, false).is_some());
+        assert!(author_problem(None, &Mention::Everyone, false).is_some());
     }
 
     #[test]

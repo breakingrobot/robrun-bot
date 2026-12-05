@@ -218,7 +218,7 @@
             "type": "array"
           },
           "mentionRoles": {
-            "description": "Rôles à mentionner (vide sans `canPublish`).",
+            "description": "Rôles mentionnables proposés à la mention, hors rôles gérés (vide sans `canPublish`).",
             "items": {
               "$ref": "#/components/schemas/Role"
             },
