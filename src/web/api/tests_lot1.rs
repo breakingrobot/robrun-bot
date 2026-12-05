@@ -139,6 +139,24 @@ impl App {
         Self { ctx, dir }
     }
 
+    /// Donne à `user` un rôle « Gérer le serveur » (admin sans rang du clan).
+    pub(super) fn grant_manage_guild(&self, user: u64) {
+        use twilight_model::gateway::payload::incoming::{MemberUpdate, RoleCreate};
+        const ADMIN: u64 = 900;
+        let (_, name, roles) = PEOPLE.iter().find(|(id, ..)| *id == user).expect("membre des tests");
+        let mut role = role_json(ADMIN, "Admin");
+        role["permissions"] = json!("32");
+        let role = RoleCreate { guild_id: Id::new(GUILD), role: serde_json::from_value(role).unwrap() };
+        self.ctx.cache.update(&role);
+        let mut ids: Vec<String> = roles.iter().map(u64::to_string).collect();
+        ids.push(ADMIN.to_string());
+        let member = json!({
+            "guild_id": GUILD.to_string(), "user": user_json(user, name), "roles": ids,
+            "joined_at": "2026-01-01T00:00:00.000000+00:00", "deaf": false, "mute": false, "flags": 0
+        });
+        self.ctx.cache.update(&serde_json::from_value::<MemberUpdate>(member).unwrap());
+    }
+
     pub(super) fn db(&self) -> &sqlx::SqlitePool {
         &self.ctx.db
     }

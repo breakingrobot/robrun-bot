@@ -45,6 +45,26 @@ async fn the_ops_board_is_for_the_clan() {
 }
 
 #[tokio::test]
+async fn an_admin_outside_the_clan_sees_the_ops_but_answers_nothing_in_their_name() {
+    let app = App::new().await;
+    let id = raid(&app).await;
+    app.grant_manage_guild(47);
+    let (status, board) = app.get(47, &uri("/ops")).await;
+    assert_eq!((status, board["canCreate"].as_bool()), (StatusCode::OK, Some(true)), "{board}");
+    let answer = uri(&format!("/ops/{id}/reponse"));
+    let (status, body) = app.write(47, Method::PUT, &answer, json!({ "status": "present" })).await;
+    assert_eq!(
+        (status, body["error"].as_str().is_some_and(|e| e.contains("Visiteur"))),
+        (StatusCode::UNPROCESSABLE_ENTITY, true),
+        "{body}"
+    );
+    let absence = json!({ "startsOn": tomorrow() });
+    assert_eq!(app.write(47, Method::POST, &uri("/absences"), absence).await.0, StatusCode::UNPROCESSABLE_ENTITY);
+    let (_, board) = app.get(42, &uri("/ops")).await;
+    assert_eq!(upcoming(&board, &id)["responses"], json!([]));
+}
+
+#[tokio::test]
 async fn a_lieutenant_creates_and_closes_an_op_and_the_journal_follows() {
     let app = App::new().await;
     let body = json!({ "kind": "raid", "date": tomorrow(), "time": "21:00" });

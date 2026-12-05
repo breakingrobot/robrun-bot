@@ -49,6 +49,15 @@ export const CreateOpDialog = ({ guildId, board }: CreateOpDialogProps) => {
     setErrors({})
   }
 
+  // Le tableau se relit chaque minute : à l'ouverture, le prochain combat et le jour sont ceux du moment.
+  const openWith = (next: boolean) => {
+    if (next) {
+      choose(kind)
+      setTitle('')
+    }
+    setOpen(next)
+  }
+
   const submit = (event: FormEvent) => {
     event.preventDefault()
     const size = form.size.trim() ? Number(form.size) : null
@@ -63,16 +72,13 @@ export const CreateOpDialog = ({ guildId, board }: CreateOpDialogProps) => {
     mutation.mutate(
       { kind, title: title.trim() || null, date: form.date || null, time: form.time, size, cycleId: cycleId || null },
       {
-        onSuccess: () => {
-          setOpen(false)
-          setTitle('')
-        },
+        onSuccess: () => setOpen(false),
       },
     )
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={openWith}>
       <DialogTrigger asChild>
         <Button size="sm">
           <CalendarPlus aria-hidden /> Nouvelle op
