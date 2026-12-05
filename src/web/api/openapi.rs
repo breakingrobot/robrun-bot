@@ -252,6 +252,9 @@ pub struct ConfigStatus {
         super::page_publique::show,
         super::page_publique::settings,
         super::page_publique::update,
+        // Accueil : messages de bienvenue et de départ.
+        super::reglages_accueil::settings,
+        super::reglages_accueil::update,
         super::annonces_staff::publish,
         super::infos::show,
         super::infos::update,

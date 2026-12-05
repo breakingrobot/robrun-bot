@@ -20,15 +20,12 @@ const DEFAULT: &str = "defaut";
 pub fn config_subcommand() -> SubCommandBuilder {
     let mut levels: Vec<(&str, &str)> = Level::ALL.iter().map(|l| (l.label(), l.as_str())).collect();
     levels.push(("Par défaut", DEFAULT));
-    SubCommandBuilder::new(
-        "permission",
-        "Permissions : rôles des rangs et niveau de chaque action (sans option : affiche)",
-    )
-    .option(RoleBuilder::new("role_membre", "Rôle des membres du clan (Soldats)"))
-    .option(RoleBuilder::new("role_lieutenant", "Rôle des Lieutenants"))
-    .option(RoleBuilder::new("role_lead", "Rôle des Leads"))
-    .option(StringBuilder::new("action", "Action à régler").autocomplete(true))
-    .option(StringBuilder::new("niveau", "Qui peut faire cette action").choices(levels))
+    SubCommandBuilder::new("permission", "Permissions : rôles des rangs et niveau de chaque action")
+        .option(RoleBuilder::new("role_membre", "Rôle des membres du clan (Soldats)"))
+        .option(RoleBuilder::new("role_lieutenant", "Rôle des Lieutenants"))
+        .option(RoleBuilder::new("role_lead", "Rôle des Leads"))
+        .option(StringBuilder::new("action", "Action à régler").autocomplete(true))
+        .option(StringBuilder::new("niveau", "Qui peut faire cette action").choices(levels))
 }
 
 pub async fn config(ix: &Ix, options: &Options, guild: &str) -> Result<()> {

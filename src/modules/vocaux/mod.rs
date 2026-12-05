@@ -264,7 +264,7 @@ pub fn spawn_sweeper(ctx: Context) {
 
 /// `/config vocal`.
 pub fn config_subcommand() -> SubCommandBuilder {
-    SubCommandBuilder::new("vocal", "Vocaux à la demande : salon d'entrée et catégorie (sans option : affiche)")
+    SubCommandBuilder::new("vocal", "Vocaux à la demande : salon d'entrée et catégorie")
         .option(
             ChannelBuilder::new("entree", "Salon vocal d'entrée : le rejoindre ouvre un vocal")
                 .channel_types([ChannelType::GuildVoice]),

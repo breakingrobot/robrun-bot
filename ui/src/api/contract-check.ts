@@ -156,6 +156,10 @@ export type ContractChecks = [
   Fits<G.GetPublicPageSettingsResponse, T.PublicPageSettings>,
   Fits<G.UpdatePublicPageResponse, T.PublicPageSettings>,
   Fits<T.PublicPageUpdate, G.PublicPageUpdate>,
+  // Réglages de l'accueil (bienvenue et départs).
+  Fits<G.GetWelcomeSettingsResponse, T.WelcomeSettings>,
+  Fits<G.UpdateWelcomeSettingsResponse, T.WelcomeSettings>,
+  Fits<T.WelcomeUpdate, G.WelcomeUpdate>,
   // Panneaux d'information.
   Fits<G.GetInfoPanelsResponse, T.InfoPanels>,
   Fits<G.UpdateInfoPanelResponse, T.InfoPanels>,

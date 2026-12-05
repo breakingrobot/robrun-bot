@@ -110,6 +110,7 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `stats.declarer` | Stats | Déclarer ses années de prison du cycle | Soldats |
 | `stats.gerer` | Stats | Corriger les années de prison déclarées par un autre membre, même hors délai | Lieutenants |
 | `site.page_publique` | Site | Activer et rédiger la [page publique](#page-publique) du clan (site) ; il faut aussi le rôle membre du clan pour enregistrer | « Gérer le serveur » |
+| `accueil.regler` | Accueil | Régler les messages de [bienvenue et de départ](#accueil) (`/config accueil` ou page Configuration du site, journalisé) | « Gérer le serveur » |
 | `annonces.publier` | Annonces | Publier une [annonce du staff](#annonce-libre-du-staff) dans un salon, au nom du bot (membre du clan, journalisé) ; l'auteur doit voir le salon, et pouvoir lui-même mentionner @everyone, @here ou le rôle qu'il pingue | Leads |
 | `infos.regler` | Panneaux d'information | Rédiger le [règlement, l'aide et le recrutement](#panneaux-dinformation), ouvrir ou fermer le recrutement, voir qui a accepté le règlement ; il faut aussi le rôle membre du clan pour enregistrer | « Gérer le serveur » |
 
@@ -637,6 +638,47 @@ site, page **Page publique** des réglages ([Site web](site-web.md#page-publique
 Chaque enregistrement est journalisé (« 🌐 Page publique modifiée »). La page ne montre **aucune donnée sensible** :
 ni bases, ni cibles, ni notes, ni serveur de jeu du cycle, ni identifiant de membre (un test de l'API le vérifie).
 
+## Accueil
+
+Un message de **bienvenue** à chaque arrivée sur le serveur et un message de **départ** à chaque départ. Il concerne
+**tout le monde**, clan ou non : aucun rang n'est demandé à l'arrivant, et rien n'est enregistré à son nom. Les
+bots ne sont ni accueillis ni salués au départ. Il faut l'intent **Server Members** ([Discord](discord.md)).
+
+```
+/config accueil salon:#bienvenue reglement:#règlement general:#général
+/config accueil texte:Présente-toi dans #général, on t'attend !
+```
+
+| Commande | Pour qui | Contenu |
+|---|---|---|
+| `/config accueil [salon:] [texte:] [image:] [reglement:] [candidatures:] [general:] [salon_depart:] [depart:] [retirer:]` | `accueil.regler` (« Gérer le serveur » par défaut) | Sans option, affiche les réglages. Chaque option change un seul réglage : `depart:false` coupe les messages de départ, `depart:true` les rétablit ; `retirer:` efface un réglage (`texte` revient au texte par défaut, `bienvenue` arrête les messages de bienvenue — **et les départs**, si `salon_depart` n'est pas réglé). Journalisé. |
+
+- **Message de bienvenue** (salon `salon:`) : titre « 👋 Bienvenue *pseudo* ! », mention de l'arrivant (la seule
+  qui pingue), nom du serveur, **texte d'introduction** (1 000 caractères, sur une ligne avec `texte:`, en
+  plusieurs paragraphes depuis le site ; par défaut un texte neutre : « Ravi de te voir parmi nous ! … »), liens
+  vers les salons du règlement, des candidatures et de discussion s'ils sont réglés, « Tu es le *N*e membre 🎉 »,
+  avatar en vignette, image en grand si réglée (lien `https://` avec un hôte), et en pied « *serveur* · Membre
+  n°*N* · date et heure (Paris) ». *N* est le nombre de membres du serveur que le bot connaît, lu dès que l'arrivée
+  est enregistrée (arrivant compris) ; sans ce nombre (serveur pas encore chargé), la ligne est omise.
+- **Message de départ** : « 👋 **pseudo** a quitté le serveur. », sans mention ni aperçu de lien, dans
+  `salon_depart:` ou, à défaut, le salon de bienvenue. Le pseudo est cité tel quel : mise en forme, `@everyone`,
+  `<@…>` et caractères invisibles sont neutralisés. Il paraît aussi pour une personne **exclue ou bannie** (Discord
+  ne distingue pas ces départs). Actif par défaut. L'effacement des données du partant ([Steam](#steam)) n'en dépend
+  pas.
+- **Vague d'arrivées ou de départs** (raid de comptes, purge) : au plus **5 messages par 30 secondes** par serveur
+  et par sens ; au-delà, plus de message à l'unité, et le journal du bot note combien ont été retenus.
+- **Qui règle** : `/config` n'apparaît sur Discord qu'aux membres ayant « Gérer le serveur » ; abaisser le niveau
+  de `accueil.regler` ouvre la section Accueil de la page Configuration du site, pas la commande (à moins d'en
+  changer la visibilité dans *Paramètres du serveur → Intégrations*). `/aide` suit la même règle. Il n'y a **pas de
+  garde membre** pour régler l'accueil : comme les autres `/config`, aucun auteur n'est stocké avec les réglages,
+  seul le journal du staff nomme qui les a changés.
+- Le **site** offre les mêmes réglages dans la page Configuration, avec l'aperçu des deux messages
+  ([Site web](site-web.md#configuration)).
+- Le [module ticket](tickets.md) peut aussi envoyer un **message privé d'accueil** (`enableGreeting`) : les deux
+  coexistent, l'un en privé, l'autre dans le salon.
+- Si Discord refuse le message (salon supprimé, droits retirés), rien n'est envoyé et l'erreur est notée dans le
+  journal du bot ; `/config etat` signale un salon réglé puis supprimé.
+
 ## Panneaux d'information
 
 Trois panneaux permanents, publiés et tenus à jour par le bot (un message édité à chaque changement, republié s'il
@@ -692,7 +734,7 @@ de fermeture.
 
 Les actions sensibles sont enregistrées : configuration modifiée (`/config`, assistant d'installation), compte Steam
 lié ou délié pour un autre membre, cycle ouvert, modifié ou clos, équipe modifiée, supprimée, reconduite ou complétée
-par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close, notification par défaut changée, avertissement, note ou levée d'une sanction, fiche de l'encyclopédie ajoutée, corrigée ou supprimée, barème de l'encyclopédie corrigé, bon plan validé, refusé ou retiré, résumé d'annonce rédigé ou retiré, années de prison déclarées, page publique modifiée, panneau d'information modifié, annonce du staff publiée. Même journal pour les gestes faits depuis Discord et depuis le site.
+par le staff, candidature acceptée ou refusée, op créée, close ou annulée, base de raid déclarée, alerte raid lancée ou close, cible de raid repérée, corrigée, changée de statut, convertie en op ou exportée, recherche de mates lancée ou close, notification par défaut changée, avertissement, note ou levée d'une sanction, fiche de l'encyclopédie ajoutée, corrigée ou supprimée, barème de l'encyclopédie corrigé, bon plan validé, refusé ou retiré, résumé d'annonce rédigé ou retiré, années de prison déclarées, page publique modifiée, panneau d'information modifié, annonce du staff publiée, réglages de l'accueil (bienvenue et départ). Même journal pour les gestes faits depuis Discord et depuis le site.
 Minuteurs : durée de référence modifiée (`/minuteur reglage`, page Minuteurs).
 
 - Sur le site : `/serveurs/<serveur>/journal`, filtrable par action (`site.journal`, « Gérer le serveur » par
@@ -749,6 +791,7 @@ exemple :
 | Recherche de mates | Salon des recherches, catégorie des vocaux à la demande pour les vocaux de groupe (facultative) |
 | Bons plans | Salon du panneau |
 | Annonces | Salon des annonces |
+| Accueil | Salon de bienvenue, salons cités (règlement, candidatures, discussion) et salon des départs (facultatifs) |
 | Panneaux d'information | Salon de chaque panneau, rôle d'acceptation du règlement (facultatif, mais bloquant s'il n'est plus sûr), module ticket si l'aide ou le recrutement est publié (facultatifs) |
 | Tickets | Serveur relié au module, salon des logs (si le module est configuré) |
 

@@ -309,7 +309,7 @@ pub async fn set_alert(ix: &Ix, guild_id: Id<GuildMarker>, on: bool) -> Result<(
 
 /// `/config steam`.
 pub fn config_subcommand() -> SubCommandBuilder {
-    SubCommandBuilder::new("steam", "Steam : salons des panneaux et accueil des nouveaux (sans option : affiche)")
+    SubCommandBuilder::new("steam", "Steam : salons des panneaux et accueil des nouveaux")
         .option(
             ChannelBuilder::new("salon_presence", "Salon du panneau « Qui est en jeu »")
                 .channel_types([ChannelType::GuildText]),

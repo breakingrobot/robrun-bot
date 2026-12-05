@@ -411,6 +411,13 @@ modifiées sont envoyées ; chaque ligne peut revenir à son niveau par défaut.
 Pour chaque module (cycles, Steam, équipes, vocaux, permissions…) : prêt, incomplet ou non utilisé, avec ce qui
 manque et la commande Discord qui corrige (comme `/config etat`).
 
+Section **Accueil** (`accueil.regler`, la seule de la page pour qui a ce droit sans « Gérer le serveur ») : les réglages de [`/config accueil`](modules.md#accueil) (salon de
+bienvenue, texte d'introduction, image, salons cités, salon des départs et bascule des départs), avec l'aperçu des
+deux messages tel que Discord les affichera, à votre nom. Une image hébergée hors de Discord est envoyée avec le
+message mais n'apparaît pas dans l'aperçu (le site ne charge que les images de Discord). Un salon réglé puis
+supprimé apparaît comme « #salon supprimé » et l'enregistrement est refusé tant qu'il n'est pas remplacé. Chaque enregistrement est
+journalisé, comme depuis Discord ; les autres modules se règlent avec `/config` sur Discord.
+
 ### Santé
 
 Réservée à « Gérer le serveur », dans la section Réglages :

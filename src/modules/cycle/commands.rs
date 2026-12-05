@@ -393,7 +393,7 @@ pub async fn vote(ix: &Ix, raw: &str) -> Result<()> {
 
 /// `/config cycle`.
 pub fn config_subcommand() -> SubCommandBuilder {
-    SubCommandBuilder::new("cycle", "Cycle : panneau « Serveur du clan », annonces du wipe (sans option : affiche)")
+    SubCommandBuilder::new("cycle", "Cycle : panneau « Serveur du clan », annonces du wipe")
         .option(
             ChannelBuilder::new("salon_panneau", "Salon du panneau « Serveur du clan »")
                 .channel_types([ChannelType::GuildText]),

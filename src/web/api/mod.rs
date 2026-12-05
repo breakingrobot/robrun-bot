@@ -37,6 +37,7 @@ mod page_publique;
 mod permissions;
 mod raid;
 mod reglages;
+mod reglages_accueil;
 mod sanctions;
 mod sante;
 mod stats;
@@ -44,6 +45,8 @@ pub(crate) mod tickets;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_accueil;
 #[cfg(test)]
 mod tests_annonces;
 #[cfg(test)]
@@ -120,6 +123,8 @@ pub fn router() -> Router<Context> {
         .merge(annonces::routes())
         // Page publique du clan : lecture sans connexion, réglages des admins.
         .merge(page_publique::routes())
+        // Accueil : réglages des messages de bienvenue et de départ.
+        .route("/guilds/{guild}/config/accueil", get(reglages_accueil::settings).put(reglages_accueil::update))
         // Panneaux d'information : règlement, aide, recrutement.
         .merge(infos::routes())
         .fallback(not_found)

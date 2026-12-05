@@ -183,7 +183,7 @@ fn check_report(synced: actions::Synced) -> String {
 
 /// `/config annonces`.
 pub fn config_subcommand() -> SubCommandBuilder {
-    SubCommandBuilder::new("annonces", "Annonces Steam : salon de publication (sans option : affiche)")
+    SubCommandBuilder::new("annonces", "Annonces Steam : salon de publication")
         .option(
             ChannelBuilder::new("salon", "Salon où publier les annonces Steam du jeu")
                 .channel_types([ChannelType::GuildText, ChannelType::GuildAnnouncement]),
