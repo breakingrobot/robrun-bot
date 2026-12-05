@@ -47,7 +47,7 @@ s'emboîtent : un Lead peut tout ce que peut un Lieutenant, qui peut tout ce que
 | Soldats | Rôle membre de `/config permission` (ou rôle Lieutenant ou Lead). |
 | Lieutenants | Rôle lieutenant de `/config permission`, ou un membre qui a « Gérer les messages » sur le serveur (accordée dans un seul salon, elle ne compte pas). |
 | Leads | Rôle lead de `/config permission`. |
-| « Gérer le serveur » | Permission Discord. Elle ouvre **toutes** les actions. |
+| « Gérer le serveur » | Permission Discord. Elle ouvre toutes les actions, sauf les actions **strictes** (marquées « stricte » ci-dessous), où seuls les rôles comptent. |
 
 ```
 /config permission                                          ← affiche tous les niveaux (✏️ = modifié)
@@ -77,8 +77,8 @@ site suivent les mêmes réglages, et chaque geste a le même effet depuis Disco
 | `site.journal` | Site | Journal du staff sur le site | « Gérer le serveur » |
 | `site.stats` | Site | Réservée aux statistiques du serveur (aucune page ne l'utilise pour l'instant) | « Gérer le serveur » |
 | `ticket.candidature` | Tickets | Accepter ou refuser une candidature depuis le ticket ([Tickets](tickets.md#candidatures)) | Leads |
-| `cible.voir` | Cibles de raid | Voir les cibles et leurs captures, en repérer, voter, corriger ses propres fiches | Soldats |
-| `cible.gerer` | Cibles de raid | Corriger toute fiche et son statut, exporter les cibles (CSV) | Lieutenants |
+| `cible.voir` | Cibles de raid | Voir les cibles et leurs captures, en repérer, voter, corriger ses propres fiches (stricte) | Soldats |
+| `cible.gerer` | Cibles de raid | Corriger toute fiche et son statut, exporter les cibles (CSV) (stricte) | Lieutenants |
 
 Le capitaine d'une équipe a des droits sur elle seule, quel que soit son rang ([Équipes](#équipes)).
 
@@ -237,7 +237,8 @@ forum:#cibles` règle le forum ; le bot y publie un panneau « 🎯 Cibles de ra
 - **Fiche** : titre « <emoji du statut> nom · D<district> C<colonie> », captures, emplacement, clan, notes, intéressés, op
   liée. Menu de statut et boutons **Intéressé**, **Modifier**, **Clan et notes**, **Lancer en op** et 🌐 (la fiche
   sur le site). Elle se met à jour à chaque geste, depuis Discord comme depuis le site.
-- **Données sensibles** : les cibles sont visibles des Soldats (`cible.voir`), jamais hors du clan ; les captures
+- **Données sensibles** : les cibles sont visibles des Soldats (`cible.voir`), jamais hors du clan : les deux actions
+  sont strictes, « Gérer le serveur » sans rang du clan n'ouvre ni la galerie, ni les captures, ni l'export ; les captures
   sont gardées par le bot (les liens Discord expirent) et servies au site aux seuls membres. Créations,
   corrections, statuts, conversions en op et exports sont journalisés ; les votes ne le sont pas et s'effacent
   au départ d'un membre.

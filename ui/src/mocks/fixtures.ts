@@ -162,12 +162,12 @@ export const GUILDS: GuildAccess[] = [
 
 type ActionDef = { key: Perm; module: string; label: string; defaultLevel: Level; strict: boolean }
 
-const action = (key: Perm, module: string, label: string, defaultLevel: Level): ActionDef => ({
+const action = (key: Perm, module: string, label: string, defaultLevel: Level, strict = false): ActionDef => ({
   key,
   module,
   label,
   defaultLevel,
-  strict: false,
+  strict,
 })
 
 export const ACTIONS: ActionDef[] = [
@@ -203,8 +203,9 @@ export const ACTIONS: ActionDef[] = [
     'Cibles de raid',
     'Voir les cibles et la galerie, en proposer, voter, modifier les siennes',
     'membre',
+    true,
   ),
-  action('cible.gerer', 'Cibles de raid', 'Modifier toute cible et son statut, exporter les cibles', 'grade'),
+  action('cible.gerer', 'Cibles de raid', 'Modifier toute cible et son statut, exporter les cibles', 'grade', true),
 ]
 
 export const permissionLevels = new Map<Perm, Level>([['site.stats', 'lead']])

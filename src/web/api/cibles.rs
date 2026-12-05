@@ -128,7 +128,7 @@ struct Viewer<'a> {
     members: Members<'a>,
     me: String,
     manager: bool,
-    /// Du clan : seul un membre agit en son nom (un admin hors du clan regarde).
+    /// Du clan, d'après ses rôles du moment (`cible.voir` est strict : un admin hors du clan n'arrive pas ici).
     member: bool,
     mine: HashSet<String>,
 }

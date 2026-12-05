@@ -20,7 +20,7 @@ import { STATUS_TONES } from '@/pages/cibles/cibles-tones'
 export type CibleDialogProps = {
   guildId: string
   cible: CibleView
-  /** Membre du clan (un admin hors du clan regarde). */
+  /** Membre du clan : voter, corriger ses fiches, convertir. */
   canAct: boolean
   /** `op.creer`. */
   canCreateOp: boolean

@@ -25,7 +25,7 @@ une [mise à jour en direct](#mise-à-jour-en-direct).
 | `/tickets`, `/tickets/staff` | Liste et recherche des tickets, statistiques du staff sur 30 jours | Staff des tickets |
 | `/logs/<id>` | [Log d'un ticket](#log-dun-ticket) (`?raw=1` : texte brut au format modmailbot) | Staff des tickets (ou lien seul, voir plus bas) |
 | `/healthz` | Répond `ok` (health check de la plateforme) | Tout le monde |
-| `/serveurs/<serveur>/cibles` | [Cibles de raid](#cibles-de-raid) : galerie des bases repérées, intérêt, fiche, op de raid, archives du wipe | `cible.voir` (Soldats par défaut ; corriger toute fiche, exporter : `cible.gerer`) |
+| `/serveurs/<serveur>/cibles` | [Cibles de raid](#cibles-de-raid) : galerie des bases repérées, intérêt, fiche, op de raid, archives du wipe | `cible.voir` (Soldats par défaut ; corriger toute fiche, exporter : `cible.gerer`) ; actions strictes : « Gérer le serveur » sans rang du clan n'y a pas accès |
 
 Les anciennes adresses `/logs` et `/logs/staff` redirigent vers `/tickets` et `/tickets/staff`, filtres compris.
 

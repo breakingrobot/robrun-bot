@@ -136,7 +136,7 @@ async fn the_author_or_a_lieutenant_corrects_a_target_and_the_journal_keeps_it()
 }
 
 #[tokio::test]
-async fn members_vote_their_interest_and_an_admin_outside_the_clan_only_looks() {
+async fn members_vote_their_interest_and_an_admin_outside_the_clan_sees_nothing() {
     let app = App::new().await;
     let (_, id) = setup(&app).await;
     let path = uri(&format!("/cibles/{id}/interet"));
@@ -150,17 +150,16 @@ async fn members_vote_their_interest_and_an_admin_outside_the_clan_only_looks() 
     let (_, removed) = app.write(43, Method::PUT, &path, json!({ "interested": false })).await;
     assert_eq!(removed["votes"], 0);
 
+    // Données sensibles : « Gérer le serveur » n'ouvre ni la galerie, ni les captures, ni l'export hors du clan.
     app.grant_manage_guild(47);
-    let (status, board) = app.get(47, &uri("/cibles")).await;
-    assert_eq!((status, board["canManage"].as_bool()), (StatusCode::OK, Some(true)), "{board}");
-    assert_eq!(board["cibles"][0]["canEdit"], false, "rien en son nom hors du clan");
-    assert_eq!(
-        app.write(47, Method::PUT, &path, json!({ "interested": true })).await.0,
-        StatusCode::UNPROCESSABLE_ENTITY
-    );
+    let (status, body) = app.get(47, &uri("/cibles")).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(raw(&app, 47, &uri(&format!("/cibles/{id}/captures/1"))).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(raw(&app, 47, &uri("/cibles.csv")).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(app.write(47, Method::PUT, &path, json!({ "interested": true })).await.0, StatusCode::FORBIDDEN);
     let status = json!({ "status": "vide" });
     let status_path = uri(&format!("/cibles/{id}/statut"));
-    assert_eq!(app.write(47, Method::PUT, &status_path, status).await.0, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(app.write(47, Method::PUT, &status_path, status).await.0, StatusCode::FORBIDDEN);
     assert!(app.journal().await.is_empty(), "un vote n'est pas journalisé");
 }
 
