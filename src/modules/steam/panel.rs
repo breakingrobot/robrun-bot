@@ -81,12 +81,20 @@ fn state_label(presence: &Presence) -> String {
     }
 }
 
-/// « · 🔊 <#salon> » pour un membre en vocal, rien sinon.
-fn voice_suffix(voice: &HashMap<String, String>, user: &str) -> String {
-    voice.get(user).map(|channel| format!(" · 🔊 <#{channel}>")).unwrap_or_default()
+/// Salon vocal d'un membre en vocal : `Some(id)` s'il est visible du clan,
+/// `None` pour un vocal privé (vocal d'équipe…), qui n'est pas mentionné.
+pub type VoiceMap = HashMap<String, Option<String>>;
+
+/// « · 🔊 <#salon> » pour un membre en vocal, « · 🔊 vocal privé », rien sinon.
+fn voice_suffix(voice: &VoiceMap, user: &str) -> String {
+    match voice.get(user) {
+        Some(Some(channel)) => format!(" · 🔊 <#{channel}>"),
+        Some(None) => " · 🔊 vocal privé".to_owned(),
+        None => String::new(),
+    }
 }
 
-fn member_line(presence: &Presence, voice: &HashMap<String, String>) -> String {
+fn member_line(presence: &Presence, voice: &VoiceMap) -> String {
     let user = &presence.link.user_id;
     format!("{} <@{user}> — {}{}", emoji(&presence.state), state_label(presence), voice_suffix(voice, user))
 }
@@ -115,7 +123,7 @@ pub fn watch_button() -> Component {
 
 /// Rendu du panneau : données → composants, sans accès à Discord ni à la base.
 /// `voice` : salon vocal de chaque membre qui est en vocal.
-pub fn render(presences: &[Presence], teams: &[TeamView], voice: &HashMap<String, String>) -> Vec<Component> {
+pub fn render(presences: &[Presence], teams: &[TeamView], voice: &VoiceMap) -> Vec<Component> {
     let visible: HashMap<&str, &Presence> =
         presences.iter().filter(|p| !p.link.hidden).map(|p| (p.link.user_id.as_str(), p)).collect();
     let playing: HashSet<&str> =
@@ -223,7 +231,18 @@ pub async fn refresh(ctx: &Ctx, guild: &str, force: bool) -> Result<()> {
         let teams = crate::modules::equipes::service::board(&ctx.db, guild, &cycle.id).await?;
         cycles.push((cycle.server_id, teams));
     }
-    let voice = parse_id(guild).map(|guild_id| super::in_voice(ctx, guild_id)).unwrap_or_default();
+    let member_role = crate::modules::permissions::service::roles(&ctx.db, guild).await?.member;
+    let voice: VoiceMap = parse_id(guild)
+        .map(|guild_id| {
+            super::in_voice(ctx, guild_id)
+                .into_iter()
+                .map(|(user, channel)| {
+                    let public = super::voice_is_public(ctx, guild_id, &channel, member_role.as_deref());
+                    (user, public.then_some(channel))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     let mut components = render(&presences, &team_views(&cycles), &voice);
     site::attach_page(ctx, guild, site::Page::Membres, &mut components);
     let message = Outgoing::components_v2(components);
@@ -281,7 +300,7 @@ mod tests {
             presence("8", State::Other("Rust".into())),
         ];
         let teams = [team("Les Rats", &["1", "2", "3"]), team("Les Loups", &["4", "5"])];
-        let text = v2_text(&render(&presences, &teams, &HashMap::new()));
+        let text = v2_text(&render(&presences, &teams, &VoiceMap::new()));
 
         assert!(text.contains("**4** en jeu · **2** en ligne · 8 comptes liés"), "{text}");
         assert!(text.contains("**Les Rats** · 🔥 trio complet en jeu"), "{text}");
@@ -301,7 +320,7 @@ mod tests {
         hidden.link.hidden = true;
         let presences = [hidden, presence("1", State::InGame), presence("2", State::InGame)];
         // Le membre masqué ne complète pas le trio.
-        let text = v2_text(&render(&presences, &[team("Rats", &["1", "2", "9"])], &HashMap::new()));
+        let text = v2_text(&render(&presences, &[team("Rats", &["1", "2", "9"])], &VoiceMap::new()));
         assert!(!text.contains("<@9>"), "{text}");
         assert!(!text.contains("trio complet"));
         assert!(text.contains("**2** en jeu"));
@@ -309,9 +328,9 @@ mod tests {
 
     #[test]
     fn without_cycle_or_link_the_panel_still_reads_well() {
-        let text = v2_text(&render(&[], &[], &HashMap::new()));
+        let text = v2_text(&render(&[], &[], &VoiceMap::new()));
         assert!(text.contains("Personne n'a encore lié son compte Steam."));
-        let text = v2_text(&render(&[presence("1", State::Online)], &[], &HashMap::new()));
+        let text = v2_text(&render(&[presence("1", State::Online)], &[], &VoiceMap::new()));
         assert!(text.contains("🟢 En ligne (1)\n<@1>"), "pas de « sans équipe » sans cycle : {text}");
     }
 
@@ -328,7 +347,10 @@ mod tests {
                 TeamView { name: format!("Équipe numéro {t}"), server: Some("EU-0 1810".into()), members: ids }
             })
             .collect();
-        let components = render(&presences, &teams, &HashMap::new());
+        // Tout le monde en vocal : la ligne la plus longue possible.
+        let voice: VoiceMap =
+            presences.iter().map(|p| (p.link.user_id.clone(), Some("1000000000000000999".to_owned()))).collect();
+        let components = render(&presences, &teams, &voice);
         let (bytes, count) = v2_usage(&components);
         assert!(bytes <= V2_TEXT_LIMIT, "{bytes} octets");
         assert!(count <= V2_COMPONENT_LIMIT, "{count} composants");
@@ -338,13 +360,23 @@ mod tests {
     #[test]
     fn members_in_voice_are_marked_with_their_channel() {
         let presences = [presence("1", State::InGame), presence("2", State::Offline), presence("3", State::Online)];
-        let voice = HashMap::from([("1".to_owned(), "555".to_owned()), ("2".to_owned(), "666".to_owned())]);
+        let voice =
+            VoiceMap::from([("1".to_owned(), Some("555".to_owned())), ("2".to_owned(), Some("666".to_owned()))]);
         let text = v2_text(&render(&presences, &[team("Rats", &["1"])], &voice));
         assert!(text.contains("🎮 <@1> — en jeu depuis <t:1796493600:R> · 🔊 <#555>"), "{text}");
         // Hors ligne sur Steam mais en vocal : marqué aussi.
         assert!(text.contains("<@2> · 🔊 <#666>"), "{text}");
         assert!(!text.contains("<@3> · 🔊"), "{text}");
         assert!(text.contains("🔊 **2** en vocal"), "{text}");
+    }
+
+    #[test]
+    fn a_private_voice_is_marked_without_naming_it() {
+        let presences = [presence("1", State::InGame)];
+        let voice = VoiceMap::from([("1".to_owned(), None)]);
+        let text = v2_text(&render(&presences, &[team("Rats", &["1"])], &voice));
+        assert!(text.contains("· 🔊 vocal privé"), "{text}");
+        assert!(!text.contains("<#"), "{text}");
     }
 
     #[test]

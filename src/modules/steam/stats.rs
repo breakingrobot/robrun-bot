@@ -169,7 +169,7 @@ pub async fn cycle_totals(db: &SqlitePool, guild: &str, cycle: &Cycle) -> Result
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::modules::steam::{State, service::observe};
+    use crate::modules::steam::{State, service::observe_linked};
     use chrono::TimeZone as _;
 
     /// Heure de Paris (UTC+1 en décembre).
@@ -238,8 +238,8 @@ mod tests {
         play(&db, "g1", "u2", paris(2, 9, 0), paris(2, 9, 30)).await;
         play(&db, "g2", "u1", paris(9, 9, 0), paris(9, 9, 30)).await;
         // Session en cours : son dernier passage.
-        observe(&db, "g1", "u3", &State::InGame, paris(4, 18, 0)).await.unwrap();
-        observe(&db, "g1", "u3", &State::InGame, paris(4, 18, 5)).await.unwrap();
+        observe_linked(&db, "g1", "u3", &State::InGame, paris(4, 18, 0)).await.unwrap();
+        observe_linked(&db, "g1", "u3", &State::InGame, paris(4, 18, 5)).await.unwrap();
 
         let last = last_sessions(&db, "g1").await.unwrap();
         assert_eq!(
@@ -262,8 +262,8 @@ mod tests {
 
     /// Session de jeu de `user` entre deux instants.
     async fn play(db: &SqlitePool, guild: &str, user: &str, from: DbTime, to: DbTime) {
-        observe(db, guild, user, &State::InGame, from).await.unwrap();
-        observe(db, guild, user, &State::Offline, to).await.unwrap();
+        observe_linked(db, guild, user, &State::InGame, from).await.unwrap();
+        observe_linked(db, guild, user, &State::Offline, to).await.unwrap();
     }
 
     #[tokio::test]

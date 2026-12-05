@@ -13,6 +13,7 @@ use crate::modules::equipes::{
 };
 use anyhow::Result;
 use sqlx::SqlitePool;
+use std::collections::HashSet;
 use twilight_model::id::{
     Id,
     marker::{GuildMarker, UserMarker},
@@ -100,6 +101,75 @@ pub async fn on_member_remove(ctx: &Ctx, guild_id: Id<GuildMarker>, user_id: Id<
         salons::drop_channels(ctx, team).await;
     }
     crate::modules::panneaux::clan_changed(ctx, &guild).await;
+}
+
+/// Membres qui ont des données personnelles sur `guild` (liaison, vote,
+/// créneau, abonnement, place en équipe ou en réserve d'un cycle en cours).
+pub async fn traced_users(db: &SqlitePool, guild: &str) -> Result<Vec<String>> {
+    let rows: Vec<(String,)> = sqlx::query_as(
+        r#"SELECT "userId" FROM "SteamLink" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "CycleVote" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "MemberSlot" WHERE "guildId" = ?1
+           UNION SELECT "userId" FROM "SteamWatch" WHERE "guildId" = ?1
+           UNION SELECT m."userId" FROM "TeamMember" m JOIN "Cycle" c ON c."id" = m."cycleId"
+                 WHERE c."guildId" = ?1 AND c."closedAt" IS NULL
+           UNION SELECT r."userId" FROM "TeamReserve" r JOIN "Cycle" c ON c."id" = r."cycleId"
+                 WHERE c."guildId" = ?1 AND c."closedAt" IS NULL
+           ORDER BY 1"#,
+    )
+    .bind(guild)
+    .fetch_all(db)
+    .await?;
+    Ok(rows.into_iter().map(|(user,)| user).collect())
+}
+
+/// Départs manqués (bot arrêté pendant le départ) : les membres tracés absents
+/// du serveur. Rien tant que la liste des membres reçue n'est pas complète,
+/// pour ne jamais effacer quelqu'un d'encore présent.
+pub fn missed_departures(traced: Vec<String>, present: &HashSet<String>, complete: bool) -> Vec<String> {
+    if !complete {
+        return Vec::new();
+    }
+    traced.into_iter().filter(|user| !present.contains(user)).collect()
+}
+
+/// Intervalle du rattrapage des départs manqués.
+const CATCH_UP_EVERY: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// Rattrapage périodique des départs manqués, sur chaque serveur dont le
+/// cache des membres est complet.
+pub fn spawn_catch_up(ctx: crate::context::Context) {
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(CATCH_UP_EVERY);
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            interval.tick().await;
+            let guilds: Vec<Id<GuildMarker>> =
+                ctx.cache.iter().guilds().map(|g| g.id()).filter(|id| ctx.config.is_guild_allowed(*id)).collect();
+            for guild_id in guilds {
+                if let Err(error) = catch_up(&ctx, guild_id).await {
+                    tracing::warn!(?error, %guild_id, "rattrapage des départs");
+                }
+            }
+        }
+    });
+}
+
+async fn catch_up(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Result<()> {
+    let Some(present) =
+        ctx.cache.guild_members(guild_id).map(|ids| ids.iter().map(ToString::to_string).collect::<HashSet<_>>())
+    else {
+        return Ok(());
+    };
+    let expected = ctx.cache.guild(guild_id).and_then(|g| g.member_count());
+    let complete = expected.is_some_and(|count| count == present.len() as u64);
+    let traced = traced_users(&ctx.db, &guild_id.to_string()).await?;
+    for user in missed_departures(traced, &present, complete) {
+        let Ok(user_id) = user.parse::<Id<UserMarker>>() else { continue };
+        tracing::info!(%guild_id, %user_id, "départ manqué : données effacées");
+        on_member_remove(ctx, guild_id, user_id).await;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -226,6 +296,36 @@ mod tests {
         assert_eq!(erased.disbanded.iter().map(|t| t.id.clone()).collect::<Vec<_>>(), vec![other.id.clone()]);
         assert!(equipes::team(&db, "g1", &other.id).await.unwrap().is_none());
         assert!(equipes::reserve(&db, "g1", &spare).await.unwrap().is_empty());
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[tokio::test]
+    async fn a_steam_poll_finishing_after_the_departure_writes_nothing_back() {
+        let (db, dir) = temp_db().await;
+        fill(&db, "g1", "u1", "76561190000000001").await;
+        // La relève a lu la liste des comptes liés avant le départ, et écrit après.
+        erase(&db, "g1", "u1").await.unwrap();
+        let change = steam::observe(&db, "g1", "u1", &State::InGame, at(3, 20)).await.unwrap();
+        assert_eq!(change, steam::Change::default());
+        assert_eq!(traces(&db, "g1", "u1").await, 0);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[tokio::test]
+    async fn missed_departures_are_caught_up_only_with_a_complete_member_list() {
+        let (db, dir) = temp_db().await;
+        fill(&db, "g1", "u1", "76561190000000001").await;
+        fill(&db, "g1", "u2", "76561190000000002").await;
+        let c = cycle(&db, "g1", "EU-0 1810").await;
+        team(&db, "g1", &c, "Alpha", "u3").await;
+        fill(&db, "g2", "u4", "76561190000000004").await;
+        let traced = traced_users(&db, "g1").await.unwrap();
+        assert_eq!(traced, ["u1", "u2", "u3"]);
+
+        let present = HashSet::from(["u2".to_owned()]);
+        assert_eq!(missed_departures(traced.clone(), &present, true), ["u1", "u3"]);
+        // Liste des membres encore en chargement : personne n'est effacé.
+        assert!(missed_departures(traced, &present, false).is_empty());
         std::fs::remove_dir_all(dir).ok();
     }
 

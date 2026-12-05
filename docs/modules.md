@@ -594,15 +594,19 @@ Messages privés : marche à suivre (avec « Revérifier ») quand un profil li�
 accueil à l'arrivée du rôle membre sans compte lié, relancé à J+1 et J+3.
 
 Panneau « Qui est en jeu » : membres liés regroupés par équipe des cycles en cours, avec « trio complet en jeu »
-(trois membres de l'équipe en jeu, remplaçants compris) ; un membre en vocal porte « 🔊 #salon » et l'en-tête compte
-les membres en vocal. Les comptes masqués n'y figurent pas.
+(trois membres de l'équipe en jeu, remplaçants compris) ; l'en-tête compte les membres en vocal. Les comptes masqués
+n'y figurent pas.
 
 **Départ du serveur** : quand un membre quitte le serveur Discord, ses données de ce serveur sont effacées d'un coup
 (liaison Steam, présence, sessions et temps de jeu, accueil, alertes, vote du prochain serveur, créneau, places en
 équipe et en réserve des cycles en cours). Un capitaine qui part laisse sa place comme s'il quittait l'équipe (plus
 ancien titulaire, à défaut plus ancien remplaçant) ; une équipe vidée est dissoute avec son vocal et son fil. Le
 journal du staff et la composition des cycles archivés restent. Perdre le rôle Soldat sans quitter le serveur
-n'efface rien.
+n'efface rien. Un départ survenu pendant un arrêt du bot est rattrapé dans les 10 minutes, une fois la liste des
+membres du serveur reçue en entier.
+
+Un membre en vocal porte « 🔊 #salon » sur le panneau si le salon est visible du rôle membre, « 🔊 vocal privé »
+sinon (vocal d'équipe…). Sur le site, le nom du salon n'apparaît qu'à qui le voit sur Discord.
 
 ## Équipes
 

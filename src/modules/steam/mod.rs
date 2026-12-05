@@ -25,6 +25,7 @@ pub use poll::spawn;
 
 use crate::context::Ctx;
 use std::collections::HashMap;
+use twilight_model::guild::Permissions;
 use twilight_model::id::{Id, marker::GuildMarker};
 
 /// Adresse de la connexion Steam du site pour ce serveur ; `None` si la
@@ -58,6 +59,48 @@ pub fn in_voice(ctx: &Ctx, guild_id: Id<GuildMarker>) -> HashMap<String, String>
             Some((user.to_string(), state.channel_id().to_string()))
         })
         .collect()
+}
+
+/// Un membre du clan sans autre rôle voit-il ce salon ? Permissions de
+/// @everyone et du rôle membre sur le serveur, puis dérogations du salon pour
+/// @everyone puis pour le rôle membre (ordre de Discord).
+pub fn clan_sees(
+    base: Permissions,
+    everyone: Option<(Permissions, Permissions)>,
+    member: Option<(Permissions, Permissions)>,
+) -> bool {
+    if base.contains(Permissions::ADMINISTRATOR) {
+        return true;
+    }
+    let mut allowed = base;
+    for (allow, deny) in [everyone, member].into_iter().flatten() {
+        allowed = (allowed - deny) | allow;
+    }
+    allowed.contains(Permissions::VIEW_CHANNEL)
+}
+
+/// Le salon vocal est-il visible du rôle membre du clan (`member_role`) ? Un
+/// salon inconnu du cache est tenu pour privé.
+pub fn voice_is_public(ctx: &Ctx, guild_id: Id<GuildMarker>, channel_id: &str, member_role: Option<&str>) -> bool {
+    use twilight_model::{channel::permission_overwrite::PermissionOverwriteType, guild::Permissions as P};
+    let Some(channel) =
+        channel_id.parse().ok().and_then(|id: Id<twilight_model::id::marker::ChannelMarker>| ctx.cache.channel(id))
+    else {
+        return false;
+    };
+    let role_perms = |id: Option<Id<twilight_model::id::marker::RoleMarker>>| {
+        id.and_then(|id| ctx.cache.role(id)).map_or(P::empty(), |role| role.permissions)
+    };
+    let everyone_id = guild_id.cast();
+    let member_id = member_role.and_then(|id| id.parse().ok());
+    let base = role_perms(Some(everyone_id)) | role_perms(member_id);
+    let overwrite = |target: Option<Id<twilight_model::id::marker::RoleMarker>>| {
+        let target = target?;
+        channel.permission_overwrites.as_ref()?.iter().find_map(|o| {
+            (o.kind == PermissionOverwriteType::Role && o.id == target.cast()).then_some((o.allow, o.deny))
+        })
+    };
+    clan_sees(base, overwrite(Some(everyone_id)), overwrite(member_id))
 }
 
 /// Identifiant Steam de ROB RUN.
@@ -202,5 +245,25 @@ mod tests {
             assert_eq!(State::from_stored(state.code(), name), state);
         }
         assert_eq!(State::from_stored("inconnu", None), State::Offline);
+    }
+}
+
+#[cfg(test)]
+mod voice_tests {
+    use super::*;
+
+    const VIEW: Permissions = Permissions::VIEW_CHANNEL;
+
+    #[test]
+    fn a_team_voice_is_hidden_from_the_clan_but_a_common_one_is_not() {
+        // Salon commun : aucune dérogation.
+        assert!(clan_sees(VIEW, None, None));
+        // Vocal d'équipe : @everyone refusé, seuls les membres de l'équipe autorisés un par un.
+        assert!(!clan_sees(VIEW, Some((Permissions::empty(), VIEW)), None));
+        // Salon du clan : @everyone refusé, rôle membre autorisé.
+        assert!(clan_sees(VIEW, Some((Permissions::empty(), VIEW)), Some((VIEW, Permissions::empty()))));
+        // Le rôle membre refusé l'emporte sur @everyone autorisé.
+        assert!(!clan_sees(VIEW, Some((VIEW, Permissions::empty())), Some((Permissions::empty(), VIEW))));
+        assert!(clan_sees(Permissions::ADMINISTRATOR, Some((Permissions::empty(), VIEW)), None));
     }
 }
