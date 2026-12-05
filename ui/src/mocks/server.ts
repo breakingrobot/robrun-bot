@@ -62,7 +62,7 @@ const scenario = (): Scenario => {
 }
 
 /** Simple Soldat : voir, voter, rejoindre une équipe, ouvrir un vocal. */
-const MEMBER_PERMS: Perm[] = ['steam.voir', 'cycle.voter', 'equipe.rejoindre', 'vocal.creer']
+const MEMBER_PERMS: Perm[] = ['steam.voir', 'cycle.voter', 'equipe.rejoindre', 'vocal.creer', 'op.repondre']
 
 const guildsFor = (current: Scenario): GuildAccess[] => {
   if (current === 'aucun' || current === 'anon') return []

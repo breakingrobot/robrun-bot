@@ -31,6 +31,7 @@ pub fn config_definition() -> Command {
         .option(crate::modules::steam::commands::config_subcommand())
         .option(crate::modules::equipes::commands::config_subcommand())
         .option(crate::modules::vocaux::config_subcommand())
+        .option(crate::modules::ops::commands::config_subcommand())
         .build()
 }
 
@@ -48,6 +49,7 @@ pub async fn handle_config(ix: &Ix, options: &Options) -> Result<()> {
         "steam" => crate::modules::steam::commands::config(ix, options).await,
         "equipes" => crate::modules::equipes::commands::config(ix, options).await,
         "vocal" => crate::modules::vocaux::config(ix, options).await,
+        "ops" => crate::modules::ops::commands::config(ix, options).await,
         _ => Ok(()),
     };
     // Sans option, la commande ne fait qu'afficher : rien à journaliser.

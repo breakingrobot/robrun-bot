@@ -60,6 +60,38 @@ impl Op {
     pub fn is_open(&self) -> bool {
         self.closed_at.is_none()
     }
+
+    /// Op ouverte fabriquée pour les tests de rendu.
+    #[cfg(test)]
+    pub fn sample(id: &str, kind: Kind, title: &str, size: Option<u8>, starts_at: DbTime) -> Self {
+        Self {
+            id: id.to_owned(),
+            guild_id: "g1".to_owned(),
+            cycle_id: None,
+            kind: kind.code().to_owned(),
+            title: title.to_owned(),
+            size,
+            starts_at,
+            created_by: "lieutenant".to_owned(),
+            message_id: None,
+            thread_id: None,
+            voice_channel_id: None,
+            voice_opened_at: None,
+            reminded_hour_at: None,
+            reminded_quarter_at: None,
+            phase_notified: None,
+            closed_at: None,
+            outcome: None,
+            result_note: None,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn close_for_test(&mut self, outcome: Outcome, note: Option<&str>) {
+        self.closed_at = Some(self.starts_at);
+        self.outcome = Some(outcome.code().to_owned());
+        self.result_note = note.map(str::to_owned);
+    }
 }
 
 /// Op à créer.

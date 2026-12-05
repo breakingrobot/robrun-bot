@@ -127,6 +127,9 @@ perms! {
     EquipeRejoindre => "equipe.rejoindre", "Équipes", "Créer, rejoindre et quitter une équipe, s'inscrire à la réserve", Membre, false;
     EquipeGerer => "equipe.gerer", "Équipes", "Gérer toutes les équipes (compléter, supprimer, nommer le capitaine, reconduire)", Lead, false;
     VocalCreer => "vocal.creer", "Vocaux", "Ouvrir un vocal à la demande", Membre, false;
+    OpRepondre => "op.repondre", "Ops", "Voir les ops, y répondre et déclarer ses absences", Membre, false;
+    OpCreer => "op.creer", "Ops", "Créer, clore ou annuler une op", Grade, false;
+    OpAssiduite => "op.assiduite", "Ops", "Voir l'assiduité et les absences de tous les membres", Grade, false;
     TicketCandidature => "ticket.candidature", "Tickets", "Accepter ou refuser une candidature", Lead, false;
 }
 

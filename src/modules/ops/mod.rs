@@ -7,8 +7,14 @@
 //! de la configuration du jeu (relevées par la communauté) donnent la durée des
 //! enchères et de la pause.
 
+pub mod actions;
+pub mod commands;
 pub mod compose;
+pub mod config;
+pub mod interactions;
+pub mod publish;
 pub mod service;
+pub mod views;
 
 use crate::util::time::DbTime;
 use chrono::{Duration, NaiveTime, TimeZone as _, Utc};

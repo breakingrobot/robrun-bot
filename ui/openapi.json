@@ -1274,6 +1274,9 @@
           "equipe.rejoindre",
           "equipe.gerer",
           "vocal.creer",
+          "op.repondre",
+          "op.creer",
+          "op.assiduite",
           "ticket.candidature"
         ],
         "type": "string"

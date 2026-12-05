@@ -42,6 +42,7 @@ export type Perm =
   | 'cycle.voter' | 'cycle.objectifs' | 'cycle.gerer'
   | 'equipe.rejoindre' | 'equipe.gerer'
   | 'vocal.creer'
+  | 'op.repondre' | 'op.creer' | 'op.assiduite'
   | 'ticket.candidature'
 
 // ---------------------------------------------------------------------------
