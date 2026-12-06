@@ -20,9 +20,10 @@ export const readInput = async () => {
 /** Chemin relatif à la racine, séparateurs `/` (pour comparer sous Windows). */
 export const relative = (file) => path.relative(root, path.resolve(root, file)).split(path.sep).join('/')
 
+// `result.error` : le programme n'a pas pu être lancé (absent du PATH, délai dépassé).
 const outcome = (result) => ({
   ok: result.status === 0,
-  output: `${result.stdout ?? ''}${result.stderr ?? ''}`.trim(),
+  output: `${result.stdout ?? ''}${result.stderr ?? ''}${result.error ? `\n${result.error.message}` : ''}`.trim(),
 })
 
 /**
