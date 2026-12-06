@@ -17,7 +17,7 @@
 | `/mates …` | Selon l'action, voir [Recherche de mates](#recherche-de-mates) | Chercher des mates, rejoindre, quitter, clore, abonnements. |
 | `/notifications …` | Selon l'action, voir [Notifications personnelles](#notifications-personnelles) | Message privé, mention ou rien pour chaque type ; heures de silence ; défauts du serveur. |
 | `/sanction …` | Staff et rôle Modo, voir [Sanctions](#sanctions) | Avertir, noter, lever, historique d'un membre. |
-| `/encyclopedie …` | `encyclopedie.consulter`, voir [Encyclopédie](#encyclopédie) | Braquages (et « Lancer en op »), fiches, revente, calculateurs. |
+| `/encyclopedie …` | `encyclopedie.consulter`, voir [Encyclopédie](#encyclopédie) | Braquages (et « Lancer en op »), matériel selon [ROB RUN Wiki](#matériel-selon-rob-run-wiki), fiches, revente, calculateurs. |
 | `/bonplan …` | Selon l'action, voir [Bons plans](#bons-plans) | Proposer, parcourir, voter ; relire pour le staff. |
 | `/annonces …` | Selon l'action, voir [Annonces](#annonces) | Dernières annonces Steam du jeu, résumé du staff, relevé immédiat, annonce libre du staff. |
 | `/stats …` | Selon l'action, voir [Stats et classements](#stats-et-classements) | Classements, fiche d'un membre, années de prison. |
@@ -496,7 +496,8 @@ Une fiche supprimée ne revient pas.
 
 | Commande | Droit | Effet |
 |---|---|---|
-| `/encyclopedie braquage cible: [joueurs:]` | `encyclopedie.consulter` | Butin, temps pour tout ouvrir, matériel, rentabilité ($ par minute, part de chacun) ; bouton **Lancer en op**. |
+| `/encyclopedie braquage cible: [joueurs:]` | `encyclopedie.consulter` | Butin, temps pour tout ouvrir, matériel, rentabilité ($ par minute, part de chacun) ; bouton **Lancer en op**. Si ROB RUN Wiki décrit le même lieu, son matériel s'affiche dessous (« Selon ROB RUN Wiki »). |
+| `/encyclopedie wiki cible:` | `encyclopedie.consulter` | Fiche d'une cible de [ROB RUN Wiki](#matériel-selon-rob-run-wiki) : perceuses, mini-perceuses, cartes, clés, clé USB, porte par porte. |
 | `/encyclopedie fiche nom:` | `encyclopedie.consulter` | Fiche d'un objet, d'un troc, d'une clé (avec les braquages qui la demandent) ou d'une carte (lien). |
 | `/encyclopedie revente objet: [quantite:] [notoriete:] [cargo:]` | `encyclopedie.consulter` | Prix de revente au niveau de notoriété choisi, et à chaque niveau ; `cargo:true` applique le multiplicateur du cargo. Le site additionne tout un sac. |
 | `/encyclopedie prison argent:` | `encyclopedie.consulter` | Années de prison au wipe, avec la règle du [cycle](#cycle) (1 an par 500 000 $, 40 ans au plus), et ce qui manque pour l'année suivante. |
@@ -510,6 +511,49 @@ Une fiche supprimée ne revient pas.
 - **Décodeurs** : un palier laissé vide est sans limite. À nombre égal, le calcul garde les décodeurs les plus forts
   (ils ne s'achètent pas). Au-delà d'une défense de 2 000, le calcul est refusé.
 - **Rentabilité** : butin ÷ temps pour tout ouvrir ; le coût du matériel n'est pas déduit (prix inconnus).
+
+### Matériel selon ROB RUN Wiki
+
+Le bot relit **une fois par jour** [ROB RUN Wiki](https://robrunwiki.com/en/robberies/) (pages anglaises) :
+l'index des braquages, celui des bâtiments, puis chaque page, une requête toutes les quatre secondes. Il en garde
+les seuls faits utiles : pour chaque **braquage** (7 au relevé du 6 décembre 2026 : coffre d'or de la banque,
+armurerie de la police, musée, voiture d'exposition, cargo, tuyau du hacker, livraison spéciale) son lieu, son
+statut (disponible, données incomplètes, indisponible) et ce qu'il faut pour commencer ; pour chaque **bâtiment à
+portes verrouillées** (21 au relevé) chaque porte, l'outil ou la clé qui l'ouvre, ce qu'elle cache (grands
+coffres, coffres de dépôt, armoires, ordinateurs à pirater) et ce qu'il faut apporter. Le matériel total d'une
+cible compte **un exemplaire de chaque outil ou clé** qui ouvre une porte, plus ce qu'il faut derrière
+(**mini-perceuses**, une par grand coffre) ; la **clé USB de piratage** (USB Hacking Tool) se compte en points
+(points par ordinateur × ordinateurs). Les prix du wiki ne sont **pas** repris.
+
+Ces données sont les mêmes pour tous les serveurs Discord. Une page qui ne se lit plus (réseau, structure du site
+changée) garde sa **dernière version valide** : rien n'est effacé sur un échec, et une cible n'est retirée
+qu'après une lecture complète sans erreur où elle n'apparaît plus. `/config etat` dit quand date la dernière
+lecture réussie et ce qui a échoué ; le bot réessaie six heures après un échec.
+
+- **Crédits** : chaque embed porte « Source : ROB RUN Wiki · données de la version 0.7.0 vérifiées le … ·
+  traduites et reformatées par le bot » et un **lien actif vers la page source** (titre de la fiche, nom de
+  chaque ligne du panneau, bouton « Voir sur ROB RUN Wiki »). Les noms d'objets gardent leur nom anglais du jeu,
+  entre parenthèses après la traduction (« Mini-perceuse (Mini Drill) »). Les pages des bâtiments ne donnant pas
+  la version du jeu, c'est celle des pages de braquage qui est indiquée.
+- **Encyclopédie** : les fiches de braquage restent celles du staff. Si une fiche porte le nom d'une cible du wiki
+  (« Looty Bay Bank », « Strip Club »…), `/encyclopedie braquage` ajoute dessous « Selon ROB RUN Wiki » : le
+  matériel du wiki, ses crédits et un bouton vers la page. La fiche n'est jamais modifiée.
+
+`/config wiki salon:#…` publie le panneau permanent **Matériel par braquage** : une ligne par bâtiment à portes
+verrouillées (perceuses, mini-perceuses, cartes, clés, points de clé USB), ceux qui demandent une perceuse
+d'abord, puis une ligne par braquage ou événement. Il est édité en place quand les données changent (vérifié
+toutes les 30 minutes, republié dans les six heures s'il a été supprimé). `/config wiki arreter:true` le retire.
+
+- **Visibilité** : comme le panneau des classements, il est visible de tous ceux qui voient le salon, sans passer
+  par `encyclopedie.consulter` : `/config wiki` refuse un salon que @everyone peut voir, et avertit si
+  `encyclopedie.consulter` est réglé au-dessus des Soldats. Les droits du bot (« Voir le salon », « Envoyer des
+  messages », « Intégrer des liens ») sont vérifiés avant d'enregistrer le salon, puis suivis dans `/config etat`.
+- Aucune mention ne notifie qui que ce soit. `/config wiki` journalise ce qu'il écrit (salon réglé, panneau
+  retiré) ; un affichage ou un refus ne va pas au journal.
+
+| Menu | Pour qui | Effet |
+|---|---|---|
+| Détail d'un braquage | `encyclopedie.consulter` | La fiche complète de la cible, visible de soi seul, avec le bouton « Voir sur ROB RUN Wiki ». 25 cibles au plus (braquages, puis bâtiments par perceuses) ; les autres par `/encyclopedie wiki`. |
 
 ## Bons plans
 
@@ -875,6 +919,7 @@ exemple :
 | Accueil | Salon de bienvenue, salons cités (règlement, candidatures, discussion) et salon des départs (facultatifs) |
 | Panneaux d'information | Salon de chaque panneau, rôle d'acceptation du règlement (facultatif, mais bloquant s'il n'est plus sûr), module ticket si l'aide ou le recrutement est publié (facultatifs) |
 | Stats et classements | Salon du panneau des classements (facultatif, mais bloquant si le bot n'y a plus « Voir le salon », « Envoyer des messages » ou « Intégrer des liens », ou si le salon est devenu visible de tout le serveur) |
+| ROB RUN Wiki | Lecture du wiki (« Wiki : dernière lecture réussie le … », erreur du dernier essai ; bloquant après trois jours sans lecture réussie, rien à régler : le bot réessaie seul), salon du panneau du matériel (facultatif, bloquant comme celui des classements) |
 | Tickets | Serveur relié au module, salon des logs (si le module est configuré) |
 
 Un salon ou un rôle réglé puis supprimé est signalé. Les réglages facultatifs (▫️) n'empêchent pas un
