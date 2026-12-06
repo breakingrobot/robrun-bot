@@ -63,6 +63,13 @@ pub struct Assertion {
 /// retour que celle attendue, ou une identité qui n'est pas un compte Steam.
 pub fn read_assertion(params: &[(String, String)], expected_return_to: &str) -> Result<Assertion, &'static str> {
     let get = |key: &str| params.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str());
+    // Un paramètre répété : la valeur lue ici pourrait ne pas être celle que Steam confirme.
+    let repeated = |(index, (key, _)): (usize, &(String, String))| {
+        key.starts_with("openid.") && params[..index].iter().any(|(k, _)| k == key)
+    };
+    if params.iter().enumerate().any(repeated) {
+        return Err("paramètre OpenID en double");
+    }
     if get("openid.ns") != Some(NS) || get("openid.mode") != Some("id_res") {
         return Err("réponse OpenID incomplète ou annulée");
     }
@@ -316,6 +323,15 @@ mod tests {
         // Retour prévu pour un autre serveur ou un autre nonce.
         let other = "https://bot.example/auth/steam/retour?serveur=11&etat=abc";
         assert!(read_assertion(&steam_answer(&claimed, other), RETURN_TO).is_err());
+        // Paramètre répété : la valeur lue pourrait ne pas être celle que Steam confirme.
+        let other_account = format!("{CLAIMED_PREFIX}76561198000000009");
+        for key in ["openid.claimed_id", "openid.identity", "openid.signed", "openid.return_to"] {
+            let mut doubled = vec![(key.to_owned(), other_account.clone())];
+            doubled.extend(answer.clone());
+            assert!(read_assertion(&doubled, RETURN_TO).is_err(), "{key} en tête");
+            doubled.rotate_left(1);
+            assert!(read_assertion(&doubled, RETURN_TO).is_err(), "{key} en queue");
+        }
         // Annulation chez Steam.
         let mut cancelled = answer.clone();
         cancelled[1].1 = "cancel".into();
