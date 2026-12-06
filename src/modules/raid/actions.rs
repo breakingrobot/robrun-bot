@@ -318,6 +318,10 @@ pub async fn set_defense(ctx: &Ctx, guild: &str, user: &str, want: Option<bool>)
     if target == has {
         return Ok(Ok(has));
     }
+    // Couper reste toujours permis ; activer un rôle devenu dangereux, jamais.
+    if target && let Some(refusal) = config::role_refusal(ctx, guild_id, &role.to_string()).await? {
+        return Ok(Err(refusal));
+    }
     let done = if target {
         ctx.http.add_guild_member_role(guild_id, user_id, role).reason("Rôle Défense activé").await
     } else {

@@ -187,7 +187,7 @@ impl Draft {
 
 /// Permissions qu'un rôle d'acceptation ne doit jamais donner : le bouton est
 /// public, ce rôle ne doit ouvrir ni la modération ni l'administration.
-const DANGEROUS: Permissions = Permissions::ADMINISTRATOR
+pub(crate) const DANGEROUS: Permissions = Permissions::ADMINISTRATOR
     .union(Permissions::MANAGE_GUILD)
     .union(Permissions::MANAGE_ROLES)
     .union(Permissions::MANAGE_CHANNELS)

@@ -3,9 +3,76 @@
 //! de défense et délais anti-abus.
 
 use super::{COOLDOWN_MAX_MINUTES, HOURLY_LIMIT_MAX, Limits};
-use crate::util::time::DbTime;
+use crate::{
+    context::Ctx,
+    modules::{
+        infos::{DANGEROUS, RoleFacts},
+        permissions::{self, Roles},
+        sanctions,
+    },
+    util::time::DbTime,
+};
 use anyhow::Result;
 use sqlx::SqlitePool;
+use twilight_model::id::{
+    Id,
+    marker::{GuildMarker, RoleMarker},
+};
+
+/// Refus d'un rôle Défense : tout membre du clan se le donne d'un clic, il ne
+/// doit donc rien ouvrir. @everyone (`guild` : son identifiant), rôle introuvable
+/// (`facts` absent) ou géré par une intégration, rôle d'un rang ou rôle Modo,
+/// rôle qui donne une permission de modération ou d'administration. Vérifié au
+/// réglage et à chaque activation : un rôle peut devenir dangereux après coup.
+pub fn defense_role_refusal(
+    role: &str,
+    guild: &str,
+    ranks: &Roles,
+    modo: Option<&str>,
+    facts: Option<RoleFacts>,
+) -> Option<String> {
+    if role == guild {
+        return Some(
+            "@everyone n'est pas un rôle Défense : choisis le rôle de ceux qui veulent être appelés.".to_owned(),
+        );
+    }
+    let Some(facts) = facts else {
+        return Some(
+            "Rôle Défense introuvable (supprimé ?) : un admin en choisit un autre avec `/config raid role_defense:@…`."
+                .to_owned(),
+        );
+    };
+    if facts.managed {
+        return Some("Ce rôle est géré par une intégration : choisis un rôle à part pour la Défense.".to_owned());
+    }
+    let staff = [&ranks.member, &ranks.grade, &ranks.lead].into_iter().any(|r| r.as_deref() == Some(role));
+    if staff || modo == Some(role) {
+        return Some(
+            "Ce rôle est celui d'un rang du clan ou des Modos : chacun pourrait se le donner d'un clic. Crée un rôle \
+             à part, puis `/config raid role_defense:@…`."
+                .to_owned(),
+        );
+    }
+    facts.permissions.intersects(DANGEROUS).then(|| {
+        "Le rôle Défense donne des permissions de modération ou d'administration (gérer, expulser, bannir, \
+         mentionner @everyone…) : un admin les lui retire ou choisit un rôle sans permission particulière."
+            .to_owned()
+    })
+}
+
+/// Refus du rôle Défense `role` d'après la base (rangs, Modo) et le cache du
+/// bot (intégration, permissions) : au réglage et à chaque activation.
+pub async fn role_refusal(ctx: &Ctx, guild_id: Id<GuildMarker>, role: &str) -> Result<Option<String>> {
+    let guild = guild_id.to_string();
+    let ranks = permissions::service::roles(&ctx.db, &guild).await?;
+    let modo = sanctions::service::modo_role(&ctx.db, &guild).await?;
+    let facts = role
+        .parse::<Id<RoleMarker>>()
+        .ok()
+        .and_then(|id| ctx.cache.role(id))
+        .map(|cached| RoleFacts { managed: cached.resource().managed, permissions: cached.resource().permissions });
+    Ok(defense_role_refusal(role, &guild, &ranks, modo.as_deref(), facts))
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct RaidConfig {
@@ -150,6 +217,27 @@ mod tests {
         let everyone = Changes { defense_role_id: Some("g1".to_owned()), ..Changes::default() };
         assert!(everyone.check("g1").is_err());
         assert_eq!(Changes { defense_role_id: Some("r1".to_owned()), ..Changes::default() }.check("g1"), Ok(()));
+    }
+
+    #[test]
+    fn the_defense_role_opens_nothing() {
+        use twilight_model::guild::Permissions;
+        let ranks = Roles { member: Some("100".into()), grade: Some("200".into()), lead: Some("300".into()) };
+        let plain = Some(RoleFacts { managed: false, permissions: Permissions::VIEW_CHANNEL });
+        let refused =
+            |role: &str, facts: Option<RoleFacts>| defense_role_refusal(role, "10", &ranks, Some("800"), facts);
+        assert_eq!(refused("500", plain), None);
+        assert!(refused("10", plain).unwrap().contains("@everyone"));
+        assert!(refused("500", None).unwrap().contains("introuvable"));
+        assert!(refused("500", Some(RoleFacts { managed: true, permissions: Permissions::empty() })).is_some());
+        // Rang du clan ou rôle Modo : un clic suffirait à monter en grade.
+        for rank in ["100", "200", "300", "800"] {
+            assert!(refused(rank, plain).unwrap().contains("rang"), "{rank}");
+        }
+        for permission in [Permissions::ADMINISTRATOR, Permissions::MANAGE_ROLES, Permissions::MENTION_EVERYONE] {
+            let facts = Some(RoleFacts { managed: false, permissions: Permissions::VIEW_CHANNEL | permission });
+            assert!(refused("500", facts).unwrap().contains("permissions"), "{permission:?}");
+        }
     }
 
     #[test]
