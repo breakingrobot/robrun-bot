@@ -22,6 +22,18 @@ pub struct HeistRow {
     pub needs: Vec<String>,
 }
 
+/// Index lu : les lignes lisibles, et les noms (ou chemins) de celles qui ne
+/// se lisent plus, comptées comme des échecs par la synchronisation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Index<T> {
+    pub rows: Vec<T>,
+    pub unreadable: Vec<String>,
+}
+
+/// Plus grand nombre lu (coffres, mini-perceuses, points) : au-delà, la page
+/// est fausse ou piégée.
+pub const COUNT_MAX: u32 = 999;
+
 /// Bâtiment de l'index des lieux (`/en/buildings/`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BuildingRow {
@@ -51,11 +63,11 @@ static ROW: LazyLock<Regex> = LazyLock::new(|| {
 });
 static CELL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)<td\b[^>]*>(.*?)</td>").expect("regex valide"));
 static HEIST_LINK: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"href="/en/robberies/([a-z0-9-]+)/""#).expect("regex valide"));
+    LazyLock::new(|| Regex::new(r#"href="/en/robberies/([a-z0-9-]{1,80})/""#).expect("regex valide"));
 static STATUS_CLASS: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"robbery-compare-status ([a-z]+)"#).expect("regex valide"));
 static CARD: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?s)<a\b[^>]*class="location-card"[^>]*href="/en/buildings/([A-Za-z0-9_-]+)/"[^>]*>(.*?)</a>"#)
+    Regex::new(r#"(?s)<a\b[^>]*class="location-card"[^>]*href="/en/buildings/([A-Za-z0-9_-]{1,80})/"[^>]*>(.*?)</a>"#)
         .expect("regex valide")
 });
 static H1: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)<h1\b[^>]*>(.*?)</h1>").expect("regex valide"));
@@ -73,7 +85,7 @@ static FIGCAPTION: LazyLock<Regex> =
 static RELATED: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"(?s)class="robbery-related"(.*?)</nav>"#).expect("regex valide"));
 static BUILDING_LINK: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"href="/en/buildings/([A-Za-z0-9_-]+)/""#).expect("regex valide"));
+    LazyLock::new(|| Regex::new(r#"href="/en/buildings/([A-Za-z0-9_-]{1,80})/""#).expect("regex valide"));
 static CHECKED: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?s)Data checked:\s*<time\b[^>]*datetime="(\d{4}-\d{2}-\d{2})"(.*?)</p>"#).expect("regex valide")
 });
@@ -133,8 +145,32 @@ fn decode(text: &str) -> String {
 }
 
 /// Texte d'un fragment HTML : balises retirées, entités décodées, espaces resserrés.
+///
+/// Tout texte venu du wiki passe ici, une seule fois avant l'enregistrement :
+/// Markdown et mentions neutralisés, caractères invisibles retirés, adresses
+/// nues coupées (`https:\u{200b}//…`) pour que Discord n'en fasse pas des liens.
 fn text(html: &str) -> String {
-    decode(&TAG.replace_all(html, " ")).split_whitespace().collect::<Vec<_>>().join(" ")
+    let plain = decode(&TAG.replace_all(html, " ")).split_whitespace().collect::<Vec<_>>().join(" ");
+    neutralize(&plain)
+}
+
+/// Caractères de largeur nulle, que `accueil::escape` laisse passer.
+fn zero_width(c: char) -> bool {
+    matches!(c, '\u{200B}'..='\u{200D}' | '\u{2060}' | '\u{FEFF}' | '\u{00AD}')
+}
+
+/// Texte distant rendu inoffensif dans un message Discord.
+pub fn neutralize(text: &str) -> String {
+    let visible: String = text.chars().filter(|&c| !zero_width(c)).collect();
+    crate::modules::accueil::escape(&visible).replace("://", ":\u{200B}//")
+}
+
+/// Nombre lu, borné à [`COUNT_MAX`] (un nombre démesuré y est ramené).
+fn read_count(digits: &str) -> Option<u32> {
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    Some(digits.parse::<u32>().map_or(COUNT_MAX, |n| n.min(COUNT_MAX)))
 }
 
 /// Texte non vide, ou `None`.
@@ -150,20 +186,21 @@ fn main_of(html: &str) -> Option<&str> {
 }
 
 /// Index des braquages : le tableau comparatif « All robberies at a glance ».
-pub fn heist_index(html: &str) -> Result<Vec<HeistRow>, String> {
+pub fn heist_index(html: &str) -> Result<Index<HeistRow>, String> {
     const UNREADABLE: &str = "index des braquages illisible (tableau comparatif introuvable)";
     let main = main_of(html).ok_or(UNREADABLE)?;
     let start = main.find("robbery-compare").ok_or(UNREADABLE)?;
     let table = &main[start..main[start..].find("</table>").map_or(main.len(), |end| start + end)];
-    let mut rows = Vec::new();
+    let (mut rows, mut unreadable) = (Vec::new(), Vec::new());
     for row in ROW.captures_iter(table) {
-        let Some(slug) = HEIST_LINK.captures(&row[1]).map(|c| c[1].to_owned()) else { continue };
         let name = text(&row[1]);
         let cells: Vec<&str> = CELL.captures_iter(&row[2]).filter_map(|c| c.get(1)).map(|m| m.as_str()).collect();
-        // Où, ce qu'il faut, alerte, butin, statut.
-        if name.is_empty() || cells.len() < 5 {
-            return Err(format!("{UNREADABLE} : ligne « {name} » incomplète"));
-        }
+        // Lien vers la page ; puis où, ce qu'il faut, alerte, butin, statut.
+        let slug = HEIST_LINK.captures(&row[1]).map(|c| c[1].to_owned());
+        let Some(slug) = slug.filter(|_| !name.is_empty() && cells.len() >= 5) else {
+            unreadable.push(if name.is_empty() { "ligne sans nom".to_owned() } else { name });
+            continue;
+        };
         let needs = text(cells[1])
             .split(',')
             .map(str::trim)
@@ -176,24 +213,24 @@ pub fn heist_index(html: &str) -> Result<Vec<HeistRow>, String> {
     if rows.is_empty() {
         return Err(UNREADABLE.to_owned());
     }
-    Ok(rows)
+    Ok(Index { rows, unreadable })
 }
 
 /// Index des lieux : une carte par bâtiment.
-pub fn building_index(html: &str) -> Result<Vec<BuildingRow>, String> {
+pub fn building_index(html: &str) -> Result<Index<BuildingRow>, String> {
     const UNREADABLE: &str = "index des bâtiments illisible (aucune fiche de lieu)";
     let main = main_of(html).ok_or(UNREADABLE)?;
-    let rows: Vec<BuildingRow> = CARD
-        .captures_iter(main)
-        .filter_map(|card| {
-            let name = H2.captures(&card[2]).and_then(|h2| some_text(&h2[1]))?;
-            Some(BuildingRow { slug: card[1].to_owned(), name })
-        })
-        .collect();
+    let (mut rows, mut unreadable) = (Vec::new(), Vec::new());
+    for card in CARD.captures_iter(main) {
+        match H2.captures(&card[2]).and_then(|h2| some_text(&h2[1])) {
+            Some(name) => rows.push(BuildingRow { slug: card[1].to_owned(), name }),
+            None => unreadable.push(card[1].to_owned()),
+        }
+    }
     if rows.is_empty() {
         return Err(UNREADABLE.to_owned());
     }
-    Ok(rows)
+    Ok(Index { rows, unreadable })
 }
 
 /// Une porte de la section « Keys and locked rooms ».
@@ -210,7 +247,7 @@ fn door(article: &str) -> Result<Door, String> {
     }
     let behind = ITEM
         .captures_iter(article)
-        .filter_map(|item| Some(Behind { count: item[1].parse().ok()?, what: some_text(&item[2])? }))
+        .filter_map(|item| Some(Behind { count: read_count(&item[1])?, what: some_text(&item[2])? }))
         .collect();
     let mut door = Door { opener, opens, behind, ..Door::default() };
     for paragraph in PARAGRAPH.captures_iter(article) {
@@ -220,8 +257,8 @@ fn door(article: &str) -> Result<Door, String> {
             if item.is_empty() {
                 continue;
             }
-            let count = TIMES.captures(rest).and_then(|c| c[1].parse().ok());
-            let points_per = POINTS.captures(rest).and_then(|c| c[1].parse().ok());
+            let count = TIMES.captures(rest).and_then(|c| read_count(&c[1]));
+            let points_per = POINTS.captures(rest).and_then(|c| read_count(&c[1]));
             door.bring.push(Bring { item, count, points_per });
         } else if let Some(rest) = line.strip_prefix("Inside:") {
             door.inside = rest
@@ -344,7 +381,9 @@ mod tests {
 
     #[test]
     fn the_heist_index_gives_each_heist_its_status_and_what_it_needs() {
-        let rows = heist_index(HEIST_INDEX).expect("index lisible");
+        let index = heist_index(HEIST_INDEX).expect("index lisible");
+        assert!(index.unreadable.is_empty());
+        let rows = index.rows;
         assert_eq!(rows.len(), 3);
         assert_eq!(
             rows[0],
@@ -364,9 +403,10 @@ mod tests {
 
     #[test]
     fn the_building_index_lists_each_location_card() {
-        let rows = building_index(BUILDING_INDEX).expect("index lisible");
+        let index = building_index(BUILDING_INDEX).expect("index lisible");
+        assert!(index.unreadable.is_empty());
         assert_eq!(
-            rows,
+            index.rows,
             [
                 BuildingRow { slug: "test_bank".into(), name: "Test Bank".into() },
                 BuildingRow { slug: "test_shop".into(), name: "Noble's Shop".into() },
@@ -433,5 +473,45 @@ mod tests {
             <p class="poi-summary">The most valuable finds here: Gum.</p></main>"#;
         let page = page(plain, Kind::Building).expect("page lisible");
         assert_eq!((page.name.as_str(), page.doors.len()), ("Test Kiosk", 0));
+    }
+
+    #[test]
+    fn remote_text_is_neutralized_once_when_read() {
+        let hostile = "[x](https://evil) @everyone &lt;@&amp;1&gt; **gras** voir https://evil.example\u{200b}";
+        let index = heist_index(&HEIST_INDEX.replace("Test Vault Job", hostile)).expect("index lisible");
+        assert_eq!(
+            index.rows[0].name,
+            "\\[x\\](https:\u{200b}//evil) \\@everyone \\<\\@&1> \\*\\*gras\\*\\* voir https:\u{200b}//evil.example",
+            "Markdown, mentions, invisibles et URL nues neutralisés"
+        );
+        let page = page(&BUILDING.replace("Gold Bar</a>, ", "**Gold** @here</a>, "), Kind::Building).unwrap();
+        assert_eq!(page.doors[0].inside[0], "\\*\\*Gold\\*\\* \\@here");
+        assert_eq!(page.doors[0].bring[0].item, "Mini Drill", "texte ordinaire inchangé");
+    }
+
+    #[test]
+    fn an_unreadable_index_line_or_card_is_counted_not_skipped() {
+        let broken = HEIST_INDEX.replace(
+            "<td>Hotel</td><td><a href=\"/x\">Jammer (cannot be obtained)</a></td><td>?</td><td>Car</td>",
+            "<td>Hotel</td>",
+        );
+        let index = heist_index(&broken).expect("le reste se lit");
+        assert_eq!(index.rows.len(), 2);
+        assert_eq!(index.unreadable, ["Test Car"]);
+        let no_link = HEIST_INDEX.replace("/en/robberies/test-event/", "/en/other/");
+        assert_eq!(heist_index(&no_link).unwrap().unreadable, ["Test & Event"]);
+        let long = format!("/en/robberies/{}/", "a".repeat(81));
+        assert_eq!(heist_index(&HEIST_INDEX.replace("/en/robberies/test-car/", &long)).unwrap().unreadable.len(), 1);
+        let no_title = BUILDING_INDEX.replace("<h2 class=\"t\">Noble&#39;s Shop</h2>", "<p>?</p>");
+        let index = building_index(&no_title).expect("le reste se lit");
+        assert_eq!((index.rows.len(), index.unreadable.clone()), (1, vec!["test_shop".to_owned()]));
+    }
+
+    #[test]
+    fn counts_are_capped_when_read() {
+        let huge = BUILDING.replace("<b>2</b> large safes", "<b>5000000000</b> large safes").replace("×2", "×99999");
+        let page = page(&huge, Kind::Building).unwrap();
+        assert_eq!(page.doors[0].behind[0].count, COUNT_MAX);
+        assert_eq!(page.doors[0].bring[0].count, Some(COUNT_MAX));
     }
 }

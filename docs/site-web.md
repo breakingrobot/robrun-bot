@@ -299,6 +299,8 @@ Les fiches du jeu et les calculateurs, les mêmes que `/encyclopedie` sur Discor
 - Avec `encyclopedie.modifier` (Lieutenants, membres du clan) : **Ajouter**, **Corriger** et **Supprimer** une fiche,
   **Corriger le barème**. Ce qui n'est pas connu se laisse vide. Chaque fiche affiche sa date de vérification et qui
   l'a corrigée. Journalisé ; les pages ouvertes se mettent à jour.
+- Le matériel selon ROB RUN Wiki (encart « Selon ROB RUN Wiki », panneau « Matériel par braquage ») n'est pas
+  encore affiché sur le site : seulement sur Discord ([Matériel selon ROB RUN Wiki](modules.md#matériel-selon-rob-run-wiki)).
 
 ### Bons plans
 

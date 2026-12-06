@@ -151,10 +151,6 @@ async fn find(ix: &Ix, guild: &str, typed: &str, kind: Option<Kind>) -> Result<O
         .find(|f| f.id == typed || f.name.eq_ignore_ascii_case(typed)))
 }
 
-/// Pages du wiki citées sous une fiche (le bouton « Ouvrir sur le site » et
-/// « Lancer en op » complètent la ligne de cinq boutons).
-const WIKI_LINKS_MAX: usize = 2;
-
 /// Fiche d'un braquage ; « Lancer en op » seulement avec `op.creer`, comme sur le site.
 /// Si ROB RUN Wiki décrit le même lieu, son matériel s'affiche à côté (« Selon
 /// ROB RUN Wiki », crédits et lien), sans rien changer à la fiche du staff.
@@ -168,8 +164,14 @@ async fn show_heist(ix: &Ix, guild: &str, fiche: &service::Fiche, players: i64) 
     let targets = wiki::service::targets(&ix.ctx.db).await?;
     let matching = wiki::matching(&targets, &fiche.name);
     if let Some(note) = wiki::views::encyclopedia_note(&matching) {
-        text.push_str(&format!("\n{note}"));
-        buttons.extend(matching.iter().take(WIKI_LINKS_MAX).map(|t| wiki::views::wiki_button(&t.url)));
+        // La fiche cède la place à l'encart : ses crédits ne sont jamais tronqués.
+        text = format!(
+            "{}\n{note}",
+            truncate(&text, MESSAGE_LIMIT.saturating_sub(note.encode_utf16().count() + 1).max(1))
+        );
+        // Une page par ligne citée (« Lancer en op » et « Ouvrir sur le site » complètent la ligne de cinq).
+        let links = matching.iter().take(wiki::views::WIKI_LINKS_MAX);
+        buttons.extend(links.map(|t| wiki::views::wiki_button(&t.url)));
     }
     reply_with_site(ix, guild, text, buttons).await
 }

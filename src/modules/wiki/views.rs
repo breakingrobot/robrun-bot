@@ -2,9 +2,10 @@
 //! panneau « Matériel par braquage ». Chaque embed porte les crédits exigés
 //! par le wiki : « ROB RUN Wiki », lien actif vers la page source (lien du
 //! titre et bouton), version du jeu, date de vérification, et la mention de
-//! ce que le bot a changé (traduit et reformaté).
+//! ce que le bot a changé (traduit, reformaté et totalisé). Les textes du wiki
+//! arrivent déjà neutralisés (Markdown, mentions, liens nus : `parse::text`).
 
-use super::{Kind, Target, Tool, item_label, need_label, phrase, service::site_version};
+use super::{Kind, Target, Tool, item_label, need_label, phrase, plain, service::site_version};
 use crate::{
     discord::{
         components::{row, select_option, string_select},
@@ -36,6 +37,8 @@ const SUMMARY_HEISTS: usize = 1700;
 const MENU_MAX: usize = 25;
 /// Texte du bouton vers la page source.
 pub const WIKI_BUTTON: &str = "Voir sur ROB RUN Wiki";
+/// Cibles du wiki citées au plus sous une fiche de l'encyclopédie (lignes et boutons).
+pub const WIKI_LINKS_MAX: usize = 2;
 
 pub fn cid(action: &str, id: &str) -> String {
     encode_custom_id(NAMESPACE, action, id, None)
@@ -50,9 +53,15 @@ pub fn date_label(iso: &str) -> String {
     }
 }
 
-/// Pied des crédits. `checked` : dates de vérification des pages citées.
-pub fn credits(version: Option<&str>, checked: &[&str]) -> String {
-    let version = version.map_or_else(|| "de version inconnue".to_owned(), |v| format!("de la version {v}"));
+/// Pied des crédits. `checked` : dates de vérification des pages citées ;
+/// `from_heists` : la version vient des pages des braquages (celles des
+/// bâtiments n'en donnent pas).
+pub fn credits(version: Option<&str>, checked: &[&str], from_heists: bool) -> String {
+    let version = match version {
+        None => "de version du jeu inconnue".to_owned(),
+        Some(v) if from_heists => format!("de la version du jeu {v} (indiquée sur les pages des braquages)"),
+        Some(v) => format!("de la version du jeu {v}"),
+    };
     let mut dates: Vec<&str> = checked.iter().copied().filter(|d| !d.trim().is_empty()).collect();
     dates.sort_unstable();
     dates.dedup();
@@ -61,12 +70,13 @@ pub fn credits(version: Option<&str>, checked: &[&str]) -> String {
         (Some(first), Some(last)) => format!("vérifiées du {} au {}", date_label(first), date_label(last)),
         _ => "date de vérification inconnue".to_owned(),
     };
-    format!("Source : ROB RUN Wiki · données {version} {when} · traduites et reformatées par le bot")
+    format!("Source : ROB RUN Wiki · données {version} {when} · traduites, reformatées et totalisées par le bot")
 }
 
 /// Crédits d'une seule page.
 fn target_credits(target: &Target) -> String {
-    credits(target.game_version.as_deref(), &target.checked_on.as_deref().into_iter().collect::<Vec<_>>())
+    let checked: Vec<&str> = target.checked_on.as_deref().into_iter().collect();
+    credits(target.game_version.as_deref(), &checked, target.version_from_heists)
 }
 
 /// Bouton lien vers la page source.
@@ -100,19 +110,25 @@ pub fn kit_line(target: &Target) -> String {
     if keys > 0 {
         parts.push(format!("{} {}", Tool::RoomKey.emoji(), counted(keys, "clé", "clés")));
     }
-    if kit.usb_points > 0 {
-        parts.push(format!(
-            "{} clé USB {} pt{}",
-            Tool::Usb.emoji(),
-            kit.usb_points,
-            if kit.usb_points > 1 { "s" } else { "" }
-        ));
+    if let Some(usb) = usb_short(kit.usb_points, kit.usb_unspecified) {
+        parts.push(format!("{} clé USB {usb}", Tool::Usb.emoji()));
     }
     let others = kit.count(&[Tool::GlassCutter, Tool::Jammer, Tool::Other]);
     if others > 0 {
         parts.push(format!("{} {}", Tool::Other.emoji(), counted(others, "autre objet", "autres objets")));
     }
     if parts.is_empty() { "rien à apporter".to_owned() } else { parts.join(" · ") }
+}
+
+/// Points de clé USB en bref : « 2 pts », « (points non précisés) ».
+fn usb_short(points: u32, unspecified: bool) -> Option<String> {
+    let counted = (points > 0).then(|| format!("{points} pt{}", if points > 1 { "s" } else { "" }));
+    match (counted, unspecified) {
+        (None, false) => None,
+        (None, true) => Some("(points non précisés)".to_owned()),
+        (Some(counted), false) => Some(counted),
+        (Some(counted), true) => Some(format!("{counted} + points non précisés")),
+    }
 }
 
 /// Matériel détaillé, une ligne par objet, perceuses d'abord et en gras.
@@ -129,8 +145,14 @@ pub fn kit_lines(target: &Target) -> Vec<String> {
             }
         })
         .collect();
-    if kit.usb_points > 0 {
-        lines.push(format!("{} {} : {} point(s)", Tool::Usb.emoji(), item_label("USB Hacking Tool"), kit.usb_points));
+    let usb = match (kit.usb_points, kit.usb_unspecified) {
+        (0, false) => None,
+        (0, true) => Some("points non précisés".to_owned()),
+        (points, false) => Some(format!("{points} point(s)")),
+        (points, true) => Some(format!("{points} point(s) + points non précisés")),
+    };
+    if let Some(usb) = usb {
+        lines.push(format!("{} {} : {usb}", Tool::Usb.emoji(), item_label("USB Hacking Tool")));
     }
     lines
 }
@@ -165,6 +187,9 @@ fn door_field(door: &super::Door) -> (String, String) {
     for bring in &door.bring {
         let line = match (bring.count, bring.points_per) {
             (_, Some(per)) => format!("À apporter : {} ({per} point(s) par ordinateur)", item_label(&bring.item)),
+            (_, None) if Tool::of(&bring.item) == Tool::Usb => {
+                format!("À apporter : {} (points non précisés)", item_label(&bring.item))
+            }
             (count, None) => format!("À apporter : {} × {}", count.unwrap_or(1), item_label(&bring.item)),
         };
         lines.push(line);
@@ -245,15 +270,16 @@ fn by_drills(a: &&Target, b: &&Target) -> std::cmp::Ordering {
     key(a).cmp(&key(b)).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
 }
 
-/// Pages citées par un groupe de cibles.
+/// Pages citées par un groupe de cibles ; la version est celle des pages des
+/// braquages, dite comme telle pour un groupe de bâtiments.
 fn group_credits(targets: &[&Target], version: Option<&str>) -> String {
     let dates: Vec<&str> = targets.iter().filter_map(|t| t.checked_on.as_deref()).collect();
-    credits(version, &dates)
+    credits(version, &dates, targets.iter().any(|t| t.kind == Kind::Building))
 }
 
-/// Lien actif vers la page d'une cible.
+/// Lien actif vers la page d'une cible (nom déjà échappé, crochets compris).
 fn linked(target: &Target) -> String {
-    format!("**[{}]({})**", target.name.replace(['[', ']'], ""), target.url)
+    format!("**[{}]({})**", target.name, target.url)
 }
 
 /// Panneau « Matériel par braquage » : les bâtiments à portes verrouillées,
@@ -333,7 +359,8 @@ fn menu_targets(targets: &[Target]) -> Vec<&Target> {
 
 /// Option du menu : nom, lieu et matériel en bref.
 fn menu_option(target: &Target) -> SelectMenuOption {
-    let mut option = select_option(truncate(&target.name, 100), target.slug.clone());
+    // Discord affiche les menus tels quels : sans les échappements Markdown.
+    let mut option = select_option(truncate(&plain(&target.name), 100), target.slug.clone());
     let kit = target.kit();
     let mut parts: Vec<String> = place(target).into_iter().collect();
     let minis = kit.count(&[Tool::MiniDrill]);
@@ -347,7 +374,7 @@ fn menu_option(target: &Target) -> SelectMenuOption {
     if parts.is_empty() {
         parts.push(category(target).unwrap_or_else(|| "Braquage".to_owned()));
     }
-    option.description = Some(truncate(&parts.join(" · "), 100));
+    option.description = Some(truncate(&plain(&parts.join(" · ")), 100));
     option
 }
 
@@ -362,24 +389,31 @@ pub fn panel_components(targets: &[Target]) -> Vec<Component> {
 
 /// Encart « Selon ROB RUN Wiki » sous une fiche de braquage de
 /// l'encyclopédie : le matériel du wiki, à côté de la fiche du staff (qui
-/// n'est jamais modifiée), avec ses crédits et son lien.
+/// n'est jamais modifiée). Crédits juste sous le titre, puis
+/// [`WIKI_LINKS_MAX`] cibles au plus : la fiche peut tronquer la fin, jamais
+/// les crédits.
 pub fn encyclopedia_note(targets: &[&Target]) -> Option<String> {
     if targets.is_empty() {
         return None;
     }
+    let dates: Vec<&str> = targets.iter().filter_map(|t| t.checked_on.as_deref()).collect();
+    let source = targets.iter().find(|t| t.game_version.is_some());
+    let version = source.and_then(|t| t.game_version.as_deref());
+    let from_heists = source.is_some_and(|t| t.version_from_heists);
+    let mut lines =
+        vec!["### 📖 Selon ROB RUN Wiki".to_owned(), format!("-# {}", credits(version, &dates, from_heists))];
     let several = targets.len() > 1;
-    let mut lines = vec!["### 📖 Selon ROB RUN Wiki".to_owned()];
-    for target in targets {
+    for target in targets.iter().take(WIKI_LINKS_MAX) {
         let label = match (several, target.district.as_deref()) {
             (true, Some(district)) => format!("{} ({district})", target.name),
             _ => target.name.clone(),
         };
         // `<…>` : lien actif, sans aperçu de la page sous la réponse.
-        lines.push(format!("[{}](<{}>) : {}", label.replace(['[', ']'], ""), target.url, kit_line(target)));
+        lines.push(format!("[{label}](<{}>) : {}", target.url, kit_line(target)));
     }
-    let dates: Vec<&str> = targets.iter().filter_map(|t| t.checked_on.as_deref()).collect();
-    let version = targets.iter().find_map(|t| t.game_version.as_deref());
-    lines.push(format!("-# {}", credits(version, &dates)));
+    if targets.len() > WIKI_LINKS_MAX {
+        lines.push(format!("… et {} autre(s) : `/encyclopedie wiki`", targets.len() - WIKI_LINKS_MAX));
+    }
     Some(lines.join("\n"))
 }
 
@@ -438,14 +472,23 @@ mod tests {
     #[test]
     fn credits_name_the_wiki_the_game_version_the_date_and_the_changes() {
         assert_eq!(
-            credits(Some("0.7.0"), &["2026-11-13"]),
-            "Source : ROB RUN Wiki · données de la version 0.7.0 vérifiées le 13/11/2026 · traduites et reformatées \
-             par le bot"
+            credits(Some("0.7.0"), &["2026-11-13"], false),
+            "Source : ROB RUN Wiki · données de la version du jeu 0.7.0 vérifiées le 13/11/2026 · traduites, \
+             reformatées et totalisées par le bot"
         );
         assert!(
-            credits(Some("0.7.0"), &["2026-11-13", "2026-11-10", "2026-11-13"]).contains("du 10/11/2026 au 13/11/2026")
+            credits(Some("0.7.0"), &["2026-11-13"], true)
+                .contains("version du jeu 0.7.0 (indiquée sur les pages des braquages) vérifiées le 13/11/2026"),
+            "bâtiment : la version vient des braquages"
         );
-        assert!(credits(None, &[]).contains("de version inconnue date de vérification inconnue"));
+        assert!(
+            credits(Some("0.7.0"), &["2026-11-13", "2026-11-10", "2026-11-13"], false)
+                .contains("du 10/11/2026 au 13/11/2026")
+        );
+        assert!(credits(None, &[], true).contains("de version du jeu inconnue date de vérification inconnue"));
+        let mut bank = bank();
+        bank.version_from_heists = true;
+        assert!(detail(&bank).footer.unwrap().text.contains("(indiquée sur les pages des braquages)"));
     }
 
     #[test]
@@ -470,7 +513,9 @@ mod tests {
         assert!(embed.description.as_deref().unwrap().contains("Grand commerce"));
         let footer = embed.footer.unwrap().text;
         assert!(
-            footer.starts_with("Source : ROB RUN Wiki") && footer.contains("0.7.0") && footer.contains("traduites")
+            footer.starts_with("Source : ROB RUN Wiki")
+                && footer.contains("0.7.0")
+                && footer.contains("traduites, reformatées et totalisées")
         );
     }
 
@@ -485,6 +530,36 @@ mod tests {
                 .contains("À apporter : Clé USB de piratage (USB Hacking Tool) (2 point(s) par ordinateur)")
         );
         assert_eq!(kit_line(&station()), "🪛 **1 mini-perceuse** · 🔑 2 clés · 💾 clé USB 2 pts");
+    }
+
+    #[test]
+    fn a_usb_key_without_points_is_shown_not_dropped() {
+        let mut station = station();
+        station.doors[0].bring[1].points_per = None;
+        let embed = detail(&station);
+        assert!(embed.fields[0].value.contains("💾 Clé USB de piratage (USB Hacking Tool) : points non précisés"));
+        assert!(
+            embed.fields[1].value.contains("À apporter : Clé USB de piratage (USB Hacking Tool) (points non précisés)")
+        );
+        assert_eq!(kit_line(&station), "🪛 **1 mini-perceuse** · 🔑 2 clés · 💾 clé USB (points non précisés)");
+    }
+
+    #[test]
+    fn escaped_wiki_text_stays_inert_in_links_and_plain_in_menus() {
+        let mut evil = station();
+        evil.name = crate::modules::wiki::parse::neutralize("[x](https://evil) @everyone");
+        let embeds = summary(std::slice::from_ref(&evil));
+        let line = embeds[0].description.as_deref().unwrap();
+        assert!(
+            line.contains(
+                "**[\\[x\\](https:\u{200b}//evil) \\@everyone](https://robrunwiki.com/en/buildings/test_station/)**"
+            ),
+            "{line}"
+        );
+        let components = panel_components(&[evil]);
+        let Component::ActionRow(row) = &components[0] else { panic!("une ligne") };
+        let Component::SelectMenu(menu) = &row.components[0] else { panic!("un menu") };
+        assert_eq!(menu.options.as_ref().unwrap()[0].label, "[x](https://evil) @everyone", "menu : texte brut");
     }
 
     #[test]
@@ -590,12 +665,24 @@ mod tests {
         assert_eq!(encyclopedia_note(&[]), None);
         let bank = bank();
         let note = encyclopedia_note(&[&bank]).unwrap();
-        assert!(note.starts_with("### 📖 Selon ROB RUN Wiki"));
-        assert!(note.contains("[Test Bank](<https://robrunwiki.com/en/buildings/test_bank/>) : 🔩 **1 perceuse**"));
-        assert!(note.contains("-# Source : ROB RUN Wiki · données de la version 0.7.0 vérifiées le 13/11/2026"));
+        let lines: Vec<&str> = note.lines().collect();
+        assert_eq!(lines[0], "### 📖 Selon ROB RUN Wiki");
+        assert!(
+            lines[1]
+                .starts_with("-# Source : ROB RUN Wiki · données de la version du jeu 0.7.0 vérifiées le 13/11/2026"),
+            "crédits juste sous le titre : {note}"
+        );
+        assert!(
+            lines[2].starts_with("[Test Bank](<https://robrunwiki.com/en/buildings/test_bank/>) : 🔩 **1 perceuse**")
+        );
         let (a, mut b) = (station(), station());
         b.district = Some("Sunny Beach".into());
         let two = encyclopedia_note(&[&a, &b]).unwrap();
         assert!(two.contains("Test Station (Downtown)") && two.contains("Test Station (Sunny Beach)"), "{two}");
+        let many: Vec<Target> = (0..5).map(|_| station()).collect();
+        let refs: Vec<&Target> = many.iter().collect();
+        let capped = encyclopedia_note(&refs).unwrap();
+        assert_eq!(capped.lines().filter(|l| l.starts_with("[Test Station")).count(), WIKI_LINKS_MAX);
+        assert!(capped.ends_with("… et 3 autre(s) : `/encyclopedie wiki`"), "{capped}");
     }
 }

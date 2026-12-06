@@ -7,7 +7,7 @@ use super::{
     Target,
     config::{self, ChannelCheck, Plan},
     panel::{self, Published},
-    service, views,
+    plain, service, views,
 };
 use crate::{
     discord::{
@@ -38,8 +38,9 @@ const NOT_READ: &str = "Les données de ROB RUN Wiki ne sont pas encore lues : r
 
 /// `/encyclopedie wiki`.
 pub fn subcommand() -> SubCommandBuilder {
-    SubCommandBuilder::new("wiki", "Matériel d'un braquage selon ROB RUN Wiki : perceuses, clés, clé USB")
-        .option(StringBuilder::new("cible", "Braquage ou bâtiment").required(true).autocomplete(true))
+    SubCommandBuilder::new("wiki", "Matériel d'un braquage selon ROB RUN Wiki : perceuses, clés, clé USB").option(
+        StringBuilder::new("cible", "Braquage ou bâtiment (selon ROB RUN Wiki)").required(true).autocomplete(true),
+    )
 }
 
 /// `/config wiki` : description courte, `/config` approche la limite de Discord.
@@ -49,10 +50,14 @@ pub fn config_subcommand() -> SubCommandBuilder {
         .option(BooleanBuilder::new("arreter", "Oui : retire le panneau"))
 }
 
-/// Cible choisie dans l'autocomplétion (chemin) ou tapée (nom).
+/// Cible choisie dans l'autocomplétion (chemin) ou tapée (nom, sans les
+/// échappements Markdown gardés en base).
 fn find<'a>(targets: &'a [Target], typed: &str) -> Option<&'a Target> {
     let typed = typed.trim();
-    targets.iter().find(|t| t.slug == typed).or_else(|| targets.iter().find(|t| t.name.eq_ignore_ascii_case(typed)))
+    targets
+        .iter()
+        .find(|t| t.slug == typed)
+        .or_else(|| targets.iter().find(|t| plain(&t.name).eq_ignore_ascii_case(typed)))
 }
 
 /// Fiche complète d'une cible, en éphémère, avec le lien vers sa page.
@@ -74,11 +79,12 @@ pub async fn show(ix: &Ix, options: &Options) -> Result<()> {
     }
 }
 
-/// Libellé d'autocomplétion : « Looty Bay Bank — Downtown ».
+/// Libellé d'autocomplétion : « Looty Bay Bank — Downtown ». Discord
+/// l'affiche tel quel : sans les échappements Markdown.
 fn choice_label(target: &Target) -> String {
-    let mut label = target.name.clone();
+    let mut label = plain(&target.name);
     if let Some(district) = &target.district {
-        label.push_str(&format!(" — {district}"));
+        label.push_str(&format!(" — {}", plain(district)));
     }
     truncate(&label, 100)
 }
@@ -92,7 +98,7 @@ pub async fn autocomplete(ix: &Ix, options: &Options) -> Result<()> {
     let choices = service::targets(&ix.ctx.db)
         .await?
         .iter()
-        .filter(|t| t.name.to_lowercase().contains(&typed))
+        .filter(|t| plain(&t.name).to_lowercase().contains(&typed))
         .take(25)
         .map(|t| choice(&choice_label(t), t.slug.clone()))
         .collect();
@@ -213,5 +219,9 @@ mod tests {
         assert_eq!(find(&targets, " looty bay bank ").map(|t| t.slug.as_str()), Some("buildings/a"));
         assert!(find(&targets, "nothing").is_none());
         assert_eq!(choice_label(&targets[0]), "Looty Bay Bank — Downtown");
+        // Noms gardés échappés en base : tapés et proposés sans les barres obliques.
+        let escaped = [target("buildings/c", Kind::Building, "Joe's \\*Bar\\*", Vec::new())];
+        assert_eq!(find(&escaped, "joe's *bar*").map(|t| t.slug.as_str()), Some("buildings/c"));
+        assert_eq!(choice_label(&escaped[0]), "Joe's *Bar* — Downtown");
     }
 }

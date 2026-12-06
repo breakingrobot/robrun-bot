@@ -4,7 +4,8 @@
 -- globales, sans "guildId". Seul le panneau (salon, message) est propre à un serveur ("WikiConfig").
 
 -- Une cible par page lue : braquage (`robberies/…`) ou bâtiment à portes verrouillées (`buildings/…`).
--- Une page devenue illisible garde sa dernière version valide.
+-- Une page devenue illisible garde sa dernière version valide ; une cible n'est retirée qu'absente de deux
+-- passages complets consécutifs.
 CREATE TABLE IF NOT EXISTS "WikiTarget" (
     -- Chemin de la page sans la langue (« buildings/city_bank »).
     "slug" TEXT NOT NULL PRIMARY KEY,
@@ -19,7 +20,9 @@ CREATE TABLE IF NOT EXISTS "WikiTarget" (
     "checkedOn" TEXT,
     "gameVersion" TEXT,
     -- Dernière lecture réussie de la page.
-    "fetchedAt" DATETIME NOT NULL
+    "fetchedAt" DATETIME NOT NULL,
+    -- Passages complets consécutifs où la cible manquait au wiki ; remis à zéro dès qu'elle revient.
+    "missedPasses" INTEGER NOT NULL DEFAULT 0
 );
 
 -- État de la synchronisation, une seule ligne : pour `/config etat` et l'échéance de la prochaine lecture.
@@ -27,9 +30,9 @@ CREATE TABLE IF NOT EXISTS "WikiSync" (
     "id" INTEGER NOT NULL PRIMARY KEY CHECK ("id" = 1),
     -- Dernier passage, réussi ou non.
     "lastAttemptAt" DATETIME,
-    -- Dernier passage où toutes les pages ont été lues.
-    "lastSuccessAt" DATETIME,
-    -- Ce qui a échoué au dernier passage ; NULL : rien.
+    -- Dernière lecture réussie des deux index (braquages et bâtiments).
+    "lastIndexAt" DATETIME,
+    -- Résumé court de ce qui a échoué au dernier passage (l'erreur complète est dans les journaux) ; NULL : rien.
     "lastError" TEXT,
     -- Pages lues et pages illisibles au dernier passage.
     "pagesRead" INTEGER NOT NULL DEFAULT 0,

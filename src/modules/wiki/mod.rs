@@ -147,6 +147,9 @@ pub struct Target {
     pub checked_on: Option<String>,
     /// Version du jeu des données (« 0.7.0 »).
     pub game_version: Option<String>,
+    /// Bâtiment : la version vient des pages des braquages (la sienne n'en donne pas).
+    #[serde(default)]
+    pub version_from_heists: bool,
 }
 
 impl Target {
@@ -245,25 +248,31 @@ pub struct Need {
     pub count: u32,
 }
 
-/// Matériel total d'une cible : un exemplaire de chaque outil ou clé qui ouvre
-/// une porte, plus ce qu'il faut apporter derrière (mini-perceuses…). La clé
-/// USB se compte en points (points par ordinateur × ordinateurs).
+/// Matériel total d'une cible : un exemplaire par porte de l'outil ou de la
+/// clé qui l'ouvre (les clés de même nom s'additionnent), plus ce qu'il faut
+/// apporter derrière (mini-perceuses…). La clé USB se compte en points (points
+/// par ordinateur × ordinateurs) ; le wiki ne les donne pas toujours.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Kit {
     pub needs: Vec<Need>,
     pub usb_points: u32,
+    /// Une clé USB est demandée sans nombre de points.
+    pub usb_unspecified: bool,
 }
 
 impl Kit {
     /// Exemplaires d'une famille d'objets.
     pub fn count(&self, tools: &[Tool]) -> u32 {
-        self.needs.iter().filter(|need| tools.contains(&need.tool)).map(|need| need.count).sum()
+        self.needs.iter().filter(|need| tools.contains(&need.tool)).fold(0, |sum, need| sum.saturating_add(need.count))
     }
 }
 
 /// Ordinateurs à pirater derrière une porte.
 fn computers(door: &Door) -> u32 {
-    door.behind.iter().filter(|b| b.what.to_lowercase().contains("computer")).map(|b| b.count).sum()
+    door.behind
+        .iter()
+        .filter(|b| b.what.to_lowercase().contains("computer"))
+        .fold(0, |sum, b| sum.saturating_add(b.count))
 }
 
 /// Matériel total des portes d'une cible, perceuses d'abord.
@@ -271,13 +280,13 @@ pub fn kit(doors: &[Door]) -> Kit {
     let mut kit = Kit::default();
     let mut add = |name: &str, count: u32| {
         let tool = Tool::of(name);
-        // Perceuses et mini-perceuses s'additionnent ; une clé est propre à sa porte.
+        // Perceuses et mini-perceuses s'additionnent par famille, les clés par nom.
         let same = |need: &&mut Need| match tool {
             Tool::Drill | Tool::MiniDrill => need.tool == tool,
             _ => need.name.eq_ignore_ascii_case(name),
         };
         match kit.needs.iter_mut().find(same) {
-            Some(need) => need.count += count,
+            Some(need) => need.count = need.count.saturating_add(count),
             None => kit.needs.push(Need { tool, name: name.trim().to_owned(), count }),
         }
     };
@@ -285,6 +294,7 @@ pub fn kit(doors: &[Door]) -> Kit {
         add(&door.opener, 1);
         for bring in &door.bring {
             if Tool::of(&bring.item) == Tool::Usb || bring.points_per.is_some() {
+                kit.usb_unspecified |= bring.points_per.is_none();
                 continue;
             }
             add(&bring.item, bring.count.unwrap_or(1));
@@ -293,8 +303,8 @@ pub fn kit(doors: &[Door]) -> Kit {
     kit.usb_points = doors
         .iter()
         .flat_map(|door| door.bring.iter().map(move |bring| (door, bring)))
-        .filter_map(|(door, bring)| bring.points_per.map(|per| per * computers(door).max(1)))
-        .sum();
+        .filter_map(|(door, bring)| bring.points_per.map(|per| per.saturating_mul(computers(door).max(1))))
+        .fold(0, u32::saturating_add);
     kit.needs.sort_by(|a, b| a.tool.cmp(&b.tool).then_with(|| a.name.cmp(&b.name)));
     kit
 }
@@ -353,6 +363,21 @@ pub fn need_label(need: &str) -> String {
     }
 }
 
+/// Texte du wiki sans ses échappements Markdown (`\*` → `*`, espace sans
+/// chasse retiré) : pour les libellés de menu et d'autocomplétion, que Discord
+/// affiche tels quels, et les comparaisons.
+pub fn plain(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().filter(|&c| c != '\u{200B}');
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => out.extend(chars.next()),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
 /// Nom comparable entre l'encyclopédie et le wiki : minuscules, sans accents
 /// ni ponctuation.
 pub fn comparable(name: &str) -> String {
@@ -406,6 +431,7 @@ pub(crate) mod tests {
             doors,
             checked_on: Some("2026-11-13".to_owned()),
             game_version: Some("0.7.0".to_owned()),
+            version_from_heists: false,
         }
     }
 
@@ -457,6 +483,42 @@ pub(crate) mod tests {
         assert_eq!(kit.count(&[Tool::SafeKey]), 1);
         assert_eq!(kit.usb_points, 1 + 2 * 2, "points par ordinateur × ordinateurs");
         assert_eq!(super::kit(&[]), Kit::default());
+        assert!(!kit.usb_unspecified);
+    }
+
+    #[test]
+    fn the_kit_adds_same_name_keys_keeps_usb_without_points_and_never_overflows() {
+        let doors =
+            [door("Room Key Test", &[], &[]), door("room key test", &[], &[]), door("Room Key Other", &[], &[])];
+        let kit = kit(&doors);
+        assert_eq!(kit.count(&[Tool::RoomKey]), 3);
+        assert_eq!(kit.needs.len(), 2, "une porte = un exemplaire, même nom additionné");
+
+        let usb = kit_of_usb(None);
+        assert!(usb.usb_unspecified, "« Bring: USB Hacking Tool » sans points : montré, pas écarté");
+        assert_eq!(usb.usb_points, 0);
+
+        let huge = [
+            door("Drill", &[(u32::MAX, "computers to hack")], &[("Mini Drill", Some(u32::MAX), None)]),
+            door("Drill", &[], &[("Mini Drill", Some(u32::MAX), None), ("USB Hacking Tool", None, Some(u32::MAX))]),
+        ];
+        let kit = super::kit(&huge);
+        assert_eq!(kit.count(&[Tool::MiniDrill]), u32::MAX, "plafonné, pas de débordement");
+        assert_eq!(kit.count(&[Tool::Drill, Tool::MiniDrill]), u32::MAX);
+        assert_eq!(super::kit(&huge[..1]).usb_points, 0);
+        let points = super::kit(&[door("Drill", &[(u32::MAX, "computers")], &[("USB", None, Some(9))])]);
+        assert_eq!(points.usb_points, u32::MAX);
+    }
+
+    fn kit_of_usb(points: Option<u32>) -> Kit {
+        kit(&[door("Drill", &[(2, "computers to hack")], &[("USB Hacking Tool", None, points)])])
+    }
+
+    #[test]
+    fn plain_undoes_the_markdown_escaping_for_menus() {
+        let escaped = crate::modules::wiki::parse::neutralize("**Gold** @here [x](https://a.b) <@&1>");
+        assert_eq!(plain(&escaped), "**Gold** @here [x](https://a.b) <@&1>");
+        assert_eq!(plain("Bank"), "Bank");
     }
 
     #[test]

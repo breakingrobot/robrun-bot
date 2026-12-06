@@ -145,24 +145,29 @@ pub fn blocker(rights: Option<Problem>, everyone_sees: bool) -> Option<Blocker> 
 }
 
 /// Contrôle « Lecture de ROB RUN Wiki ». La lecture est globale : rien à
-/// régler, le bot réessaie tout seul ; l'état dit depuis quand les données
-/// datent et ce qui a échoué.
-pub fn sync_check(sync: &SyncState, targets: usize, now: DbTime) -> Check {
+/// régler, le bot réessaie tout seul. L'état part de la dernière lecture
+/// réussie des deux index ; des pages illisibles ne sont qu'un avertissement
+/// (résumé court, l'erreur complète est dans les journaux). Bloquant seulement
+/// si ce serveur a un panneau et que les index ne se lisent plus depuis trois jours.
+pub fn sync_check(sync: &SyncState, targets: usize, panel_set: bool, now: DbTime) -> Check {
     const LABEL: &str = "Lecture de ROB RUN Wiki";
-    let success = sync.last_success_at.map(|at| format!("dernière lecture réussie le {}", format_date_label(at)));
-    let fresh = sync.last_success_at.is_some_and(|at| now.unix() - at.unix() < STALE_AFTER);
-    let detail = match (sync.last_attempt_at, &success, &sync.last_error) {
-        (None, _, _) => "Première lecture quelques minutes après le démarrage du bot.".to_owned(),
-        (Some(_), Some(success), None) => format!("Wiki : {success} ({targets} cible(s))."),
-        (Some(attempt), success, Some(error)) => format!(
-            "Wiki : {} ; essai du {} : {error}. Les données précédentes restent affichées, le bot réessaie tout seul.",
-            success.as_deref().unwrap_or("aucune lecture réussie"),
-            format_date_label(attempt)
-        ),
-        (Some(_), None, None) => "Wiki : aucune lecture réussie.".to_owned(),
+    if sync.last_attempt_at.is_none() {
+        let detail = "Première lecture quelques minutes après le démarrage du bot.".to_owned();
+        return Check { label: LABEL.to_owned(), ok: true, detail: Some(detail), fix: None };
+    }
+    let mut detail = match sync.last_index_at {
+        Some(at) => format!("Wiki : dernière lecture réussie le {} ({targets} cible(s))", format_date_label(at)),
+        None => "Wiki : aucune lecture réussie".to_owned(),
     };
-    let ok = fresh || sync.last_attempt_at.is_none();
-    Check { label: LABEL.to_owned(), ok, detail: Some(detail), fix: None }
+    if let Some(error) = &sync.last_error {
+        detail.push_str(&format!(" · {error}"));
+    }
+    detail.push('.');
+    let stale = sync.last_index_at.is_none_or(|at| now.unix() - at.unix() >= STALE_AFTER);
+    if stale {
+        detail.push_str(" Le bot réessaie tout seul.");
+    }
+    Check { label: LABEL.to_owned(), ok: !(panel_set && stale), detail: Some(detail), fix: None }
 }
 
 /// État pour `/config etat` et le site : la lecture du wiki, puis le panneau
@@ -182,7 +187,7 @@ pub fn status(
         (Some(Ok(())), Some(problem)) => required(LABEL, false, Some(problem), FIX),
         (state, _) => optional_ref(LABEL, state, "Pas de panneau permanent : `/encyclopedie wiki` suffit.", FIX),
     };
-    module("wiki", "ROB RUN Wiki", true, vec![sync_check(sync, targets, now), panel])
+    module("wiki", "ROB RUN Wiki", true, vec![sync_check(sync, targets, config.channel_id.is_some(), now), panel])
 }
 
 #[cfg(test)]
@@ -244,33 +249,44 @@ mod tests {
     }
 
     #[test]
-    fn the_status_says_when_the_wiki_was_last_read() {
+    fn the_status_says_when_the_indexes_were_last_read() {
         let now = utc(2026, 12, 6, 12, 0, 0);
-        let never = sync_check(&SyncState::default(), 0, now);
+        let never = sync_check(&SyncState::default(), 0, true, now);
         assert!(never.ok && never.detail.as_deref().unwrap().contains("Première lecture"));
         let read = SyncState {
             last_attempt_at: Some(utc(2026, 12, 6, 4, 0, 0)),
-            last_success_at: Some(utc(2026, 12, 6, 4, 0, 0)),
+            last_index_at: Some(utc(2026, 12, 6, 4, 0, 0)),
             ..SyncState::default()
         };
-        let ok = sync_check(&read, 28, now);
+        let ok = sync_check(&read, 28, true, now);
         assert!(ok.ok);
         assert_eq!(ok.detail.as_deref(), Some("Wiki : dernière lecture réussie le 06/12/2026 05:00 (28 cible(s))."));
-        let failed = SyncState {
+        let partial = SyncState {
             last_attempt_at: Some(utc(2026, 12, 6, 10, 0, 0)),
-            last_error: Some("1 page(s) illisible(s) : Test Bank (délai)".into()),
+            last_index_at: Some(utc(2026, 12, 6, 10, 0, 0)),
+            last_error: Some("2 page(s) illisible(s) : Test Bank, Test Vault".into()),
+            ..SyncState::default()
+        };
+        let warned = sync_check(&partial, 28, true, now);
+        assert!(warned.ok, "pages illisibles : un avertissement, pas un blocage");
+        assert_eq!(
+            warned.detail.as_deref(),
+            Some(
+                "Wiki : dernière lecture réussie le 06/12/2026 11:00 (28 cible(s)) · 2 page(s) illisible(s) : \
+                 Test Bank, Test Vault."
+            )
+        );
+        let down = SyncState {
+            last_attempt_at: Some(utc(2026, 12, 10, 10, 0, 0)),
+            last_error: Some("index illisibles".into()),
             ..read.clone()
         };
-        let partial = sync_check(&failed, 28, now);
-        assert!(partial.ok, "réussite récente : pas bloquant");
-        let detail = partial.detail.unwrap();
-        assert!(
-            detail.contains("dernière lecture réussie le 06/12/2026 05:00") && detail.contains("Test Bank"),
-            "{detail}"
-        );
-        let stale = sync_check(&failed, 28, utc(2026, 12, 10, 12, 0, 0));
-        assert!(!stale.ok, "plus de trois jours sans lecture réussie");
+        let stale = sync_check(&down, 28, true, utc(2026, 12, 10, 12, 0, 0));
+        assert!(!stale.ok, "panneau réglé, index illisibles depuis plus de trois jours");
         assert_eq!(stale.fix, None, "rien à régler : le bot réessaie");
+        assert!(stale.detail.unwrap().ends_with("· index illisibles. Le bot réessaie tout seul."));
+        assert!(sync_check(&down, 28, false, utc(2026, 12, 10, 12, 0, 0)).ok, "sans panneau : pas bloquant");
+        assert!(sync_check(&down, 28, true, utc(2026, 12, 8, 12, 0, 0)).ok, "moins de trois jours");
 
         let probe = |id: Option<&str>| id.map(|_| Ok(()));
         let module = status(&WikiConfig::default(), &probe, None, &read, 28, now);
