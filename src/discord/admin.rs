@@ -41,6 +41,7 @@ pub fn config_definition() -> Command {
         .option(crate::modules::annonces::commands::config_subcommand())
         .option(crate::modules::accueil::commands::config_subcommand())
         .option(crate::modules::infos::commands::config_subcommand())
+        .option(crate::modules::stats::commands::config_subcommand())
         .build()
 }
 
@@ -52,6 +53,10 @@ pub async fn handle_config(ix: &Ix, options: &Options) -> Result<()> {
     // L'accueil a son propre droit (`accueil.regler`) et journalise lui-même ses réglages.
     if options.sub() == "accueil" {
         return crate::modules::accueil::commands::config(ix, options).await;
+    }
+    // Les stats journalisent elles-mêmes ce qu'elles écrivent (pas un refus ni un affichage).
+    if options.sub() == "stats" {
+        return crate::modules::stats::commands::config(ix, options).await;
     }
     let result = match options.sub() {
         "journal" => audit::config(ix, options).await,

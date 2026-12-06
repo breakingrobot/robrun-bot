@@ -609,6 +609,7 @@ clôture par le staff).
 | `/stats classement [categorie:] [periode:]` | `stats.voir` | Les dix premiers d'une catégorie (temps de jeu par défaut), sa propre place, les résultats du clan. Période : cycle en cours (sinon le dernier clos) ou tous les temps ; le temps total Steam est toujours de tous les temps, résultats du clan compris. |
 | `/stats fiche [membre:]` | `stats.voir` | Chiffres d'un membre du clan sur le cycle et de tous les temps (temps total Steam avec ceux de tous les temps ; sur sa propre fiche, même si son compte est masqué). |
 | `/stats prison annees: [membre:] [cycle:]` | `stats.declarer` (membre du clan) ; `membre:` : `stats.gerer` | Déclare ses années de prison d'un cycle en cours ou clos depuis moins de **48 h** ; 0 efface. S'il y en a plusieurs (le cycle vient de finir et le suivant est ouvert), `cycle:` dit lequel. Le staff corrige la déclaration d'un membre, même hors délai. Journalisé. |
+| `/config stats [salon:] [arreter:]` | « Gérer le serveur » | Salon du panneau permanent des classements, réservé au clan (un salon visible de tout le serveur est refusé) ; `arreter:true` retire le panneau. Sans option : le salon réglé, et ce qui empêche d'y publier. Journalisé quand il écrit. |
 
 - **Distinctions de fin de cycle** : le premier de chaque catégorie (ex æquo compris) reçoit une distinction —
   ⏱️ Pilier du serveur, 📋 Toujours présent, 🛡️ Rempart, ⚡ Éclair, ⛓️ Taulard. Elles paraissent dans le **bilan du
@@ -616,6 +617,42 @@ clôture par le staff).
   actuel, déclarations faites pendant les 48 h) : provisoires tant que le cycle est en cours, elles peuvent ensuite
   différer du bilan publié.
 - Les années de prison se déclarent aussi sur le site ; même règle, même journal.
+
+### Panneau des classements
+
+`/config stats salon:#…` publie un panneau permanent dans le salon (Components V2) : le **podium de chaque
+catégorie** sur le cycle en cours (sinon le dernier clos, marqué « clos » ; le temps total Steam reste de tous les
+temps), les **résultats du clan** et, une fois un cycle clos, le **rappel de ses distinctions** (celles du bilan du
+wipe, recalculées sur le clan actuel ; au-delà de trois ex æquo : « … et 12 autres »). Le podium garde tous les
+ex æquo des trois premiers rangs, quatre lignes au plus (« … et N ex æquo »). Les noms s'affichent sans notifier
+personne ; seuls les membres actuels du clan apparaissent, les comptes Steam masqués restent masqués.
+
+- **Visibilité** : le panneau est **visible de tous ceux qui voient le salon**, sans passer par `stats.voir`.
+  `/config stats` refuse donc un salon que @everyone peut voir (« Ce salon est visible de tout le serveur : choisis
+  un salon réservé au clan. »). Si `stats.voir` est réglé au-dessus des Soldats, la commande avertit seulement : le
+  panneau reste visible des membres qui voient le salon. Un salon devenu visible de tous est signalé comme problème
+  bloquant dans `/config etat`, le panneau déjà publié y est retiré et plus rien n'y est publié.
+- **Droits du bot** : avant d'enregistrer le salon, le bot vérifie qu'il y a « Voir le salon », « Envoyer des
+  messages » et « Intégrer des liens » (pour mettre à jour un panneau déjà publié, Discord ne demande pas
+  « Envoyer des messages ») ; sinon la réponse nomme les droits manquants et rien n'est enregistré. Un refus de
+  Discord à la première publication est expliqué de la même façon. Retiré plus tard, un droit apparaît comme
+  problème bloquant dans `/config etat` (et sur la page Configuration du site).
+- **Mise à jour**, en tâche de fond : après une op close, une alerte raid close, une déclaration d'années de prison
+  (Discord ou site), l'ouverture ou la clôture d'un cycle et un **départ du serveur** (immédiat) ; toutes les
+  10 minutes pour le temps de jeu et les rôles (un membre qui **perd le rôle** du clan sans quitter le serveur sort
+  du panneau au passage suivant, 10 minutes au plus). Le panneau n'est réédité que si son contenu change ; supprimé
+  à la main, il est republié dans l'heure. Au redémarrage du bot, il est réédité (ou republié) au premier passage
+  où les membres du serveur sont chargés. Au wipe, il passe au nouveau cycle et rappelle les distinctions de celui
+  qui vient de finir.
+- `/config stats` journalise ce qu'il écrit (salon réglé, panneau retiré) ; un affichage ou un refus ne va pas au
+  journal.
+
+| Bouton | Pour qui | Effet |
+|---|---|---|
+| 📜 Tous les temps | `stats.voir` | Les mêmes classements de tous les temps, en réponse visible de soi seul ; « Cycle en cours » (ou « Dernier cycle » si aucun n'est ouvert) y revient. Le panneau public reste sur le cycle. |
+| 📊 Ma fiche | `stats.voir` | Comme `/stats fiche`, en réponse visible de soi seul (hors du clan : « Tu n'es pas dans le clan : pas de fiche. »). |
+| ⛓️ Déclarer mes années de prison | `stats.declarer` (membre du clan) | Formulaire prérempli avec sa déclaration, pour le cycle à déclarer ; mêmes règles et même journal que `/stats prison` (cycle du serveur et délai revérifiés à l'envoi). S'il y a plusieurs cycles à déclarer, il renvoie vers `/stats prison cycle:`. |
+| 🌐 Ouvrir sur le site | — | Page Classements (si le site est configuré). |
 
 ## Écran de guerre
 
@@ -835,6 +872,7 @@ exemple :
 | Annonces | Salon des annonces |
 | Accueil | Salon de bienvenue, salons cités (règlement, candidatures, discussion) et salon des départs (facultatifs) |
 | Panneaux d'information | Salon de chaque panneau, rôle d'acceptation du règlement (facultatif, mais bloquant s'il n'est plus sûr), module ticket si l'aide ou le recrutement est publié (facultatifs) |
+| Stats et classements | Salon du panneau des classements (facultatif, mais bloquant si le bot n'y a plus « Voir le salon », « Envoyer des messages » ou « Intégrer des liens », ou si le salon est devenu visible de tout le serveur) |
 | Tickets | Serveur relié au module, salon des logs (si le module est configuré) |
 
 Un salon ou un rôle réglé puis supprimé est signalé. Les réglages facultatifs (▫️) n'empêchent pas un

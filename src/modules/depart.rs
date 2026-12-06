@@ -144,6 +144,8 @@ pub async fn on_member_remove(ctx: &Ctx, guild_id: Id<GuildMarker>, user_id: Id<
         crate::modules::cibles::publish::refresh_many(ctx, &guild, &erased.cibles).await;
     }
     crate::modules::panneaux::clan_changed(ctx, &guild).await;
+    // Départ du serveur : il sort tout de suite des classements du panneau.
+    crate::modules::stats::panel::request(&guild);
     crate::modules::mates::publish::refresh_all(ctx, &guild).await;
     // Ses votes partent : classement du panneau et site à jour.
     crate::modules::bonsplans::publish::refresh(ctx, &guild).await;
