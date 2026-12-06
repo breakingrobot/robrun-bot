@@ -20,10 +20,23 @@ export const readInput = async () => {
 /** Chemin relatif à la racine, séparateurs `/` (pour comparer sous Windows). */
 export const relative = (file) => path.relative(root, path.resolve(root, file)).split(path.sep).join('/')
 
-/** Lance une commande (shell : `npm`, `npx`, `cargo` sont des .cmd/.exe sous Windows). */
-export const run = (command, { cwd = root, timeout = 15 * 60_000 } = {}) => {
-  const result = spawnSync(command, { cwd, shell: true, encoding: 'utf8', timeout, maxBuffer: 64 * 1024 * 1024 })
-  return { ok: result.status === 0, output: `${result.stdout ?? ''}${result.stderr ?? ''}`.trim() }
+const outcome = (result) => ({
+  ok: result.status === 0,
+  output: `${result.stdout ?? ''}${result.stderr ?? ''}`.trim(),
+})
+
+/**
+ * Lance une commande fixe par le shell (`npm`, `cargo` sont des .cmd/.exe sous Windows).
+ * Jamais de nom de fichier ni d'autre valeur variable dans `command` : le shell
+ * l'interpréterait (`$(…)`, `;`, `$guildId`). Pour un chemin : `exec`.
+ */
+export const run = (command, { cwd = root, timeout = 15 * 60_000 } = {}) =>
+  outcome(spawnSync(command, { cwd, shell: true, encoding: 'utf8', timeout, maxBuffer: 64 * 1024 * 1024 }))
+
+/** Lance un programme avec ses arguments, sans shell : un chemin de fichier y passe tel quel. */
+export const exec = (file, args, { cwd = root, timeout = 15 * 60_000, trim = true } = {}) => {
+  const result = spawnSync(file, args, { cwd, encoding: 'utf8', timeout, maxBuffer: 64 * 1024 * 1024 })
+  return trim ? outcome(result) : { ok: result.status === 0, output: result.stdout ?? '' }
 }
 
 /** Dernières lignes d'une sortie, pour un retour lisible à l'agent. */

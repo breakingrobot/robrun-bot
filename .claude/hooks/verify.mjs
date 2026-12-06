@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { block, readInput, root, run, tail } from './lib.mjs'
+import { block, exec, readInput, root, run, tail } from './lib.mjs'
 
 const MAX_ATTEMPTS = 3
 const statePath = path.join(root, '.claude', '.verify-state.json')
@@ -17,12 +17,16 @@ const statePath = path.join(root, '.claude', '.verify-state.json')
 if (process.env.CLAUDE_SKIP_VERIFY === '1') process.exit(0)
 await readInput()
 
-const status = run('git status --porcelain --untracked-files=all')
+// `-z` : chemins bruts séparés par NUL (ni guillemets ni échappement) ; après un
+// renommage ou une copie, l'entrée suivante est l'ancien chemin.
+const status = exec('git', ['status', '--porcelain', '-z', '--untracked-files=all'], { trim: false })
 if (!status.ok) process.exit(0)
-const changed = status.output
-  .split(/\r?\n/u)
-  .filter(Boolean)
-  .map((line) => line.slice(3).replace(/^.* -> /u, '').replaceAll('"', ''))
+const changed = []
+const entries = status.output.split('\0').filter(Boolean)
+for (let i = 0; i < entries.length; i += 1) {
+  changed.push(entries[i].slice(3))
+  if (/[RC]/u.test(entries[i].slice(0, 2))) i += 1
+}
 
 const isRust = (file) => /^(?:src\/|migrations\/|Cargo\.(?:toml|lock)$|clippy\.toml$|deny\.toml$)/u.test(file)
 const isUi = (file) => file.startsWith('ui/') && !file.startsWith('ui/dist')
@@ -32,7 +36,7 @@ if (domains.rust.length === 0 && domains.ui.length === 0) process.exit(0)
 /** Empreinte du travail en cours d'un domaine : diff suivi + contenu des fichiers non suivis. */
 const fingerprint = (files) => {
   const hash = createHash('sha256')
-  hash.update(run(`git diff HEAD -- ${files.map((f) => `"${f}"`).join(' ')}`).output)
+  hash.update(exec('git', ['diff', 'HEAD', '--', ...files]).output)
   for (const file of files) {
     const full = path.join(root, file)
     if (existsSync(full)) hash.update(readFileSync(full))
