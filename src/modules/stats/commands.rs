@@ -3,12 +3,15 @@
 //! du site montre la même chose.
 
 use super::{
-    Category, DISCORD_TOP, Figures, Ranked, default_cycle, rank,
+    Category, DISCORD_TOP, Figures, Ranked,
+    config::{self, Change},
+    default_cycle, panel, rank,
     service::{self, Collective, Period, Submission},
 };
 use crate::{
     discord::{
-        interaction::{Ix, Reply, choice},
+        droits,
+        interaction::{GUILD_ONLY, Ix, MANAGE_GUILD_ONLY, Reply, choice},
         options::Options,
         site,
     },
@@ -28,9 +31,13 @@ use twilight_model::{
         command::{Command, CommandType},
         interaction::InteractionContextType,
     },
+    channel::ChannelType,
+    guild::Permissions,
     id::{Id, marker::UserMarker},
 };
-use twilight_util::builder::command::{CommandBuilder, IntegerBuilder, StringBuilder, SubCommandBuilder, UserBuilder};
+use twilight_util::builder::command::{
+    BooleanBuilder, ChannelBuilder, CommandBuilder, IntegerBuilder, StringBuilder, SubCommandBuilder, UserBuilder,
+};
 
 /// Cycles lus pour choisir celui montré par défaut.
 const CYCLES_READ: i64 = 10;
@@ -141,7 +148,7 @@ fn shown_cycle(category: Category, all_time: bool, cycles: &[Cycle]) -> Option<&
 }
 
 /// Fiche d'un membre : cycle par défaut et tous les temps.
-async fn sheet(ix: &Ix, target: Id<UserMarker>) -> Result<()> {
+pub(super) async fn sheet(ix: &Ix, target: Id<UserMarker>) -> Result<()> {
     let Some(guild_id) = ix.guild_id() else { return Ok(()) };
     if !permissions::require(ix, Perm::StatsVoir).await? {
         return Ok(());
@@ -171,7 +178,7 @@ async fn sheet(ix: &Ix, target: Id<UserMarker>) -> Result<()> {
 }
 
 /// Déclare (ou corrige, pour le staff) les années de prison du cycle.
-async fn prison(ix: &Ix, years: i64, target: Id<UserMarker>, name: &str, cycle: Option<&str>) -> Result<()> {
+pub(super) async fn prison(ix: &Ix, years: i64, target: Id<UserMarker>, name: &str, cycle: Option<&str>) -> Result<()> {
     let Some(guild_id) = ix.guild_id() else { return Ok(()) };
     if !permissions::require(ix, Perm::StatsDeclarer).await? {
         return Ok(());
@@ -223,9 +230,82 @@ async fn prison(ix: &Ix, years: i64, target: Id<UserMarker>, name: &str, cycle: 
 }
 
 /// « Cycle EU-0 … » → « cycle EU-0 … » au milieu d'une phrase.
-fn lowercase(label: &str) -> String {
+pub(super) fn lowercase(label: &str) -> String {
     let mut chars = label.chars();
     chars.next().map(|first| first.to_lowercase().chain(chars).collect()).unwrap_or_default()
+}
+
+/// `/config stats` : salon du panneau permanent des classements.
+pub fn config_subcommand() -> SubCommandBuilder {
+    SubCommandBuilder::new("stats", "Stats : panneau des classements")
+        .option(ChannelBuilder::new("salon", "Salon du panneau").channel_types([ChannelType::GuildText]))
+        .option(BooleanBuilder::new("arreter", "Oui : retire le panneau"))
+}
+
+pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
+    let Some(guild_id) = ix.guild_id() else {
+        return ix.reply(Reply::ephemeral(GUILD_ONLY)).await;
+    };
+    let (db, guild) = (&ix.ctx.db, guild_id.to_string());
+    let change = match (options.channel("salon"), options.boolean("arreter").unwrap_or(false)) {
+        (Some(_), true) => {
+            return say(
+                ix,
+                "Choisis : `salon:` pour publier le panneau, ou `arreter:true` pour le retirer, pas les deux.",
+            )
+            .await;
+        }
+        (Some(channel), false) => Some((channel, Change::Channel(channel.to_string()))),
+        (None, true) => None,
+        (None, false) => {
+            let settings = config::get(db, &guild).await?;
+            return say(ix, config_text(&ix.ctx, &settings)).await;
+        }
+    };
+    if !ix.has_permission(Permissions::MANAGE_GUILD) {
+        return ix.reply(Reply::ephemeral(MANAGE_GUILD_ONLY)).await;
+    }
+    let Some((channel_id, change)) = change else {
+        let before = config::get(db, &guild).await?;
+        config::update(db, &guild, &Change::Stop, DbTime::now()).await?;
+        panel::remove(&ix.ctx, before.channel_id.as_deref(), before.panel_message_id.as_deref()).await;
+        return say(ix, "Panneau des classements retiré. `/stats` et le site restent là.").await;
+    };
+    // Avant d'enregistrer : le bot doit pouvoir publier dans ce salon (jamais de ✅ sans panneau).
+    if let Some(problem) = droits::panel_problem(&ix.ctx, channel_id) {
+        return say(ix, format!("⚠️ {problem} Rien n'est enregistré.")).await;
+    }
+    ix.defer(true).await?;
+    let before = config::get(db, &guild).await?;
+    config::update(db, &guild, &change, DbTime::now()).await?;
+    // Nouveau salon : l'ancien panneau disparaît.
+    if before.channel_id.as_deref() != Some(channel_id.to_string().as_str()) {
+        panel::remove(&ix.ctx, before.channel_id.as_deref(), before.panel_message_id.as_deref()).await;
+    }
+    let text = match panel::publish(&ix.ctx, &guild, true).await {
+        Ok(Ok(())) => format!("✅ Panneau des classements publié dans <#{channel_id}> : il se met à jour tout seul."),
+        Ok(Err(problem)) => format!("⚠️ Salon enregistré, mais le panneau n'est pas publié. {problem}"),
+        Err(error) => {
+            tracing::warn!(%guild, ?error, "panneau des classements : première publication impossible");
+            format!(
+                "⚠️ Salon enregistré, mais Discord a refusé le panneau : vérifie les droits du bot dans \
+                 <#{channel_id}>, puis relance `/config stats salon:`."
+            )
+        }
+    };
+    say(ix, text).await
+}
+
+/// Réglage affiché par `/config stats` sans option, avec ce qui bloque le panneau.
+fn config_text(ctx: &crate::context::Ctx, settings: &config::StatsConfig) -> String {
+    let Some(channel) = settings.channel_id.as_deref() else {
+        return "Panneau des classements : aucun (`/config stats salon:#…`).".to_owned();
+    };
+    let problem = crate::discord::messages::parse_id(channel).and_then(|id| droits::panel_problem(ctx, id));
+    match problem {
+        Some(problem) => format!("Panneau des classements : <#{channel}>\n⚠️ {problem}"),
+        None => format!("Panneau des classements : <#{channel}>, mis à jour tout seul."),
+    }
 }
 
 /// Résultats collectifs sur une ligne.

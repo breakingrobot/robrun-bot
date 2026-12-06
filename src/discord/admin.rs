@@ -41,6 +41,7 @@ pub fn config_definition() -> Command {
         .option(crate::modules::annonces::commands::config_subcommand())
         .option(crate::modules::accueil::commands::config_subcommand())
         .option(crate::modules::infos::commands::config_subcommand())
+        .option(crate::modules::stats::commands::config_subcommand())
         .build()
 }
 
@@ -71,6 +72,7 @@ pub async fn handle_config(ix: &Ix, options: &Options) -> Result<()> {
         "bonsplans" => crate::modules::bonsplans::commands::config(ix, options).await,
         "annonces" => crate::modules::annonces::commands::config(ix, options).await,
         "infos" => crate::modules::infos::commands::config(ix, options).await,
+        "stats" => crate::modules::stats::commands::config(ix, options).await,
         _ => Ok(()),
     };
     // Sans option, la commande ne fait qu'afficher : rien à journaliser.

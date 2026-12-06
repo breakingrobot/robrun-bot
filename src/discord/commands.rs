@@ -179,6 +179,9 @@ async fn route(ix: &Ix) -> Result<()> {
                 crate::modules::infos::views::NAMESPACE => {
                     crate::modules::infos::interactions::component(ix, &custom_id).await
                 }
+                crate::modules::stats::views::NAMESPACE => {
+                    crate::modules::stats::interactions::component(ix, &custom_id).await
+                }
                 _ => Ok(()),
             }
         }
@@ -219,6 +222,9 @@ async fn route(ix: &Ix) -> Result<()> {
                 }
                 (crate::modules::infos::views::NAMESPACE, _) => {
                     crate::modules::infos::interactions::modal(ix, &custom_id, modal).await
+                }
+                (crate::modules::stats::views::NAMESPACE, _) => {
+                    crate::modules::stats::interactions::modal(ix, &custom_id, modal).await
                 }
                 _ => Ok(()),
             }

@@ -41,9 +41,11 @@ pub async fn clan_of(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Result<HashSet<Str
 }
 
 /// Après une déclaration : la page « Classements » du site se recharge (elle
-/// suit le sujet « cycles » du direct).
-pub fn changed(ctx: &Ctx, guild: &str) {
+/// suit le sujet « cycles » du direct) et le panneau des classements suit, en
+/// tâche de fond.
+pub fn changed(ctx: &crate::context::Context, guild: &str) {
     ctx.events.publish(guild, crate::events::Topic::Cycles);
+    super::panel::refresh_in_background(ctx, guild);
 }
 
 /// Libellé d'une période : `Cycle EU-0 1810 · Burning Peak` ou `Tous les temps`.

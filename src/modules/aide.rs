@@ -217,12 +217,13 @@ pub const CATALOGUE: &[Entry] = &[
     entry("📰 Annonces", "/config annonces", "Salon où publier les annonces Steam", Admin),
     entry(
         "🏆 Classements",
-        "/stats classement · fiche",
+        "Panneau · /stats classement · fiche",
         "Classements par cycle et de tous les temps, résultats du clan",
         P(Perm::StatsVoir),
     ),
     entry("🏆 Classements", "/stats prison", "Déclarer tes années de prison du cycle", P(Perm::StatsDeclarer)),
     entry("🏆 Classements", "/stats prison membre:", "Corriger la déclaration d'un membre", P(Perm::StatsGerer)),
+    entry("🏆 Classements", "/config stats", "Salon du panneau des classements", Admin),
     // `/config` n'est visible sur Discord qu'avec « Gérer le serveur » ; le site suit `accueil.regler`.
     entry("👋 Accueil", "/config accueil", "Messages de bienvenue et de départ, salons cités", Admin),
     entry(
@@ -320,7 +321,7 @@ mod tests {
         let lead = commands(&visible(&rank(Level::Lead), false));
         assert!(lead.contains("/cycle ouvrir") && lead.contains("candidature") && !lead.contains("/config"));
         let admin = commands(&visible(&rank(Level::Admin), true));
-        assert!(admin.contains("/config etat"));
+        assert!(admin.contains("/config etat") && admin.contains("/config stats"));
         assert!(visible(&|_| false, false).is_empty(), "hors du clan : rien");
     }
 

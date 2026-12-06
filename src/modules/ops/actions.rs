@@ -160,6 +160,8 @@ pub async fn close(
         service::set_voice(&ctx.db, guild, op_id, None, DbTime::now()).await?;
     }
     publish::refresh(ctx, guild, op_id).await;
+    // Assiduité et résultats du clan : le panneau des classements suit.
+    crate::modules::stats::panel::refresh(ctx, guild).await;
     Ok(Ok(service::get(&ctx.db, guild, op_id).await?.unwrap_or(op)))
 }
 

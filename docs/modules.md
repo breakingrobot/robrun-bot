@@ -609,6 +609,7 @@ clôture par le staff).
 | `/stats classement [categorie:] [periode:]` | `stats.voir` | Les dix premiers d'une catégorie (temps de jeu par défaut), sa propre place, les résultats du clan. Période : cycle en cours (sinon le dernier clos) ou tous les temps ; le temps total Steam est toujours de tous les temps, résultats du clan compris. |
 | `/stats fiche [membre:]` | `stats.voir` | Chiffres d'un membre du clan sur le cycle et de tous les temps (temps total Steam avec ceux de tous les temps ; sur sa propre fiche, même si son compte est masqué). |
 | `/stats prison annees: [membre:] [cycle:]` | `stats.declarer` (membre du clan) ; `membre:` : `stats.gerer` | Déclare ses années de prison d'un cycle en cours ou clos depuis moins de **48 h** ; 0 efface. S'il y en a plusieurs (le cycle vient de finir et le suivant est ouvert), `cycle:` dit lequel. Le staff corrige la déclaration d'un membre, même hors délai. Journalisé. |
+| `/config stats [salon:] [arreter:]` | « Gérer le serveur » | Salon du panneau permanent des classements ; `arreter:true` retire le panneau. Sans option : le salon réglé, et ce qui empêche le bot d'y publier. Journalisé. |
 
 - **Distinctions de fin de cycle** : le premier de chaque catégorie (ex æquo compris) reçoit une distinction —
   ⏱️ Pilier du serveur, 📋 Toujours présent, 🛡️ Rempart, ⚡ Éclair, ⛓️ Taulard. Elles paraissent dans le **bilan du
@@ -616,6 +617,29 @@ clôture par le staff).
   actuel, déclarations faites pendant les 48 h) : provisoires tant que le cycle est en cours, elles peuvent ensuite
   différer du bilan publié.
 - Les années de prison se déclarent aussi sur le site ; même règle, même journal.
+
+### Panneau des classements
+
+`/config stats salon:#…` publie un panneau permanent dans le salon (Components V2) : le **podium de chaque
+catégorie** sur le cycle en cours (sinon le dernier clos ; le temps total Steam reste de tous les temps), les
+**résultats du clan** et, une fois un cycle clos, le **rappel de ses distinctions** (celles du bilan du wipe,
+recalculées sur le clan actuel). Les noms s'affichent sans notifier personne ; seuls les membres actuels du clan
+apparaissent, les comptes Steam masqués restent masqués.
+
+- **Droits du bot** : avant d'enregistrer le salon, le bot vérifie qu'il y a « Voir le salon », « Envoyer des
+  messages » et « Intégrer des liens » ; sinon la réponse nomme le droit manquant et rien n'est enregistré. Retiré
+  plus tard, ce droit apparaît comme problème bloquant dans `/config etat`.
+- **Mise à jour** : après une op close, une alerte raid close, une déclaration d'années de prison (Discord ou site),
+  l'ouverture ou la clôture d'un cycle et un départ du clan ; toutes les 10 minutes pour le temps de jeu. Le
+  panneau n'est réédité que si son contenu change ; supprimé à la main, il est republié dans l'heure (et au
+  redémarrage du bot). Au wipe, il passe au nouveau cycle et rappelle les distinctions de celui qui vient de finir.
+
+| Bouton | Pour qui | Effet |
+|---|---|---|
+| 📜 Tous les temps | `stats.voir` | Les mêmes classements de tous les temps, en réponse visible de soi seul ; « Cycle en cours » y revient. Le panneau public reste sur le cycle. |
+| 📊 Ma fiche | `stats.voir` | Comme `/stats fiche`, en réponse visible de soi seul. |
+| ⛓️ Déclarer mes années de prison | `stats.declarer` (membre du clan) | Formulaire prérempli avec sa déclaration ; mêmes règles et même journal que `/stats prison`. S'il y a plusieurs cycles à déclarer, il renvoie vers `/stats prison cycle:`. |
+| 🌐 Ouvrir sur le site | — | Page Classements (si le site est configuré). |
 
 ## Écran de guerre
 
@@ -818,6 +842,7 @@ exemple :
 | Annonces | Salon des annonces |
 | Accueil | Salon de bienvenue, salons cités (règlement, candidatures, discussion) et salon des départs (facultatifs) |
 | Panneaux d'information | Salon de chaque panneau, rôle d'acceptation du règlement (facultatif, mais bloquant s'il n'est plus sûr), module ticket si l'aide ou le recrutement est publié (facultatifs) |
+| Stats et classements | Salon du panneau des classements (facultatif, mais bloquant si le bot n'y a plus « Voir le salon », « Envoyer des messages » ou « Intégrer des liens ») |
 | Tickets | Serveur relié au module, salon des logs (si le module est configuré) |
 
 Un salon ou un rôle réglé puis supprimé est signalé. Les réglages facultatifs (▫️) n'empêchent pas un
