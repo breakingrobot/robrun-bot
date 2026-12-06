@@ -33,8 +33,14 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates tzdata \
     && rm -rf /var/lib/apt/lists/*
 
+# Compte sans privilège du bot ; /app/data lui appartient, pour un volume neuf comme sans volume.
+RUN useradd --uid 10001 --user-group --no-create-home --home-dir /app --shell /usr/sbin/nologin bot \
+    && mkdir -p /app/data \
+    && chown -R bot:bot /app
+
 WORKDIR /app
 COPY --from=build /build/target/release/robrun-bot /usr/local/bin/robrun-bot
+COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 # Interface web servie par le bot (WEB_UI_DIR, /app/ui par défaut).
 COPY --from=ui /build/ui/dist /app/ui
 
@@ -48,7 +54,8 @@ EXPOSE 8890
 
 # Toutes les données (base principale, base et fichiers des tickets) sont sous
 # /app/data : un seul volume à monter. Les migrations sont appliquées au démarrage.
-# Exécution en root comme l'image précédente, pour reprendre les fichiers des
-# volumes existants sans problème de droits.
+# Le bot tourne sous le compte `bot`. L'entrée démarre en root, donne à ce compte
+# les fichiers des volumes (ceux des images précédentes appartiennent à root),
+# puis lâche ses droits : voir docker-entrypoint.sh.
 VOLUME ["/app/data"]
-ENTRYPOINT ["robrun-bot"]
+ENTRYPOINT ["docker-entrypoint.sh"]

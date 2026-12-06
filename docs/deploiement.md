@@ -111,4 +111,9 @@ MM_CLOSE_MESSAGE=Ce ticket est fermé. Écris-nous à nouveau si besoin.
 
 Sauvegarder le volume (snapshots de volume Northflank) suffit à tout sauvegarder.
 
+Dans l'image, le bot ne tourne pas en root : le conteneur démarre en root, donne les fichiers de `/app/data` au compte
+`bot` (identifiant 10001), puis lâche ses droits. Un volume d'une image précédente, dont les fichiers appartiennent à
+root, est donc repris tel quel au premier démarrage. Sur une plateforme qui interdit de démarrer en root, lancer le
+conteneur avec l'utilisateur `10001` et un volume qui lui appartient.
+
 Pour reprendre une installation modmailbot : [Tickets](tickets.md#reprendre-une-installation-modmailbot).
