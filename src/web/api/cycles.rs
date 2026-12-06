@@ -18,6 +18,7 @@ use crate::{
         cycle::{
             self,
             CYCLE_DAYS,
+            input::NAME_MAX,
             // Longueur maximale d'un objectif : celle de la commande Discord et du panneau.
             panel::GOAL_MAX,
             service::{self as cycles, Cycle, NewCycle, Opened, WipeSource},
@@ -296,8 +297,10 @@ pub async fn show(
 fn parse_instant(raw: &str, field: &str) -> ApiResult<DbTime> {
     raw.trim()
         .parse::<jiff::Timestamp>()
+        .ok()
+        .filter(|instant| crate::util::time::plausible_instant(*instant))
         .map(DbTime)
-        .map_err(|_| ApiError::invalid(format!("{field} illisible : date ISO 8601 attendue (2026-12-01T17:00:00Z).")))
+        .ok_or_else(|| ApiError::invalid(format!("{field} illisible : date ISO 8601 attendue (2026-12-01T17:00:00Z).")))
 }
 
 fn server_id(raw: &str) -> ApiResult<String> {
@@ -305,8 +308,13 @@ fn server_id(raw: &str) -> ApiResult<String> {
         .ok_or_else(|| ApiError::invalid("Identifiant de serveur de jeu illisible : il ressemble à « EU-0 1810 »."))
 }
 
-fn server_name(raw: Option<&str>) -> Option<&str> {
-    raw.map(str::trim).filter(|name| !name.is_empty())
+/// Nom facultatif du serveur de jeu : même limite que la commande Discord et le formulaire.
+fn server_name(raw: Option<&str>) -> ApiResult<Option<&str>> {
+    let name = raw.map(str::trim).filter(|name| !name.is_empty());
+    if name.is_some_and(|name| name.chars().count() > NAME_MAX) {
+        return Err(ApiError::invalid(format!("Le nom du serveur de jeu tient en {NAME_MAX} caractères.")));
+    }
+    Ok(name)
 }
 
 /// Serveur de jeu à déclarer pour un nouveau cycle. Au moins une heure est
@@ -368,7 +376,7 @@ pub async fn open(
     let new = NewCycle {
         guild: &gid,
         server_id: &server,
-        server_name: server_name(body.server_name.as_deref()),
+        server_name: server_name(body.server_name.as_deref())?,
         opened_at,
         wipe_at,
         source,
@@ -543,8 +551,9 @@ pub async fn propose(
     let guild_id = session.require(&guild, Perm::CycleVoter)?;
     require_rank(&session, guild_id)?;
     let server = server_id(&body.server_id)?;
+    let name = server_name(body.server_name.as_deref())?;
     let (gid, me) = (guild_id.to_string(), session.viewer.id.to_string());
-    cycles::propose(&ctx.db, &gid, &server, server_name(body.server_name.as_deref()), &me, DbTime::now()).await?;
+    cycles::propose(&ctx.db, &gid, &server, name, &me, DbTime::now()).await?;
     panneaux::refresh_in_background(&ctx, guild_id.to_string(), Panneau::Cycle);
     Ok(json(&vote(&ctx, &gid, &me).await?))
 }

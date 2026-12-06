@@ -246,7 +246,9 @@ porte **Présent**, **Retard** et **Absent**, et se met à jour à chaque répon
 ## Alerte raid
 
 Une base attaquée, et le clan prévenu en quelques secondes. `/config raid salon:#… role_defense:@…` règle le salon
-d'alerte et le rôle **Défense** (qui veut être prévenu des raids). Un panneau y liste les bases des équipes du cycle
+d'alerte et le rôle **Défense** (qui veut être prévenu des raids). Chaque membre se le donne d'un clic : le bot
+refuse donc, au réglage comme à l'activation, @everyone, un rôle d'intégration, le rôle d'un rang ou des Modos et tout
+rôle qui donne une permission de modération ou d'administration. Un panneau y liste les bases des équipes du cycle
 et les alertes en cours, avec les boutons **Alerte raid**, **Base de mon équipe** et **Rôle Défense**.
 
 | Commande | Pour qui | Contenu |
@@ -308,7 +310,7 @@ forum:#cibles` règle le forum ; le bot y publie un panneau « 🎯 Cibles de ra
 
 | Commande | Pour qui | Contenu |
 |---|---|---|
-| `/cible nouvelle capture: nom: district: colonie: [niveau:] [clan:] [notes:] [serveur:] [capture2:] [capture3:] [capture4:]` | `cible.voir` | Repère une cible à partir de 1 à 4 captures (PNG, JPEG, WebP ou GIF, 5 Mo chacune) : nom (60 caractères), district nommé avec son niveau (voir [Districts](#districts)), colonie (1 à 51), clan supposé (60), notes (1 000). Plusieurs cibles peuvent partager une colonie. `serveur:` choisit le cycle quand plusieurs sont en cours. Ouvre sa fiche dans le forum. Journalisé. |
+| `/cible nouvelle capture: nom: district: colonie: [niveau:] [clan:] [notes:] [serveur:] [capture2:] [capture3:] [capture4:]` | `cible.voir` | Repère une cible à partir de 1 à 4 captures (PNG, JPEG, WebP ou GIF, 5 Mo chacune) : nom (60 caractères), district nommé avec son niveau (voir [Districts](#districts)), colonie (1 à 51), clan supposé (60), notes (1 000). Plusieurs cibles peuvent partager une colonie. `serveur:` choisit le cycle quand plusieurs sont en cours. Ouvre sa fiche dans le forum. Dix cibles par personne et par heure au plus. Journalisé. |
 | `/cible liste` | `cible.voir` | Les 20 cibles ouvertes les plus soutenues. |
 | `/cible statut cible: statut:` | Auteur de la fiche, ou `cible.gerer` | **Repérée**, **Planifiée**, **Raidée** ou **Vide**. Journalisé. |
 | `/cible interet cible:` | `cible.voir` | Ajoute ou retire son intérêt (un vote par membre). |
@@ -669,7 +671,7 @@ pas d'encadré « En jeu ». Les comptes Steam masqués restent masqués comme s
 
 ## Vocaux à la demande
 
-`/config vocal entree:… categorie:…` : rejoindre le salon d'entrée crée un vocal dans la catégorie et y déplace le
+`/config vocal entree:… categorie:…` : rejoindre le salon d'entrée crée un vocal dans la catégorie (un par personne : qui en a déjà un y retourne) et y déplace le
 membre ; le vocal est supprimé dès qu'il se vide (et au redémarrage du bot s'il est resté vide). Il faut le droit
 `vocal.creer` (membres par défaut) et un compte Steam lié ; sinon le membre est sorti du salon d'entrée et reçoit
 l'explication en message privé.
@@ -827,7 +829,7 @@ Avec le [module ticket](tickets.md), clic droit sur un membre ou un message → 
 
 | Action | Sur | Effet | Visible par défaut |
 |---|---|---|---|
-| Ouvrir un ticket | Membre | Ouvre un ticket avec lui (comme `!newthread`) | « Gérer les messages » |
+| Ouvrir un ticket | Membre | Ouvre un ticket avec lui (comme `!newthread`) | Staff des tickets (ses rôles sur le serveur des tickets), d'où que vienne le clic |
 | Signaler au staff | Message | Transmet le message (texte, auteur, lien) dans le ticket de la personne qui signale, ouvert au besoin | Tout le monde |
 
 ## Assistant d'installation

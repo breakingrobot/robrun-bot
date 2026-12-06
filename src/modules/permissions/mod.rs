@@ -388,13 +388,10 @@ pub fn not_member(name: &str) -> String {
 /// créneau, place dans une équipe…). Rôles lus dans le
 /// cache, sinon auprès de Discord ; inconnu du serveur : non.
 pub async fn in_group(ctx: &crate::context::Ctx, guild_id: Id<GuildMarker>, user_id: Id<UserMarker>) -> Result<bool> {
-    let roles: Vec<String> = match ctx.cache.member(guild_id, user_id) {
-        Some(member) => member.roles().iter().map(ToString::to_string).collect(),
-        None => match ctx.http.guild_member(guild_id, user_id).await {
-            Ok(response) => response.model().await?.roles.iter().map(ToString::to_string).collect(),
-            Err(_) => return Ok(false),
-        },
+    let Some(roles) = crate::discord::members::roles_of(ctx, guild_id, user_id).await else {
+        return Ok(false);
     };
+    let roles: Vec<String> = roles.iter().map(ToString::to_string).collect();
     Ok(service::roles(&ctx.db, &guild_id.to_string()).await?.in_group(&roles))
 }
 

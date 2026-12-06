@@ -129,11 +129,7 @@ impl Access {
 
 /// Rôles d'un membre : cache, sinon API. `None` si la personne n'est pas membre.
 async fn member_roles(ctx: &Ctx, guild_id: Id<GuildMarker>, user_id: Id<UserMarker>) -> Option<Vec<Id<RoleMarker>>> {
-    if let Some(member) = ctx.cache.member(guild_id, user_id) {
-        return Some(member.roles().to_vec());
-    }
-    let member = ctx.http.guild_member(guild_id, user_id).await.ok()?.model().await.ok()?;
-    Some(member.roles)
+    crate::discord::members::roles_of(ctx, guild_id, user_id).await
 }
 
 /// Noms des mentions lus dans le cache du bot.

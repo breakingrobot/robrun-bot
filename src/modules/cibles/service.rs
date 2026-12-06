@@ -170,6 +170,18 @@ pub async fn create(db: &SqlitePool, new: NewCible<'_>, now: DbTime) -> Result<C
     get(db, new.guild, &id).await?.ok_or_else(|| anyhow::anyhow!("cible {id} introuvable après création"))
 }
 
+/// Nombre de cibles repérées par `by` sur ce serveur depuis `since` (anti-abus).
+pub async fn spotted_since(db: &SqlitePool, guild: &str, by: &str, since: DbTime) -> Result<i64> {
+    let (count,): (i64,) =
+        sqlx::query_as(r#"SELECT COUNT(*) FROM "Cible" WHERE "guildId" = ? AND "createdById" = ? AND "createdAt" > ?"#)
+            .bind(guild)
+            .bind(by)
+            .bind(since)
+            .fetch_one(db)
+            .await?;
+    Ok(count)
+}
+
 pub async fn get(db: &SqlitePool, guild: &str, id: &str) -> Result<Option<Cible>> {
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT {COLUMNS} FROM "Cible" c {DISTRICT_JOIN} WHERE c."guildId" = ? AND c."id" = ?"#
@@ -555,6 +567,11 @@ mod tests {
         let shown = listed(&db, "g1", &target.id).await.unwrap().unwrap();
         assert_eq!((shown.server_id.as_deref(), shown.captures, shown.votes), (Some("EU-0 1810"), 2, 0));
         assert_eq!(listed(&db, "g2", &target.id).await.unwrap(), None);
+        // Anti-abus : compte par personne, par serveur, depuis un instant donné.
+        assert_eq!(spotted_since(&db, "g1", "u1", at(2, 9, 30)).await.unwrap(), 1);
+        assert_eq!(spotted_since(&db, "g1", "u1", at(2, 10, 0)).await.unwrap(), 0);
+        assert_eq!(spotted_since(&db, "g1", "u2", at(2, 9, 30)).await.unwrap(), 0);
+        assert_eq!(spotted_since(&db, "g2", "u1", at(2, 9, 30)).await.unwrap(), 0);
         std::fs::remove_dir_all(dir).ok();
     }
     #[tokio::test]

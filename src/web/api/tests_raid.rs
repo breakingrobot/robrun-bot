@@ -180,6 +180,10 @@ async fn the_defense_role_needs_a_configured_role() {
     let (status, body) = app.write(42, Method::PUT, &uri("/raid/defense"), json!({ "active": false })).await;
     assert_eq!((status, body), (StatusCode::OK, json!({ "active": false })));
     assert_eq!(app.get(42, &uri("/raid")).await.1["defense"], false);
+    // Rôle réglé mais refusé (ici introuvable ; de même s'il ouvre des droits) : jamais activé, aucun appel à Discord.
+    let (status, body) = app.write(42, Method::PUT, &uri("/raid/defense"), json!({ "active": true })).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert!(body["error"].as_str().unwrap().contains("préviens un admin"), "{body}");
     // Hors du clan (sans rang), on peut encore couper son rôle Défense, pas l'activer.
     let (status, body) = app.write(47, Method::PUT, &uri("/raid/defense"), json!({ "active": false })).await;
     assert_eq!((status, body), (StatusCode::OK, json!({ "active": false })));

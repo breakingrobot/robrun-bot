@@ -5,7 +5,7 @@
 //! l'appelant (interaction ou requête).
 
 use super::{
-    Details, Posted, Status, may_edit, pick_cycle, publish,
+    Details, Posted, Status, may_edit, may_spot, pick_cycle, publish,
     service::{self, Cible, Claim, NewCible, Voted},
 };
 use crate::{
@@ -22,6 +22,13 @@ pub const NO_CIBLE: &str = "Cette cible n'existe pas (ou plus) sur ce serveur.";
 pub const OP_OPEN: &str = "Une op est déjà prévue sur cette cible : clos-la ou annule-la avant d'en lancer une autre.";
 pub const CONVERTING: &str = "Cette cible est déjà en train d'être lancée en op : regarde les ops dans un instant.";
 
+/// Anti-abus : refus si `by` a déjà repéré trop de cibles depuis une heure.
+/// À appeler avant de télécharger les captures, et revérifié à la création.
+pub async fn spot_refusal(ctx: &Ctx, guild: &str, by: &str) -> Result<Option<String>> {
+    let since = DbTime(DbTime::now().0 - jiff::SignedDuration::from_hours(1));
+    Ok(may_spot(service::spotted_since(&ctx.db, guild, by, since).await?).err())
+}
+
 /// Repère une cible : enregistre saisie et captures, ouvre sa fiche dans le
 /// forum, rafraîchit le panneau. `cycle` : serveur de jeu choisi s'il y en a
 /// plusieurs. Renvoie aussi le sort de la fiche.
@@ -33,6 +40,13 @@ pub async fn create(
     captures: &[(&str, Vec<u8>)],
     by: &str,
 ) -> Result<Result<(Cible, Posted), String>> {
+    // Un seul repérage à la fois : sinon des commandes lancées ensemble passeraient
+    // toutes le contrôle avant qu'aucune cible ne soit enregistrée.
+    static SPOTTING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _one_at_a_time = SPOTTING.lock().await;
+    if let Some(refusal) = spot_refusal(ctx, guild, by).await? {
+        return Ok(Err(refusal));
+    }
     let cycles = crate::modules::cycle::service::active(&ctx.db, guild).await?;
     let cycle_id = match pick_cycle(&cycles, cycle) {
         Ok(id) => id,

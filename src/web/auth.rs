@@ -92,10 +92,19 @@ pub(crate) fn set_cookie(ctx: &Ctx, name: &str, value: &str, max_age: i64) -> He
         .expect("cookie ASCII")
 }
 
-/// Chemin de retour accepté après connexion : local uniquement.
+/// Chemin de retour accepté après connexion : local uniquement. Les caractères
+/// de contrôle sont refusés : un navigateur retire tabulations et retours à la
+/// ligne d'une adresse, `/<tab>/hôte` deviendrait `//hôte`, un autre site.
 fn safe_next(next: Option<&str>) -> String {
     match next {
-        Some(path) if path.starts_with('/') && !path.starts_with("//") && !path.contains('\\') => path.to_owned(),
+        Some(path)
+            if path.starts_with('/')
+                && !path.starts_with("//")
+                && !path.contains('\\')
+                && !path.chars().any(char::is_control) =>
+        {
+            path.to_owned()
+        }
         _ => "/".to_owned(),
     }
 }
@@ -256,6 +265,10 @@ mod tests {
         assert_eq!(safe_next(Some("//evil.example")), "/");
         assert_eq!(safe_next(Some("https://evil.example")), "/");
         assert_eq!(safe_next(Some("/\\evil.example")), "/");
+        // Tabulation ou retour à la ligne retirés par le navigateur : `//evil.example`.
+        assert_eq!(safe_next(Some("/\t/evil.example")), "/");
+        assert_eq!(safe_next(Some("/\n/evil.example")), "/");
+        assert_eq!(safe_next(Some("/\r/evil.example")), "/");
         assert_eq!(safe_next(None), "/");
     }
 

@@ -187,7 +187,7 @@ impl Draft {
 
 /// Permissions qu'un rôle d'acceptation ne doit jamais donner : le bouton est
 /// public, ce rôle ne doit ouvrir ni la modération ni l'administration.
-const DANGEROUS: Permissions = Permissions::ADMINISTRATOR
+pub(crate) const DANGEROUS: Permissions = Permissions::ADMINISTRATOR
     .union(Permissions::MANAGE_GUILD)
     .union(Permissions::MANAGE_ROLES)
     .union(Permissions::MANAGE_CHANNELS)
@@ -198,6 +198,12 @@ const DANGEROUS: Permissions = Permissions::ADMINISTRATOR
     .union(Permissions::MANAGE_MESSAGES)
     .union(Permissions::MENTION_EVERYONE)
     .union(Permissions::MANAGE_NICKNAMES)
+    .union(Permissions::MANAGE_THREADS)
+    .union(Permissions::MANAGE_EVENTS)
+    .union(Permissions::MANAGE_GUILD_EXPRESSIONS)
+    .union(Permissions::MUTE_MEMBERS)
+    .union(Permissions::DEAFEN_MEMBERS)
+    .union(Permissions::MOVE_MEMBERS)
     .union(Permissions::VIEW_AUDIT_LOG);
 
 /// Ce que le serveur dit d'un rôle (cache du bot).

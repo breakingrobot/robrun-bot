@@ -448,6 +448,14 @@ async fn a_lead_opens_corrects_and_closes_a_cycle() {
     let (status, body) = app.write(46, Method::POST, &uri("/cycles"), json!({ "serverId": "EU-0 1810" })).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(body["error"].as_str().unwrap().contains("Discord"), "{body}");
+    // Date hors du plausible (le wipe, ouverture + 7 jours, sortirait du calendrier) : refusée.
+    for (field, far) in [("openedAt", "9999-12-30T00:00:00Z"), ("wipeAt", "0001-01-02T00:00:00Z")] {
+        let open = json!({ "serverId": "eu-01810", field: far });
+        assert_eq!(app.write(46, Method::POST, &uri("/cycles"), open).await.0, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    // Nom trop long (40 caractères sur Discord) : refusé, rien n'est ouvert.
+    let long = json!({ "serverId": "eu-01810", "serverName": "x".repeat(41), "openedAt": "2026-12-01T17:00:00Z" });
+    assert_eq!(app.write(46, Method::POST, &uri("/cycles"), long).await.0, StatusCode::UNPROCESSABLE_ENTITY);
     let unreadable = json!({ "serverId": "Burning", "wipeAt": "2026-12-08T17:00:00Z" });
     assert_eq!(app.write(46, Method::POST, &uri("/cycles"), unreadable).await.0, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(app.journal().await.is_empty());
@@ -515,6 +523,9 @@ async fn goals_and_the_vote_for_the_next_server() {
         app.write(42, Method::POST, &other_uri("/propositions"), proposal.clone()).await.0,
         StatusCode::FORBIDDEN
     );
+    // Même limite que la commande Discord (40 caractères) : un nom trop long n'est pas enregistré.
+    let long = json!({ "serverId": "us-03324", "serverName": "x".repeat(41) });
+    assert_eq!(app.write(42, Method::POST, &uri("/propositions"), long).await.0, StatusCode::UNPROCESSABLE_ENTITY);
     let (status, body) = app.write(42, Method::POST, &uri("/propositions"), proposal).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["proposals"][0]["serverId"], "US-0 3324");

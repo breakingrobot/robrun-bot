@@ -1,7 +1,7 @@
 // PreToolUse (Edit, Write, MultiEdit) : refuse les écritures qui cassent une règle du dépôt,
 // avec ce qu'il faut faire à la place.
 
-import { block, readInput, relative, run } from './lib.mjs'
+import { block, exec, readInput, relative } from './lib.mjs'
 
 const input = await readInput()
 const file = input.tool_input?.file_path ?? input.tool_input?.notebook_path
@@ -23,8 +23,8 @@ if (rel.startsWith('ui/src/api/generated/')) block(`« ${rel} » est généré p
 
 // Une migration déjà sur main a pu tourner en production : on n'y touche plus.
 if (/^migrations\/\d{4}_[^/]+\.sql$/u.test(rel)) {
-  const base = run('git rev-parse --verify --quiet origin/main').ok ? 'origin/main' : 'HEAD'
-  if (run(`git cat-file -e ${base}:${rel}`).ok) {
+  const base = exec('git', ['rev-parse', '--verify', '--quiet', 'origin/main']).ok ? 'origin/main' : 'HEAD'
+  if (exec('git', ['cat-file', '-e', `${base}:${rel}`]).ok) {
     block(
       `« ${rel} » est déjà sur ${base} (peut-être appliquée en production) : ne la modifie pas. ` +
         'Crée une nouvelle migration au numéro suivant (compétence `migration`).',

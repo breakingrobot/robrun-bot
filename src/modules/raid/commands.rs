@@ -481,6 +481,11 @@ pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
         if let Err(message) = changes.check(&guild) {
             return ix.reply(Reply::ephemeral(message)).await;
         }
+        if let (Some(role), Some(guild_id)) = (changes.defense_role_id.as_deref(), ix.guild_id())
+            && let Some(refusal) = config::role_refusal(&ix.ctx, guild_id, role).await?
+        {
+            return ix.reply(Reply::ephemeral(refusal)).await;
+        }
         let settings = config::update(&ix.ctx.db, &guild, &changes, DbTime::now()).await?;
         if changes.channel_id.is_some() {
             publish::refresh_panel(&ix.ctx, &guild).await;

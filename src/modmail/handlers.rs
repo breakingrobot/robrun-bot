@@ -346,16 +346,15 @@ impl Modmail {
         };
         let user = format!("**{}** (`{}`)", msg.author.name, msg.author.id);
         let link = format!("https://discord.com/channels/{guild_id}/{}/{}", msg.channel_id, msg.id);
+        // Le message cité ne doit pas profiter du droit de mentionner du rôle staff (`here`, `everyone`).
+        let quoted = super::util::disable_mass_mentions(&msg.content);
         let content = if self.config.main_server_ids.len() == 1 {
-            format!(
-                "{staff_mention}Bot mentionné dans <#{}> par {user} : \"{}\"\n\n<{link}>",
-                msg.channel_id, msg.content
-            )
+            format!("{staff_mention}Bot mentionné dans <#{}> par {user} : \"{quoted}\"\n\n<{link}>", msg.channel_id)
         } else {
             let guild_name = ctx.cache.guild(guild_id).map(|g| g.name().to_owned()).unwrap_or_default();
             format!(
-                "{staff_mention}Bot mentionné dans <#{}> ({guild_name}) par {user} : \"{}\"\n\n<{link}>",
-                msg.channel_id, msg.content
+                "{staff_mention}Bot mentionné dans <#{}> ({guild_name}) par {user} : \"{quoted}\"\n\n<{link}>",
+                msg.channel_id
             )
         };
         let allowed = mentions.to_allowed();
@@ -411,6 +410,10 @@ impl Modmail {
         }
 
         if stored.is_from_user() {
+            // Une personne bloquée n'écrit plus au staff, pas même en modifiant un ancien message.
+            if store::is_blocked(&self.db, &thread.user_id).await? {
+                return Ok(());
+            }
             let edit = super::util::disable_link_previews(&format!(
                 "**L'utilisateur a modifié son message :**\n`Avant :` {}\n`Après :` {}",
                 stored.body(),
@@ -447,8 +450,10 @@ impl Modmail {
         if thread.is_closed() {
             return Ok(());
         }
+        // Une personne bloquée ne retire plus rien du salon du ticket.
         if stored.is_from_user()
             && self.config.update_messages_live
+            && !store::is_blocked(&self.db, &thread.user_id).await?
             && let (Some(channel), Some(id)) =
                 (thread.channel_id.as_deref().and_then(parse_id), stored.inbox_message_id.as_deref().and_then(parse_id))
         {
@@ -592,7 +597,7 @@ impl Modmail {
             Some(user) => user,
             None => ctx.http.user(reaction.user_id).await?.model().await?,
         };
-        if user.bot {
+        if user.bot || store::is_blocked(&self.db, &user.id.to_string()).await? {
             return Ok(());
         }
         let Some(stored) = store::message_by_dm_id(&self.db, &reaction.message_id.to_string()).await? else {
@@ -627,6 +632,9 @@ impl Modmail {
         user_id: Id<UserMarker>,
     ) -> Result<()> {
         if self.config.typing_proxy && guild_id.is_none() {
+            if store::is_blocked(&self.db, &user_id.to_string()).await? {
+                return Ok(());
+            }
             if let Some(thread) = store::find_open_by_user_id(&self.db, &user_id.to_string()).await?
                 && let Some(channel) = thread.channel_id.as_deref().and_then(parse_id)
             {

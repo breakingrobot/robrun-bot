@@ -89,7 +89,13 @@ async fn handle(ctx: &Ctx, guild_id: Id<GuildMarker>, state: &VoiceState) -> Res
     for action in decide(&situation) {
         match action {
             Action::Create => {
-                if let Some(category) = config.category_id.as_deref().and_then(parse_id) {
+                // Un vocal par personne : qui en a déjà un y retourne. Sans cela, entrer et sortir
+                // du salon d'entrée en boucle remplirait la catégorie pour tout le monde.
+                let mine = service::rooms_of(&ctx.db, &guild, &state.user_id.to_string()).await?;
+                let existing = mine.iter().find(|channel| occupants(ctx, channel).is_some()).and_then(|c| parse_id(c));
+                if let Some(channel) = existing {
+                    move_to(ctx, guild_id, state.user_id, channel).await;
+                } else if let Some(category) = config.category_id.as_deref().and_then(parse_id) {
                     open_room(ctx, guild_id, category, state.user_id).await?;
                 }
             }

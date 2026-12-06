@@ -129,6 +129,12 @@ pub fn disable_code_blocks(value: &str) -> String {
     value.replace('`', "`\u{200b}")
 }
 
+/// Neutralise `@everyone` et `@here` dans un texte cité : là où le message du bot
+/// a le droit de les mentionner (rôle staff réglé sur `here`), la citation ne doit pas le faire.
+pub fn disable_mass_mentions(value: &str) -> String {
+    value.replace("@everyone", "@\u{200b}everyone").replace("@here", "@\u{200b}here")
+}
+
 pub fn disable_link_previews(value: &str) -> String {
     LINK.replace_all(value, "$1<$2>").into_owned()
 }
@@ -213,6 +219,13 @@ pub fn slugify(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quoted_text_cannot_ping_everyone() {
+        let quoted = disable_mass_mentions("salut @everyone et @here, @everyone !");
+        assert!(!quoted.contains("@everyone") && !quoted.contains("@here"), "{quoted}");
+        assert_eq!(disable_mass_mentions("rien à signaler @ici"), "rien à signaler @ici");
+    }
 
     #[test]
     fn converts_delays() {
