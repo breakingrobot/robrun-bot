@@ -40,6 +40,10 @@ pub async fn create(
     captures: &[(&str, Vec<u8>)],
     by: &str,
 ) -> Result<Result<(Cible, Posted), String>> {
+    // Un seul repérage à la fois : sinon des commandes lancées ensemble passeraient
+    // toutes le contrôle avant qu'aucune cible ne soit enregistrée.
+    static SPOTTING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _one_at_a_time = SPOTTING.lock().await;
     if let Some(refusal) = spot_refusal(ctx, guild, by).await? {
         return Ok(Err(refusal));
     }
