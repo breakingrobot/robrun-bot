@@ -46,6 +46,7 @@ const base = (guild: GuildAccess): WelcomeSettings => ({
   memberCount: 87,
   channels: CHANNELS,
   updatedAt: null,
+  postProblems: [],
 })
 
 const current = (guild: GuildAccess) => settings.get(guild.id) ?? base(guild)

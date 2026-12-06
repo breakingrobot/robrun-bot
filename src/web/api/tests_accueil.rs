@@ -101,6 +101,24 @@ async fn saving_the_welcome_replaces_the_settings_and_is_journaled() {
 }
 
 #[tokio::test]
+async fn saving_says_which_rights_the_bot_lacks_without_refusing() {
+    let app = app().await;
+    app.grant_manage_guild(46);
+    // Le rôle du bot voit les salons, sans plus.
+    app.add_bot(820, "1024");
+    let (status, saved) = app.write(46, Method::PUT, &uri(PATH), update()).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(
+        saved["postProblems"],
+        json!(["Le bot ne peut pas publier le message de bienvenue dans #bienvenue : il lui manque « Envoyer des \
+             messages » et « Intégrer des liens ». Donnez ces droits à son rôle dans le salon ou sa catégorie."]),
+        "départs dans le même salon : un seul constat"
+    );
+    assert_eq!(app.journal().await, ["config"], "enregistré quand même");
+    assert_eq!(app.get(46, &uri(PATH)).await.1["postProblems"], saved["postProblems"]);
+}
+
+#[tokio::test]
 async fn a_server_manager_outside_the_clan_may_set_the_welcome() {
     // Les réglages ne sont enregistrés au nom de personne : pas de garde membre, comme `/config`.
     let app = app().await;

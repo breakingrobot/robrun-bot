@@ -6548,6 +6548,13 @@
               "null"
             ]
           },
+          "postProblems": {
+            "description": "Ce qui empêchera le bot de publier les messages réglés (droits manquants\ndans leur salon), comme `/config accueil` ; vide : rien à signaler.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "rulesChannelId": {
             "type": "string"
           },
@@ -6575,7 +6582,8 @@
           "guildName",
           "memberCount",
           "channels",
-          "updatedAt"
+          "updatedAt",
+          "postProblems"
         ],
         "type": "object"
       },

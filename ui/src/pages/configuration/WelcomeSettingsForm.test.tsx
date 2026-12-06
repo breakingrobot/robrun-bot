@@ -25,11 +25,20 @@ const SETTINGS: WelcomeSettings = {
     { id: '502', name: 'reglement' },
   ],
   updatedAt: null,
+  postProblems: [],
 }
 
 const VIEWER = { name: 'Elodie', avatarUrl: null }
 
 describe('réglages de l’accueil', () => {
+  it('dit quels droits manquent au bot, au-dessus du formulaire', () => {
+    const problem =
+      'Le bot ne peut pas publier le message de bienvenue dans #bienvenue : il lui manque « Envoyer des messages ».'
+    const settings = { ...SETTINGS, postProblems: [problem] }
+    renderInGuild(<WelcomeSettingsForm guildId={TEST_GUILD.id} settings={settings} viewer={VIEWER} />)
+    expect(screen.getByRole('status', { name: 'Droits du bot' })).toHaveTextContent(problem)
+  })
+
   it('montre le message tel que Discord l’affichera, et suit la saisie', async () => {
     const user = userEvent.setup()
     renderInGuild(<WelcomeSettingsForm guildId={TEST_GUILD.id} settings={SETTINGS} viewer={VIEWER} />)
