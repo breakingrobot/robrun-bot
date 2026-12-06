@@ -4,6 +4,7 @@
 use super::{Kind, RoleFacts, accept_role_refusal, service::Panel};
 use crate::{
     context::Ctx,
+    discord::rights::Problem,
     modules::{
         permissions, sanctions,
         status::{ModuleStatus, module, optional, optional_ref, required},
@@ -37,6 +38,12 @@ pub fn channel_fix(kind: Kind) -> String {
     format!("/config infos {}:#…", kind.code())
 }
 
+/// Détail court d'un panneau bloqué, pour `/config etat`.
+pub fn problem_detail(problem: &Problem) -> String {
+    let state = if problem.update { "Panneau pas à jour" } else { "Panneau non publié" };
+    format!("{state} : {}", problem.short())
+}
+
 /// `role_refusal` : refus de [`accept_role_refusal`] pour le rôle réglé.
 /// `tickets` : le module ticket est configuré (un message privé au bot ouvre un ticket).
 /// `publish` : ce qui empêche le bot de publier un panneau dans son salon
@@ -48,7 +55,7 @@ pub fn status(
     role: Probe,
     role_refusal: Option<&str>,
     tickets: bool,
-    publish: &dyn Fn(&Panel) -> Option<String>,
+    publish: &dyn Fn(&Panel) -> Option<Problem>,
 ) -> ModuleStatus {
     let used = panels.iter().any(|p| p.channel_id.is_some());
     let mut checks: Vec<_> = panels
@@ -57,7 +64,7 @@ pub fn status(
             let label = format!("Salon du panneau « {} »", panel.kind.label());
             match (channel(panel.channel_id.as_deref()), publish(panel)) {
                 // Salon présent, mais le bot ne peut pas y écrire : le droit se donne dans le salon, rien à taper.
-                (Some(Ok(())), Some(problem)) => required(&label, false, Some(problem), ""),
+                (Some(Ok(())), Some(problem)) => required(&label, false, Some(problem_detail(&problem)), ""),
                 (state, _) => optional_ref(&label, state, "Panneau non publié.", &channel_fix(panel.kind)),
             }
         })
@@ -83,13 +90,16 @@ pub fn status(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::modules::status::Status;
+    use crate::{
+        discord::rights::{Blocked, Channel},
+        modules::status::Status,
+    };
 
     fn probe(id: Option<&str>) -> Option<Result<(), String>> {
         id.map(|id| if id == "9" { Err(format!("{id} introuvable")) } else { Ok(()) })
     }
 
-    fn fine(_: &Panel) -> Option<String> {
+    fn fine(_: &Panel) -> Option<Problem> {
         None
     }
 
@@ -149,14 +159,28 @@ mod tests {
     #[test]
     fn a_panel_the_bot_cannot_post_in_fails_the_module() {
         // Bug du 6 décembre 2026 : salon réglé et présent, mais le bot n'a pas le droit d'y écrire.
-        let blocked =
-            |panel: &Panel| (panel.kind == Kind::Reglement).then(|| "il me manque « Envoyer des messages »".to_owned());
+        let blocked = |panel: &Panel| {
+            (panel.kind == Kind::Reglement).then(|| Problem {
+                what: panel.kind.what(),
+                channel: Channel { id: "1".into(), name: Some("règlement".into()) },
+                update: panel.message_id.is_some(),
+                blocked: Blocked::Missing(vec!["Envoyer des messages"]),
+            })
+        };
         let state = status(&panels([Some("1"), None, None]), None, &probe, &probe, None, true, &blocked);
         assert_eq!(state.status, Status::Incomplete);
         let check = &state.checks[0];
         assert!(!check.ok);
-        assert_eq!(check.detail.as_deref(), Some("il me manque « Envoyer des messages »"));
+        assert_eq!(
+            check.detail.as_deref(),
+            Some("Panneau non publié : il me manque « Envoyer des messages » dans #règlement")
+        );
         assert_eq!(check.fix.as_deref().unwrap_or_default(), "", "rien à taper : le droit se donne dans le salon");
+        // Déjà publié : le panneau reste en place, mais n'est plus à jour.
+        let mut published = panels([Some("1"), None, None]);
+        published[0].message_id = Some("7".into());
+        let stale = status(&published, None, &probe, &probe, None, true, &blocked);
+        assert!(stale.checks[0].detail.as_deref().is_some_and(|d| d.starts_with("Panneau pas à jour : il me manque")));
         // Salon introuvable : ce constat-là prime.
         let deleted = status(&panels([Some("9"), None, None]), None, &probe, &probe, None, true, &blocked);
         assert_eq!(deleted.checks[0].detail.as_deref(), Some("9 introuvable"));

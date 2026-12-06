@@ -100,24 +100,6 @@ async fn the_staff_closes_the_recruitment_and_sees_who_accepted_the_rules() {
 const RULES: u64 = 520;
 const BOT_ROLE: u64 = 820;
 
-/// Pose le bot sur le serveur : son rôle voit, écrit et intègre des liens partout.
-fn add_bot(app: &App) {
-    use twilight_model::gateway::payload::incoming::{MemberAdd, RoleCreate};
-    let role = json!({
-        "id": BOT_ROLE.to_string(), "name": "Bot", "color": 0, "hoist": false, "managed": true, "mentionable": false,
-        "permissions": "19456", "position": 5, "flags": 0,
-        "colors": { "primary_color": 0, "secondary_color": null, "tertiary_color": null }
-    });
-    app.ctx.cache.update(&RoleCreate { guild_id: Id::new(GUILD), role: serde_json::from_value(role).unwrap() });
-    let member = json!({
-        "guild_id": GUILD.to_string(),
-        "user": { "id": "2", "username": "bot", "global_name": null, "avatar": null, "discriminator": "0", "bot": true },
-        "roles": [BOT_ROLE.to_string()], "joined_at": "2026-01-01T00:00:00.000000+00:00",
-        "deaf": false, "mute": false, "flags": 0
-    });
-    app.ctx.cache.update(&serde_json::from_value::<MemberAdd>(member).unwrap());
-}
-
 /// Salon #règlement dont la catégorie refuse « Envoyer des messages » à @everyone ;
 /// `bot_allowed` : le rôle du bot y a son exception.
 fn add_rules_channel(app: &App, bot_allowed: bool) {
@@ -138,15 +120,20 @@ async fn a_panel_the_bot_cannot_post_in_is_reported_and_its_text_kept() {
     // Bug du 6 décembre 2026 : règlement non publié, enregistrement annoncé comme réussi.
     let app = App::new().await;
     app.grant_manage_guild(46);
-    add_bot(&app);
+    // Rôle du bot : voir, écrire, intégrer des liens partout.
+    app.add_bot(BOT_ROLE, "19456");
     add_rules_channel(&app, false);
     infos::set_channel(app.db(), &GUILD.to_string(), Kind::Reglement, &RULES.to_string(), DbTime::now()).await.unwrap();
-    let expected = "Je ne peux pas publier le panneau Règlement dans #règlement : il me manque « Envoyer des \
-                    messages ». Donne ce droit à mon rôle dans le salon ou sa catégorie.";
+    // Texte du site : vouvoiement, salon nommé (pas de mention brute).
+    let expected = "Le bot ne peut pas publier le panneau Règlement dans #règlement : il lui manque « Envoyer des \
+                    messages ». Donnez ce droit à son rôle dans le salon ou sa catégorie.";
 
     let (status, panels) = app.get(46, &uri("/infos")).await;
     assert_eq!(status, StatusCode::OK, "{panels}");
-    assert_eq!(panels["panels"][0]["publishProblem"], expected);
+    assert_eq!(
+        (&panels["panels"][0]["publishProblem"], &panels["panels"][0]["published"]),
+        (&json!(expected), &json!(false))
+    );
     assert_eq!(panels["panels"][1]["publishProblem"], Value::Null, "pas de salon : rien à signaler");
 
     // Le texte est enregistré et journalisé quand même ; la réponse dit pourquoi il n'est pas publié.
@@ -162,4 +149,11 @@ async fn a_panel_the_bot_cannot_post_in_is_reported_and_its_text_kept() {
     add_rules_channel(&app, true);
     let (_, panels) = app.get(46, &uri("/infos")).await;
     assert_eq!(panels["panels"][0]["publishProblem"], Value::Null);
+
+    // Panneau déjà publié, exception retirée : il est édité, ce qui ne demande pas d'écrire dans le salon.
+    add_rules_channel(&app, false);
+    infos::set_message(app.db(), &GUILD.to_string(), Kind::Reglement, "900").await.unwrap();
+    let (_, panels) = app.get(46, &uri("/infos")).await;
+    let rules = &panels["panels"][0];
+    assert_eq!((&rules["publishProblem"], &rules["published"]), (&Value::Null, &json!(true)), "pas de faux blocage");
 }

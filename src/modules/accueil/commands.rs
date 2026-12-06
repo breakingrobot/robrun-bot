@@ -6,7 +6,7 @@ use crate::{
     discord::{
         interaction::{GUILD_ONLY, Ix, Reply},
         options::Options,
-        rights,
+        rights::{self, Problem},
     },
     modules::{
         audit::{self, Action, Entry},
@@ -105,7 +105,7 @@ pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
     let guild = guild_id.to_string();
     let current = service::get(&ix.ctx.db, &guild).await?;
     let patch = patch(options);
-    let post = |what: &str, id: &str, needed| rights::check(&ix.ctx, what, id, needed);
+    let post = |what: &str, id: &str, needed| rights::check(&ix.ctx, what, id, needed, false);
     if patch.is_empty() {
         let text = with_problems(describe(&current), &super::post_problems(&current, &post));
         return ix.reply(Reply::ephemeral(truncate(&text, MESSAGE_LIMIT))).await;
@@ -124,8 +124,8 @@ pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
 }
 
 /// Réglages suivis de ce qui empêchera le bot de publier : en tête, pour ne pas être coupés.
-fn with_problems(described: String, problems: &[String]) -> String {
-    let mut lines: Vec<String> = problems.iter().map(|problem| format!("⚠️ {problem}")).collect();
+fn with_problems(described: String, problems: &[Problem]) -> String {
+    let mut lines: Vec<String> = problems.iter().map(|problem| format!("⚠️ {}", problem.for_discord())).collect();
     lines.push(described);
     lines.join("\n")
 }

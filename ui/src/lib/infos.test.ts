@@ -22,6 +22,7 @@ const panel = (kind: InfoPanel['kind']): InfoPanel => ({
   defaultFooter: kind === 'reglement' ? 'En restant sur le serveur, tu acceptes ce règlement.' : null,
   updatedAt: null,
   updatedBy: null,
+  published: false,
   publishProblem: null,
 })
 
@@ -74,10 +75,16 @@ const board = (publishProblem: string | null) => ({
 })
 
 describe('enregistrement d’un panneau', () => {
-  it('dit quand le bot n’a pas pu publier le panneau', () => {
+  it('avertit quand le bot n’a pas pu publier le panneau, ou le mettre à jour', () => {
     const problem =
-      'Je ne peux pas publier le panneau Règlement dans #règlement : il me manque « Envoyer des messages ».'
-    expect(savedMessage(board(problem), 'reglement')).toBe(`Panneau enregistré, mais non publié : ${problem}`)
+      'Le bot ne peut pas publier le panneau Règlement dans #règlement : il lui manque « Envoyer des messages ».'
+    expect(savedMessage(board(problem), 'reglement')).toStrictEqual({
+      warning: `Panneau enregistré, mais non publié sur Discord : ${problem}`,
+    })
+    const stale = { ...board(problem), panels: [{ ...panel('reglement'), published: true, publishProblem: problem }] }
+    expect(savedMessage(stale, 'reglement')).toStrictEqual({
+      warning: `Panneau enregistré, mais pas à jour sur Discord : ${problem}`,
+    })
     expect(savedMessage(board(problem), 'aide')).toBe('Panneau enregistré : il se met à jour sur Discord.')
     expect(savedMessage(board(null), 'reglement')).toBe('Panneau enregistré : il se met à jour sur Discord.')
   })

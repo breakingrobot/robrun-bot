@@ -2,11 +2,13 @@
 
 import { screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
 
+import { infoPanelsQuery } from '@/api/queries-infos'
 import type { InfoPanel } from '@/api/types'
 import { InfoPanelForm } from '@/pages/infos/InfoPanelForm'
-import { jsonResponse, renderInGuild, TEST_GUILD } from '@/test/render'
+import { createTestQueryClient, jsonResponse, renderInGuild, TEST_GUILD } from '@/test/render'
 
 const panel = (kind: InfoPanel['kind']): InfoPanel => ({
   kind,
@@ -23,6 +25,7 @@ const panel = (kind: InfoPanel['kind']): InfoPanel => ({
   defaultFooter: kind === 'reglement' ? 'En restant sur le serveur, tu acceptes ce règlement.' : null,
   updatedAt: null,
   updatedBy: null,
+  published: false,
   publishProblem: null,
 })
 
@@ -60,13 +63,37 @@ describe('formulaire d’un panneau d’information', () => {
     expect(screen.getByText(/\/config infos reglement:#…/u)).toBeVisible()
   })
 
-  it('signale un panneau que le bot ne peut pas publier', () => {
+  it('signale un panneau que le bot ne peut pas publier, ou plus mettre à jour', () => {
     const problem =
-      'Je ne peux pas publier le panneau Règlement dans #règlement : il me manque « Envoyer des messages ». Donne ce droit à mon rôle dans le salon ou sa catégorie.'
+      'Le bot ne peut pas publier le panneau Règlement dans #règlement : il lui manque « Envoyer des messages ». Donnez ce droit à son rôle dans le salon ou sa catégorie.'
     const blocked = { ...panel('reglement'), channelId: '55', channelName: 'règlement', publishProblem: problem }
-    renderInGuild(<InfoPanelForm guildId={TEST_GUILD.id} panel={blocked} canSave />)
-    expect(screen.getByRole('status')).toHaveTextContent(problem)
+    const { unmount } = renderInGuild(<InfoPanelForm guildId={TEST_GUILD.id} panel={blocked} canSave />)
+    expect(screen.getByRole('status')).toHaveTextContent(`Panneau non publié. ${problem}`)
     expect(screen.queryByText('Publié dans #règlement.')).toBeNull()
+    unmount()
+
+    renderInGuild(<InfoPanelForm guildId={TEST_GUILD.id} panel={{ ...blocked, published: true }} canSave />)
+    expect(screen.getByRole('status')).toHaveTextContent(/^Panneau pas à jour\./u)
+  })
+
+  it('garde l’avertissement venu de Discord : la réponse remplace le cache, sans rechargement', async () => {
+    const user = userEvent.setup()
+    const refused = 'Discord a refusé de mettre à jour le panneau Règlement dans #règlement : vérifiez les droits.'
+    const saved = { ...board, panels: [{ ...panel('reglement'), published: true, publishProblem: refused }] }
+    const fetchMock = vi.fn<typeof fetch>(() => jsonResponse(saved))
+    vi.stubGlobal('fetch', fetchMock)
+    const warning = vi.spyOn(toast, 'warning')
+    const success = vi.spyOn(toast, 'success')
+    const client = createTestQueryClient()
+    const key = infoPanelsQuery(TEST_GUILD.id).queryKey
+    client.setQueryData(key, { ...board, panels: [panel('reglement')] })
+    renderInGuild(<InfoPanelForm guildId={TEST_GUILD.id} panel={panel('reglement')} canSave />, client)
+
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await vi.waitFor(() => expect(client.getQueryData(key)).toStrictEqual(saved))
+    expect(fetchMock).toHaveBeenCalledOnce()
+    expect(warning).toHaveBeenCalledWith(`Panneau enregistré, mais pas à jour sur Discord : ${refused}`)
+    expect(success).not.toHaveBeenCalled()
   })
 
   it('ferme le recrutement : plus de bouton « Candidater » dans l’aperçu', async () => {

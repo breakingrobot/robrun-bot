@@ -59,6 +59,7 @@ const fresh = (kind: InfoKind): InfoPanel => ({
   open: true,
   updatedAt: null,
   updatedBy: null,
+  published: kind === 'reglement',
   publishProblem: null,
 })
 

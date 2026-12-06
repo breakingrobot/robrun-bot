@@ -10,7 +10,7 @@ import { Input } from '@/atoms/Input'
 import { Label } from '@/atoms/Label'
 import { Switch } from '@/atoms/Switch'
 import { Textarea } from '@/atoms/Textarea'
-import { BODY_MAX, checkInfoPanel, FOOTER_MAX, shownPanel, TITLE_MAX } from '@/lib/infos'
+import { blockedLabel, BODY_MAX, checkInfoPanel, FOOTER_MAX, shownPanel, TITLE_MAX } from '@/lib/infos'
 import { CharCount } from '@/molecules/CharCount'
 import { Field } from '@/molecules/Field'
 import { Section } from '@/molecules/Section'
@@ -61,7 +61,7 @@ export const InfoPanelForm = ({ guildId, panel, canSave }: InfoPanelFormProps) =
     <Section title={panel.label} description={where(panel)} id={`panneau-${panel.kind}`}>
       {panel.publishProblem && (
         <p className="mb-4 text-sm text-danger" role="status">
-          Panneau non publié. {panel.publishProblem}
+          {blockedLabel(panel)} {panel.publishProblem}
         </p>
       )}
       <div className="grid gap-6 lg:grid-cols-2">

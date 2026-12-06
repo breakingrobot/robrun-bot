@@ -210,7 +210,7 @@ pub async fn config_status(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Result<Confi
     // Lot 3 : annonces.
     modules.push(super::annonces::status(&super::annonces::config::get(db, &guild).await?, &channel));
     // Accueil : messages de bienvenue et de départ.
-    let post = |what: &str, id: &str, needed| crate::discord::rights::check(ctx, what, id, needed);
+    let post = |what: &str, id: &str, needed| crate::discord::rights::check(ctx, what, id, needed, false);
     modules.push(super::accueil::status(&super::accueil::service::get(db, &guild).await?, &channel, &post));
     // Panneaux d'information : règlement, aide, recrutement.
     let accept_role = super::infos::service::accept_role(db, &guild).await?;

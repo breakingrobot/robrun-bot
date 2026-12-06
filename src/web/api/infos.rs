@@ -80,6 +80,8 @@ pub struct InfoPanel {
     pub updated_at: Option<String>,
     #[schema(required = true)]
     pub updated_by: Option<MemberRef>,
+    /// Un message du panneau existe sur Discord (un problème le laisse en place, pas à jour).
+    pub published: bool,
     /// Ce qui empêche le bot de publier ou de tenir à jour le panneau dans son
     /// salon (droit manquant, refus de Discord) ; `null` : rien à signaler.
     #[schema(required = true)]
@@ -149,7 +151,8 @@ async fn build(ctx: &Ctx, guild_id: Id<GuildMarker>) -> ApiResult<InfoPanels> {
         .await?
         .into_iter()
         .map(|panel| InfoPanel {
-            publish_problem: publish::problem(ctx, &panel),
+            publish_problem: publish::problem(ctx, &panel).map(|problem| problem.for_site()),
+            published: panel.message_id.is_some(),
             kind: panel.kind.into(),
             label: panel.kind.label().to_owned(),
             channel_name: panel.channel_id.as_deref().and_then(channel_name),
@@ -230,7 +233,7 @@ pub async fn update(
     let refused = publish::refresh_panel(&ctx, &guild_id.to_string(), kind).await;
     let mut panels = build(&ctx, guild_id).await?;
     if let (Some(refused), Some(panel)) = (refused, panels.panels.iter_mut().find(|p| p.kind == InfoKind::from(kind))) {
-        panel.publish_problem = Some(refused);
+        panel.publish_problem = Some(refused.for_site());
     }
     Ok(json(&panels))
 }

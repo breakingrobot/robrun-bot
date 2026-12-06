@@ -66,6 +66,11 @@ impl Kind {
         }
     }
 
+    /// Le panneau dans une phrase : « le panneau Règlement ».
+    pub fn what(self) -> String {
+        format!("le panneau {}", self.label())
+    }
+
     /// Titre par défaut (pour le recrutement : recrutement ouvert).
     pub fn default_title(self) -> &'static str {
         match self {
@@ -280,13 +285,19 @@ pub fn decide_click(member: bool, role: AcceptRole<'_>) -> Click<'_> {
     Click { record: member, role }
 }
 
-/// Ce qui empêche le bot de publier le panneau `kind` dans `channel` (« #nom »),
-/// d'après ses droits dans ce salon (`None` : inconnus, Discord tranchera).
-/// `editing` : un message est déjà publié, le tenir à jour demande aussi de
-/// relire l'historique.
-pub fn publish_problem(kind: Kind, channel: &str, granted: Option<Permissions>, editing: bool) -> Option<String> {
-    let needed = if editing { rights::POST_EMBED | Permissions::READ_MESSAGE_HISTORY } else { rights::POST_EMBED };
-    rights::post_problem(&format!("le panneau {}", kind.label()), channel, granted, needed)
+/// Ce qui empêche le bot de publier le panneau `kind` dans `channel`, d'après
+/// ses droits dans ce salon (`None` : inconnus, Discord tranchera). `update` :
+/// un message est déjà publié ; [`messages::upsert`](crate::discord::messages::upsert)
+/// l'édite, ce qui ne demande pas d'écrire de nouveau dans le salon.
+pub fn publish_problem(
+    kind: Kind,
+    channel: rights::Channel,
+    granted: Option<Permissions>,
+    update: bool,
+) -> Option<rights::Problem> {
+    let needed = if update { rights::UPDATE_EMBED } else { rights::POST_EMBED };
+    let blocked = rights::blocked(granted, needed)?;
+    Some(rights::Problem { what: kind.what(), channel, update, blocked })
 }
 
 impl Texts {
@@ -420,21 +431,21 @@ mod tests {
     #[test]
     fn a_panel_the_bot_cannot_post_in_names_the_missing_right() {
         // Bug du 6 décembre 2026 : catégorie qui refuse « Envoyer des messages », sans exception pour le bot.
-        let denied = Permissions::VIEW_CHANNEL | Permissions::EMBED_LINKS | Permissions::READ_MESSAGE_HISTORY;
+        let channel = || rights::Channel { id: "55".into(), name: Some("règlement".into()) };
+        let denied = Permissions::VIEW_CHANNEL | Permissions::EMBED_LINKS;
+        let first = publish_problem(Kind::Reglement, channel(), Some(denied), false).expect("premier envoi bloqué");
         assert_eq!(
-            publish_problem(Kind::Reglement, "#règlement", Some(denied), false).as_deref(),
-            Some(
-                "Je ne peux pas publier le panneau Règlement dans #règlement : il me manque « Envoyer des messages ». \
-                 Donne ce droit à mon rôle dans le salon ou sa catégorie."
-            )
+            first.for_discord(),
+            "Je ne peux pas publier le panneau Règlement dans <#55> : il me manque « Envoyer des messages ». Donne ce \
+             droit à mon rôle dans le salon ou sa catégorie."
         );
-        let post = Permissions::VIEW_CHANNEL | Permissions::SEND_MESSAGES | Permissions::EMBED_LINKS;
-        assert_eq!(publish_problem(Kind::Aide, "#aide", Some(post), false), None, "premier envoi");
-        // Panneau déjà publié : le tenir à jour demande aussi de relire l'historique.
-        let edit = publish_problem(Kind::Aide, "#aide", Some(post), true).unwrap();
-        assert!(edit.contains("« Voir les anciens messages »"), "{edit}");
-        assert_eq!(publish_problem(Kind::Aide, "#aide", Some(post | Permissions::READ_MESSAGE_HISTORY), true), None);
-        assert_eq!(publish_problem(Kind::Recrutement, "#r", None, true), None, "droits inconnus");
+        assert_eq!(publish_problem(Kind::Reglement, channel(), Some(denied | Permissions::SEND_MESSAGES), false), None);
+        // Déjà publié : le message est édité, Discord ne redemande pas d'écrire dans le salon.
+        assert_eq!(publish_problem(Kind::Reglement, channel(), Some(denied), true), None);
+        let blind = publish_problem(Kind::Aide, channel(), Some(Permissions::VIEW_CHANNEL), true).unwrap();
+        assert!(blind.for_discord().starts_with("Je ne peux pas mettre à jour le panneau Besoin d'aide"));
+        assert_eq!(blind.blocked, rights::Blocked::Missing(vec!["Intégrer des liens"]));
+        assert_eq!(publish_problem(Kind::Recrutement, channel(), None, false), None, "droits inconnus");
     }
 
     #[test]

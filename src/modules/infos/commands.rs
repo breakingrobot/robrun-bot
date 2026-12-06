@@ -11,6 +11,7 @@ use crate::{
         interaction::{GUILD_ONLY, Ix, MANAGE_GUILD_ONLY, Reply},
         messages,
         options::Options,
+        rights::Problem,
         site,
     },
     modules::{
@@ -138,29 +139,46 @@ fn where_published(panel: &Panel) -> String {
     }
 }
 
+/// État d'un panneau bloqué, dans une réponse.
+fn blocked_state(problem: &Problem) -> &'static str {
+    if problem.update { "pas à jour" } else { "non publié" }
+}
+
+/// Après un panneau bloqué : comment le publier une fois le problème corrigé.
+const RETRY: &str = "Une fois corrigé : `/infos publier`.";
+
 /// Réponse à un enregistrement : où le panneau paraît, ou pourquoi il n'a pas
 /// pu être publié (le texte est enregistré quand même) ; puis les autres
 /// panneaux en échec.
-fn saved_reply(panel: &Panel, problems: &[(Kind, String)]) -> String {
+fn saved_reply(panel: &Panel, problems: &[(Kind, Problem)]) -> String {
     let label = panel.kind.label();
     let mut text = match problems.iter().find(|(kind, _)| *kind == panel.kind) {
-        Some((_, problem)) => format!("⚠️ Panneau « {label} » enregistré, mais pas publié. {problem}"),
+        Some((_, problem)) => format!(
+            "⚠️ Panneau « {label} » enregistré, mais {} sur Discord. {}",
+            blocked_state(problem),
+            problem.for_discord()
+        ),
         None => format!("✅ Panneau « {label} » enregistré.{}", where_published(panel)),
     };
     for (_, problem) in problems.iter().filter(|(kind, _)| *kind != panel.kind) {
-        text.push_str(&format!("\n⚠️ {problem}"));
+        text.push_str(&format!("\n⚠️ {}", problem.for_discord()));
+    }
+    if !problems.is_empty() {
+        text.push_str(&format!("\n{RETRY}"));
     }
     text
 }
 
 /// Liste des panneaux après une republication : salon de chacun, ou ce qui l'empêche de paraître.
-fn panels_reply(panels: &[Panel], problems: &[(Kind, String)]) -> String {
+fn panels_reply(panels: &[Panel], problems: &[(Kind, Problem)]) -> String {
     let lines: Vec<String> = panels
         .iter()
         .map(|p| {
             let problem = problems.iter().find(|(kind, _)| *kind == p.kind).map(|(_, problem)| problem);
             match (&p.channel_id, problem) {
-                (Some(_), Some(problem)) => format!("• {} : ⚠️ non publié. {problem}", p.kind.label()),
+                (Some(_), Some(problem)) => {
+                    format!("• {} : ⚠️ {}. {}", p.kind.label(), blocked_state(problem), problem.for_discord())
+                }
                 (Some(channel), None) => format!("• {} : <#{channel}>", p.kind.label()),
                 (None, _) => format!("• {} : pas de salon (`{}`)", p.kind.label(), super::config::channel_fix(p.kind)),
             }
@@ -280,7 +298,10 @@ pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
     let problems = refused.unwrap_or_else(|| {
         panels.iter().filter_map(|p| publish::problem(&ix.ctx, p).map(|problem| (p.kind, problem))).collect()
     });
-    notes.extend(problems.into_iter().map(|(_, problem)| format!("⚠️ {problem}")));
+    if !problems.is_empty() {
+        notes.extend(problems.iter().map(|(_, problem)| format!("⚠️ {}", problem.for_discord())));
+        notes.push(RETRY.to_owned());
+    }
     let accept_role = service::accept_role(&ix.ctx.db, &guild).await?;
     let mut lines: Vec<String> = panels
         .iter()
@@ -304,6 +325,7 @@ pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::discord::rights::{Blocked, Channel};
 
     #[test]
     fn config_infos_stays_short_because_config_nears_the_discord_limit() {
@@ -327,19 +349,35 @@ mod tests {
         }
     }
 
+    fn missing(kind: Kind, update: bool) -> Problem {
+        Problem {
+            what: kind.what(),
+            channel: Channel { id: "55".into(), name: Some("règlement".into()) },
+            update,
+            blocked: Blocked::Missing(vec!["Envoyer des messages"]),
+        }
+    }
+
     #[test]
     fn a_panel_that_could_not_be_published_is_not_answered_with_a_bare_check_mark() {
         // Bug du 6 décembre 2026 : « ✅ » alors que le règlement n'avait pas été publié.
-        let refused = "Je ne peux pas publier le panneau Règlement dans #règlement : il me manque « Envoyer des \
-                       messages ». Donne ce droit à mon rôle dans le salon ou sa catégorie.";
+        let refused = missing(Kind::Reglement, false);
         let rules = panel(Kind::Reglement, Some("55"));
-        let reply = saved_reply(&rules, &[(Kind::Reglement, refused.to_owned())]);
-        assert!(reply.starts_with("⚠️ Panneau « Règlement » enregistré, mais pas publié."), "{reply}");
-        assert!(reply.ends_with(refused) && !reply.contains('✅'), "{reply}");
+        let reply = saved_reply(&rules, &[(Kind::Reglement, refused.clone())]);
+        assert_eq!(
+            reply,
+            "⚠️ Panneau « Règlement » enregistré, mais non publié sur Discord. Je ne peux pas publier le panneau \
+             Règlement dans <#55> : il me manque « Envoyer des messages ». Donne ce droit à mon rôle dans le salon ou \
+             sa catégorie.\nUne fois corrigé : `/infos publier`."
+        );
         assert_eq!(saved_reply(&rules, &[]), "✅ Panneau « Règlement » enregistré. Il est à jour dans <#55>.");
+        // Déjà publié : le panneau reste, mais n'est plus à jour.
+        let stale = saved_reply(&rules, &[(Kind::Reglement, missing(Kind::Reglement, true))]);
+        assert!(stale.contains("mais pas à jour sur Discord. Je ne peux pas mettre à jour"), "{stale}");
         // Un autre panneau en échec est signalé aussi.
-        let help = saved_reply(&panel(Kind::Aide, Some("56")), &[(Kind::Reglement, refused.to_owned())]);
-        assert!(help.starts_with("✅ Panneau « Besoin d'aide » enregistré.") && help.contains(refused), "{help}");
+        let help = saved_reply(&panel(Kind::Aide, Some("56")), &[(Kind::Reglement, refused.clone())]);
+        assert!(help.starts_with("✅ Panneau « Besoin d'aide » enregistré."), "{help}");
+        assert!(help.contains(&refused.for_discord()), "{help}");
     }
 
     #[test]
@@ -348,9 +386,9 @@ mod tests {
             [panel(Kind::Reglement, Some("55")), panel(Kind::Aide, Some("56")), panel(Kind::Recrutement, None)];
         let all = panels_reply(&panels, &[]);
         assert!(all.starts_with("🔁 Panneaux republiés :\n• Règlement : <#55>"), "{all}");
-        let partial = panels_reply(&panels, &[(Kind::Reglement, "il me manque « Envoyer des messages »".to_owned())]);
+        let partial = panels_reply(&panels, &[(Kind::Reglement, missing(Kind::Reglement, false))]);
         assert!(partial.starts_with("⚠️ Republication incomplète :"), "{partial}");
-        assert!(partial.contains("• Règlement : ⚠️ non publié. il me manque"), "{partial}");
+        assert!(partial.contains("• Règlement : ⚠️ non publié. Je ne peux pas publier"), "{partial}");
         assert!(partial.contains("• Besoin d'aide : <#56>") && partial.contains("pas de salon"), "{partial}");
     }
 }

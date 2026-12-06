@@ -12,7 +12,7 @@ pub mod service;
 
 use crate::discord::{
     messages::{Mentions, Outgoing},
-    rights::{self, PostCheck},
+    rights::{self, PostCheck, Problem},
 };
 use crate::modules::{
     status::{ModuleStatus, module, optional, optional_ref, required, required_ref},
@@ -266,7 +266,7 @@ pub fn status(settings: &Settings, channel: Probe, post: PostCheck) -> ModuleSta
     };
     // Salon présent, mais le bot ne peut pas y écrire : le droit se donne dans le salon, rien à taper.
     let blocked = |label: &str, id: &str, what: &str, needed| {
-        post(what, id, needed).map(|problem| required(label, false, Some(problem), ""))
+        post(what, id, needed).map(|problem| required(label, false, Some(problem.short()), ""))
     };
     let welcome = channel(settings.channel_id.as_deref());
     let leave_only = settings.channel_id.is_none() && goodbye_channel(settings).is_some();
@@ -311,9 +311,9 @@ pub fn status(settings: &Settings, channel: Probe, post: PostCheck) -> ModuleSta
 
 /// Ce qui empêchera le bot de publier les messages réglés (bienvenue, départ),
 /// pour le dire dès le réglage. Départs dans le salon d'accueil : un seul constat.
-pub fn post_problems(settings: &Settings, post: PostCheck) -> Vec<String> {
+pub fn post_problems(settings: &Settings, post: PostCheck) -> Vec<Problem> {
     let welcome = settings.channel_id.as_deref();
-    let mut problems: Vec<String> =
+    let mut problems: Vec<Problem> =
         welcome.and_then(|id| post("le message de bienvenue", id, rights::POST_EMBED)).into_iter().collect();
     if let Some(id) = goodbye_channel(settings)
         && !(Some(id) == welcome && !problems.is_empty())
@@ -574,8 +574,18 @@ mod tests {
         assert!(Patch::default().is_empty() && !patch.is_empty());
     }
 
-    fn fine(_: &str, _: &str, _: Permissions) -> Option<String> {
+    fn fine(_: &str, _: &str, _: Permissions) -> Option<Problem> {
         None
+    }
+
+    /// Le bot n'a pas « Envoyer des messages » dans le salon `channel` (nommé « salon-<id> »).
+    fn mute(what: &str, channel: &str) -> Option<Problem> {
+        Some(Problem {
+            what: what.to_owned(),
+            channel: rights::Channel { id: channel.to_owned(), name: Some(format!("salon-{channel}")) },
+            update: false,
+            blocked: rights::Blocked::Missing(vec!["Envoyer des messages"]),
+        })
     }
 
     #[test]
@@ -583,8 +593,8 @@ mod tests {
         let probe = |id: Option<&str>| id.map(|_| Ok(()));
         // Le bot n'écrit pas dans le salon 1 ; dans le salon 5, il écrit mais n'intègre pas de liens.
         let post = |what: &str, channel: &str, needed: Permissions| match channel {
-            "1" => Some(format!("{what} : il me manque « Envoyer des messages »")),
-            "5" if needed.contains(Permissions::EMBED_LINKS) => Some(format!("{what} : il me manque l'embed")),
+            "1" => mute(what, channel),
+            "5" if needed.contains(Permissions::EMBED_LINKS) => mute(what, channel),
             _ => None,
         };
         let welcome = Settings { channel_id: Some("1".into()), ..Settings::default() };
@@ -592,7 +602,7 @@ mod tests {
         assert_eq!(state.status, Status::Incomplete);
         assert_eq!(
             (state.checks[0].ok, state.checks[0].detail.as_deref()),
-            (false, Some("le message de bienvenue : il me manque « Envoyer des messages »"))
+            (false, Some("il me manque « Envoyer des messages » dans #salon-1"))
         );
         // Départs dans le salon 5 : un message texte, l'embed n'y est pas demandé.
         let leave =
@@ -602,7 +612,7 @@ mod tests {
         let check = status(&blocked, &probe, &post).checks.into_iter().last().unwrap();
         assert_eq!(
             (check.ok, check.detail.as_deref()),
-            (false, Some("le message de départ : il me manque « Envoyer des messages »"))
+            (false, Some("il me manque « Envoyer des messages » dans #salon-1"))
         );
         // Départs désactivés : leur salon n'est pas vérifié.
         assert_eq!(status(&Settings { leave_enabled: false, ..blocked }, &probe, &post).status, Status::Ok);
@@ -612,18 +622,19 @@ mod tests {
     fn the_settings_reply_names_each_message_the_bot_cannot_post() {
         let post = |what: &str, channel: &str, needed: Permissions| {
             (channel == "1" || needed.contains(Permissions::EMBED_LINKS) && channel == "5")
-                .then(|| format!("{what} dans <#{channel}>"))
+                .then(|| mute(what, channel))
+                .flatten()
+        };
+        let named = |settings: &Settings| -> Vec<String> {
+            post_problems(settings, &post).iter().map(|p| format!("{} dans {}", p.what, p.channel.id)).collect()
         };
         let both = Settings { channel_id: Some("1".into()), ..Settings::default() };
-        assert_eq!(post_problems(&both, &post), ["le message de bienvenue dans <#1>"], "un seul constat par salon");
+        assert_eq!(named(&both), ["le message de bienvenue dans 1"], "un seul constat par salon");
         let apart =
             Settings { leave_channel_id: Some("1".into()), channel_id: Some("5".into()), ..Settings::default() };
-        assert_eq!(
-            post_problems(&apart, &post),
-            ["le message de bienvenue dans <#5>", "le message de départ dans <#1>"]
-        );
+        assert_eq!(named(&apart), ["le message de bienvenue dans 5", "le message de départ dans 1"]);
         let fine = Settings { channel_id: Some("2".into()), leave_channel_id: Some("5".into()), ..Settings::default() };
-        assert!(post_problems(&fine, &post).is_empty(), "départs en texte : l'embed n'est pas demandé");
+        assert!(named(&fine).is_empty(), "départs en texte : l'embed n'est pas demandé");
         assert!(post_problems(&Settings::default(), &post).is_empty());
     }
 

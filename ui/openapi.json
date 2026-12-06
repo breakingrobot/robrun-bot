@@ -2506,6 +2506,10 @@
               "null"
             ]
           },
+          "published": {
+            "description": "Un message du panneau existe sur Discord (un problème le laisse en place, pas à jour).",
+            "type": "boolean"
+          },
           "title": {
             "type": "string"
           },
@@ -2541,6 +2545,7 @@
           "defaultFooter",
           "updatedAt",
           "updatedBy",
+          "published",
           "publishProblem"
         ],
         "type": "object"
