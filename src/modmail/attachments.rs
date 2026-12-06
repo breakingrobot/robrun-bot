@@ -6,6 +6,16 @@ use anyhow::{Result, bail};
 use std::path::PathBuf;
 use twilight_model::{channel::Attachment, http::attachment::Attachment as Upload};
 
+/// Taille d'une pièce jointe gardée sur le disque du bot (`attachmentStorage = local`) :
+/// au-delà, le lien Discord d'origine est conservé. Sans borne, un fichier énorme
+/// passerait entier en mémoire puis sur le volume des données.
+const LOCAL_MAX_BYTES: u64 = 25 * 1024 * 1024;
+
+/// Une pièce jointe de cette taille est-elle copiée sur le disque du bot ?
+fn fits_local_storage(size: u64) -> bool {
+    size <= LOCAL_MAX_BYTES
+}
+
 /// Fichier téléchargé, prêt à être renvoyé sur Discord.
 #[derive(Clone)]
 pub struct FileData {
@@ -78,6 +88,9 @@ impl Modmail {
         match self.config.attachment_storage {
             AttachmentStorage::Original => Ok(attachment.url.clone()),
             AttachmentStorage::Local => {
+                if !fits_local_storage(attachment.size) {
+                    return Ok(format!("{} (plus de 25 Mo : non copiée, lien Discord d'origine)", attachment.url));
+                }
                 let path = self.local_attachment_path(&attachment.id.to_string());
                 if !tokio::fs::try_exists(&path).await.unwrap_or(false) {
                     let bytes = self.download(&attachment.url).await?;
@@ -126,4 +139,16 @@ fn sanitize_filename(name: &str) -> String {
     let cleaned: String =
         name.chars().map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') { c } else { '_' }).collect();
     if cleaned.is_empty() { "file.bin".to_owned() } else { cleaned }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn huge_attachments_are_not_copied_to_the_disk() {
+        assert!(fits_local_storage(0));
+        assert!(fits_local_storage(LOCAL_MAX_BYTES));
+        assert!(!fits_local_storage(LOCAL_MAX_BYTES + 1));
+    }
 }

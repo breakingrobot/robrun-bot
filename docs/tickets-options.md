@@ -92,7 +92,7 @@ voir [Variables ou config.ini](tickets.md#variables-ou-configini).
 | `updateMessagesLive` | `false` | Répercuter les éditions et suppressions de l'utilisateur. |
 | `threadTimestamps` | `false` | Heure devant chaque message du ticket. |
 | `enableGreeting`, `greetingMessage`, `greetingAttachment`, `serverGreetings.<id>.*` | `false` | Message privé de bienvenue aux nouveaux membres. |
-| `attachmentStorage` | `original` | `original` (liens Discord), `local` (copie servie par le bot), `discord` (copie dans un salon). |
+| `attachmentStorage` | `original` | `original` (liens Discord), `local` (copie servie par le bot, 25 Mo par fichier au plus : au-delà, le lien Discord est gardé), `discord` (copie dans un salon). |
 | `attachmentStorageChannelId` | — | Salon de stockage pour `discord`. |
 | `relaySmallAttachmentsAsAttachments` / `smallAttachmentLimit` | `false` / 2 Mo | Renvoyer les petits fichiers en pièces jointes. |
 | `logStorage` | `local` | `local` (page web), `attachment` (fichier .txt joint à la fermeture), `none`. |
