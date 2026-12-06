@@ -35,6 +35,8 @@ pub const ROLE_REFUSED: &str = "Le bot ne peut pas changer ce rôle : il lui fau
 pub const NOT_CLOSER: &str =
     "Seuls la personne qui a lancé l'alerte, un défenseur (« J'arrive ») ou un Lieutenant peuvent la clore.";
 pub const ATTACKER_TOO_LONG: &str = "Le clan attaquant tient en 60 caractères.";
+pub const UNSAFE_DEFENSE_ROLE: &str = "Le rôle Défense réglé ne peut plus être activé (il ouvre des droits ou a \
+                                       disparu) : préviens un admin, le détail est dans `/config etat`.";
 pub const NO_DEFENSE_ROLE: &str =
     "Aucun rôle Défense n'est réglé : un admin le règle avec `/config raid role_defense:@…`.";
 
@@ -319,8 +321,9 @@ pub async fn set_defense(ctx: &Ctx, guild: &str, user: &str, want: Option<bool>)
         return Ok(Ok(has));
     }
     // Couper reste toujours permis ; activer un rôle devenu dangereux, jamais.
-    if target && let Some(refusal) = config::role_refusal(ctx, guild_id, &role.to_string()).await? {
-        return Ok(Err(refusal));
+    // Le détail du refus s'adresse à l'admin (`/config raid`, `/config etat`) : ici, la personne ne peut que le prévenir.
+    if target && config::role_refusal(ctx, guild_id, &role.to_string()).await?.is_some() {
+        return Ok(Err(UNSAFE_DEFENSE_ROLE.to_owned()));
     }
     let done = if target {
         ctx.http.add_guild_member_role(guild_id, user_id, role).reason("Rôle Défense activé").await

@@ -234,7 +234,13 @@ mod tests {
         for rank in ["100", "200", "300", "800"] {
             assert!(refused(rank, plain).unwrap().contains("rang"), "{rank}");
         }
-        for permission in [Permissions::ADMINISTRATOR, Permissions::MANAGE_ROLES, Permissions::MENTION_EVERYONE] {
+        for permission in [
+            Permissions::ADMINISTRATOR,
+            Permissions::MANAGE_ROLES,
+            Permissions::MENTION_EVERYONE,
+            Permissions::MANAGE_THREADS,
+            Permissions::MOVE_MEMBERS,
+        ] {
             let facts = Some(RoleFacts { managed: false, permissions: Permissions::VIEW_CHANNEL | permission });
             assert!(refused("500", facts).unwrap().contains("permissions"), "{permission:?}");
         }

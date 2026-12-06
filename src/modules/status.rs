@@ -189,7 +189,12 @@ pub async fn config_status(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Result<Confi
     modules.push(super::status_lot1::vocaux(&crate::modules::vocaux::service::config(db, &guild).await?, &channel));
     // Lot 2 : ops, alerte raid.
     modules.push(super::status_lot2::ops(&crate::modules::ops::config::get(db, &guild).await?, &channel));
-    modules.push(super::status_lot2::raid(&crate::modules::raid::config::get(db, &guild).await?, &channel, &role));
+    let raid = crate::modules::raid::config::get(db, &guild).await?;
+    let defense_refusal = match raid.defense_role_id.as_deref() {
+        Some(id) => crate::modules::raid::config::role_refusal(ctx, guild_id, id).await?,
+        None => None,
+    };
+    modules.push(super::status_lot2::raid(&raid, &channel, &role, defense_refusal.as_deref()));
     modules.push(crate::modules::cibles::config::status(
         &crate::modules::cibles::config::get(db, &guild).await?,
         &channel,
