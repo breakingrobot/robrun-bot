@@ -89,7 +89,12 @@ impl Modmail {
             AttachmentStorage::Original => Ok(attachment.url.clone()),
             AttachmentStorage::Local => {
                 if !fits_local_storage(attachment.size) {
-                    return Ok(format!("{} (plus de 25 Mo : non copiée, lien Discord d'origine)", attachment.url));
+                    // Lien seul : il sert tel quel d'adresse dans la page du log.
+                    tracing::info!(
+                        size = attachment.size,
+                        "pièce jointe de plus de 25 Mo non copiée, lien Discord gardé"
+                    );
+                    return Ok(attachment.url.clone());
                 }
                 let path = self.local_attachment_path(&attachment.id.to_string());
                 if !tokio::fs::try_exists(&path).await.unwrap_or(false) {

@@ -792,7 +792,7 @@ Avec le [module ticket](tickets.md), clic droit sur un membre ou un message → 
 
 | Action | Sur | Effet | Visible par défaut |
 |---|---|---|---|
-| Ouvrir un ticket | Membre | Ouvre un ticket avec lui (comme `!newthread`) | « Gérer les messages » |
+| Ouvrir un ticket | Membre | Ouvre un ticket avec lui (comme `!newthread`) | Staff des tickets (ses rôles sur le serveur des tickets), d'où que vienne le clic |
 | Signaler au staff | Message | Transmet le message (texte, auteur, lien) dans le ticket de la personne qui signale, ouvert au besoin | Tout le monde |
 
 ## Assistant d'installation
