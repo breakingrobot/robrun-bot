@@ -1046,7 +1046,11 @@ impl Modmail {
                 self.post_non_log_message(
                     ctx,
                     &thread,
-                    &format!("{mention}Nouveau ticket modmail ({})", thread.user_name),
+                    // Le nom vient de la personne : il ne profite pas du droit de mentionner du rôle staff.
+                    &format!(
+                        "{mention}Nouveau ticket modmail ({})",
+                        super::util::disable_mass_mentions(&thread.user_name)
+                    ),
                     mentions,
                 )
                 .await?;

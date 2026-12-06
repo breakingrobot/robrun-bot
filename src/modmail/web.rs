@@ -273,13 +273,25 @@ async fn serve_log(
     ([(header::CONTENT_TYPE, "text/plain; charset=UTF-8")], text).into_response()
 }
 
+/// Pièce jointe copiée par le bot (`attachmentStorage = local`). Même accès que
+/// les logs : staff des tickets quand la connexion est configurée, sinon le lien seul.
 async fn serve_attachment(
     State(ctx): State<Context>,
+    viewer: MaybeViewer,
+    uri: Uri,
     Path((attachment_id, filename)): Path<(String, String)>,
 ) -> Response {
     let Some(modmail) = ctx.modmail.as_ref() else {
         return not_found();
     };
+    if web::auth::enabled(&ctx) {
+        let Some(viewer) = viewer.0 else {
+            return Redirect::to(&web::auth::login_href(uri.path())).into_response();
+        };
+        if !web::Access::of(&ctx, viewer.id).await.tickets {
+            return (StatusCode::FORBIDDEN, "Accès réservé au staff des tickets.").into_response();
+        }
+    }
     static FILENAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^[0-9a-z._-]+$").expect("regex valide"));
     if !attachment_id.bytes().all(|b| b.is_ascii_digit()) || !FILENAME.is_match(&filename) {
         return not_found();

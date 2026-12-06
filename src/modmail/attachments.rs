@@ -11,9 +11,29 @@ use twilight_model::{channel::Attachment, http::attachment::Attachment as Upload
 /// passerait entier en mémoire puis sur le volume des données.
 const LOCAL_MAX_BYTES: u64 = 25 * 1024 * 1024;
 
-/// Une pièce jointe de cette taille est-elle copiée sur le disque du bot ?
-fn fits_local_storage(size: u64) -> bool {
-    size <= LOCAL_MAX_BYTES
+/// Place totale des pièces jointes copiées : au-delà, les nouvelles gardent leur lien
+/// Discord. Le dossier partage son volume avec les bases du bot.
+const LOCAL_QUOTA_BYTES: u64 = 5 * 1024 * 1024 * 1024;
+
+/// Une pièce jointe de cette taille est-elle copiée sur le disque du bot, qui en garde déjà `stored` octets ?
+fn fits_local_storage(size: u64, stored: u64) -> bool {
+    size <= LOCAL_MAX_BYTES && stored.saturating_add(size) <= LOCAL_QUOTA_BYTES
+}
+
+/// Taille totale des fichiers d'un dossier (0 s'il n'existe pas encore).
+async fn directory_size(dir: &std::path::Path) -> u64 {
+    let Ok(mut entries) = tokio::fs::read_dir(dir).await else {
+        return 0;
+    };
+    let mut total = 0u64;
+    while let Ok(Some(entry)) = entries.next_entry().await {
+        if let Ok(metadata) = entry.metadata().await
+            && metadata.is_file()
+        {
+            total = total.saturating_add(metadata.len());
+        }
+    }
+    total
 }
 
 /// Fichier téléchargé, prêt à être renvoyé sur Discord.
@@ -88,16 +108,18 @@ impl Modmail {
         match self.config.attachment_storage {
             AttachmentStorage::Original => Ok(attachment.url.clone()),
             AttachmentStorage::Local => {
-                if !fits_local_storage(attachment.size) {
-                    // Lien seul : il sert tel quel d'adresse dans la page du log.
-                    tracing::info!(
-                        size = attachment.size,
-                        "pièce jointe de plus de 25 Mo non copiée, lien Discord gardé"
-                    );
-                    return Ok(attachment.url.clone());
-                }
                 let path = self.local_attachment_path(&attachment.id.to_string());
                 if !tokio::fs::try_exists(&path).await.unwrap_or(false) {
+                    let stored = directory_size(&self.config.attachment_dir).await;
+                    if !fits_local_storage(attachment.size, stored) {
+                        // Lien seul : il sert tel quel d'adresse dans la page du log.
+                        tracing::warn!(
+                            size = attachment.size,
+                            stored,
+                            "pièce jointe non copiée (plus de 25 Mo, ou dossier plein) : lien Discord gardé"
+                        );
+                        return Ok(attachment.url.clone());
+                    }
                     let bytes = self.download(&attachment.url).await?;
                     if let Some(parent) = path.parent() {
                         tokio::fs::create_dir_all(parent).await?;
@@ -152,8 +174,21 @@ mod tests {
 
     #[test]
     fn huge_attachments_are_not_copied_to_the_disk() {
-        assert!(fits_local_storage(0));
-        assert!(fits_local_storage(LOCAL_MAX_BYTES));
-        assert!(!fits_local_storage(LOCAL_MAX_BYTES + 1));
+        assert!(fits_local_storage(0, 0));
+        assert!(fits_local_storage(LOCAL_MAX_BYTES, 0));
+        assert!(!fits_local_storage(LOCAL_MAX_BYTES + 1, 0));
+    }
+
+    #[tokio::test]
+    async fn a_full_attachment_folder_takes_no_more_copies() {
+        assert!(fits_local_storage(1024, LOCAL_QUOTA_BYTES - 1024));
+        assert!(!fits_local_storage(1024, LOCAL_QUOTA_BYTES - 1023));
+        let dir = std::env::temp_dir().join(format!("pieces-test-{}", uuid::Uuid::new_v4()));
+        assert_eq!(directory_size(&dir).await, 0, "dossier pas encore créé");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("1"), [0u8; 10]).unwrap();
+        std::fs::write(dir.join("2"), [0u8; 32]).unwrap();
+        assert_eq!(directory_size(&dir).await, 42);
+        std::fs::remove_dir_all(dir).ok();
     }
 }

@@ -450,8 +450,10 @@ impl Modmail {
         if thread.is_closed() {
             return Ok(());
         }
+        // Une personne bloquée ne retire plus rien du salon du ticket.
         if stored.is_from_user()
             && self.config.update_messages_live
+            && !store::is_blocked(&self.db, &thread.user_id).await?
             && let (Some(channel), Some(id)) =
                 (thread.channel_id.as_deref().and_then(parse_id), stored.inbox_message_id.as_deref().and_then(parse_id))
         {
@@ -630,6 +632,9 @@ impl Modmail {
         user_id: Id<UserMarker>,
     ) -> Result<()> {
         if self.config.typing_proxy && guild_id.is_none() {
+            if store::is_blocked(&self.db, &user_id.to_string()).await? {
+                return Ok(());
+            }
             if let Some(thread) = store::find_open_by_user_id(&self.db, &user_id.to_string()).await?
                 && let Some(channel) = thread.channel_id.as_deref().and_then(parse_id)
             {
