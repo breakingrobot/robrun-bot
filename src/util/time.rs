@@ -157,6 +157,22 @@ fn paris_to_utc(naive: DateTime) -> Option<Timestamp> {
     TIMEZONE.to_ambiguous_timestamp(naive).compatible().ok()
 }
 
+/// Années acceptées dans une saisie : au-delà, c'est une faute de frappe, et
+/// l'arithmétique des dates (wipe = ouverture + 7 jours, lendemain d'une
+/// absence) sortirait des bornes du calendrier.
+pub const YEARS: std::ops::RangeInclusive<i16> = 2000..=2100;
+
+/// Jour d'une année plausible ([`YEARS`]).
+pub fn plausible_day(day: Date) -> bool {
+    YEARS.contains(&day.year())
+}
+
+/// Instant d'une année plausible ([`YEARS`], en UTC).
+pub fn plausible_instant(instant: Timestamp) -> bool {
+    // 01/01/2000 et 01/01/2101 à minuit UTC, en secondes Unix.
+    (946_684_800..4_133_980_800).contains(&instant.as_second())
+}
+
 /// Convertit une saisie JJ/MM/AAAA + HH:MM (heure de Paris) en instant UTC.
 /// Renvoie `None` si le format ou la date sont invalides (ex : 31/02).
 pub fn parse_event_date(date_label: &str, time_label: &str) -> Option<DbTime> {
@@ -168,7 +184,7 @@ pub fn parse_event_date(date_label: &str, time_label: &str) -> Option<DbTime> {
     let hours: i8 = time[1].parse().ok()?;
     let minutes: i8 = time[2].parse().ok()?;
 
-    let date = Date::new(year, month, day).ok()?;
+    let date = Date::new(year, month, day).ok().filter(|date| plausible_day(*date))?;
     let time = Time::new(hours, minutes, 0, 0).ok()?;
     paris_to_utc(date.to_datetime(time)).map(DbTime)
 }
@@ -209,6 +225,12 @@ mod tests {
     #[test]
     fn rejects_overflowing_dates() {
         assert!(parse_event_date("31/02/2026", "21:00").is_none());
+        // Année hors du plausible : refusée, plutôt qu'un calcul de date hors du calendrier plus loin.
+        assert!(parse_event_date("25/12/9999", "18:00").is_none());
+        assert!(parse_event_date("01/01/1999", "18:00").is_none());
+        assert!(plausible_instant("2100-12-31T23:59:59Z".parse().unwrap()));
+        assert!(!plausible_instant("9999-12-30T00:00:00Z".parse().unwrap()));
+        assert!(!plausible_instant("1999-12-31T23:59:59Z".parse().unwrap()));
         assert!(parse_event_date("10/13/2026", "21:00").is_none());
         assert!(parse_event_date("10/10/2026", "24:00").is_none());
         assert!(parse_event_date("10-10-2026", "21:00").is_none());

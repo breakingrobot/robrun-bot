@@ -448,6 +448,11 @@ async fn a_lead_opens_corrects_and_closes_a_cycle() {
     let (status, body) = app.write(46, Method::POST, &uri("/cycles"), json!({ "serverId": "EU-0 1810" })).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(body["error"].as_str().unwrap().contains("Discord"), "{body}");
+    // Date hors du plausible (le wipe, ouverture + 7 jours, sortirait du calendrier) : refusée.
+    for (field, far) in [("openedAt", "9999-12-30T00:00:00Z"), ("wipeAt", "0001-01-02T00:00:00Z")] {
+        let open = json!({ "serverId": "eu-01810", field: far });
+        assert_eq!(app.write(46, Method::POST, &uri("/cycles"), open).await.0, StatusCode::UNPROCESSABLE_ENTITY);
+    }
     // Nom trop long (40 caractères sur Discord) : refusé, rien n'est ouvert.
     let long = json!({ "serverId": "eu-01810", "serverName": "x".repeat(41), "openedAt": "2026-12-01T17:00:00Z" });
     assert_eq!(app.write(46, Method::POST, &uri("/cycles"), long).await.0, StatusCode::UNPROCESSABLE_ENTITY);

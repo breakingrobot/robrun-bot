@@ -297,8 +297,10 @@ pub async fn show(
 fn parse_instant(raw: &str, field: &str) -> ApiResult<DbTime> {
     raw.trim()
         .parse::<jiff::Timestamp>()
+        .ok()
+        .filter(|instant| crate::util::time::plausible_instant(*instant))
         .map(DbTime)
-        .map_err(|_| ApiError::invalid(format!("{field} illisible : date ISO 8601 attendue (2026-12-01T17:00:00Z).")))
+        .ok_or_else(|| ApiError::invalid(format!("{field} illisible : date ISO 8601 attendue (2026-12-01T17:00:00Z).")))
 }
 
 fn server_id(raw: &str) -> ApiResult<String> {

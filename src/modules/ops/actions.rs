@@ -165,7 +165,7 @@ pub async fn close(
 
 /// Lit un jour `JJ/MM/AAAA`.
 pub fn parse_day(raw: &str) -> Option<Date> {
-    Date::strptime("%d/%m/%Y", raw.trim()).ok()
+    Date::strptime("%d/%m/%Y", raw.trim()).ok().filter(|day| crate::util::time::plausible_day(*day))
 }
 
 /// Déclare une absence (`au` vide : un seul jour) et met à jour les ops touchées.
@@ -276,5 +276,8 @@ mod tests {
     fn days_are_typed_the_french_way() {
         assert_eq!(parse_day(" 24/12/2026 "), Some(jiff::civil::date(2026, 12, 24)));
         assert_eq!(parse_day("2026-12-24"), None);
+        // Année hors du plausible : faute de frappe, et le lendemain du 31/12/9999 n'existe pas.
+        assert_eq!(parse_day("31/12/9999"), None);
+        assert_eq!(parse_day("01/01/0001"), None);
     }
 }
