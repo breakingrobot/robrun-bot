@@ -21,7 +21,7 @@ pub mod publish;
 pub mod service;
 pub mod views;
 
-use crate::modules::permissions::Roles;
+use crate::{discord::rights, modules::permissions::Roles};
 use twilight_model::guild::Permissions;
 
 /// Bornes de la saisie. Le texte tient dans un champ de formulaire Discord
@@ -280,6 +280,15 @@ pub fn decide_click(member: bool, role: AcceptRole<'_>) -> Click<'_> {
     Click { record: member, role }
 }
 
+/// Ce qui empêche le bot de publier le panneau `kind` dans `channel` (« #nom »),
+/// d'après ses droits dans ce salon (`None` : inconnus, Discord tranchera).
+/// `editing` : un message est déjà publié, le tenir à jour demande aussi de
+/// relire l'historique.
+pub fn publish_problem(kind: Kind, channel: &str, granted: Option<Permissions>, editing: bool) -> Option<String> {
+    let needed = if editing { rights::POST_EMBED | Permissions::READ_MESSAGE_HISTORY } else { rights::POST_EMBED };
+    rights::post_problem(&format!("le panneau {}", kind.label()), channel, granted, needed)
+}
+
 impl Texts {
     /// Un texte identique à celui par défaut est oublié : le formulaire Discord
     /// est prérempli avec les textes par défaut, les enregistrer tels quels ne
@@ -406,6 +415,26 @@ mod tests {
             let facts = Some(RoleFacts { managed: false, permissions: Permissions::VIEW_CHANNEL | permission });
             assert!(refused("500", facts).unwrap().contains("permissions"), "{permission:?}");
         }
+    }
+
+    #[test]
+    fn a_panel_the_bot_cannot_post_in_names_the_missing_right() {
+        // Bug du 6 décembre 2026 : catégorie qui refuse « Envoyer des messages », sans exception pour le bot.
+        let denied = Permissions::VIEW_CHANNEL | Permissions::EMBED_LINKS | Permissions::READ_MESSAGE_HISTORY;
+        assert_eq!(
+            publish_problem(Kind::Reglement, "#règlement", Some(denied), false).as_deref(),
+            Some(
+                "Je ne peux pas publier le panneau Règlement dans #règlement : il me manque « Envoyer des messages ». \
+                 Donne ce droit à mon rôle dans le salon ou sa catégorie."
+            )
+        );
+        let post = Permissions::VIEW_CHANNEL | Permissions::SEND_MESSAGES | Permissions::EMBED_LINKS;
+        assert_eq!(publish_problem(Kind::Aide, "#aide", Some(post), false), None, "premier envoi");
+        // Panneau déjà publié : le tenir à jour demande aussi de relire l'historique.
+        let edit = publish_problem(Kind::Aide, "#aide", Some(post), true).unwrap();
+        assert!(edit.contains("« Voir les anciens messages »"), "{edit}");
+        assert_eq!(publish_problem(Kind::Aide, "#aide", Some(post | Permissions::READ_MESSAGE_HISTORY), true), None);
+        assert_eq!(publish_problem(Kind::Recrutement, "#r", None, true), None, "droits inconnus");
     }
 
     #[test]

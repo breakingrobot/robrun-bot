@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { InfoPanel, InfoPanelUpdate } from '@/api/types'
-import { BODY_MAX, checkInfoPanel, CLOSED_TITLE, shownPanel, TITLE_MAX } from '@/lib/infos'
+import { BODY_MAX, checkInfoPanel, CLOSED_TITLE, savedMessage, shownPanel, TITLE_MAX } from '@/lib/infos'
 
 const draft: InfoPanelUpdate = {
   title: ' Règles ',
@@ -22,6 +22,7 @@ const panel = (kind: InfoPanel['kind']): InfoPanel => ({
   defaultFooter: kind === 'reglement' ? 'En restant sur le serveur, tu acceptes ce règlement.' : null,
   updatedAt: null,
   updatedBy: null,
+  publishProblem: null,
 })
 
 describe('saisie des panneaux d’information', () => {
@@ -62,5 +63,22 @@ describe('aperçu d’un panneau', () => {
   it('montre un recrutement fermé sans bouton', () => {
     const shown = shownPanel(panel('recrutement'), { ...draft, open: false })
     expect(shown).toMatchObject({ title: CLOSED_TITLE, button: null })
+  })
+})
+
+const board = (publishProblem: string | null) => ({
+  panels: [{ ...panel('reglement'), publishProblem }, panel('aide')],
+  acceptRole: null,
+  acceptances: { total: 0, recent: [] },
+  ticketsEnabled: true,
+})
+
+describe('enregistrement d’un panneau', () => {
+  it('dit quand le bot n’a pas pu publier le panneau', () => {
+    const problem =
+      'Je ne peux pas publier le panneau Règlement dans #règlement : il me manque « Envoyer des messages ».'
+    expect(savedMessage(board(problem), 'reglement')).toBe(`Panneau enregistré, mais non publié : ${problem}`)
+    expect(savedMessage(board(problem), 'aide')).toBe('Panneau enregistré : il se met à jour sur Discord.')
+    expect(savedMessage(board(null), 'reglement')).toBe('Panneau enregistré : il se met à jour sur Discord.')
   })
 })

@@ -31,6 +31,8 @@ export type InfoPanel = InfoPanelUpdate & {
   defaultFooter: string | null
   updatedAt: string | null
   updatedBy: MemberRef | null
+  /** Ce qui empêche le bot de publier le panneau dans son salon (droit manquant, refus de Discord) ; `null` : rien. */
+  publishProblem: string | null
 }
 
 export type InfoAcceptance = { member: MemberRef; acceptedAt: string }

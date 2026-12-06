@@ -749,6 +749,15 @@ Les mêmes textes se rédigent sur le site, page **Panneaux d'information** des 
 modifié »), le panneau suit aussitôt sur Discord. Les panneaux sont des embeds : un texte trop long pour Discord est
 tronqué (« … »), jamais refusé. Ils ne mentionnent ni ne notifient personne.
 
+**Droits du bot** dans le salon de chaque panneau : « Voir le salon », « Envoyer des messages », « Intégrer des
+liens », et « Voir les anciens messages » pour tenir à jour un panneau déjà publié. Une catégorie qui refuse
+l'écriture à @everyone (cas courant pour #règlement) la refuse aussi au bot, sauf exception pour son rôle. Avant de
+publier, le bot vérifie ces droits ; s'il en manque un, rien n'est envoyé et `/config infos`, `/infos modifier`,
+`/infos recrutement`, `/infos publier` et le site le disent (« Je ne peux pas publier le panneau Règlement dans
+#règlement : il me manque « Envoyer des messages ». Donne ce droit à mon rôle dans le salon ou sa catégorie. »), au
+lieu d'un ✅. Un refus de Discord malgré ces droits est remonté de la même façon. Le texte est enregistré quand
+même : `/infos publier` le publie une fois le droit donné. `/config etat` signale le salon comme problème bloquant.
+
 Le bouton « Ouvrir un ticket » est un lien vers le profil du bot (`https://discord.com/users/<application>`) : le
 module ticket ne s'ouvre qu'à partir d'un message privé (c'est ce message qui démarre le ticket), il n'y a donc pas
 de bouton qui ouvre un ticket vide. Sans module ticket configuré, `/config etat` le signale. Le recrutement n'est pas

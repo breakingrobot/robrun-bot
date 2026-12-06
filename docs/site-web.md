@@ -457,8 +457,9 @@ Dans la section Réglages, pour `infos.regler` (« Gérer le serveur » par déf
 ([règlement, « Besoin d'aide ? », recrutement](modules.md#panneaux-dinformation)) avec le titre, le texte, l'image,
 le pied de page (règlement) ou l'interrupteur **Recrutement ouvert**, et un **aperçu** qui suit la saisie (textes par
 défaut si un champ est vide, recrutement fermé sans bouton). Chaque panneau indique son salon, ou la commande
-`/config infos …` pour le publier. **Enregistrer** journalise et met le panneau à jour sur Discord ; il faut aussi le
-rôle membre du clan. En bas, les **acceptations du règlement** : rôle posé par « J'accepte », nombre et dernières
+`/config infos …` pour le publier ; si le bot ne peut pas y écrire, un avertissement dit quel droit lui manque.
+**Enregistrer** journalise et met le panneau à jour sur Discord (le message de confirmation dit si le panneau n'a pas
+pu être publié ; le texte reste enregistré) ; il faut aussi le rôle membre du clan. En bas, les **acceptations du règlement** : rôle posé par « J'accepte », nombre et dernières
 personnes (date notée pour les membres du clan).
 
 ### Tickets

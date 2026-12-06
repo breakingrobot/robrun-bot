@@ -95,3 +95,71 @@ async fn the_staff_closes_the_recruitment_and_sees_who_accepted_the_rules() {
     assert_eq!((first["member"]["id"].as_str(), first["member"]["name"].as_str()), (Some("43"), Some("Bruno")));
     assert!(first["acceptedAt"].as_str().is_some_and(|at| at.ends_with('Z')), "{first}");
 }
+
+/// Salon du règlement ; rôle du bot (utilisateur 2).
+const RULES: u64 = 520;
+const BOT_ROLE: u64 = 820;
+
+/// Pose le bot sur le serveur : son rôle voit, écrit et intègre des liens partout.
+fn add_bot(app: &App) {
+    use twilight_model::gateway::payload::incoming::{MemberAdd, RoleCreate};
+    let role = json!({
+        "id": BOT_ROLE.to_string(), "name": "Bot", "color": 0, "hoist": false, "managed": true, "mentionable": false,
+        "permissions": "19456", "position": 5, "flags": 0,
+        "colors": { "primary_color": 0, "secondary_color": null, "tertiary_color": null }
+    });
+    app.ctx.cache.update(&RoleCreate { guild_id: Id::new(GUILD), role: serde_json::from_value(role).unwrap() });
+    let member = json!({
+        "guild_id": GUILD.to_string(),
+        "user": { "id": "2", "username": "bot", "global_name": null, "avatar": null, "discriminator": "0", "bot": true },
+        "roles": [BOT_ROLE.to_string()], "joined_at": "2026-01-01T00:00:00.000000+00:00",
+        "deaf": false, "mute": false, "flags": 0
+    });
+    app.ctx.cache.update(&serde_json::from_value::<MemberAdd>(member).unwrap());
+}
+
+/// Salon #règlement dont la catégorie refuse « Envoyer des messages » à @everyone ;
+/// `bot_allowed` : le rôle du bot y a son exception.
+fn add_rules_channel(app: &App, bot_allowed: bool) {
+    use twilight_model::gateway::payload::incoming::ChannelCreate;
+    let mut overwrites = vec![json!({ "id": GUILD.to_string(), "type": 0, "allow": "0", "deny": "2048" })];
+    if bot_allowed {
+        overwrites.push(json!({ "id": BOT_ROLE.to_string(), "type": 0, "allow": "2048", "deny": "0" }));
+    }
+    let channel = json!({
+        "id": RULES.to_string(), "type": 0, "guild_id": GUILD.to_string(), "name": "règlement", "position": 1,
+        "permission_overwrites": overwrites
+    });
+    app.ctx.cache.update(&ChannelCreate(serde_json::from_value(channel).unwrap()));
+}
+
+#[tokio::test]
+async fn a_panel_the_bot_cannot_post_in_is_reported_and_its_text_kept() {
+    // Bug du 6 décembre 2026 : règlement non publié, enregistrement annoncé comme réussi.
+    let app = App::new().await;
+    app.grant_manage_guild(46);
+    add_bot(&app);
+    add_rules_channel(&app, false);
+    infos::set_channel(app.db(), &GUILD.to_string(), Kind::Reglement, &RULES.to_string(), DbTime::now()).await.unwrap();
+    let expected = "Je ne peux pas publier le panneau Règlement dans #règlement : il me manque « Envoyer des \
+                    messages ». Donne ce droit à mon rôle dans le salon ou sa catégorie.";
+
+    let (status, panels) = app.get(46, &uri("/infos")).await;
+    assert_eq!(status, StatusCode::OK, "{panels}");
+    assert_eq!(panels["panels"][0]["publishProblem"], expected);
+    assert_eq!(panels["panels"][1]["publishProblem"], Value::Null, "pas de salon : rien à signaler");
+
+    // Le texte est enregistré et journalisé quand même ; la réponse dit pourquoi il n'est pas publié.
+    let (status, saved) = app.write(46, Method::PUT, &uri("/infos/reglement"), texts("Règles")).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(
+        (saved["panels"][0]["title"].as_str(), &saved["panels"][0]["publishProblem"]),
+        (Some("Règles"), &json!(expected))
+    );
+    assert_eq!(app.journal().await, vec!["infos.textes"]);
+
+    // Exception du bot ajoutée : plus rien à signaler.
+    add_rules_channel(&app, true);
+    let (_, panels) = app.get(46, &uri("/infos")).await;
+    assert_eq!(panels["panels"][0]["publishProblem"], Value::Null);
+}

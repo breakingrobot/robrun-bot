@@ -224,6 +224,7 @@ pub async fn config_status(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Result<Confi
         &role,
         accept_refusal.as_deref(),
         ctx.modmail.is_some(),
+        &|panel| super::infos::publish::problem(ctx, panel),
     ));
 
     // Tickets : seulement si le module est configuré.

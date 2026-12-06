@@ -31,10 +31,11 @@ const draftOf = (panel: InfoPanel): InfoPanelUpdate => ({
   open: panel.open,
 })
 
-const where = (panel: InfoPanel) =>
-  panel.channelId
-    ? `Publié dans #${panel.channelName ?? panel.channelId}.`
-    : `Non publié : réglez son salon sur Discord avec /config infos ${panel.kind}:#…`
+const where = (panel: InfoPanel) => {
+  if (!panel.channelId) return `Non publié : réglez son salon sur Discord avec /config infos ${panel.kind}:#…`
+  const channel = `#${panel.channelName ?? panel.channelId}`
+  return panel.publishProblem ? `Salon : ${channel}.` : `Publié dans ${channel}.`
+}
 
 export const InfoPanelForm = ({ guildId, panel, canSave }: InfoPanelFormProps) => {
   const [draft, setDraft] = useState<InfoPanelUpdate>(() => draftOf(panel))
@@ -58,6 +59,11 @@ export const InfoPanelForm = ({ guildId, panel, canSave }: InfoPanelFormProps) =
 
   return (
     <Section title={panel.label} description={where(panel)} id={`panneau-${panel.kind}`}>
+      {panel.publishProblem && (
+        <p className="mb-4 text-sm text-danger" role="status">
+          Panneau non publié. {panel.publishProblem}
+        </p>
+      )}
       <div className="grid gap-6 lg:grid-cols-2">
         <form className="grid gap-4" onSubmit={submit} noValidate aria-label={`Panneau ${panel.label}`}>
           {panel.kind === 'recrutement' && (

@@ -23,6 +23,7 @@ const panel = (kind: InfoPanel['kind']): InfoPanel => ({
   defaultFooter: kind === 'reglement' ? 'En restant sur le serveur, tu acceptes ce règlement.' : null,
   updatedAt: null,
   updatedBy: null,
+  publishProblem: null,
 })
 
 const board = { panels: [], acceptRole: null, acceptances: { total: 0, recent: [] }, ticketsEnabled: true }
@@ -57,6 +58,15 @@ describe('formulaire d’un panneau d’information', () => {
   it('dit comment publier un panneau sans salon', () => {
     renderInGuild(<InfoPanelForm guildId={TEST_GUILD.id} panel={panel('reglement')} canSave />)
     expect(screen.getByText(/\/config infos reglement:#…/u)).toBeVisible()
+  })
+
+  it('signale un panneau que le bot ne peut pas publier', () => {
+    const problem =
+      'Je ne peux pas publier le panneau Règlement dans #règlement : il me manque « Envoyer des messages ». Donne ce droit à mon rôle dans le salon ou sa catégorie.'
+    const blocked = { ...panel('reglement'), channelId: '55', channelName: 'règlement', publishProblem: problem }
+    renderInGuild(<InfoPanelForm guildId={TEST_GUILD.id} panel={blocked} canSave />)
+    expect(screen.getByRole('status')).toHaveTextContent(problem)
+    expect(screen.queryByText('Publié dans #règlement.')).toBeNull()
   })
 
   it('ferme le recrutement : plus de bouton « Candidater » dans l’aperçu', async () => {

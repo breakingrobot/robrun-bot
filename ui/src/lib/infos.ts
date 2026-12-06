@@ -1,7 +1,7 @@
 // Panneaux d'information : vérification de la saisie (mêmes règles que le bot, src/modules/infos) et aperçu du
 // panneau tel qu'il paraît sur Discord (textes par défaut si un champ est vide, recrutement fermé).
 
-import type { InfoKind, InfoPanel, InfoPanelUpdate } from '@/api/types'
+import type { InfoKind, InfoPanel, InfoPanels, InfoPanelUpdate } from '@/api/types'
 
 export const TITLE_MAX = 200
 export const BODY_MAX = 4000
@@ -66,4 +66,12 @@ export const shownPanel = (panel: InfoPanel, draft: InfoPanelUpdate): Shown => {
     footer,
     button: button[panel.kind],
   }
+}
+
+/** Message après l'enregistrement : le texte est gardé même si le bot n'a pas pu publier le panneau. */
+export const savedMessage = (result: InfoPanels, kind: InfoKind) => {
+  const problem = result.panels.find((panel) => panel.kind === kind)?.publishProblem
+  return problem
+    ? `Panneau enregistré, mais non publié : ${problem}`
+    : 'Panneau enregistré : il se met à jour sur Discord.'
 }

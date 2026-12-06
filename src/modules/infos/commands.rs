@@ -126,8 +126,8 @@ async fn store(ix: &Ix, guild: &str, kind: Kind, texts: Texts) -> Result<()> {
     let by = ix.user_id().to_string();
     let panel = service::save_texts(&ix.ctx.db, guild, kind, &texts, &by, DbTime::now()).await?;
     audit::record(ix, Entry::new(Action::InfosTextes, None, views::journal(kind, &texts))).await;
-    publish::refresh(&ix.ctx, guild).await;
-    say(ix, format!("✅ Panneau « {} » enregistré.{}", kind.label(), where_published(&panel))).await
+    let problems = publish::refresh(&ix.ctx, guild).await;
+    say(ix, saved_reply(&panel, &problems)).await
 }
 
 /// Où le panneau paraît, ou comment le publier.
@@ -136,6 +136,38 @@ fn where_published(panel: &Panel) -> String {
         Some(channel) => format!(" Il est à jour dans <#{channel}>."),
         None => format!(" Pas encore publié : `{}`.", super::config::channel_fix(panel.kind)),
     }
+}
+
+/// Réponse à un enregistrement : où le panneau paraît, ou pourquoi il n'a pas
+/// pu être publié (le texte est enregistré quand même) ; puis les autres
+/// panneaux en échec.
+fn saved_reply(panel: &Panel, problems: &[(Kind, String)]) -> String {
+    let label = panel.kind.label();
+    let mut text = match problems.iter().find(|(kind, _)| *kind == panel.kind) {
+        Some((_, problem)) => format!("⚠️ Panneau « {label} » enregistré, mais pas publié. {problem}"),
+        None => format!("✅ Panneau « {label} » enregistré.{}", where_published(panel)),
+    };
+    for (_, problem) in problems.iter().filter(|(kind, _)| *kind != panel.kind) {
+        text.push_str(&format!("\n⚠️ {problem}"));
+    }
+    text
+}
+
+/// Liste des panneaux après une republication : salon de chacun, ou ce qui l'empêche de paraître.
+fn panels_reply(panels: &[Panel], problems: &[(Kind, String)]) -> String {
+    let lines: Vec<String> = panels
+        .iter()
+        .map(|p| {
+            let problem = problems.iter().find(|(kind, _)| *kind == p.kind).map(|(_, problem)| problem);
+            match (&p.channel_id, problem) {
+                (Some(_), Some(problem)) => format!("• {} : ⚠️ non publié. {problem}", p.kind.label()),
+                (Some(channel), None) => format!("• {} : <#{channel}>", p.kind.label()),
+                (None, _) => format!("• {} : pas de salon (`{}`)", p.kind.label(), super::config::channel_fix(p.kind)),
+            }
+        })
+        .collect();
+    let head = if problems.is_empty() { "🔁 Panneaux republiés :" } else { "⚠️ Republication incomplète :" };
+    format!("{head}\n{}", lines.join("\n"))
 }
 
 async fn set_open(ix: &Ix, open: bool) -> Result<()> {
@@ -176,16 +208,9 @@ async fn republish(ix: &Ix) -> Result<()> {
         return Ok(());
     }
     ix.defer(true).await?;
-    publish::refresh(&ix.ctx, &guild).await;
+    let problems = publish::refresh(&ix.ctx, &guild).await;
     let panels = service::all(&ix.ctx.db, &guild).await?;
-    let lines: Vec<String> = panels
-        .iter()
-        .map(|p| match &p.channel_id {
-            Some(channel) => format!("• {} : <#{channel}>", p.kind.label()),
-            None => format!("• {} : pas de salon (`{}`)", p.kind.label(), super::config::channel_fix(p.kind)),
-        })
-        .collect();
-    say(ix, format!("🔁 Panneaux republiés :\n{}", lines.join("\n"))).await
+    say(ix, panels_reply(&panels, &problems)).await
 }
 
 /// `/config infos` (descriptions brèves : `/config` approche la limite de 4000 caractères).
@@ -210,6 +235,7 @@ pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
     let role = options.role("role_acceptation");
     let clear = options.boolean("sans_role") == Some(true);
     let mut notes = Vec::new();
+    let mut refused = None;
     if !channels.is_empty() || role.is_some() || clear {
         if !ix.has_permission(Permissions::MANAGE_GUILD) {
             return ix.reply(Reply::ephemeral(MANAGE_GUILD_ONLY)).await;
@@ -247,9 +273,14 @@ pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
         } else if clear {
             service::set_accept_role(&ix.ctx.db, &guild, None, now).await?;
         }
-        publish::refresh(&ix.ctx, &guild).await;
+        refused = Some(publish::refresh(&ix.ctx, &guild).await);
     }
     let panels = service::all(&ix.ctx.db, &guild).await?;
+    // Sans changement, rien n'est republié : les droits du bot sont lus dans le cache.
+    let problems = refused.unwrap_or_else(|| {
+        panels.iter().filter_map(|p| publish::problem(&ix.ctx, p).map(|problem| (p.kind, problem))).collect()
+    });
+    notes.extend(problems.into_iter().map(|(_, problem)| format!("⚠️ {problem}")));
     let accept_role = service::accept_role(&ix.ctx.db, &guild).await?;
     let mut lines: Vec<String> = panels
         .iter()
@@ -279,5 +310,47 @@ mod tests {
         let alone = CommandBuilder::new("x", "x", CommandType::ChatInput).option(config_subcommand()).build();
         let characters = twilight_validate::command::command_characters(&alone) - 2;
         assert!(characters <= 130, "/config infos : {characters} caractères");
+    }
+
+    fn panel(kind: Kind, channel: Option<&str>) -> Panel {
+        Panel {
+            kind,
+            channel_id: channel.map(str::to_owned),
+            message_id: None,
+            title: None,
+            body: None,
+            image_url: None,
+            footer: None,
+            open: true,
+            updated_by: None,
+            updated_at: None,
+        }
+    }
+
+    #[test]
+    fn a_panel_that_could_not_be_published_is_not_answered_with_a_bare_check_mark() {
+        // Bug du 6 décembre 2026 : « ✅ » alors que le règlement n'avait pas été publié.
+        let refused = "Je ne peux pas publier le panneau Règlement dans #règlement : il me manque « Envoyer des \
+                       messages ». Donne ce droit à mon rôle dans le salon ou sa catégorie.";
+        let rules = panel(Kind::Reglement, Some("55"));
+        let reply = saved_reply(&rules, &[(Kind::Reglement, refused.to_owned())]);
+        assert!(reply.starts_with("⚠️ Panneau « Règlement » enregistré, mais pas publié."), "{reply}");
+        assert!(reply.ends_with(refused) && !reply.contains('✅'), "{reply}");
+        assert_eq!(saved_reply(&rules, &[]), "✅ Panneau « Règlement » enregistré. Il est à jour dans <#55>.");
+        // Un autre panneau en échec est signalé aussi.
+        let help = saved_reply(&panel(Kind::Aide, Some("56")), &[(Kind::Reglement, refused.to_owned())]);
+        assert!(help.starts_with("✅ Panneau « Besoin d'aide » enregistré.") && help.contains(refused), "{help}");
+    }
+
+    #[test]
+    fn the_republication_lists_the_panels_left_unpublished() {
+        let panels =
+            [panel(Kind::Reglement, Some("55")), panel(Kind::Aide, Some("56")), panel(Kind::Recrutement, None)];
+        let all = panels_reply(&panels, &[]);
+        assert!(all.starts_with("🔁 Panneaux republiés :\n• Règlement : <#55>"), "{all}");
+        let partial = panels_reply(&panels, &[(Kind::Reglement, "il me manque « Envoyer des messages »".to_owned())]);
+        assert!(partial.starts_with("⚠️ Republication incomplète :"), "{partial}");
+        assert!(partial.contains("• Règlement : ⚠️ non publié. il me manque"), "{partial}");
+        assert!(partial.contains("• Besoin d'aide : <#56>") && partial.contains("pas de salon"), "{partial}");
     }
 }

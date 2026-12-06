@@ -1,7 +1,9 @@
 //! Panneaux d'information (règlement, aide, recrutement) : textes, salons,
 //! rôle d'acceptation et acceptations du règlement, réservés à `infos.regler`
 //! (admins par défaut). Chaque enregistrement est journalisé et met à jour le
-//! panneau sur Discord, comme le formulaire `/infos modifier`.
+//! panneau sur Discord, comme le formulaire `/infos modifier` ; un panneau que
+//! le bot ne peut pas publier est signalé (`publishProblem`), le texte restant
+//! enregistré.
 
 use super::{
     ApiError, ApiResult, JsonBody, MemberRef, Members, RoleRef, Session,
@@ -34,7 +36,7 @@ pub fn routes() -> Router<Context> {
 }
 
 /// Panneau d'information.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, ToSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum InfoKind {
     Reglement,
@@ -78,6 +80,10 @@ pub struct InfoPanel {
     pub updated_at: Option<String>,
     #[schema(required = true)]
     pub updated_by: Option<MemberRef>,
+    /// Ce qui empêche le bot de publier ou de tenir à jour le panneau dans son
+    /// salon (droit manquant, refus de Discord) ; `null` : rien à signaler.
+    #[schema(required = true)]
+    pub publish_problem: Option<String>,
 }
 
 /// Une acceptation du règlement.
@@ -143,6 +149,7 @@ async fn build(ctx: &Ctx, guild_id: Id<GuildMarker>) -> ApiResult<InfoPanels> {
         .await?
         .into_iter()
         .map(|panel| InfoPanel {
+            publish_problem: publish::problem(ctx, &panel),
             kind: panel.kind.into(),
             label: panel.kind.label().to_owned(),
             channel_name: panel.channel_id.as_deref().and_then(channel_name),
@@ -187,7 +194,8 @@ pub async fn show(State(ctx): State<Context>, session: Session, Path(guild): Pat
     Ok(json(&build(&ctx, guild_id).await?))
 }
 
-/// Remplace les textes d'un panneau (`infos.regler`, membre du clan), journalisé ; le panneau suit sur Discord.
+/// Remplace les textes d'un panneau (`infos.regler`, membre du clan), journalisé ; le panneau suit sur Discord
+/// (sinon, `publishProblem` dit pourquoi).
 #[utoipa::path(
     put, path = "/api/guilds/{guild}/infos/{kind}", tag = "infos", operation_id = "updateInfoPanel",
     params(
@@ -218,6 +226,11 @@ pub async fn update(
     let by = session.viewer.id.to_string();
     service::save_texts(&ctx.db, &guild_id.to_string(), kind, &texts, &by, DbTime::now()).await?;
     record(&ctx, &session, guild_id, Entry::new(Action::InfosTextes, None, views::journal(kind, &texts))).await;
-    publish::refresh_in_background(&ctx, guild_id.to_string());
-    Ok(json(&build(&ctx, guild_id).await?))
+    // Le panneau modifié seulement, attendu : un refus de Discord revient dans la réponse.
+    let refused = publish::refresh_panel(&ctx, &guild_id.to_string(), kind).await;
+    let mut panels = build(&ctx, guild_id).await?;
+    if let (Some(refused), Some(panel)) = (refused, panels.panels.iter_mut().find(|p| p.kind == InfoKind::from(kind))) {
+        panel.publish_problem = Some(refused);
+    }
+    Ok(json(&panels))
 }

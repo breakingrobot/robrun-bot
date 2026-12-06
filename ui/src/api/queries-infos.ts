@@ -2,6 +2,8 @@
 
 import { queryOptions } from '@tanstack/react-query'
 
+import { savedMessage } from '@/lib/infos'
+
 import { api } from './client'
 import { g, useGuildMutation } from './queries'
 import type { InfoKind, InfoPanels, InfoPanelUpdate } from './types'
@@ -16,6 +18,6 @@ export const useSaveInfoPanel = (guildId: string, kind: InfoKind) =>
   useGuildMutation(
     guildId,
     (body: InfoPanelUpdate) => api<InfoPanels>('PUT', `${g(guildId)}/infos/${kind}`, { body }),
-    'Panneau enregistré : il se met à jour sur Discord.',
+    (result) => savedMessage(result, kind),
     [['infos']],
   )
