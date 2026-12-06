@@ -10,19 +10,19 @@
  * GET  /api/guilds/:g/cibles.csv                              → CSV (`cible.gerer`, journalisé)
  */
 
-import type { MemberRef } from './types'
+import type { DistrictView, MemberRef } from './types'
 
 export type CibleStatus = 'reperee' | 'planifiee' | 'raidee' | 'vide'
 
 export type CibleView = {
   id: string
   name: string
-  district: number
+  /** `null` : cible repérée avant les districts nommés (voir `label`). */
+  district: DistrictView | null
   colony: number
-  plot: string | null
   clan: string | null
   notes: string | null
-  /** « District 3 · colonie 12 · terrain 7B ». */
+  /** « Fall Rock T2 · colonie 12 » (« District 3 · colonie 12 » pour une ancienne cible). */
   label: string
   status: CibleStatus
   /** Serveur de jeu du cycle où la base a été repérée. */
@@ -57,9 +57,11 @@ export type CiblesBoard = {
 
 export type CibleInput = {
   name: string
-  district: number
+  /** « Fall Rock » (ou « Fall Rock T2 ») ; vide : inchangé. */
+  district: string
+  /** Obligatoire pour un district nouveau. */
+  tier?: number | null
   colony: number
-  plot: string
   clan: string
   notes: string
 }

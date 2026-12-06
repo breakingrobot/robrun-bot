@@ -20,9 +20,10 @@ import type { GuildHealth } from '@/api/types-site'
 
 import { registerAnnoncesRoutes } from './annonces'
 import { registerBonsPlansRoutes } from './bonsplans'
-import { registerCiblesRoutes } from './cibles'
+import { cibleHolders, registerCiblesRoutes } from './cibles'
 import { registerClanRoutes } from './clan'
 import { registerClansRoutes } from './clans'
+import { registerDistrictsRoutes } from './districts'
 import { registerEncyclopedieRoutes } from './encyclopedie'
 import {
   ACTIONS,
@@ -44,7 +45,7 @@ import { registerMinuteursRoutes } from './minuteurs'
 import { registerNotificationsRoutes } from './notifications'
 import { registerOpsRoutes } from './ops'
 import { registerPublicPageRoutes } from './page-publique'
-import { registerRaidRoutes } from './raid'
+import { raidBaseHolders, registerRaidRoutes } from './raid'
 import { registerWelcomeRoutes } from './reglages-accueil'
 import { registerSanctionRoutes } from './sanctions'
 import { registerStatsRoutes } from './stats'
@@ -330,6 +331,14 @@ registerPublicPageRoutes({ route, requireGuild, fail: (status, message) => new H
 registerWelcomeRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
 // Panneaux d'information : infos.ts.
 registerInfosRoutes({ route, requireGuild, fail: (status, message) => new HttpError(status, message) })
+// Districts nommés : districts.ts (référentiel partagé par les bases et les cibles).
+registerDistrictsRoutes({
+  route,
+  requireGuild,
+  fail: (status, message) => new HttpError(status, message),
+  bases: raidBaseHolders,
+  cibles: cibleHolders,
+})
 
 const delay = (ms: number) =>
   // oxlint-disable-next-line promise/avoid-new -- seule façon d'attendre un minuteur

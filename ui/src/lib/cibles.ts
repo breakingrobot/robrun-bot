@@ -1,8 +1,9 @@
 // Cibles de raid : libellés des statuts, tri de la galerie (cibles du cycle ou archives du wipe), contrôle de la
-// saisie avant envoi (mêmes bornes que le bot).
+// saisie avant envoi (mêmes règles que le bot : district nommé avec son niveau, colonie, pas de terrain).
 
-import type { CibleInput, CibleStatus, CibleView } from '@/api/types'
-import { COLONIES, DISTRICTS, PLOT_MAX } from '@/lib/raid'
+import type { CibleInput, CibleStatus, CibleView, DistrictView } from '@/api/types'
+import { checkDistrict } from '@/lib/districts'
+import { COLONY_ERROR, readColony } from '@/lib/raid'
 
 export const NAME_MAX = 60
 export const CLAN_MAX = 60
@@ -29,30 +30,25 @@ export const filterCibles = (cibles: readonly CibleView[], filter: CiblesFilter)
       (filter.statut === undefined || cible.status === filter.statut),
   )
 
-export type CibleDraft = { name: string; district: string; colony: string; plot: string; clan: string; notes: string }
-
-const whole = (value: string, max: number): number | null => {
-  const text = value.trim()
-  if (!/^\d+$/u.test(text)) return null
-  const number = Number(text)
-  return number >= 1 && number <= max ? number : null
-}
+export type CibleDraft = { name: string; district: string; tier: string; colony: string; clan: string; notes: string }
 
 const length = (text: string) => [...text].length
 
-/** Saisie → corps de la requête, ou le message à montrer. */
-export const checkCible = (draft: CibleDraft): { ok: true; value: CibleInput } | { ok: false; error: string } => {
+/** Saisie → corps de la requête, ou le message à montrer. District vide : celui de la fiche reste. */
+export const checkCible = (
+  draft: CibleDraft,
+  known: readonly DistrictView[] | null,
+): { ok: true; value: CibleInput } | { ok: false; error: string } => {
   const name = draft.name.trim()
   if (name === '' || length(name) > NAME_MAX) {
     return { ok: false, error: `Donnez un nom à la cible (${NAME_MAX} caractères au plus).` }
   }
-  const district = whole(draft.district, DISTRICTS)
-  if (district === null) return { ok: false, error: `Le district va de 1 à ${DISTRICTS}.` }
-  const colony = whole(draft.colony, COLONIES)
-  if (colony === null) return { ok: false, error: `La colonie va de 1 à ${COLONIES}.` }
-  const [plot, clan, notes] = [draft.plot.trim(), draft.clan.trim(), draft.notes.trim()]
-  if (length(plot) > PLOT_MAX) return { ok: false, error: `Le terrain tient en ${PLOT_MAX} caractères.` }
+  const district = checkDistrict(draft, known, true)
+  if (!district.ok) return district
+  const colony = readColony(draft.colony)
+  if (colony === null) return { ok: false, error: COLONY_ERROR }
+  const [clan, notes] = [draft.clan.trim(), draft.notes.trim()]
   if (length(clan) > CLAN_MAX) return { ok: false, error: `Le clan tient en ${CLAN_MAX} caractères.` }
   if (length(notes) > NOTES_MAX) return { ok: false, error: `Les notes tiennent en ${NOTES_MAX} caractères.` }
-  return { ok: true, value: { name, district, colony, plot, clan, notes } }
+  return { ok: true, value: { name, ...district.value, colony, clan, notes } }
 }

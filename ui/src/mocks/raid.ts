@@ -1,4 +1,4 @@
-// Maquette de l'alerte raid : bases du cycle, une alerte en cours, historique. État en mémoire ; règles du bot
+// Maquette de l'alerte raid : bases du cycle (district nommé et colonie), une alerte en cours, historique. État en mémoire ; règles du bot
 // reprises à l'essentiel (une alerte à la fois par base, clôture par le lanceur, un défenseur ou le staff).
 
 import type {
@@ -11,8 +11,10 @@ import type {
   RaidBaseView,
   RaidBoard,
 } from '@/api/types'
-import { checkSpot } from '@/lib/raid'
+import { COLONY_ERROR, readColony } from '@/lib/raid'
 
+import { DISTRICTS, placeLabel, resolveDistrict } from './districts'
+import type { DistrictHolder } from './districts'
 import { ME, member, nextId, NOW } from './fixtures'
 
 type Route = (
@@ -38,10 +40,7 @@ const TEAMS = [
 /** Équipe du compte connecté. */
 const MY_TEAM = 'team-alpha'
 
-const spot = (district: number, colony: number, plot: string) =>
-  `District ${district} · colonie ${colony} · terrain ${plot}`
-
-const base = (teamIndex: number, [district, colony, plot]: [number, number, string], by: MemberRef): RaidBaseView => {
+const base = (teamIndex: number, district: RaidBaseView['district'], colony: number, by: MemberRef): RaidBaseView => {
   const team = TEAMS[teamIndex] ?? TEAMS[0]
   return {
     id: `base-${team?.id}`,
@@ -49,14 +48,23 @@ const base = (teamIndex: number, [district, colony, plot]: [number, number, stri
     teamName: team?.name ?? '',
     district,
     colony,
-    plot,
-    label: spot(district, colony, plot),
+    label: placeLabel(district, colony),
     updatedBy: by,
     updatedAt: iso(NOW - 26 * 60 * MINUTE),
   }
 }
 
-const BASES: RaidBaseView[] = [base(0, [3, 12, '7B'], ME), base(1, [7, 40, '2'], member(3))]
+/** Alpha dans Fall Rock ; Bravo déclarée avant les districts nommés (« District 3 · colonie 40 »). */
+const BASES: RaidBaseView[] = [base(0, DISTRICTS[0] ?? null, 12, ME), base(1, null, 40, member(3))]
+
+/** Bases, pour le décompte et la fusion des districts. */
+export const raidBaseHolders = (): DistrictHolder[] => BASES
+
+/** Libellé à jour (un district corrigé change le libellé de ses bases). */
+const fresh = (b: RaidBaseView): RaidBaseView => ({
+  ...b,
+  label: b.district ? placeLabel(b.district, b.colony) : b.label,
+})
 
 type AlertState = Omit<RaidAlertView, 'mine' | 'canClose'>
 
@@ -79,9 +87,9 @@ const alertOf = (b: RaidBaseView, raisedBy: MemberRef, raisedAt: number): AlertS
 })
 
 const ALERTS: AlertState[] = [
-  { ...alertOf(BASES[1] ?? base(1, [7, 40, '2'], ME), member(4), NOW - 3 * MINUTE), responders: [member(3)] },
+  { ...alertOf(BASES[1] ?? base(1, null, 40, ME), member(4), NOW - 3 * MINUTE), responders: [member(3)] },
   {
-    ...alertOf(BASES[0] ?? base(0, [3, 12, '7B'], ME), member(2), NOW - 2 * 24 * 60 * MINUTE),
+    ...alertOf(BASES[0] ?? base(0, null, 12, ME), member(2), NOW - 2 * 24 * 60 * MINUTE),
     closedAt: iso(NOW - 2 * 24 * 60 * MINUTE + 25 * MINUTE),
     closedBy: member(2),
     outcome: 'repousse',
@@ -89,7 +97,7 @@ const ALERTS: AlertState[] = [
     responders: [ME, member(1)],
   },
   {
-    ...alertOf(BASES[1] ?? base(1, [7, 40, '2'], ME), member(5), NOW - 5 * 24 * 60 * MINUTE),
+    ...alertOf(BASES[1] ?? base(1, null, 40, ME), member(5), NOW - 5 * 24 * 60 * MINUTE),
     closedAt: iso(NOW - 5 * 24 * 60 * MINUTE + 120 * MINUTE),
   },
 ]
@@ -115,7 +123,7 @@ export const registerRaidRoutes = ({ route, requireGuild, fail }: RaidDeps) => {
   route('GET', `${G}/raid`, (m): RaidBoard => {
     const guild = requireGuild(m[1] ?? '', 'raid.alerter')
     return {
-      bases: BASES,
+      bases: BASES.map((b) => fresh(b)),
       open: ALERTS.filter((a) => a.closedAt === null)
         .toSorted(byRecent)
         .map((a) => view(a, guild)),
@@ -137,17 +145,17 @@ export const registerRaidRoutes = ({ route, requireGuild, fail }: RaidDeps) => {
       throw fail(403, 'Seuls les titulaires d’une équipe déclarent sa base ; un Lieutenant peut la corriger.')
     }
     const input = body as RaidBaseInput
-    const checked = checkSpot({ district: String(input.district), colony: String(input.colony), plot: input.plot })
-    if (!checked.ok) throw fail(422, checked.error)
-    const { district, colony, plot } = checked.value
+    const colony = readColony(String(input.colony))
+    if (colony === null) throw fail(422, COLONY_ERROR)
+    const district = resolveDistrict(input.district, input.tier)
+    if (!district.ok) throw fail(422, district.error)
     const saved: RaidBaseView = {
       id: `base-${team.id}`,
       teamId: team.id,
       teamName: team.name,
-      district,
+      district: district.value,
       colony,
-      plot,
-      label: spot(district, colony, plot),
+      label: placeLabel(district.value, colony),
       updatedBy: ME,
       updatedAt: iso(Date.now()),
     }

@@ -13,12 +13,11 @@ const elodie = { id: '42', name: 'Elodie', avatarUrl: null }
 const CIBLE: CibleView = {
   id: 'c1',
   name: 'Entrepôt',
-  district: 3,
+  district: { id: 'd1', name: 'Fall Rock', tier: 2, label: 'Fall Rock T2' },
   colony: 12,
-  plot: '7B',
   clan: '[KRA]',
   notes: null,
-  label: 'District 3 · colonie 12 · terrain 7B',
+  label: 'Fall Rock T2 · colonie 12',
   status: 'reperee',
   serverId: 'EU-0 1810',
   captures: [1, 2],
@@ -42,7 +41,7 @@ describe('carte d’une cible de raid', () => {
       'src',
       `/api/guilds/${TEST_GUILD.id}/cibles/c1/captures/1`,
     )
-    expect(screen.getByText('District 3 · colonie 12 · terrain 7B')).toBeVisible()
+    expect(screen.getByText('Fall Rock T2 · colonie 12')).toBeVisible()
     expect(screen.getByText('Repérée')).toBeVisible()
     expect(screen.getByText('[KRA]', { exact: false })).toBeVisible()
   })

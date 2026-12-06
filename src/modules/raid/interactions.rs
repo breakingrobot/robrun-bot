@@ -2,7 +2,7 @@
 //! le panneau, base de son équipe, rôle Défense, « J'arrive » et clôture.
 
 use super::{
-    ATTACKER_MAX, Outcome, PLOT_MAX, actions, commands, may_close,
+    ATTACKER_MAX, Outcome, actions, commands, districts, may_close,
     service::{self},
     views::{self, cid},
 };
@@ -93,13 +93,18 @@ async fn base_modal(ix: &Ix, team_id: &str) -> Result<()> {
             .as_ref()
             .map_or_else(|| "Base de l'équipe".to_owned(), |b| truncate(&format!("Base de {}", b.team_name), 45)),
         vec![
-            label("District", Some("1 à 10"), field("district", "3", value(|b| b.district.to_string()), 2, true)),
-            label("Colonie", Some("1 à 51"), field("colonie", "12", value(|b| b.colony.to_string()), 2, true)),
             label(
-                "Terrain",
-                Some("Numéro de terrain, tel que vous le notez"),
-                field("terrain", "7", value(|b| b.plot.clone()), PLOT_MAX as u16, true),
+                "District",
+                Some("Nom et niveau tels qu'affichés en jeu (niveau inutile si le district est connu)"),
+                field(
+                    "district",
+                    "Fall Rock T2",
+                    known.as_ref().and_then(|b| b.spot().district).map(|d| d.label()),
+                    districts::TYPED_MAX,
+                    true,
+                ),
             ),
+            label("Colonie", Some("1 à 51"), field("colonie", "12", value(|b| b.colony.to_string()), 2, true)),
         ],
     )
     .await
@@ -148,12 +153,10 @@ async fn close_modal(ix: &Ix, alert_id: &str) -> Result<()> {
 pub async fn modal(ix: &Ix, custom_id: &CustomId<'_>, data: &ModalInteractionData) -> Result<()> {
     match custom_id.action {
         "base-modal" => {
-            let number = |id: &str| modal_text(data, id).trim().parse::<i64>().ok();
-            let (Some(district), Some(colony)) = (number("district"), number("colonie")) else {
-                return ix.reply(Reply::ephemeral("District et colonie sont des nombres.")).await;
-            };
-            let plot = modal_text(data, "terrain");
-            commands::save_base(ix, Some(custom_id.id), (district, colony, &plot)).await
+            let district = modal_text(data, "district");
+            let colony = modal_text(data, "colonie").trim().parse::<i64>().ok();
+            let form = actions::SpotForm { district: &district, tier: None, colony };
+            commands::save_base(ix, Some(custom_id.id), &form).await
         }
         "close-modal" => {
             let outcome = modal_select(data, "issue")

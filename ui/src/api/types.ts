@@ -59,6 +59,7 @@ export type Perm =
   | 'accueil.regler'
   | 'annonces.publier'
   | 'infos.regler'
+  | 'raid.districts'
 
 // ---------------------------------------------------------------------------
 // Session — GET /api/me (toujours 200, même sans connexion)

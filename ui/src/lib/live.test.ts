@@ -26,6 +26,11 @@ describe('mise à jour en direct', () => {
     expect(queryKeysFor('42', 'clans')).toStrictEqual([['guild', '42', 'clans']])
   })
 
+  it('une cible peut ajouter ou retirer un district : la liste des districts suit', () => {
+    expect(queryKeysFor('42', 'cibles')).toContainEqual(['guild', '42', 'raid', 'districts'])
+    expect(queryKeysFor('42', 'raid')).toContainEqual(['guild', '42', 'raid'])
+  })
+
   it('la configuration recharge aussi les droits ; `*` recharge tout', () => {
     expect(queryKeysFor('42', 'config')).toContainEqual(['me'])
     expect(queryKeysFor('42', 'journal')).not.toContainEqual(['me'])

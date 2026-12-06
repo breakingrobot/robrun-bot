@@ -103,6 +103,8 @@ actions! {
     PagePublique => "page.publique", "🌐 Page publique modifiée";
     AnnoncePubliee => "annonces.publier", "📣 Annonce du staff publiée";
     InfosTextes => "infos.textes", "📌 Panneau d'information modifié";
+    RaidDistrict => "raid.district", "🗺️ District corrigé";
+    RaidDistrictRemove => "raid.district_remove", "🗺️ District retiré";
 }
 
 /// Une action à journaliser.

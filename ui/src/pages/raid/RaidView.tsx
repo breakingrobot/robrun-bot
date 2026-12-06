@@ -6,6 +6,7 @@ import { EmptyState } from '@/molecules/EmptyState'
 import { Section } from '@/molecules/Section'
 import { AlertCard } from '@/pages/raid/AlertCard'
 import { BasesSection } from '@/pages/raid/BasesSection'
+import { DistrictsSection } from '@/pages/raid/DistrictsSection'
 import { RaidHistory } from '@/pages/raid/RaidHistory'
 
 export type RaidViewProps = {
@@ -40,6 +41,7 @@ export const RaidView = ({ guildId, board, canAct, sheets }: RaidViewProps) => {
         )}
       </Section>
       <BasesSection guildId={guildId} board={board} canAct={canAct} now={now} />
+      <DistrictsSection guildId={guildId} />
       <RaidHistory alerts={board.history} />
     </>
   )

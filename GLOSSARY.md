@@ -11,7 +11,8 @@ Vocabulaire du bot et du site. Un mot, un sens : le code, les textes visibles et
 | **Cycle** | La période de 7 jours que le clan passe sur un serveur de jeu, de son arrivée au wipe. Les équipes, bases et cibles appartiennent à un cycle. |
 | **Temps de prison** | Progression permanente du joueur, en années. L'argent possédé au wipe y est converti (500 000 $ = 1 an, 40 ans au plus par serveur de jeu et par jour). |
 | **Notoriété** | Niveau de 1 à 5 d'un groupe pendant une visite en ville ; il multiplie les prix de revente. |
-| **Colonie** | Regroupement de terrains dans un district. Une base se désigne par district, numéro de colonie et numéro de terrain. |
+| **District** | Zone de la carte, nommée en jeu avec son niveau : T1, T2 ou T3 (« Fall Rock T2 »). Chaque serveur Discord tient sa liste de districts, alimentée par les déclarations. |
+| **Colonie** | Regroupement de terrains dans un district, numéroté de 1 à 51. Une base se désigne par son district et son numéro de colonie (« Fall Rock T2 · colonie 12 ») ; le numéro de terrain n'est pas visible en jeu. |
 | **Conflit** | Combat de clans pour un commerce (3v3, 6v6 ou 12v12) ou un district, en trois phases : enchères, pause, combat. |
 
 ## Le clan
@@ -37,7 +38,7 @@ Vocabulaire du bot et du site. Un mot, un sens : le code, les textes visibles et
 | Terme | Sens |
 |---|---|
 | **Op** | Événement planifié du clan : conflit, braquage, raid ou défense, avec réponses Présent, Absent, Retard. |
-| **Base** | Terrain d'une équipe sur le serveur de jeu du cycle, déclaré une fois pour que l'alerte parte sans saisie. |
+| **Base** | Terrain d'une équipe sur le serveur de jeu du cycle, désigné par district et colonie, déclaré une fois pour que l'alerte parte sans saisie. |
 | **Alerte raid** | Appel à défendre une base attaquée. |
 | **Cible** | Base adverse repérée, à raider. |
 | **Bon plan** | Astuce illustrée proposée par un membre et validée par le staff. |

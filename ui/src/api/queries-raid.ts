@@ -5,7 +5,17 @@ import { queryOptions } from '@tanstack/react-query'
 
 import { api } from './client'
 import { g, useGuildMutation } from './queries'
-import type { RaidAlertClose, RaidAlertView, RaidBaseInput, RaidBaseView, RaidBoard, RaidDefense } from './types'
+import type {
+  DistrictCorrection,
+  DistrictInput,
+  DistrictList,
+  RaidAlertClose,
+  RaidAlertView,
+  RaidBaseInput,
+  RaidBaseView,
+  RaidBoard,
+  RaidDefense,
+} from './types'
 
 const id = encodeURIComponent
 
@@ -56,5 +66,32 @@ export const useSetRaidDefense = (guildId: string) =>
     guildId,
     (active: boolean) => api<RaidDefense>('PUT', `${g(guildId)}/raid/defense`, { body: { active } }),
     ({ active }) => (active ? 'Rôle Défense activé : vous serez prévenu des alertes.' : 'Rôle Défense coupé.'),
+    [['raid']],
+  )
+
+/** Référentiel des districts : saisie d'une base ou d'une cible, corrections du staff. */
+export const districtsQuery = (guildId: string) =>
+  queryOptions({
+    queryKey: ['guild', guildId, 'raid', 'districts'],
+    queryFn: ({ signal }) => api<DistrictList>('GET', `${g(guildId)}/raid/districts`, { signal }),
+  })
+
+export const useCorrectDistrict = (guildId: string) =>
+  useGuildMutation(
+    guildId,
+    ({ districtId, body }: { districtId: string; body: DistrictInput }) =>
+      api<DistrictCorrection>('PUT', `${g(guildId)}/raid/districts/${id(districtId)}`, { body }),
+    ({ district, merged, changed }) => {
+      if (merged) return `Districts fusionnés dans ${district.label}.`
+      return changed ? `District corrigé : ${district.label}.` : `Rien à changer : ${district.label} est déjà ainsi.`
+    },
+    [['raid'], ['cibles']],
+  )
+
+export const useRemoveDistrict = (guildId: string) =>
+  useGuildMutation(
+    guildId,
+    (districtId: string) => api<void>('DELETE', `${g(guildId)}/raid/districts/${id(districtId)}`),
+    'District retiré.',
     [['raid']],
   )

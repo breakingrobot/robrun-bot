@@ -167,6 +167,7 @@ export const ALL_PERMS: Perm[] = [
   'accueil.regler',
   'annonces.publier',
   'infos.regler',
+  'raid.districts',
 ]
 
 export const GUILDS: GuildAccess[] = [
@@ -297,6 +298,14 @@ export const ACTIONS: ActionDef[] = [
     "Panneaux d'information",
     "Rédiger le règlement, l'aide et le recrutement, ouvrir ou fermer le recrutement, voir qui a accepté le règlement",
     'admin',
+  ),
+  strict(
+    action(
+      'raid.districts',
+      'Alerte raid',
+      "Corriger le nom ou le niveau d'un district, fusionner un doublon, le retirer",
+      'lead',
+    ),
   ),
 ]
 

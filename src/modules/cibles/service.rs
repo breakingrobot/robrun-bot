@@ -2,14 +2,18 @@
 //! wipe. Toute requête est bornée au serveur (`"guildId"`).
 
 use super::{Details, Status};
+use crate::modules::raid::districts::{self, Named};
 use crate::util::ids::new_id;
 use crate::util::time::DbTime;
 use anyhow::Result;
 use sqlx::SqlitePool;
 
-const COLUMNS: &str = r#"c."id", c."guildId", c."cycleId", c."name", c."district", c."colony", c."plot", c."clan",
-    c."notes", c."status", c."opId", c."threadId", c."createdById", c."createdAt", c."updatedById", c."updatedAt",
-    c."closedAt""#;
+const COLUMNS: &str = r#"c."id", c."guildId", c."cycleId", c."name", c."district", c."colony", c."districtId",
+    d."name" AS "districtName", d."tier" AS "districtTier", c."clan", c."notes", c."status", c."opId", c."threadId",
+    c."createdById", c."createdAt", c."updatedById", c."updatedAt", c."closedAt""#;
+
+/// District nommé d'une cible (absent sur une cible d'avant les districts nommés).
+const DISTRICT_JOIN: &str = r#"LEFT JOIN "District" d ON d."id" = c."districtId" AND d."guildId" = c."guildId""#;
 
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct Cible {
@@ -19,9 +23,15 @@ pub struct Cible {
     #[sqlx(rename = "cycleId")]
     pub cycle_id: Option<String>,
     pub name: String,
+    /// Numéro de district des cibles d'avant les districts nommés (0 ensuite).
     pub district: i64,
     pub colony: i64,
-    pub plot: Option<String>,
+    #[sqlx(rename = "districtId")]
+    pub district_id: Option<String>,
+    #[sqlx(rename = "districtName")]
+    pub district_name: Option<String>,
+    #[sqlx(rename = "districtTier")]
+    pub district_tier: Option<i64>,
     pub clan: Option<String>,
     pub notes: Option<String>,
     status: String,
@@ -59,9 +69,11 @@ impl Cible {
             guild_id: "g1".to_owned(),
             cycle_id: Some("c1".to_owned()),
             name: name.to_owned(),
-            district: 3,
+            district: 0,
             colony: 12,
-            plot: Some("7B".to_owned()),
+            district_id: Some("d1".to_owned()),
+            district_name: Some("Fall Rock".to_owned()),
+            district_tier: Some(2),
             clan: None,
             notes: None,
             status: status.code().to_owned(),
@@ -75,21 +87,26 @@ impl Cible {
         }
     }
 
-    #[cfg(test)]
-    pub fn details(&self) -> Details {
-        Details {
-            name: self.name.clone(),
-            district: self.district,
-            colony: self.colony,
-            plot: self.plot.clone(),
-            clan: self.clan.clone(),
-            notes: self.notes.clone(),
+    /// District nommé, s'il y en a un.
+    pub fn named_district(&self) -> Option<Named> {
+        match (&self.district_id, &self.district_name, self.district_tier) {
+            (Some(id), Some(name), Some(tier)) => Some(Named { id: id.clone(), name: name.clone(), tier }),
+            _ => None,
         }
     }
 
-    /// « District 3 · colonie 12 · terrain 7B ».
+    fn district_parts(&self) -> Option<(&str, i64)> {
+        self.district_name.as_deref().zip(self.district_tier)
+    }
+
+    /// « Fall Rock T2 · colonie 12 » (« District 3 · colonie 12 » pour une ancienne cible).
     pub fn place(&self) -> String {
-        super::place(self.district, self.colony, self.plot.as_deref())
+        districts::place(self.district_parts(), self.district, self.colony)
+    }
+
+    /// « Fall Rock T2 C12 », pour le titre du fil.
+    pub fn short_place(&self) -> String {
+        districts::short_place(self.district_parts(), self.district, self.colony)
     }
 }
 
@@ -98,6 +115,8 @@ pub struct NewCible<'a> {
     pub guild: &'a str,
     pub cycle_id: &'a str,
     pub details: &'a Details,
+    /// District du référentiel du serveur.
+    pub district: &'a Named,
     pub captures: &'a [(&'a str, Vec<u8>)],
     pub by: &'a str,
 }
@@ -117,17 +136,17 @@ pub async fn create(db: &SqlitePool, new: NewCible<'_>, now: DbTime) -> Result<C
     let details = new.details;
     let mut tx = db.begin().await?;
     sqlx::query(
-        r#"INSERT INTO "Cible" ("id", "guildId", "cycleId", "name", "district", "colony", "plot", "clan", "notes",
+        r#"INSERT INTO "Cible" ("id", "guildId", "cycleId", "name", "district", "colony", "districtId", "clan", "notes",
                                 "createdById", "createdAt", "updatedById", "updatedAt")
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?10, ?11)"#,
+           SELECT ?1, ?2, ?3, ?4, 0, ?5, d."id", ?7, ?8, ?9, ?10, ?9, ?10
+           FROM "District" d WHERE d."id" = ?6 AND d."guildId" = ?2"#,
     )
     .bind(&id)
     .bind(new.guild)
     .bind(new.cycle_id)
     .bind(&details.name)
-    .bind(details.district)
     .bind(details.colony)
-    .bind(&details.plot)
+    .bind(&new.district.id)
     .bind(&details.clan)
     .bind(&details.notes)
     .bind(new.by)
@@ -153,7 +172,7 @@ pub async fn create(db: &SqlitePool, new: NewCible<'_>, now: DbTime) -> Result<C
 
 pub async fn get(db: &SqlitePool, guild: &str, id: &str) -> Result<Option<Cible>> {
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        r#"SELECT {COLUMNS} FROM "Cible" c WHERE c."guildId" = ? AND c."id" = ?"#
+        r#"SELECT {COLUMNS} FROM "Cible" c {DISTRICT_JOIN} WHERE c."guildId" = ? AND c."id" = ?"#
     )))
     .bind(guild)
     .bind(id)
@@ -180,7 +199,8 @@ fn listed_query(filter: &str) -> String {
                (SELECT COUNT(*) FROM "CibleCapture" k WHERE k."cibleId" = c."id" AND k."guildId" = c."guildId")
                    AS "captures",
                y."serverId" AS "serverId"
-           FROM "Cible" c LEFT JOIN "Cycle" y ON y."id" = c."cycleId" AND y."guildId" = c."guildId"
+           FROM "Cible" c {DISTRICT_JOIN}
+           LEFT JOIN "Cycle" y ON y."id" = c."cycleId" AND y."guildId" = c."guildId"
            WHERE c."guildId" = ? {filter}"#
     )
 }
@@ -212,24 +232,29 @@ pub async fn capture(db: &SqlitePool, guild: &str, id: &str, position: i64) -> R
     .await?)
 }
 
-/// Corrige la saisie d'une cible ouverte. `None` si elle n'existe pas ici ou est close.
+/// Corrige la saisie d'une cible ouverte ; `district` à `None` : inchangé.
+/// `None` si elle n'existe pas ici ou est close.
 pub async fn update_details(
     db: &SqlitePool,
     guild: &str,
     id: &str,
-    details: &Details,
+    (details, district): (&Details, Option<&Named>),
     by: &str,
     now: DbTime,
 ) -> Result<Option<Cible>> {
+    // Un district nommé remplace l'ancien numéro (remis à 0), jamais un district d'un autre serveur.
     let done = sqlx::query(
-        r#"UPDATE "Cible" SET "name" = ?, "district" = ?, "colony" = ?, "plot" = ?, "clan" = ?, "notes" = ?,
-               "updatedById" = ?, "updatedAt" = ?
-           WHERE "guildId" = ? AND "id" = ? AND "closedAt" IS NULL"#,
+        r#"UPDATE "Cible" SET "name" = ?1,
+               "district" = CASE WHEN EXISTS (SELECT 1 FROM "District" d WHERE d."id" = ?2 AND d."guildId" = ?8)
+                   THEN 0 ELSE "district" END,
+               "districtId" = COALESCE((SELECT d."id" FROM "District" d WHERE d."id" = ?2 AND d."guildId" = ?8),
+                                       "districtId"),
+               "colony" = ?3, "clan" = ?4, "notes" = ?5, "updatedById" = ?6, "updatedAt" = ?7
+           WHERE "guildId" = ?8 AND "id" = ?9 AND "closedAt" IS NULL"#,
     )
     .bind(&details.name)
-    .bind(details.district)
+    .bind(district.map(|d| d.id.as_str()))
     .bind(details.colony)
-    .bind(&details.plot)
     .bind(&details.clan)
     .bind(&details.notes)
     .bind(by)
@@ -428,17 +453,34 @@ pub async fn set_thread(db: &SqlitePool, guild: &str, id: &str, thread: &str) ->
 /// Clôt, tous serveurs, les cibles ouvertes dont le cycle est clos (wipe) ou a
 /// disparu ; renvoie celles qui viennent d'être closes (fiches à verrouiller).
 pub async fn close_wiped(db: &SqlitePool, now: DbTime) -> Result<Vec<Cible>> {
-    Ok(sqlx::query_as(
+    let closed: Vec<(String, String)> = sqlx::query_as(
         r#"UPDATE "Cible" AS c SET "closedAt" = ?
            WHERE c."closedAt" IS NULL AND NOT EXISTS (
                SELECT 1 FROM "Cycle" y WHERE y."id" = c."cycleId" AND y."guildId" = c."guildId" AND y."closedAt" IS NULL
            )
-           RETURNING "id", "guildId", "cycleId", "name", "district", "colony", "plot", "clan", "notes", "status",
-               "opId", "threadId", "createdById", "createdAt", "updatedById", "updatedAt", "closedAt""#,
+           RETURNING "guildId", "id""#,
     )
     .bind(now)
     .fetch_all(db)
-    .await?)
+    .await?;
+    let mut cibles = Vec::with_capacity(closed.len());
+    for (guild, id) in closed {
+        cibles.extend(get(db, &guild, &id).await?);
+    }
+    Ok(cibles)
+}
+
+/// Cibles ouvertes d'un district (fiches à remettre à jour après une correction du district).
+pub async fn open_in_district(db: &SqlitePool, guild: &str, district_id: &str) -> Result<Vec<String>> {
+    let rows: Vec<(String,)> = sqlx::query_as(
+        r#"SELECT "id" FROM "Cible" WHERE "guildId" = ? AND "districtId" = ? AND "closedAt" IS NULL
+           ORDER BY "createdAt", "id""#,
+    )
+    .bind(guild)
+    .bind(district_id)
+    .fetch_all(db)
+    .await?;
+    Ok(rows.into_iter().map(|(id,)| id).collect())
 }
 
 #[cfg(test)]
@@ -474,19 +516,20 @@ mod tests {
     }
 
     fn details(name: &str) -> Details {
-        Details {
-            name: name.to_owned(),
-            district: 3,
-            colony: 12,
-            plot: Some("7B".to_owned()),
-            clan: Some("[KRA]".to_owned()),
-            notes: None,
-        }
+        Details { name: name.to_owned(), district: None, colony: 12, clan: Some("[KRA]".to_owned()), notes: None }
     }
 
+    async fn district(db: &SqlitePool, guild: &str, name: &str, tier: i64) -> Named {
+        let input = districts::Input { name: name.to_owned(), tier: Some(tier) };
+        districts::service::resolve(db, guild, &input, "u1", at(1, 20, 0)).await.unwrap().unwrap()
+    }
+
+    /// Cible repérée dans Fall Rock T2, colonie 12.
     async fn spot(db: &SqlitePool, guild: &str, cycle: &str, name: &str, by: &str, when: DbTime) -> Cible {
         let captures = [("image/png", vec![1, 2, 3]), ("image/webp", vec![4, 5])];
-        let new = NewCible { guild, cycle_id: cycle, details: &details(name), captures: &captures, by };
+        let rock = district(db, guild, "Fall Rock", 2).await;
+        let new =
+            NewCible { guild, cycle_id: cycle, details: &details(name), district: &rock, captures: &captures, by };
         create(db, new, when).await.unwrap()
     }
 
@@ -496,7 +539,11 @@ mod tests {
         let cycle = cycle(&db, "g1", "EU-0 1810").await;
         let target = spot(&db, "g1", &cycle, "Entrepôt", "u1", at(2, 10, 0)).await;
         assert_eq!((target.status(), target.created_by.as_str(), target.is_open()), (Status::Reperee, "u1", true));
-        assert_eq!(target.details(), details("Entrepôt"));
+        assert_eq!(
+            (target.name.as_str(), target.place(), target.clan.as_deref()),
+            ("Entrepôt", "Fall Rock T2 · colonie 12".to_owned(), Some("[KRA]"))
+        );
+        assert_eq!(target.short_place(), "Fall Rock T2 C12");
         assert_eq!(get(&db, "g1", &target.id).await.unwrap(), Some(target.clone()));
         assert_eq!(get(&db, "g2", &target.id).await.unwrap(), None);
         let first = capture(&db, "g1", &target.id, 1).await.unwrap().unwrap();
@@ -517,10 +564,26 @@ mod tests {
         let us = cycle(&db, "g1", "US-0 2020").await;
         let target = spot(&db, "g1", &eu, "Entrepôt", "u1", at(2, 10, 0)).await;
         let other = spot(&db, "g1", &us, "Ferme", "u1", at(2, 11, 0)).await;
-        let fixed = Details { notes: Some("Tourelles au nord".to_owned()), ..details("Entrepôt rouge") };
-        let saved = update_details(&db, "g1", &target.id, &fixed, "u2", at(2, 12, 0)).await.unwrap().unwrap();
-        assert_eq!((saved.details(), saved.updated_by.as_str()), (fixed.clone(), "u2"));
-        assert_eq!(update_details(&db, "g2", &target.id, &fixed, "x", at(2, 12, 0)).await.unwrap(), None);
+        // Deux cibles peuvent partager une colonie (même district, même colonie).
+        assert_eq!(other.place(), target.place());
+        let gate = district(&db, "g1", "Iron Gate", 1).await;
+        let fixed = Details { notes: Some("Tourelles au nord".to_owned()), colony: 3, ..details("Entrepôt rouge") };
+        let saved =
+            update_details(&db, "g1", &target.id, (&fixed, Some(&gate)), "u2", at(2, 12, 0)).await.unwrap().unwrap();
+        assert_eq!(
+            (saved.name.as_str(), saved.place(), saved.updated_by.as_str()),
+            ("Entrepôt rouge", "Iron Gate T1 · colonie 3".to_owned(), "u2")
+        );
+        assert_eq!(saved.notes.as_deref(), Some("Tourelles au nord"));
+        // Sans district : il reste ; un district d'un autre serveur n'est jamais pris.
+        let kept = update_details(&db, "g1", &target.id, (&fixed, None), "u2", at(2, 12, 0)).await.unwrap().unwrap();
+        assert_eq!(kept.named_district(), Some(gate.clone()));
+        let foreign = district(&db, "g2", "Dust Bowl", 3).await;
+        let guarded =
+            update_details(&db, "g1", &target.id, (&fixed, Some(&foreign)), "u2", at(2, 12, 0)).await.unwrap().unwrap();
+        assert_eq!(guarded.named_district(), Some(gate.clone()));
+        assert_eq!(update_details(&db, "g2", &target.id, (&fixed, None), "x", at(2, 12, 0)).await.unwrap(), None);
+        assert_eq!(open_in_district(&db, "g1", &gate.id).await.unwrap(), std::slice::from_ref(&target.id));
         let raided = set_status(&db, "g1", &target.id, Status::Raidee, "u3", at(2, 13, 0)).await.unwrap().unwrap();
         assert_eq!((raided.status(), raided.updated_by.as_str()), (Status::Raidee, "u3"));
         assert_eq!(set_status(&db, "g2", &target.id, Status::Vide, "x", at(2, 13, 0)).await.unwrap(), None);
@@ -536,7 +599,9 @@ mod tests {
         assert!(close_wiped(&db, at(8, 17, 2)).await.unwrap().is_empty());
         assert!(get(&db, "g1", &other.id).await.unwrap().unwrap().is_open());
         // Close : plus de correction ni de statut, la fiche reste lisible.
-        assert_eq!(update_details(&db, "g1", &target.id, &fixed, "u2", at(8, 18, 0)).await.unwrap(), None);
+        assert_eq!(update_details(&db, "g1", &target.id, (&fixed, None), "u2", at(8, 18, 0)).await.unwrap(), None);
+        assert_eq!(closed[0].place(), "Iron Gate T1 · colonie 3", "une cible close garde son emplacement");
+        assert!(open_in_district(&db, "g1", &gate.id).await.unwrap().is_empty());
         assert_eq!(set_status(&db, "g1", &target.id, Status::Vide, "u2", at(8, 18, 0)).await.unwrap(), None);
         let listed: Vec<(String, bool)> =
             list(&db, "g1", 50).await.unwrap().into_iter().map(|l| (l.cible.name.clone(), l.cible.is_open())).collect();
@@ -635,6 +700,36 @@ mod tests {
         cycles::close(&db, "g1", &eu, at(8, 17, 0)).await.unwrap();
         close_wiped(&db, at(8, 17, 1)).await.unwrap();
         assert_eq!(claim_op(&db, "g1", &target.id, at(8, 18, 0)).await.unwrap(), Claim::Closed);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[tokio::test]
+    async fn a_target_spotted_before_named_districts_stays_readable() {
+        let (db, dir) = temp_db().await;
+        let eu = cycle(&db, "g1", "EU-0 1810").await;
+        let target = spot(&db, "g1", &eu, "Entrepôt", "u1", at(2, 10, 0)).await;
+        sqlx::query(r#"UPDATE "Cible" SET "district" = 3, "plot" = '7B', "districtId" = NULL WHERE "id" = ?"#)
+            .bind(&target.id)
+            .execute(&db)
+            .await
+            .unwrap();
+        let old = get(&db, "g1", &target.id).await.unwrap().unwrap();
+        assert_eq!(
+            (old.place(), old.short_place(), old.named_district()),
+            ("District 3 · colonie 12".to_owned(), "D3 C12".to_owned(), None)
+        );
+        // Une correction sans district garde l'ancien numéro ; avec un district nommé, il le remplace.
+        let kept = update_details(&db, "g1", &target.id, (&details("Entrepôt"), None), "u1", at(2, 11, 0))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(kept.place(), "District 3 · colonie 12");
+        let rock = district(&db, "g1", "Fall Rock", 2).await;
+        let named = update_details(&db, "g1", &target.id, (&details("Entrepôt"), Some(&rock)), "u1", at(2, 12, 0))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!((named.place(), named.district), ("Fall Rock T2 · colonie 12".to_owned(), 0));
         std::fs::remove_dir_all(dir).ok();
     }
 

@@ -148,7 +148,7 @@ async fn a_closed_raid_alert_naming_the_clan_joins_its_history() {
     let id = krakens(&app).await;
     let cycle = app.cycle("EU-0 1810").await;
     let team = app.team(&cycle, "Alpha", 42, &[43]).await;
-    let spot = json!({ "district": 3, "colony": 12, "plot": "7B" });
+    let spot = json!({ "district": "Fall Rock T2", "colony": 12 });
     let (_, base) = app.write(42, Method::PUT, &uri(&format!("/raid/bases/{team}")), spot).await;
     let (_, alert) = app.write(42, Method::POST, &uri("/raid/alertes"), json!({ "baseId": base["id"] })).await;
     let close = uri(&format!("/raid/alertes/{}/cloture", alert["id"].as_str().unwrap()));

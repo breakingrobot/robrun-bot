@@ -51,8 +51,9 @@ export const TOPIC_DOMAINS: Record<LiveTopic, readonly (readonly string[])[]> = 
   ops: [['ops'], ['clans'], ['stats']],
   // Bases, alertes et défenseurs (le bot le publie aussi quand les équipes changent).
   raid: [['raid'], ['clans'], ['stats']],
-  // Cibles, statuts et intérêts (une op née d'une cible est publiée sous « ops »).
-  cibles: [['cibles']],
+  // Cibles, statuts et intérêts (une op née d'une cible est publiée sous « ops ») ; une cible peut ajouter ou
+  // retirer un district.
+  cibles: [['cibles'], ['raid', 'districts']],
   // Fiches, notes et affrontements des clans adverses (une alerte raid close peut en ajouter un).
   clans: [['clans']],
   // Minuteurs du clan, améliorations et durées de référence.

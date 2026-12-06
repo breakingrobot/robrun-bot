@@ -2,7 +2,7 @@
 //! panneau (Components V2), messages privés, appel au rôle, journal.
 
 use super::{
-    Spot,
+    Spot, districts,
     service::{Alert, Base},
 };
 use crate::{
@@ -192,6 +192,32 @@ pub fn history_line(alert: &Alert) -> String {
     line
 }
 
+/// Refus de retirer un district encore utilisé.
+pub fn district_in_use(listed: &districts::service::Listed) -> String {
+    format!(
+        "{} sert encore ({} base(s), {} cible(s)) : corrige plutôt son nom ; celui d'un autre district les fusionne.",
+        listed.district.label(),
+        listed.bases,
+        listed.cibles
+    )
+}
+
+/// Correction qui ne change rien (ni journal ni renommage).
+pub fn district_unchanged(district: &districts::Named) -> String {
+    format!("Rien à changer : **{}** est déjà ainsi.", district.label())
+}
+
+/// Journal d'une correction : « Fall Rok T3 → Fall Rock T2 (fusion) ».
+pub fn journal_district(corrected: &districts::service::Corrected, before: &str) -> String {
+    match corrected {
+        districts::service::Corrected::Updated(district) => format!("{before} → **{}**", district.label()),
+        districts::service::Corrected::Merged { into, .. } => {
+            format!("{before} → **{}** (fusion : bases et cibles y passent)", into.label())
+        }
+        districts::service::Corrected::Unchanged(_) | districts::service::Corrected::NotFound => before.to_owned(),
+    }
+}
+
 /// Détail du journal pour une base déclarée ou corrigée.
 pub fn journal_base(team: &str, spot: &Spot) -> String {
     format!("**{team}** · {}", spot.label())
@@ -260,7 +286,7 @@ mod tests {
         let message = alert_message(&AlertCard { alert: &alert, responders: &responders });
         let text = v2_text(&message);
         assert!(text.contains("Raid sur la base « Alpha »"), "{text}");
-        assert!(text.contains("District 3 · colonie 12 · terrain 7"), "{text}");
+        assert!(text.contains("Fall Rock T2 · colonie 12"), "{text}");
         assert!(text.contains(&format!("<@u1> <t:{}:R>", at(20, 0).unix())), "{text}");
         assert!(text.contains("2 défenseurs en jeu prévenus"), "{text}");
         assert!(text.contains("<#555>"), "{text}");
@@ -308,9 +334,11 @@ mod tests {
             team_id: "t1".to_owned(),
             team_name: "Alpha".to_owned(),
             cycle_id: "c1".to_owned(),
-            district: 3,
+            district: 0,
             colony: 12,
-            plot: "7".to_owned(),
+            district_id: Some("d1".to_owned()),
+            district_name: Some("Fall Rock".to_owned()),
+            district_tier: Some(2),
             updated_by: "u1".to_owned(),
             updated_at: at(10, 0),
         };
@@ -319,7 +347,7 @@ mod tests {
         let message = panel(std::slice::from_ref(&base), &listed);
         let text = v2_text(&message);
         assert!(text.contains("[🚨 Raid sur la base « Alpha »](https://x/1)") && text.contains("1 arrive"), "{text}");
-        assert!(text.contains("**Alpha** — District 3 · colonie 12 · terrain 7"), "{text}");
+        assert!(text.contains("**Alpha** — Fall Rock T2 · colonie 12"), "{text}");
         assert_eq!(buttons(&message), ["Alerte raid", "Base de mon équipe", "Rôle Défense"]);
         let empty = v2_text(&panel(&[], &[]));
         assert!(empty.contains("Aucune alerte en cours") && empty.contains("Aucune base déclarée"), "{empty}");
@@ -337,7 +365,16 @@ mod tests {
             history_line(&alert),
             format!("Raid sur la base « Alpha » — <t:{at_20}:f> · 🛡️ Repoussé — attaquant : Rivaux")
         );
-        let spot = Spot { district: 1, colony: 2, plot: "3".to_owned() };
-        assert_eq!(journal_base("Alpha", &spot), "**Alpha** · District 1 · colonie 2 · terrain 3");
+        let rock = districts::Named { id: "d1".to_owned(), name: "Fall Rock".to_owned(), tier: 2 };
+        let typo = districts::Named { id: "d2".to_owned(), name: "Fall Rok".to_owned(), tier: 3 };
+        let merged = districts::service::Corrected::Merged { from: typo, into: rock.clone() };
+        assert_eq!(
+            journal_district(&merged, "Fall Rok T3"),
+            "Fall Rok T3 → **Fall Rock T2** (fusion : bases et cibles y passent)"
+        );
+        let listed = districts::service::Listed { district: rock, bases: 1, cibles: 2, created_by: "u1".to_owned() };
+        assert!(district_in_use(&listed).starts_with("Fall Rock T2 sert encore (1 base(s), 2 cible(s))"));
+        let spot = Spot { district: None, legacy_district: 1, colony: 2 };
+        assert_eq!(journal_base("Alpha", &spot), "**Alpha** · District 1 · colonie 2");
     }
 }

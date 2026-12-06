@@ -164,4 +164,8 @@ export type ContractChecks = [
   Fits<G.GetInfoPanelsResponse, T.InfoPanels>,
   Fits<G.UpdateInfoPanelResponse, T.InfoPanels>,
   Fits<T.InfoPanelUpdate, G.InfoPanelUpdate>,
+  // Districts nommés.
+  Fits<G.GetDistrictsResponse, T.DistrictList>,
+  Fits<G.CorrectDistrictResponse, T.DistrictCorrection>,
+  Fits<T.DistrictInput, G.DistrictInput>,
 ]

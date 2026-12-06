@@ -258,6 +258,9 @@ pub struct ConfigStatus {
         super::annonces_staff::publish,
         super::infos::show,
         super::infos::update,
+        super::districts::list,
+        super::districts::correct,
+        super::districts::remove,
     ),
     components(schemas(PermKey, LevelKey, RoleRef, ConfigStatus)),
     tags(

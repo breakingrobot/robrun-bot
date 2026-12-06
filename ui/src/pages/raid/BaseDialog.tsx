@@ -1,10 +1,11 @@
 // Déclarer ou corriger la base d'une équipe : titulaire de l'équipe, ou `raid.gerer` pour toute équipe.
 
+import { useQuery } from '@tanstack/react-query'
 import { MapPin, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 
-import { useSaveRaidBase } from '@/api/queries-raid'
+import { districtsQuery, useSaveRaidBase } from '@/api/queries-raid'
 import type { RaidBaseView } from '@/api/types'
 import { Button } from '@/atoms/Button'
 import {
@@ -17,8 +18,9 @@ import {
   DialogTrigger,
 } from '@/atoms/Dialog'
 import { Input } from '@/atoms/Input'
-import { checkSpot, COLONIES, DISTRICTS, PLOT_MAX } from '@/lib/raid'
+import { checkSpot, COLONIES } from '@/lib/raid'
 import type { SpotDraft } from '@/lib/raid'
+import { DistrictFields } from '@/molecules/DistrictFields'
 import { Field } from '@/molecules/Field'
 
 export type BaseDialogProps = {
@@ -28,16 +30,19 @@ export type BaseDialogProps = {
   base?: RaidBaseView | undefined
 }
 
-const draftOf = (base: RaidBaseView | undefined): SpotDraft =>
-  base
-    ? { district: String(base.district), colony: String(base.colony), plot: base.plot }
-    : { district: '', colony: '', plot: '' }
+const draftOf = (base: RaidBaseView | undefined): SpotDraft => ({
+  district: base?.district?.name ?? '',
+  tier: '',
+  colony: base ? String(base.colony) : '',
+})
 
 export const BaseDialog = ({ guildId, team, base }: BaseDialogProps) => {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<SpotDraft>(() => draftOf(base))
   const [error, setError] = useState<string | null>(null)
   const mutation = useSaveRaidBase(guildId)
+  // `null` tant que la liste n'est pas chargée : le niveau n'est alors pas exigé ici, le serveur tranche.
+  const known = useQuery({ ...districtsQuery(guildId), enabled: open }).data?.districts ?? null
 
   const change = (next: boolean) => {
     setOpen(next)
@@ -49,7 +54,7 @@ export const BaseDialog = ({ guildId, team, base }: BaseDialogProps) => {
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const checked = checkSpot(draft)
+    const checked = checkSpot(draft, known)
     if (!checked.ok) {
       setError(checked.error)
       return
@@ -57,9 +62,6 @@ export const BaseDialog = ({ guildId, team, base }: BaseDialogProps) => {
     setError(null)
     mutation.mutate({ teamId: team.id, body: checked.value }, { onSuccess: () => setOpen(false) })
   }
-
-  const set = (key: keyof SpotDraft) => (event: { target: { value: string } }) =>
-    setDraft((current) => ({ ...current, [key]: event.target.value }))
 
   return (
     <Dialog open={open} onOpenChange={change}>
@@ -77,18 +79,27 @@ export const BaseDialog = ({ guildId, team, base }: BaseDialogProps) => {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Base de {team.name}</DialogTitle>
-          <DialogDescription>Emplacement sur la carte du cycle : il s’affiche dans chaque alerte.</DialogDescription>
+          <DialogDescription>
+            Emplacement sur la carte du cycle, tel qu’affiché en jeu (district et colonie) : il s’affiche dans chaque
+            alerte.
+          </DialogDescription>
         </DialogHeader>
         <form className="grid gap-4" onSubmit={submit} noValidate>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="District" hint={`1 à ${DISTRICTS}`}>
-              {(props) => <Input {...props} inputMode="numeric" value={draft.district} onChange={set('district')} />}
-            </Field>
+          <div className="grid gap-4">
+            <DistrictFields
+              value={draft}
+              known={known ?? []}
+              onChange={(next) => setDraft((current) => ({ ...current, ...next }))}
+            />
             <Field label="Colonie" hint={`1 à ${COLONIES}`}>
-              {(props) => <Input {...props} inputMode="numeric" value={draft.colony} onChange={set('colony')} />}
-            </Field>
-            <Field label="Terrain" hint="Tel que vous le notez">
-              {(props) => <Input {...props} maxLength={PLOT_MAX} value={draft.plot} onChange={set('plot')} />}
+              {(props) => (
+                <Input
+                  {...props}
+                  inputMode="numeric"
+                  value={draft.colony}
+                  onChange={(event) => setDraft((current) => ({ ...current, colony: event.target.value }))}
+                />
+              )}
             </Field>
           </div>
           {error && (

@@ -18,7 +18,7 @@ pub mod views;
 
 use crate::modules::{
     cycle::{normalize_server_id, service::Cycle},
-    raid::{COLONIES, DISTRICTS, PLOT_MAX},
+    raid::{COLONIES, colony_range, districts},
 };
 
 /// Nom d'une cible (titre de sa fiche) : 60 caractères au plus.
@@ -32,32 +32,26 @@ pub const NOTES_MAX: usize = 1000;
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Form<'a> {
     pub name: &'a str,
-    pub district: Option<i64>,
+    /// District (« Fall Rock T2 », ou le nom avec `tier` à part) ; `None` en correction : inchangé.
+    pub district: Option<&'a str>,
+    pub tier: Option<i64>,
     pub colony: Option<i64>,
-    pub plot: &'a str,
     pub clan: &'a str,
     pub notes: &'a str,
 }
 
-/// Cible prête à enregistrer.
+/// Cible prête à enregistrer (le district reste à trouver dans le référentiel du serveur).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Details {
     pub name: String,
-    pub district: i64,
+    /// `None` : district inchangé (correction).
+    pub district: Option<districts::Input>,
     pub colony: i64,
-    /// Numéro de terrain, s'il est connu.
-    pub plot: Option<String>,
     pub clan: Option<String>,
     pub notes: Option<String>,
 }
 
-/// Emplacement lisible, terrain compris s'il est connu.
-pub fn place(district: i64, colony: i64, plot: Option<&str>) -> String {
-    match plot {
-        Some(plot) => format!("District {district} · colonie {colony} · terrain {plot}"),
-        None => format!("District {district} · colonie {colony}"),
-    }
-}
+pub const TIER_WITHOUT_DISTRICT: &str = "Donne le district avec son niveau ; pour corriger le niveau d'un district connu, un Lead utilise `/raid district`.";
 
 /// Texte facultatif : vide devient `None`, trop long est refusé.
 fn optional(raw: &str, max: usize, too_long: &str) -> Result<Option<String>, String> {
@@ -74,15 +68,16 @@ pub fn parse_form(form: &Form<'_>) -> Result<Details, String> {
     if name.is_empty() || name.chars().count() > NAME_MAX {
         return Err(format!("Donne un nom à la cible ({NAME_MAX} caractères au plus)."));
     }
-    let district = form.district.filter(|d| (1..=DISTRICTS).contains(d));
-    let Some(district) = district else { return Err(format!("Le district va de 1 à {DISTRICTS}.")) };
-    let colony = form.colony.filter(|c| (1..=COLONIES).contains(c));
-    let Some(colony) = colony else { return Err(format!("La colonie va de 1 à {COLONIES}.")) };
+    let district = match form.district {
+        Some(raw) => Some(districts::parse(raw, form.tier)?),
+        None if form.tier.is_some() => return Err(TIER_WITHOUT_DISTRICT.to_owned()),
+        None => None,
+    };
+    let Some(colony) = form.colony.filter(|c| (1..=COLONIES).contains(c)) else { return Err(colony_range()) };
     Ok(Details {
         name: name.to_owned(),
         district,
         colony,
-        plot: optional(form.plot, PLOT_MAX, &format!("Le terrain tient en {PLOT_MAX} caractères."))?,
         clan: optional(form.clan, CLAN_MAX, &format!("Le clan tient en {CLAN_MAX} caractères."))?,
         notes: optional(form.notes, NOTES_MAX, &format!("Les notes tiennent en {NOTES_MAX} caractères."))?,
     })
@@ -200,12 +195,12 @@ impl Status {
 }
 
 /// Titre du fil de la fiche dans le forum (100 caractères au plus) : nom,
-/// emplacement court ; un cadenas une fois la cible close au wipe. Pas de
-/// statut : Discord limite les renommages d'un fil (deux par dix minutes), le
-/// statut reste dans la fiche.
-pub fn thread_title(name: &str, district: i64, colony: i64, closed: bool) -> String {
+/// emplacement court (« Fall Rock T2 C12 ») ; un cadenas une fois la cible
+/// close au wipe. Pas de statut : Discord limite les renommages d'un fil (deux
+/// par dix minutes), le statut reste dans la fiche.
+pub fn thread_title(name: &str, short_place: &str, closed: bool) -> String {
     let lock = if closed { "🔒 " } else { "" };
-    let title = format!("{lock}{name} · D{district} C{colony}");
+    let title = format!("{lock}{name} · {short_place}");
     crate::util::format::truncate(&title, 100)
 }
 
@@ -276,43 +271,43 @@ mod tests {
         assert_eq!(Status::Reperee.label(), "Repérée");
     }
 
-    fn form<'a>(name: &'a str, district: Option<i64>, colony: Option<i64>) -> Form<'a> {
-        Form { name, district, colony, plot: "", clan: "", notes: "" }
+    fn form<'a>(name: &'a str, district: Option<&'a str>, colony: Option<i64>) -> Form<'a> {
+        Form { name, district, tier: None, colony, clan: "", notes: "" }
     }
 
     #[test]
     fn a_target_has_a_name_and_a_place_the_rest_is_optional() {
         let full = Form {
-            plot: " 7B ",
             clan: " [KRA] ",
             notes: "  Fusibles +3 côté nord  ",
-            ..form(" Entrepôt ", Some(3), Some(12))
+            ..form(" Entrepôt ", Some(" Fall Rock T2 "), Some(12))
         };
         let details = parse_form(&full).unwrap();
         assert_eq!(details.name, "Entrepôt");
-        assert_eq!(
-            place(details.district, details.colony, details.plot.as_deref()),
-            "District 3 · colonie 12 · terrain 7B"
-        );
+        assert_eq!(details.district, Some(districts::Input { name: "Fall Rock".to_owned(), tier: Some(2) }));
+        assert_eq!(details.colony, 12);
         assert_eq!((details.clan.as_deref(), details.notes.as_deref()), (Some("[KRA]"), Some("Fusibles +3 côté nord")));
-        let bare = parse_form(&form("Entrepôt", Some(3), Some(12))).unwrap();
-        assert_eq!(place(bare.district, bare.colony, bare.plot.as_deref()), "District 3 · colonie 12");
-        assert_eq!((bare.plot, bare.clan, bare.notes), (None, None, None));
+        let apart = parse_form(&Form { tier: Some(1), ..form("Entrepôt", Some("Iron Gate"), Some(12)) }).unwrap();
+        assert_eq!(apart.district, Some(districts::Input { name: "Iron Gate".to_owned(), tier: Some(1) }));
+        let bare = parse_form(&form("Entrepôt", Some("Fall Rock"), Some(12))).unwrap();
+        assert_eq!((bare.clan, bare.notes), (None, None));
+        // Correction sans district : il reste celui de la fiche.
+        assert_eq!(parse_form(&form("Entrepôt", None, Some(12))).unwrap().district, None);
     }
 
     #[test]
     fn a_target_form_says_what_is_wrong() {
         assert_eq!(
-            parse_form(&form("  ", Some(3), Some(12))).unwrap_err(),
+            parse_form(&form("  ", Some("Fall Rock"), Some(12))).unwrap_err(),
             "Donne un nom à la cible (60 caractères au plus)."
         );
-        assert!(parse_form(&form(&"x".repeat(61), Some(3), Some(12))).is_err());
-        assert_eq!(parse_form(&form("A", Some(11), Some(12))).unwrap_err(), "Le district va de 1 à 10.");
-        assert_eq!(parse_form(&form("A", None, Some(12))).unwrap_err(), "Le district va de 1 à 10.");
-        assert_eq!(parse_form(&form("A", Some(3), Some(52))).unwrap_err(), "La colonie va de 1 à 51.");
-        let long_plot = Form { plot: &"7".repeat(21), ..form("A", Some(3), Some(12)) };
-        assert!(parse_form(&long_plot).is_err());
-        let long_notes = Form { notes: &"n".repeat(1001), ..form("A", Some(3), Some(12)) };
+        assert!(parse_form(&form(&"x".repeat(61), Some("Fall Rock"), Some(12))).is_err());
+        assert!(parse_form(&form("A", Some("  "), Some(12))).unwrap_err().contains("Fall Rock T2"));
+        assert_eq!(parse_form(&form("A", Some("Fall Rock"), Some(52))).unwrap_err(), "La colonie va de 1 à 51.");
+        assert_eq!(parse_form(&form("A", Some("Fall Rock"), None)).unwrap_err(), "La colonie va de 1 à 51.");
+        let tier_alone = Form { tier: Some(2), ..form("A", None, Some(12)) };
+        assert_eq!(parse_form(&tier_alone).unwrap_err(), TIER_WITHOUT_DISTRICT);
+        let long_notes = Form { notes: &"n".repeat(1001), ..form("A", Some("Fall Rock"), Some(12)) };
         assert_eq!(parse_form(&long_notes).unwrap_err(), "Les notes tiennent en 1000 caractères.");
     }
 
@@ -344,9 +339,10 @@ mod tests {
     #[test]
     fn the_forum_post_title_shows_the_name_and_the_place_not_the_status() {
         // Discord limite les renommages d'un fil (deux par dix minutes) : le statut reste dans la fiche.
-        assert_eq!(thread_title("Entrepôt", 3, 12, false), "Entrepôt · D3 C12");
-        assert_eq!(thread_title("Entrepôt", 3, 12, true), "🔒 Entrepôt · D3 C12");
-        assert!(thread_title(&"é".repeat(NAME_MAX), 10, 51, true).chars().count() <= 100);
+        assert_eq!(thread_title("Entrepôt", "Fall Rock T2 C12", false), "Entrepôt · Fall Rock T2 C12");
+        assert_eq!(thread_title("Entrepôt", "D3 C12", true), "🔒 Entrepôt · D3 C12");
+        let longest = format!("{} T3 C51", "é".repeat(districts::NAME_MAX));
+        assert!(thread_title(&"é".repeat(NAME_MAX), &longest, true).chars().count() <= 100);
         assert_eq!(op_title("Entrepôt"), "Raid · Entrepôt");
         assert_eq!(op_title(&"x".repeat(NAME_MAX)).chars().count(), 60, "titre d'op : 60 caractères");
     }
