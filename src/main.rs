@@ -143,6 +143,7 @@ async fn run(errors: Arc<health::ErrorLog>) -> Result<()> {
     modules::cibles::cron::spawn(Arc::clone(&ctx));
     modules::annonces::cron::spawn(Arc::clone(&ctx));
     modules::stats::panel::spawn(Arc::clone(&ctx));
+    modules::wiki::sync::spawn(Arc::clone(&ctx));
 
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
     let tasks: Vec<_> = shards

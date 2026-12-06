@@ -1,0 +1,227 @@
+//! Commandes du wiki : `/encyclopedie wiki cible:` (fiche d'une cible, avec
+//! autocomplétion) et `/config wiki` (panneau « Matériel par braquage »).
+//! Lecture sous `encyclopedie.consulter` (membres du clan), réglage sous
+//! « Gérer le serveur », journalisé.
+
+use super::{
+    Target,
+    config::{self, ChannelCheck, Plan},
+    panel::{self, Published},
+    plain, service, views,
+};
+use crate::{
+    discord::{
+        components::row,
+        interaction::{GUILD_ONLY, Ix, MANAGE_GUILD_ONLY, Reply, choice},
+        options::Options,
+        rights,
+    },
+    modules::{
+        audit::{self, Action, Entry},
+        permissions::{self, Perm},
+    },
+    util::{
+        format::{MESSAGE_LIMIT, truncate},
+        time::DbTime,
+    },
+};
+use anyhow::Result;
+use twilight_model::{
+    channel::ChannelType,
+    guild::Permissions,
+    id::{Id, marker::GuildMarker},
+};
+use twilight_util::builder::command::{BooleanBuilder, ChannelBuilder, StringBuilder, SubCommandBuilder};
+
+const NOT_FOUND: &str = "Cible introuvable : choisis-la dans la liste proposée (`/encyclopedie wiki`).";
+const NOT_READ: &str = "Les données de ROB RUN Wiki ne sont pas encore lues : réessaie dans quelques minutes.";
+
+/// `/encyclopedie wiki`.
+pub fn subcommand() -> SubCommandBuilder {
+    SubCommandBuilder::new("wiki", "Matériel d'un braquage selon ROB RUN Wiki : perceuses, clés, clé USB").option(
+        StringBuilder::new("cible", "Braquage ou bâtiment (selon ROB RUN Wiki)").required(true).autocomplete(true),
+    )
+}
+
+/// `/config wiki` : description courte, `/config` approche la limite de Discord.
+pub fn config_subcommand() -> SubCommandBuilder {
+    SubCommandBuilder::new("wiki", "Panneau ROB RUN Wiki")
+        .option(ChannelBuilder::new("salon", "Salon du panneau").channel_types([ChannelType::GuildText]))
+        .option(BooleanBuilder::new("arreter", "Oui : retire le panneau"))
+}
+
+/// Cible choisie dans l'autocomplétion (chemin) ou tapée (nom, sans les
+/// échappements Markdown gardés en base).
+fn find<'a>(targets: &'a [Target], typed: &str) -> Option<&'a Target> {
+    let typed = typed.trim();
+    targets
+        .iter()
+        .find(|t| t.slug == typed)
+        .or_else(|| targets.iter().find(|t| plain(&t.name).eq_ignore_ascii_case(typed)))
+}
+
+/// Fiche complète d'une cible, en éphémère, avec le lien vers sa page.
+pub async fn reply_detail(ix: &Ix, target: &Target) -> Result<()> {
+    let reply =
+        Reply::embed(views::detail(target)).hidden().with_components(vec![row(vec![views::wiki_button(&target.url)])]);
+    ix.reply(reply).await
+}
+
+/// `/encyclopedie wiki cible:` (droit déjà vérifié par `/encyclopedie`).
+pub async fn show(ix: &Ix, options: &Options) -> Result<()> {
+    let targets = service::targets(&ix.ctx.db).await?;
+    if targets.is_empty() {
+        return ix.reply(Reply::ephemeral(NOT_READ)).await;
+    }
+    match find(&targets, &options.string("cible").unwrap_or_default()) {
+        Some(target) => reply_detail(ix, target).await,
+        None => ix.reply(Reply::ephemeral(NOT_FOUND)).await,
+    }
+}
+
+/// Libellé d'autocomplétion : « Looty Bay Bank — Downtown ». Discord
+/// l'affiche tel quel : sans les échappements Markdown.
+fn choice_label(target: &Target) -> String {
+    let mut label = plain(&target.name);
+    if let Some(district) = &target.district {
+        label.push_str(&format!(" — {}", plain(district)));
+    }
+    truncate(&label, 100)
+}
+
+/// Autocomplétion de `cible` (droit revérifié : la liste ne fuit pas hors du clan).
+pub async fn autocomplete(ix: &Ix, options: &Options) -> Result<()> {
+    if !permissions::can(ix, Perm::EncyclopedieConsulter).await? {
+        return ix.autocomplete(Vec::new()).await;
+    }
+    let typed = options.focused.clone().unwrap_or_default().1.to_lowercase();
+    let choices = service::targets(&ix.ctx.db)
+        .await?
+        .iter()
+        .filter(|t| plain(&t.name).to_lowercase().contains(&typed))
+        .take(25)
+        .map(|t| choice(&choice_label(t), t.slug.clone()))
+        .collect();
+    ix.autocomplete(choices).await
+}
+
+async fn say(ix: &Ix, text: impl Into<String>) -> Result<()> {
+    let text = truncate(&text.into(), MESSAGE_LIMIT);
+    if ix.answered() { ix.edit(Reply::text(text)).await } else { ix.reply(Reply::ephemeral(text)).await }
+}
+
+/// `/config wiki`. Journalise lui-même ce qu'il écrit : un affichage ou un
+/// refus ne va pas au journal du staff.
+pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
+    let Some(guild_id) = ix.guild_id() else {
+        return ix.reply(Reply::ephemeral(GUILD_ONLY)).await;
+    };
+    let (db, guild) = (&ix.ctx.db, guild_id.to_string());
+    let salon = options.channel("salon");
+    let stop = options.boolean("arreter").unwrap_or(false);
+    if salon.is_none() && !stop {
+        let settings = config::get(db, &guild).await?;
+        return say(ix, config_text(&ix.ctx, guild_id, &settings)).await;
+    }
+    if !ix.has_permission(Permissions::MANAGE_GUILD) {
+        return ix.reply(Reply::ephemeral(MANAGE_GUILD_ONLY)).await;
+    }
+    ix.defer(true).await?;
+    let _guard = panel::lock(&guild).await;
+    let before = config::get(db, &guild).await?;
+    let known = |channel: &str| before.channel_id.as_deref() == Some(channel) && before.panel_message_id.is_some();
+    let check = match salon {
+        Some(channel_id) => {
+            let (channel, levels) = (channel_id.to_string(), permissions::service::levels(db, &guild).await?);
+            let consult = Perm::EncyclopedieConsulter;
+            Some(ChannelCheck {
+                bot_problem: panel::rights_problem(&ix.ctx, channel_id, known(&channel)).map(|p| p.for_discord()),
+                everyone_sees: crate::modules::stats::panel::everyone_sees(&ix.ctx, guild_id, channel_id),
+                consult: levels.get(consult.key()).copied().unwrap_or(consult.default_level()),
+                channel,
+            })
+        }
+        None => None,
+    };
+    let text = match config::plan(&before, check.as_ref(), stop) {
+        Plan::Show => config_text(&ix.ctx, guild_id, &before),
+        Plan::Refuse(reason) => format!("⚠️ {reason}"),
+        Plan::Stop { old } => {
+            config::set_channel(db, &guild, None, DbTime::now()).await?;
+            if let Some((channel, message)) = old {
+                panel::remove(&ix.ctx, &guild, &channel, &message).await;
+            }
+            journal(ix, options).await;
+            "Panneau du matériel retiré. `/encyclopedie wiki` reste là.".to_owned()
+        }
+        Plan::Set { channel, old, warning } => {
+            let update = known(&channel);
+            config::set_channel(db, &guild, Some(&channel), DbTime::now()).await?;
+            if let Some((old_channel, message)) = old {
+                panel::remove(&ix.ctx, &guild, &old_channel, &message).await;
+            }
+            journal(ix, options).await;
+            let mut text = match panel::publish_locked(&ix.ctx, &guild, true).await {
+                Ok(Published::Posted | Published::Unchanged) => {
+                    format!("✅ Panneau du matériel publié dans <#{channel}> : il suit ROB RUN Wiki, relu chaque jour.")
+                }
+                Ok(Published::Blocked(problem)) => {
+                    format!("⚠️ Salon enregistré, mais le panneau n'est pas publié. {}", problem.for_discord())
+                }
+                Ok(Published::NoPanel) => {
+                    "⚠️ Le salon a changé pendant la publication : relance la commande.".to_owned()
+                }
+                Err(error) => {
+                    tracing::warn!(%guild, ?error, "panneau du wiki : première publication impossible");
+                    let refused = rights::refused(&ix.ctx, config::WHAT, &channel, update, &error);
+                    format!("⚠️ Salon enregistré. {}", refused.for_discord())
+                }
+            };
+            if let Some(warning) = warning {
+                text.push_str(&format!("\n⚠️ {warning}"));
+            }
+            text
+        }
+    };
+    say(ix, text).await
+}
+
+/// Réglage écrit par `/config wiki`, au journal du staff.
+async fn journal(ix: &Ix, options: &Options) {
+    audit::record(ix, Entry::new(Action::Config, None, format!("**wiki** — {}", options.summary()))).await;
+}
+
+/// Réglage affiché par `/config wiki` sans option.
+fn config_text(ctx: &crate::context::Ctx, guild_id: Id<GuildMarker>, settings: &config::WikiConfig) -> String {
+    let Some(channel) = settings.channel_id.as_deref() else {
+        return "Panneau du matériel des braquages : aucun (`/config wiki salon:#…`).".to_owned();
+    };
+    let known = settings.panel_message_id.is_some();
+    let problem = crate::discord::messages::parse_id(channel).and_then(|id| panel::blocker(ctx, guild_id, id, known));
+    match problem {
+        Some(problem) => format!("Panneau du matériel des braquages : <#{channel}>\n⚠️ {}", problem.for_discord()),
+        None => format!("Panneau du matériel des braquages : <#{channel}>, tenu à jour depuis ROB RUN Wiki."),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::modules::wiki::{Kind, tests::target};
+
+    #[test]
+    fn a_target_is_found_by_its_path_or_its_typed_name() {
+        let targets = [
+            target("buildings/a", Kind::Building, "Looty Bay Bank", Vec::new()),
+            target("robberies/b", Kind::Heist, "Gold Vault Heist", Vec::new()),
+        ];
+        assert_eq!(find(&targets, "robberies/b").map(|t| t.name.as_str()), Some("Gold Vault Heist"));
+        assert_eq!(find(&targets, " looty bay bank ").map(|t| t.slug.as_str()), Some("buildings/a"));
+        assert!(find(&targets, "nothing").is_none());
+        assert_eq!(choice_label(&targets[0]), "Looty Bay Bank — Downtown");
+        // Noms gardés échappés en base : tapés et proposés sans les barres obliques.
+        let escaped = [target("buildings/c", Kind::Building, "Joe's \\*Bar\\*", Vec::new())];
+        assert_eq!(find(&escaped, "joe's *bar*").map(|t| t.slug.as_str()), Some("buildings/c"));
+        assert_eq!(choice_label(&escaped[0]), "Joe's *Bar* — Downtown");
+    }
+}

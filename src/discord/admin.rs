@@ -42,6 +42,7 @@ pub fn config_definition() -> Command {
         .option(crate::modules::accueil::commands::config_subcommand())
         .option(crate::modules::infos::commands::config_subcommand())
         .option(crate::modules::stats::commands::config_subcommand())
+        .option(crate::modules::wiki::commands::config_subcommand())
         .build()
 }
 
@@ -57,6 +58,10 @@ pub async fn handle_config(ix: &Ix, options: &Options) -> Result<()> {
     // Les stats journalisent elles-mêmes ce qu'elles écrivent (pas un refus ni un affichage).
     if options.sub() == "stats" {
         return crate::modules::stats::commands::config(ix, options).await;
+    }
+    // Le panneau du wiki aussi (même logique que celui des classements).
+    if options.sub() == "wiki" {
+        return crate::modules::wiki::commands::config(ix, options).await;
     }
     let result = match options.sub() {
         "journal" => audit::config(ix, options).await,

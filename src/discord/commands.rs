@@ -182,6 +182,9 @@ async fn route(ix: &Ix) -> Result<()> {
                 crate::modules::stats::views::NAMESPACE => {
                     crate::modules::stats::interactions::component(ix, &custom_id).await
                 }
+                crate::modules::wiki::views::NAMESPACE => {
+                    crate::modules::wiki::interactions::component(ix, &custom_id, component).await
+                }
                 _ => Ok(()),
             }
         }
