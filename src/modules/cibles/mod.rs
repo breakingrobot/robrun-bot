@@ -247,6 +247,21 @@ pub const NOT_EDITOR: &str =
     "Seuls l'auteur de la fiche et le staff (`cible.gerer`) la modifient : propose tes infos dans le fil.";
 pub const CLOSED: &str = "Cette cible est close (wipe) : elle reste consultable dans la galerie du site.";
 
+/// Anti-abus : cibles qu'une personne repère en une heure (chacune garde
+/// jusqu'à quatre captures en base et ouvre une fiche dans le forum).
+pub const SPOTS_PER_HOUR: i64 = 10;
+
+/// `spotted` : cibles repérées par la personne depuis une heure.
+pub fn may_spot(spotted: i64) -> Result<(), String> {
+    if spotted < SPOTS_PER_HOUR {
+        return Ok(());
+    }
+    Err(format!(
+        "Tu as déjà repéré {spotted} cibles en une heure : attends un peu avant la suivante, ou complète une fiche \
+         existante dans son fil."
+    ))
+}
+
 /// Modifier une cible (saisie, statut) : son auteur ou le staff, tant qu'elle
 /// n'est pas close au wipe.
 pub fn may_edit(user: &str, author: &str, manager: bool, closed: bool) -> Result<(), &'static str> {
@@ -314,6 +329,8 @@ mod tests {
     #[test]
     fn the_author_or_the_staff_changes_an_open_target_nobody_a_closed_one() {
         assert_eq!(may_edit("u1", "u1", false, false), Ok(()));
+        assert_eq!(may_spot(SPOTS_PER_HOUR - 1), Ok(()));
+        assert!(may_spot(SPOTS_PER_HOUR).unwrap_err().contains("en une heure"));
         assert_eq!(may_edit("u9", "u1", true, false), Ok(()));
         assert_eq!(may_edit("u9", "u1", false, false).unwrap_err(), NOT_EDITOR);
         assert_eq!(may_edit("u1", "u1", true, true).unwrap_err(), CLOSED);

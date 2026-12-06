@@ -258,12 +258,15 @@ pub async fn create(ix: &Ix, cycle: Option<&str>, form: &Form<'_>, uploads: Vec<
         Ok(details) => details,
         Err(message) => return say(ix, message).await,
     };
+    let me = ix.user_id().to_string();
+    if let Some(refusal) = actions::spot_refusal(&ix.ctx, &guild, &me).await? {
+        return say(ix, refusal).await;
+    }
     ix.defer(true).await?;
     let captures = match fetch_captures(&uploads).await? {
         Ok(captures) => captures,
         Err(message) => return say(ix, message).await,
     };
-    let me = ix.user_id().to_string();
     let (cible, posted) = match actions::create(&ix.ctx, &guild, cycle, &details, &captures, &me).await? {
         Ok(created) => created,
         Err(message) => return say(ix, message).await,
