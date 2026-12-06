@@ -53,6 +53,19 @@ pub async fn add_room(db: &SqlitePool, guild: &str, channel: &str, owner: &str, 
 }
 
 /// Oublie un vocal (supprimé, ou disparu de Discord).
+/// Vocaux ouverts pour `owner` sur ce serveur, du plus récent au plus ancien.
+pub async fn rooms_of(db: &SqlitePool, guild: &str, owner: &str) -> Result<Vec<String>> {
+    let rows: Vec<(String,)> = sqlx::query_as(
+        r#"SELECT "channelId" FROM "VoiceRoom" WHERE "guildId" = ? AND "ownerId" = ?
+           ORDER BY "createdAt" DESC, "channelId""#,
+    )
+    .bind(guild)
+    .bind(owner)
+    .fetch_all(db)
+    .await?;
+    Ok(rows.into_iter().map(|(channel,)| channel).collect())
+}
+
 pub async fn remove_room(db: &SqlitePool, guild: &str, channel: &str) -> Result<bool> {
     let removed = sqlx::query(r#"DELETE FROM "VoiceRoom" WHERE "guildId" = ? AND "channelId" = ?"#)
         .bind(guild)
@@ -151,6 +164,11 @@ mod tests {
         add_room(&db, "g1", "neuf", "u4", at(10)).await.unwrap();
         add_room(&db, "g2", "ailleurs", "u5", at(0)).await.unwrap();
         assert_eq!(guilds_with_rooms(&db).await.unwrap(), ["g1", "g2"]);
+        // Vocaux d'une personne, par serveur : elle retourne dans le sien plutôt que d'en ouvrir un autre.
+        add_room(&db, "g1", "second", "u1", at(3)).await.unwrap();
+        assert_eq!(rooms_of(&db, "g1", "u1").await.unwrap(), ["second", "vide"]);
+        assert!(rooms_of(&db, "g2", "u1").await.unwrap().is_empty());
+        assert!(remove_room(&db, "g1", "second").await.unwrap());
 
         // Au redémarrage, le cache dit qui est où.
         let occupants = |channel: &str| match channel {

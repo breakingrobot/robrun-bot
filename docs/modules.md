@@ -634,7 +634,7 @@ pas d'encadré « En jeu ». Les comptes Steam masqués restent masqués comme s
 
 ## Vocaux à la demande
 
-`/config vocal entree:… categorie:…` : rejoindre le salon d'entrée crée un vocal dans la catégorie et y déplace le
+`/config vocal entree:… categorie:…` : rejoindre le salon d'entrée crée un vocal dans la catégorie (un par personne : qui en a déjà un y retourne) et y déplace le
 membre ; le vocal est supprimé dès qu'il se vide (et au redémarrage du bot s'il est resté vide). Il faut le droit
 `vocal.creer` (membres par défaut) et un compte Steam lié ; sinon le membre est sorti du salon d'entrée et reçoit
 l'explication en message privé.
