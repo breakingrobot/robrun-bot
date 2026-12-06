@@ -9,8 +9,12 @@ use twilight_model::{channel::Message, user::User};
 impl Modmail {
     /// Ouvre (ou retrouve) le ticket d'un membre, comme `!newthread`.
     pub async fn open_ticket_for(&self, ix: &Ix, user: &User) -> Result<()> {
-        if !self.is_staff_member(&ix.ctx, ix.user_id(), ix.member_roles()) {
-            return ix.reply(Reply::ephemeral("Réservé au staff des tickets.")).await;
+        // Les rôles de l'interaction sont ceux du serveur du clic : hors du serveur inbox,
+        // ils ne disent rien du staff des tickets.
+        if ix.guild_id() != Some(self.config.inbox_server_id)
+            || !self.is_staff_member(&ix.ctx, ix.user_id(), ix.member_roles())
+        {
+            return ix.reply(Reply::ephemeral("Réservé au staff des tickets, sur le serveur des tickets.")).await;
         }
         if user.bot {
             return ix.reply(Reply::ephemeral("Impossible d'ouvrir un ticket pour un bot.")).await;
