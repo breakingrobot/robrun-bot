@@ -10,9 +10,12 @@ pub mod commands;
 pub mod events;
 pub mod service;
 
-use crate::discord::messages::{Mentions, Outgoing};
+use crate::discord::{
+    messages::{Mentions, Outgoing},
+    rights::{self, PostCheck, Problem},
+};
 use crate::modules::{
-    status::{ModuleStatus, module, optional, optional_ref, required_ref},
+    status::{ModuleStatus, module, optional, optional_ref, required, required_ref},
     status_lot1::Probe,
 };
 use crate::{
@@ -250,8 +253,9 @@ pub fn summary(settings: &Settings) -> String {
     format!("**accueil** — {welcome} ; {leave}")
 }
 
-/// État du module pour `/config etat` et le site.
-pub fn status(settings: &Settings, channel: Probe) -> ModuleStatus {
+/// État du module pour `/config etat` et le site. `post` : ce qui empêche le
+/// bot de publier un message dans un salon ([`rights::check`]).
+pub fn status(settings: &Settings, channel: Probe, post: PostCheck) -> ModuleStatus {
     let cited = |label: &str, id: &Option<String>, option: &str| {
         optional_ref(
             label,
@@ -260,31 +264,63 @@ pub fn status(settings: &Settings, channel: Probe) -> ModuleStatus {
             &format!("/config accueil {option}:#…"),
         )
     };
+    // Salon présent, mais le bot ne peut pas y écrire : le droit se donne dans le salon, rien à taper.
+    let blocked = |label: &str, id: &str, what: &str, needed| {
+        post(what, id, needed).map(|problem| required(label, false, Some(problem.short()), ""))
+    };
     let welcome = channel(settings.channel_id.as_deref());
     let leave_only = settings.channel_id.is_none() && goodbye_channel(settings).is_some();
+    let welcome_check = match (&welcome, settings.channel_id.as_deref()) {
+        (Some(Ok(())), Some(id)) => blocked("Salon d'accueil", id, "le message de bienvenue", rights::POST_EMBED),
+        _ => None,
+    };
     let mut checks = vec![
         // Départs seuls : le message de bienvenue devient facultatif.
-        if leave_only {
-            optional_ref("Salon d'accueil", welcome, "Aucun message de bienvenue.", "/config accueil salon:#…")
-        } else {
-            required_ref("Salon d'accueil", welcome, "Aucun message de bienvenue.", "/config accueil salon:#…")
+        match welcome_check {
+            Some(check) => check,
+            None if leave_only => {
+                optional_ref("Salon d'accueil", welcome, "Aucun message de bienvenue.", "/config accueil salon:#…")
+            }
+            None => required_ref("Salon d'accueil", welcome, "Aucun message de bienvenue.", "/config accueil salon:#…"),
         },
         cited("Salon du règlement", &settings.rules_channel_id, "reglement"),
         cited("Salon des candidatures", &settings.apply_channel_id, "candidatures"),
         cited("Salon de discussion", &settings.general_channel_id, "general"),
     ];
     checks.push(if settings.leave_enabled {
-        optional_ref(
-            "Salon des départs",
-            channel(settings.leave_channel_id.as_deref()),
-            "Les départs vont dans le salon d'accueil.",
-            "/config accueil salon_depart:#…",
-        )
+        let leave = channel(settings.leave_channel_id.as_deref());
+        // Sans salon à part, les départs vont dans le salon d'accueil, déjà vérifié.
+        let leave_check = match (&leave, settings.leave_channel_id.as_deref()) {
+            (Some(Ok(())), Some(id)) => blocked("Salon des départs", id, "le message de départ", rights::POST_TEXT),
+            _ => None,
+        };
+        leave_check.unwrap_or_else(|| {
+            optional_ref(
+                "Salon des départs",
+                leave,
+                "Les départs vont dans le salon d'accueil.",
+                "/config accueil salon_depart:#…",
+            )
+        })
     } else {
         optional("Messages de départ", false, "Désactivés.", "/config accueil depart:true")
     });
     let used = settings.channel_id.is_some() || goodbye_channel(settings).is_some();
     module("accueil", "Accueil", used, checks)
+}
+
+/// Ce qui empêchera le bot de publier les messages réglés (bienvenue, départ),
+/// pour le dire dès le réglage. Départs dans le salon d'accueil : un seul constat.
+pub fn post_problems(settings: &Settings, post: PostCheck) -> Vec<Problem> {
+    let welcome = settings.channel_id.as_deref();
+    let mut problems: Vec<Problem> =
+        welcome.and_then(|id| post("le message de bienvenue", id, rights::POST_EMBED)).into_iter().collect();
+    if let Some(id) = goodbye_channel(settings)
+        && !(Some(id) == welcome && !problems.is_empty())
+    {
+        problems.extend(post("le message de départ", id, rights::POST_TEXT));
+    }
+    problems
 }
 
 /// Pseudo cité tel quel : formatage Markdown et syntaxe des mentions (`<@…>`,
@@ -396,6 +432,7 @@ fn links(settings: &Settings) -> Vec<Link<'_>> {
 mod tests {
     use super::*;
     use crate::{modules::status::Status, util::time::paris};
+    use twilight_model::guild::Permissions;
 
     fn newcomer() -> Newcomer {
         Newcomer {
@@ -537,18 +574,82 @@ mod tests {
         assert!(Patch::default().is_empty() && !patch.is_empty());
     }
 
+    fn fine(_: &str, _: &str, _: Permissions) -> Option<Problem> {
+        None
+    }
+
+    /// Le bot n'a pas « Envoyer des messages » dans le salon `channel` (nommé « salon-<id> »).
+    fn mute(what: &str, channel: &str) -> Option<Problem> {
+        Some(Problem {
+            what: what.to_owned(),
+            channel: rights::Channel { id: channel.to_owned(), name: Some(format!("salon-{channel}")) },
+            update: false,
+            blocked: rights::Blocked::Missing(vec!["Envoyer des messages"]),
+        })
+    }
+
+    #[test]
+    fn a_channel_the_bot_cannot_post_in_fails_the_status() {
+        let probe = |id: Option<&str>| id.map(|_| Ok(()));
+        // Le bot n'écrit pas dans le salon 1 ; dans le salon 5, il écrit mais n'intègre pas de liens.
+        let post = |what: &str, channel: &str, needed: Permissions| match channel {
+            "1" => mute(what, channel),
+            "5" if needed.contains(Permissions::EMBED_LINKS) => mute(what, channel),
+            _ => None,
+        };
+        let welcome = Settings { channel_id: Some("1".into()), ..Settings::default() };
+        let state = status(&welcome, &probe, &post);
+        assert_eq!(state.status, Status::Incomplete);
+        assert_eq!(
+            (state.checks[0].ok, state.checks[0].detail.as_deref()),
+            (false, Some("il me manque « Envoyer des messages » dans #salon-1"))
+        );
+        // Départs dans le salon 5 : un message texte, l'embed n'y est pas demandé.
+        let leave =
+            Settings { channel_id: Some("6".into()), leave_channel_id: Some("5".into()), ..Settings::default() };
+        assert_eq!(status(&leave, &probe, &post).status, Status::Ok);
+        let blocked = Settings { leave_channel_id: Some("1".into()), ..leave };
+        let check = status(&blocked, &probe, &post).checks.into_iter().last().unwrap();
+        assert_eq!(
+            (check.ok, check.detail.as_deref()),
+            (false, Some("il me manque « Envoyer des messages » dans #salon-1"))
+        );
+        // Départs désactivés : leur salon n'est pas vérifié.
+        assert_eq!(status(&Settings { leave_enabled: false, ..blocked }, &probe, &post).status, Status::Ok);
+    }
+
+    #[test]
+    fn the_settings_reply_names_each_message_the_bot_cannot_post() {
+        let post = |what: &str, channel: &str, needed: Permissions| {
+            (channel == "1" || needed.contains(Permissions::EMBED_LINKS) && channel == "5")
+                .then(|| mute(what, channel))
+                .flatten()
+        };
+        let named = |settings: &Settings| -> Vec<String> {
+            post_problems(settings, &post).iter().map(|p| format!("{} dans {}", p.what, p.channel.id)).collect()
+        };
+        let both = Settings { channel_id: Some("1".into()), ..Settings::default() };
+        assert_eq!(named(&both), ["le message de bienvenue dans 1"], "un seul constat par salon");
+        let apart =
+            Settings { leave_channel_id: Some("1".into()), channel_id: Some("5".into()), ..Settings::default() };
+        assert_eq!(named(&apart), ["le message de bienvenue dans 5", "le message de départ dans 1"]);
+        let fine = Settings { channel_id: Some("2".into()), leave_channel_id: Some("5".into()), ..Settings::default() };
+        assert!(named(&fine).is_empty(), "départs en texte : l'embed n'est pas demandé");
+        assert!(post_problems(&Settings::default(), &post).is_empty());
+    }
+
     #[test]
     fn the_status_wants_the_welcome_channel_and_flags_deleted_ones() {
         let probe = |id: Option<&str>| id.map(|id| if id == "9" { Err(format!("{id} introuvable")) } else { Ok(()) });
-        let fresh = status(&Settings::default(), &probe);
+        let fresh = status(&Settings::default(), &probe, &fine);
         assert_eq!(fresh.status, Status::Off);
         assert_eq!(fresh.checks[0].fix.as_deref(), Some("/config accueil salon:#…"), "salon manquant");
         let ready = draft().check().unwrap();
-        assert_eq!(status(&ready, &probe).status, Status::Ok);
+        assert_eq!(status(&ready, &probe, &fine).status, Status::Ok);
         let deleted = Settings { rules_channel_id: Some("9".into()), ..ready.clone() };
-        assert_eq!(status(&deleted, &probe).status, Status::Incomplete, "salon cité puis supprimé");
+        assert_eq!(status(&deleted, &probe, &fine).status, Status::Incomplete, "salon cité puis supprimé");
         let quiet = Settings { leave_enabled: false, ..ready };
-        let leave = status(&quiet, &probe).checks.into_iter().last().unwrap();
+        let leave = status(&quiet, &probe, &fine).checks.into_iter().last().unwrap();
         assert_eq!((leave.ok, leave.fix.as_deref()), (true, Some("/config accueil depart:true")));
     }
 
@@ -605,11 +706,11 @@ mod tests {
     fn the_module_is_in_use_with_departures_only() {
         let probe = |id: Option<&str>| id.map(|_| Ok(()));
         let leave_only = Settings { leave_channel_id: Some("5".into()), ..Settings::default() };
-        let state = status(&leave_only, &probe);
+        let state = status(&leave_only, &probe, &fine);
         assert_eq!(state.status, Status::Ok, "départs sans message de bienvenue : en service");
         assert!(state.checks[0].ok && state.checks[0].fix.is_some(), "bienvenue facultative, commande indiquée");
         let muted = Settings { leave_enabled: false, ..leave_only };
-        assert_eq!(status(&muted, &probe).status, Status::Off);
+        assert_eq!(status(&muted, &probe, &fine).status, Status::Off);
     }
 
     #[test]

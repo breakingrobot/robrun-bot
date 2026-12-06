@@ -9,4 +9,5 @@ pub mod interaction;
 pub mod members;
 pub mod messages;
 pub mod options;
+pub mod rights;
 pub mod site;

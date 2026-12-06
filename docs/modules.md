@@ -736,6 +736,11 @@ bots ne sont ni accueillis ni salués au départ. Il faut l'intent **Server Memb
   ([Site web](site-web.md#configuration)).
 - Le [module ticket](tickets.md) peut aussi envoyer un **message privé d'accueil** (`enableGreeting`) : les deux
   coexistent, l'un en privé, l'autre dans le salon.
+- **Droits du bot** : dans le salon de bienvenue, « Voir le salon », « Envoyer des messages » et « Intégrer des
+  liens » ; dans le salon des départs, « Voir le salon » et « Envoyer des messages ». Attention aux catégories qui
+  refusent l'écriture à @everyone : le rôle du bot y a besoin de son exception. `/config accueil` (réglage ou simple
+  affichage) et la section Accueil du site disent quel droit manque dans quel salon, sans refuser les réglages ;
+  `/config etat` le signale comme problème bloquant.
 - Si Discord refuse le message (salon supprimé, droits retirés), rien n'est envoyé et l'erreur est notée dans le
   journal du bot ; `/config etat` signale un salon réglé puis supprimé.
 
@@ -783,6 +788,18 @@ Les mêmes textes se rédigent sur le site, page **Panneaux d'information** des 
 ([Site web](site-web.md#panneaux-dinformation)). Chaque modification est journalisée (« 📌 Panneau d'information
 modifié »), le panneau suit aussitôt sur Discord. Les panneaux sont des embeds : un texte trop long pour Discord est
 tronqué (« … »), jamais refusé. Ils ne mentionnent ni ne notifient personne.
+
+**Droits du bot** dans le salon de chaque panneau : « Voir le salon », « Envoyer des messages » et « Intégrer des
+liens » pour le publier ; une fois publié, le panneau est édité, ce qui ne demande plus que « Voir le salon » et
+« Intégrer des liens » (Discord tranche le reste, un refus est remonté). Une catégorie qui refuse l'écriture à
+@everyone (cas courant pour #règlement) la refuse aussi au bot, sauf exception pour son rôle. Avant d'écrire, le bot
+vérifie ces droits ; s'il en manque un, rien n'est envoyé et `/config infos`, `/infos modifier`,
+`/infos recrutement`, `/infos publier` et le site le disent au lieu d'un ✅ (« Je ne peux pas publier le panneau
+Règlement dans #règlement : il me manque « Envoyer des messages ». Donne ce droit à mon rôle dans le salon ou sa
+catégorie. », ou « Je ne peux pas mettre à jour… » pour un panneau déjà publié). Un refus de Discord malgré ces
+droits (droit retiré, salon supprimé, contenu refusé) est remonté de la même façon. Le texte est enregistré quand
+même : `/infos publier` le publie une fois le droit donné. `/config etat` signale le salon comme problème bloquant
+(« Panneau non publié » ou « Panneau pas à jour », avec le droit manquant).
 
 Le bouton « Ouvrir un ticket » est un lien vers le profil du bot (`https://discord.com/users/<application>`) : le
 module ticket ne s'ouvre qu'à partir d'un message privé (c'est ce message qui démarre le ticket), il n'y a donc pas

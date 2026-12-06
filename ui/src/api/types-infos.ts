@@ -31,6 +31,10 @@ export type InfoPanel = InfoPanelUpdate & {
   defaultFooter: string | null
   updatedAt: string | null
   updatedBy: MemberRef | null
+  /** Un message du panneau existe sur Discord (un problème le laisse en place, pas à jour). */
+  published: boolean
+  /** Ce qui empêche le bot de publier le panneau dans son salon (droit manquant, refus de Discord) ; `null` : rien. */
+  publishProblem: string | null
 }
 
 export type InfoAcceptance = { member: MemberRef; acceptedAt: string }
