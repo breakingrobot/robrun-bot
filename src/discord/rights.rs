@@ -1,13 +1,21 @@
 //! Droits du bot dans un salon, lus dans le cache : avant de publier ou de
-//! tenir à jour un message permanent (panneau), et dans `/config etat`.
+//! tenir à jour un message permanent (panneau, accueil), et dans `/config etat`.
 //! Le message dit quel droit manque et où le donner.
 
 use crate::{context::Ctx, discord::messages::parse_id};
 use twilight_model::{guild::Permissions, id::marker::ChannelMarker};
 
+/// Ce qui empêche le bot de publier `what` dans un salon (identifiant en
+/// texte) avec les droits `needed` : [`check`] en service, une fonction pure
+/// dans les tests de `/config etat`.
+pub type PostCheck<'a> = &'a dyn Fn(&str, &str, Permissions) -> Option<String>;
+
 /// Publier un message à embed : voir le salon, y écrire, intégrer des liens.
 pub const POST_EMBED: Permissions =
     Permissions::VIEW_CHANNEL.union(Permissions::SEND_MESSAGES).union(Permissions::EMBED_LINKS);
+
+/// Publier un message texte, sans embed.
+pub const POST_TEXT: Permissions = Permissions::VIEW_CHANNEL.union(Permissions::SEND_MESSAGES);
 
 /// Droits vérifiés, avec leur nom dans Discord, dans l'ordre où on les règle.
 const LABELS: [(Permissions, &str); 4] = [
@@ -55,6 +63,11 @@ pub fn bot_in_channel(ctx: &Ctx, channel: &str) -> Option<Permissions> {
     ctx.cache.permissions().in_channel(ctx.bot_user_id, channel_id).ok()
 }
 
+/// [`post_problem`] d'après le cache : droits du bot dans `channel`, salon nommé.
+pub fn check(ctx: &Ctx, what: &str, channel: &str, needed: Permissions) -> Option<String> {
+    post_problem(what, &channel_label(ctx, channel), bot_in_channel(ctx, channel), needed)
+}
+
 /// Salon nommé pour un texte lisible sur Discord comme sur le site :
 /// « #nom » d'après le cache, à défaut sa mention.
 pub fn channel_label(ctx: &Ctx, channel: &str) -> String {
@@ -87,6 +100,6 @@ mod tests {
         assert_eq!(post_problem("x", "#a", Some(POST_EMBED), POST_EMBED), None);
         assert_eq!(post_problem("x", "#a", Some(Permissions::all()), POST_EMBED), None, "administrateur");
         assert_eq!(post_problem("x", "#a", None, POST_EMBED), None, "droits inconnus : Discord tranche");
-        assert_eq!(missing(POST_EMBED, POST_EMBED | Permissions::READ_MESSAGE_HISTORY), ["Voir les anciens messages"]);
+        assert_eq!(missing(POST_TEXT, POST_TEXT | Permissions::READ_MESSAGE_HISTORY), ["Voir les anciens messages"]);
     }
 }

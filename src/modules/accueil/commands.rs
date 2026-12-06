@@ -6,6 +6,7 @@ use crate::{
     discord::{
         interaction::{GUILD_ONLY, Ix, Reply},
         options::Options,
+        rights,
     },
     modules::{
         audit::{self, Action, Entry},
@@ -104,8 +105,10 @@ pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
     let guild = guild_id.to_string();
     let current = service::get(&ix.ctx.db, &guild).await?;
     let patch = patch(options);
+    let post = |what: &str, id: &str, needed| rights::check(&ix.ctx, what, id, needed);
     if patch.is_empty() {
-        return ix.reply(Reply::ephemeral(truncate(&describe(&current), MESSAGE_LIMIT))).await;
+        let text = with_problems(describe(&current), &super::post_problems(&current, &post));
+        return ix.reply(Reply::ephemeral(truncate(&text, MESSAGE_LIMIT))).await;
     }
     let next = match patch.apply(&current) {
         Ok(next) => next,
@@ -113,6 +116,16 @@ pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
     };
     let saved = service::save(&ix.ctx.db, &guild, &next, DbTime::now()).await?;
     audit::record(ix, Entry::new(Action::Config, None, super::summary(&saved))).await;
-    let text = format!("✅ Réglages enregistrés.\n{}", describe(&saved));
+    let problems = super::post_problems(&saved, &post);
+    let head =
+        if problems.is_empty() { "✅ Réglages enregistrés." } else { "⚠️ Réglages enregistrés, mais :" };
+    let text = format!("{head}\n{}", with_problems(describe(&saved), &problems));
     ix.reply(Reply::ephemeral(truncate(&text, MESSAGE_LIMIT))).await
+}
+
+/// Réglages suivis de ce qui empêchera le bot de publier : en tête, pour ne pas être coupés.
+fn with_problems(described: String, problems: &[String]) -> String {
+    let mut lines: Vec<String> = problems.iter().map(|problem| format!("⚠️ {problem}")).collect();
+    lines.push(described);
+    lines.join("\n")
 }

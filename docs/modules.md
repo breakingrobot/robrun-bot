@@ -701,6 +701,10 @@ bots ne sont ni accueillis ni salués au départ. Il faut l'intent **Server Memb
   ([Site web](site-web.md#configuration)).
 - Le [module ticket](tickets.md) peut aussi envoyer un **message privé d'accueil** (`enableGreeting`) : les deux
   coexistent, l'un en privé, l'autre dans le salon.
+- **Droits du bot** : dans le salon de bienvenue, « Voir le salon », « Envoyer des messages » et « Intégrer des
+  liens » ; dans le salon des départs, « Voir le salon » et « Envoyer des messages ». Attention aux catégories qui
+  refusent l'écriture à @everyone : le rôle du bot y a besoin de son exception. `/config accueil` (réglage ou simple
+  affichage) dit quel droit manque dans quel salon, et `/config etat` le signale comme problème bloquant.
 - Si Discord refuse le message (salon supprimé, droits retirés), rien n'est envoyé et l'erreur est notée dans le
   journal du bot ; `/config etat` signale un salon réglé puis supprimé.
 
