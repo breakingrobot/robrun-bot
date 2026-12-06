@@ -1,6 +1,7 @@
 // Réglages de l'accueil : vérification de la saisie (mêmes règles que le bot, src/modules/accueil)
 // et aperçu des messages de bienvenue et de départ tels que Discord les montrera.
 
+import type { Outcome } from '@/api/queries'
 import type { WelcomeChannel, WelcomeSettings, WelcomeUpdate } from '@/api/types'
 
 export const TEXT_MAX = 1000
@@ -104,3 +105,9 @@ export const checkWelcome = (draft: WelcomeUpdate): Checked => {
     },
   }
 }
+
+/** Message après l'enregistrement : les réglages sont gardés même si le bot ne peut pas encore publier. */
+export const savedWelcomeMessage = (result: WelcomeSettings): Outcome =>
+  result.postProblems.length === 0
+    ? 'Réglages de l’accueil enregistrés.'
+    : { warning: `Réglages de l’accueil enregistrés, mais : ${result.postProblems.join(' ')}` }

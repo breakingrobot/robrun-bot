@@ -2499,6 +2499,17 @@
             "description": "Recrutement ouvert (toujours vrai pour les autres panneaux).",
             "type": "boolean"
           },
+          "publishProblem": {
+            "description": "Ce qui empêche le bot de publier ou de tenir à jour le panneau dans son\nsalon (droit manquant, refus de Discord) ; `null` : rien à signaler.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "published": {
+            "description": "Un message du panneau existe sur Discord (un problème le laisse en place, pas à jour).",
+            "type": "boolean"
+          },
           "title": {
             "type": "string"
           },
@@ -2533,7 +2544,9 @@
           "defaultBody",
           "defaultFooter",
           "updatedAt",
-          "updatedBy"
+          "updatedBy",
+          "published",
+          "publishProblem"
         ],
         "type": "object"
       },
@@ -6535,6 +6548,13 @@
               "null"
             ]
           },
+          "postProblems": {
+            "description": "Ce qui empêchera le bot de publier les messages réglés (droits manquants\ndans leur salon), comme `/config accueil` ; vide : rien à signaler.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "rulesChannelId": {
             "type": "string"
           },
@@ -6562,7 +6582,8 @@
           "guildName",
           "memberCount",
           "channels",
-          "updatedAt"
+          "updatedAt",
+          "postProblems"
         ],
         "type": "object"
       },
@@ -10761,7 +10782,7 @@
             "description": "Saisie refusée"
           }
         },
-        "summary": "Remplace les textes d'un panneau (`infos.regler`, membre du clan), journalisé ; le panneau suit sur Discord.",
+        "summary": "Remplace les textes d'un panneau (`infos.regler`, membre du clan), journalisé ; le panneau suit sur Discord\n(sinon, `publishProblem` dit pourquoi).",
         "tags": [
           "infos"
         ]

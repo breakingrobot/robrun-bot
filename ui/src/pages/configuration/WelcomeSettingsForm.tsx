@@ -101,6 +101,13 @@ export const WelcomeSettingsForm = ({ guildId, settings, viewer }: WelcomeSettin
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
+      {settings.postProblems.length > 0 && (
+        <ul className="grid gap-1 text-sm text-danger lg:col-span-2" role="status" aria-label="Droits du bot">
+          {settings.postProblems.map((problem) => (
+            <li key={problem}>{problem}</li>
+          ))}
+        </ul>
+      )}
       <form className="grid gap-4" onSubmit={submit} noValidate aria-label="Réglages de l’accueil">
         {CHANNELS.slice(0, 1).map(({ key, label, none }) => (
           <ChannelSelect

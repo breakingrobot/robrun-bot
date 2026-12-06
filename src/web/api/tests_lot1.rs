@@ -139,6 +139,23 @@ impl App {
         Self { ctx, dir }
     }
 
+    /// Pose le bot (utilisateur 2) sur le serveur, avec le rôle `role` qui donne `permissions`.
+    pub(super) fn add_bot(&self, role: u64, permissions: &str) {
+        use twilight_model::gateway::payload::incoming::{MemberAdd, RoleCreate};
+        let mut role_json = role_json(role, "Bot");
+        role_json["managed"] = json!(true);
+        role_json["permissions"] = json!(permissions);
+        role_json["position"] = json!(5);
+        self.ctx
+            .cache
+            .update(&RoleCreate { guild_id: Id::new(GUILD), role: serde_json::from_value(role_json).unwrap() });
+        let member = json!({
+            "guild_id": GUILD.to_string(), "user": user_json(2, "bot"), "roles": [role.to_string()],
+            "joined_at": "2026-01-01T00:00:00.000000+00:00", "deaf": false, "mute": false, "flags": 0
+        });
+        self.ctx.cache.update(&serde_json::from_value::<MemberAdd>(member).unwrap());
+    }
+
     /// Donne à `user` un rôle « Gérer le serveur » (admin sans rang du clan).
     pub(super) fn grant_manage_guild(&self, user: u64) {
         use twilight_model::gateway::payload::incoming::{MemberUpdate, RoleCreate};

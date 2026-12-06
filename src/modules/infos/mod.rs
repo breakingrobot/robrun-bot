@@ -21,7 +21,7 @@ pub mod publish;
 pub mod service;
 pub mod views;
 
-use crate::modules::permissions::Roles;
+use crate::{discord::rights, modules::permissions::Roles};
 use twilight_model::guild::Permissions;
 
 /// Bornes de la saisie. Le texte tient dans un champ de formulaire Discord
@@ -64,6 +64,11 @@ impl Kind {
             Self::Aide => "Besoin d'aide",
             Self::Recrutement => "Recrutement",
         }
+    }
+
+    /// Le panneau dans une phrase : « le panneau Règlement ».
+    pub fn what(self) -> String {
+        format!("le panneau {}", self.label())
     }
 
     /// Titre par défaut (pour le recrutement : recrutement ouvert).
@@ -280,6 +285,21 @@ pub fn decide_click(member: bool, role: AcceptRole<'_>) -> Click<'_> {
     Click { record: member, role }
 }
 
+/// Ce qui empêche le bot de publier le panneau `kind` dans `channel`, d'après
+/// ses droits dans ce salon (`None` : inconnus, Discord tranchera). `update` :
+/// un message est déjà publié ; [`messages::upsert`](crate::discord::messages::upsert)
+/// l'édite, ce qui ne demande pas d'écrire de nouveau dans le salon.
+pub fn publish_problem(
+    kind: Kind,
+    channel: rights::Channel,
+    granted: Option<Permissions>,
+    update: bool,
+) -> Option<rights::Problem> {
+    let needed = if update { rights::UPDATE_EMBED } else { rights::POST_EMBED };
+    let blocked = rights::blocked(granted, needed)?;
+    Some(rights::Problem { what: kind.what(), channel, update, blocked })
+}
+
 impl Texts {
     /// Un texte identique à celui par défaut est oublié : le formulaire Discord
     /// est prérempli avec les textes par défaut, les enregistrer tels quels ne
@@ -406,6 +426,26 @@ mod tests {
             let facts = Some(RoleFacts { managed: false, permissions: Permissions::VIEW_CHANNEL | permission });
             assert!(refused("500", facts).unwrap().contains("permissions"), "{permission:?}");
         }
+    }
+
+    #[test]
+    fn a_panel_the_bot_cannot_post_in_names_the_missing_right() {
+        // Bug du 6 décembre 2026 : catégorie qui refuse « Envoyer des messages », sans exception pour le bot.
+        let channel = || rights::Channel { id: "55".into(), name: Some("règlement".into()) };
+        let denied = Permissions::VIEW_CHANNEL | Permissions::EMBED_LINKS;
+        let first = publish_problem(Kind::Reglement, channel(), Some(denied), false).expect("premier envoi bloqué");
+        assert_eq!(
+            first.for_discord(),
+            "Je ne peux pas publier le panneau Règlement dans <#55> : il me manque « Envoyer des messages ». Donne ce \
+             droit à mon rôle dans le salon ou sa catégorie."
+        );
+        assert_eq!(publish_problem(Kind::Reglement, channel(), Some(denied | Permissions::SEND_MESSAGES), false), None);
+        // Déjà publié : le message est édité, Discord ne redemande pas d'écrire dans le salon.
+        assert_eq!(publish_problem(Kind::Reglement, channel(), Some(denied), true), None);
+        let blind = publish_problem(Kind::Aide, channel(), Some(Permissions::VIEW_CHANNEL), true).unwrap();
+        assert!(blind.for_discord().starts_with("Je ne peux pas mettre à jour le panneau Besoin d'aide"));
+        assert_eq!(blind.blocked, rights::Blocked::Missing(vec!["Intégrer des liens"]));
+        assert_eq!(publish_problem(Kind::Recrutement, channel(), None, false), None, "droits inconnus");
     }
 
     #[test]

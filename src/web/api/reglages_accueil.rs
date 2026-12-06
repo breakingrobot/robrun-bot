@@ -4,11 +4,13 @@
 //!
 //! Les réglages ne sont enregistrés au nom de personne : pas de garde membre,
 //! comme pour `/config`. Chaque salon choisi doit être un salon textuel ou
-//! d'annonces du serveur, d'après le cache du bot.
+//! d'annonces du serveur, d'après le cache du bot ; les droits manquants du bot
+//! dans ces salons sont signalés (`postProblems`), sans bloquer l'enregistrement.
 
 use super::{ApiError, ApiResult, JsonBody, Session, clan::record, iso_db, json};
 use crate::{
     context::{Context, Ctx},
+    discord::rights,
     modules::{
         accueil::{self, Draft, Settings, service},
         audit::{Action, Entry},
@@ -57,6 +59,9 @@ pub struct WelcomeSettings {
     pub channels: Vec<WelcomeChannel>,
     #[schema(required = true)]
     pub updated_at: Option<String>,
+    /// Ce qui empêchera le bot de publier les messages réglés (droits manquants
+    /// dans leur salon), comme `/config accueil` ; vide : rien à signaler.
+    pub post_problems: Vec<String>,
 }
 
 /// Nouveaux réglages : remplacent tous les précédents (champ vide : non réglé).
@@ -112,6 +117,8 @@ async fn build(ctx: &Ctx, guild_id: Id<GuildMarker>) -> ApiResult<WelcomeSetting
     let guild = guild_id.to_string();
     let settings = service::get(&ctx.db, &guild).await?;
     let draft = Draft::from(&settings);
+    let post = |what: &str, id: &str, needed| rights::check(ctx, what, id, needed, false);
+    let post_problems = accueil::post_problems(&settings, &post).iter().map(|p| p.for_site()).collect();
     let cached = ctx.cache.guild(guild_id);
     let guild_name = cached.as_ref().map(|g| g.name().to_owned()).unwrap_or_default();
     let member_count = cached.as_ref().and_then(|g| g.member_count());
@@ -130,6 +137,7 @@ async fn build(ctx: &Ctx, guild_id: Id<GuildMarker>) -> ApiResult<WelcomeSetting
         member_count,
         channels: text_channels(ctx, guild_id),
         updated_at: service::updated_at(&ctx.db, &guild).await?.map(iso_db),
+        post_problems,
     })
 }
 

@@ -2,6 +2,8 @@
 
 import { queryOptions } from '@tanstack/react-query'
 
+import { savedWelcomeMessage } from '@/lib/reglages-accueil'
+
 import { api } from './client'
 import { g, useGuildMutation } from './queries'
 import type { WelcomeSettings, WelcomeUpdate } from './types'
@@ -17,6 +19,6 @@ export const useSaveWelcomeSettings = (guildId: string) =>
   useGuildMutation(
     guildId,
     (body: WelcomeUpdate) => api<WelcomeSettings>('PUT', `${g(guildId)}/config/accueil`, { body }),
-    'Réglages de l’accueil enregistrés.',
+    savedWelcomeMessage,
     [['config']],
   )

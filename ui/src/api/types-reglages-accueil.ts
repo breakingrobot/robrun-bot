@@ -31,4 +31,6 @@ export type WelcomeSettings = WelcomeUpdate & {
   /** Salons proposés, dans l'ordre du serveur. */
   channels: WelcomeChannel[]
   updatedAt: string | null
+  /** Ce qui empêchera le bot de publier les messages réglés (droits manquants) ; vide : rien à signaler. */
+  postProblems: string[]
 }

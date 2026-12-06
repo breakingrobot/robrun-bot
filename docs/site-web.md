@@ -425,7 +425,9 @@ bienvenue, texte d'introduction, image, salons cités, salon des départs et bas
 deux messages tel que Discord les affichera, à votre nom. Une image hébergée hors de Discord est envoyée avec le
 message mais n'apparaît pas dans l'aperçu (le site ne charge que les images de Discord). Un salon réglé puis
 supprimé apparaît comme « #salon supprimé » et l'enregistrement est refusé tant qu'il n'est pas remplacé. Chaque enregistrement est
-journalisé, comme depuis Discord ; les autres modules se règlent avec `/config` sur Discord.
+journalisé, comme depuis Discord ; les autres modules se règlent avec `/config` sur Discord. Si le bot n'a pas les
+droits pour publier dans le salon de bienvenue ou des départs, les réglages sont enregistrés quand même et un
+avertissement, au-dessus du formulaire, dit quel droit manque dans quel salon.
 
 ### Santé
 
@@ -457,9 +459,12 @@ Dans la section Réglages, pour `infos.regler` (« Gérer le serveur » par déf
 ([règlement, « Besoin d'aide ? », recrutement](modules.md#panneaux-dinformation)) avec le titre, le texte, l'image,
 le pied de page (règlement) ou l'interrupteur **Recrutement ouvert**, et un **aperçu** qui suit la saisie (textes par
 défaut si un champ est vide, recrutement fermé sans bouton). Chaque panneau indique son salon, ou la commande
-`/config infos …` pour le publier. **Enregistrer** journalise et met le panneau à jour sur Discord ; il faut aussi le
-rôle membre du clan. En bas, les **acceptations du règlement** : rôle posé par « J'accepte », nombre et dernières
-personnes (date notée pour les membres du clan).
+`/config infos …` pour le publier ; si le bot ne peut pas y écrire, un avertissement (« Panneau non publié » ou
+« Panneau pas à jour ») dit quel droit lui manque. **Enregistrer** journalise et met le panneau à jour sur Discord ;
+il faut aussi le rôle membre du clan. Si le panneau n'a pas pu être publié (droit manquant, refus de Discord), le
+texte reste enregistré, un avertissement le dit et reste affiché sous le titre du panneau. En bas, les
+**acceptations du règlement** : rôle posé par « J'accepte », nombre et dernières personnes (date notée pour les
+membres du clan).
 
 ### Tickets
 

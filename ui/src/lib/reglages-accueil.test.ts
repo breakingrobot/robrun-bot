@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { WelcomeSettings } from '@/api/types'
-import { checkWelcome, ordinal, TEXT_MAX, welcomePreview } from '@/lib/reglages-accueil'
+import { checkWelcome, ordinal, savedWelcomeMessage, TEXT_MAX, welcomePreview } from '@/lib/reglages-accueil'
 
 const settings: WelcomeSettings = {
   channelId: '501',
@@ -22,6 +22,7 @@ const settings: WelcomeSettings = {
     { id: '505', name: 'departs' },
   ],
   updatedAt: null,
+  postProblems: [],
 }
 
 describe('ordinal', () => {
@@ -89,5 +90,16 @@ describe('checkWelcome', () => {
     ]) {
       expect(checkWelcome({ ...settings, imageUrl: bad })).toMatchObject({ ok: false })
     }
+  })
+})
+
+describe('enregistrement des réglages de l’accueil', () => {
+  it('avertit quand le bot ne pourra pas publier, sans refuser les réglages', () => {
+    expect(savedWelcomeMessage(settings)).toBe('Réglages de l’accueil enregistrés.')
+    const problem =
+      'Le bot ne peut pas publier le message de bienvenue dans #bienvenue : il lui manque « Envoyer des messages ».'
+    expect(savedWelcomeMessage({ ...settings, postProblems: [problem] })).toStrictEqual({
+      warning: `Réglages de l’accueil enregistrés, mais : ${problem}`,
+    })
   })
 })
