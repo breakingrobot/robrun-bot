@@ -9,16 +9,17 @@
 //! publié dans un salon que @everyone peut voir.
 
 use super::{
-    Category, config, default_cycle, last_closed, rank,
+    Category,
+    config::{self, Blocker},
+    default_cycle, last_closed, rank,
     service::{self, Period},
     views::{self, AWARD_NAMES, Board},
 };
 use crate::{
     context::{Context, Ctx},
     discord::{
-        droits,
         messages::{self, Outgoing, parse_id},
-        site,
+        rights, site,
     },
     util::time::DbTime,
 };
@@ -120,10 +121,17 @@ pub fn everyone_sees(ctx: &Ctx, guild_id: Id<GuildMarker>, channel_id: Id<Channe
     crate::modules::steam::clan_sees(base, overwrite, None)
 }
 
+/// Droits qui manquent au bot pour publier le panneau dans ce salon (`known` :
+/// le mettre à jour, Discord ne demande alors pas d'y écrire), d'après le cache.
+pub fn rights_problem(ctx: &Ctx, channel_id: Id<ChannelMarker>, known: bool) -> Option<rights::Problem> {
+    let needed = if known { rights::UPDATE_EMBED } else { rights::POST_EMBED };
+    rights::check(ctx, config::WHAT, &channel_id.to_string(), needed, known)
+}
+
 /// Ce qui empêche le panneau d'être publié dans ce salon (droit du bot
 /// manquant, salon visible de tous), d'après le cache.
-pub fn blocker(ctx: &Ctx, guild_id: Id<GuildMarker>, channel_id: Id<ChannelMarker>) -> Option<String> {
-    config::blocker(droits::panel_problem(ctx, channel_id), everyone_sees(ctx, guild_id, channel_id))
+pub fn blocker(ctx: &Ctx, guild_id: Id<GuildMarker>, channel_id: Id<ChannelMarker>, known: bool) -> Option<Blocker> {
+    config::blocker(rights_problem(ctx, channel_id, known), everyone_sees(ctx, guild_id, channel_id))
 }
 
 /// Classements montrés : cycle par défaut (en cours, sinon le dernier clos)
@@ -168,7 +176,7 @@ pub enum Published {
     /// Membres du serveur pas encore chargés (démarrage) : rien envoyé.
     NotReady,
     /// Le panneau ne peut pas être publié dans ce salon (droit, visibilité).
-    Blocked(String),
+    Blocked(Blocker),
 }
 
 /// [`publish_locked`] sous le verrou du serveur.
@@ -192,9 +200,9 @@ pub async fn publish_locked(ctx: &Ctx, guild: &str, force: bool) -> Result<Publi
         return Ok(Published::NotReady);
     }
     let known = settings.panel_message_id.as_deref().and_then(parse_id);
-    if let Some(problem) = blocker(ctx, guild_id, channel_id) {
+    if let Some(problem) = blocker(ctx, guild_id, channel_id, known.is_some()) {
         // Salon devenu visible de tous : le panneau déjà publié s'en va.
-        if let Some(message_id) = known.filter(|_| everyone_sees(ctx, guild_id, channel_id)) {
+        if let Some(message_id) = known.filter(|_| problem == Blocker::Public) {
             messages::delete_quietly(ctx, channel_id, message_id).await;
             config::clear_panel_message(&ctx.db, guild).await?;
             remember(guild, None);
@@ -232,7 +240,7 @@ async fn publish_all(ctx: &Ctx, guilds: Vec<String>, force: bool) {
     for guild in guilds {
         match publish(ctx, &guild, force).await {
             Ok(Published::Blocked(problem)) => {
-                tracing::debug!(%guild, %problem, "panneau des classements : publication impossible")
+                tracing::debug!(%guild, problem = %problem.short(), "panneau des classements : publication impossible")
             }
             Ok(_) => {}
             Err(error) => tracing::warn!(%guild, ?error, "panneau des classements : mise à jour impossible"),

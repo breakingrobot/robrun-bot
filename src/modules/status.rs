@@ -234,7 +234,8 @@ pub async fn config_status(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Result<Confi
         .as_deref()
         .and_then(parse_id)
         .filter(|id| ctx.cache.channel(*id).is_some())
-        .and_then(|id| super::stats::panel::blocker(ctx, guild_id, id));
+        .and_then(|id| super::stats::panel::blocker(ctx, guild_id, id, stats.panel_message_id.is_some()))
+        .map(|blocker| blocker.short());
     modules.push(super::stats::config::status(&stats, &channel, stats_blocked));
 
     // Tickets : seulement si le module est configuré.

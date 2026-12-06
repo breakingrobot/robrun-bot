@@ -633,8 +633,10 @@ personne ; seuls les membres actuels du clan apparaissent, les comptes Steam mas
   panneau reste visible des membres qui voient le salon. Un salon devenu visible de tous est signalé comme problème
   bloquant dans `/config etat`, le panneau déjà publié y est retiré et plus rien n'y est publié.
 - **Droits du bot** : avant d'enregistrer le salon, le bot vérifie qu'il y a « Voir le salon », « Envoyer des
-  messages » et « Intégrer des liens » ; sinon la réponse nomme le droit manquant et rien n'est enregistré. Retiré
-  plus tard, ce droit apparaît comme problème bloquant dans `/config etat`.
+  messages » et « Intégrer des liens » (pour mettre à jour un panneau déjà publié, Discord ne demande pas
+  « Envoyer des messages ») ; sinon la réponse nomme les droits manquants et rien n'est enregistré. Un refus de
+  Discord à la première publication est expliqué de la même façon. Retiré plus tard, un droit apparaît comme
+  problème bloquant dans `/config etat` (et sur la page Configuration du site).
 - **Mise à jour**, en tâche de fond : après une op close, une alerte raid close, une déclaration d'années de prison
   (Discord ou site), l'ouverture ou la clôture d'un cycle et un **départ du serveur** (immédiat) ; toutes les
   10 minutes pour le temps de jeu et les rôles (un membre qui **perd le rôle** du clan sans quitter le serveur sort

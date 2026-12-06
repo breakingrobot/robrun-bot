@@ -1,6 +1,7 @@
 //! Réglages des stats par serveur Discord (`StatsConfig`) : salon du panneau
 //! permanent des classements et message publié.
 
+use crate::discord::rights::Problem;
 use crate::modules::{
     permissions::Level,
     status::{ModuleStatus, module, optional_ref, required},
@@ -87,14 +88,44 @@ pub async fn guilds_with_panel(db: &SqlitePool) -> Result<Vec<String>> {
 
 /// Refus d'un salon que tout le serveur voit : le panneau contournerait `stats.voir`.
 pub const PUBLIC_CHANNEL: &str = "Ce salon est visible de tout le serveur : choisis un salon réservé au clan.";
-/// Le salon du panneau est devenu visible de tous (`/config etat`, passage périodique).
+/// Le panneau, dans les messages sur les droits du bot (`discord::rights`).
+pub const WHAT: &str = "le panneau des classements";
+/// Le salon du panneau est devenu visible de tous, sur Discord.
 pub const BECAME_PUBLIC: &str =
     "Salon devenu visible de tout le serveur : le panneau n'y est plus publié. Choisis un salon réservé au clan.";
+/// Le même, en une ligne pour `/config etat` (Discord et site).
+pub const BECAME_PUBLIC_SHORT: &str = "salon devenu visible de tout le serveur : le panneau n'y est plus publié";
 
-/// Ce qui empêche le panneau d'être publié dans son salon : droit manquant au
-/// bot (`bot_problem`, rédigé), ou salon visible de @everyone.
-pub fn blocker(bot_problem: Option<String>, everyone_sees: bool) -> Option<String> {
-    bot_problem.or_else(|| everyone_sees.then(|| BECAME_PUBLIC.to_owned()))
+/// Ce qui empêche le panneau d'être publié dans son salon.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Blocker {
+    /// Droits manquants au bot, d'après le cache.
+    Rights(Problem),
+    /// Salon visible de @everyone : le panneau contournerait `stats.voir`.
+    Public,
+}
+
+impl Blocker {
+    /// Pour une réponse sur Discord.
+    pub fn for_discord(&self) -> String {
+        match self {
+            Self::Rights(problem) => problem.for_discord(),
+            Self::Public => BECAME_PUBLIC.to_owned(),
+        }
+    }
+
+    /// Une ligne pour `/config etat`, lue aussi sur le site (pas de mention, pas de tutoiement).
+    pub fn short(&self) -> String {
+        match self {
+            Self::Rights(problem) => problem.short(),
+            Self::Public => BECAME_PUBLIC_SHORT.to_owned(),
+        }
+    }
+}
+
+/// Ce qui bloque le panneau : les droits manquants d'abord, puis la visibilité du salon.
+pub fn blocker(rights: Option<Problem>, everyone_sees: bool) -> Option<Blocker> {
+    rights.map(Blocker::Rights).or_else(|| everyone_sees.then_some(Blocker::Public))
 }
 
 /// Ce que le bot sait du salon demandé à `/config stats salon:`, lu dans le cache.
@@ -213,11 +244,29 @@ mod tests {
         assert!(blocked.checks[0].detail.as_deref().unwrap().contains("Intégrer des liens"));
         let deleted = StatsConfig { channel_id: Some("9".into()), ..StatsConfig::default() };
         assert_eq!(status(&deleted, &probe, None).status, Status::Incomplete, "salon réglé puis supprimé");
-        let public = status(&set, &probe, blocker(None, true));
+        let public = status(&set, &probe, blocker(None, true).map(|b| b.short()));
         assert_eq!(public.status, Status::Incomplete, "salon devenu visible de tous : bloquant");
-        assert_eq!(public.checks[0].detail.as_deref(), Some(BECAME_PUBLIC));
-        assert_eq!(blocker(Some("droit".into()), true).as_deref(), Some("droit"), "le droit manquant d'abord");
+        assert_eq!(public.checks[0].detail.as_deref(), Some(BECAME_PUBLIC_SHORT));
         assert_eq!(blocker(None, false), None);
+    }
+
+    fn missing_embed() -> Problem {
+        use crate::discord::rights::{Blocked, Channel};
+        let channel = Channel { id: "55".into(), name: Some("classements".into()) };
+        Problem { what: WHAT.into(), channel, update: true, blocked: Blocked::Missing(vec!["Intégrer des liens"]) }
+    }
+
+    #[test]
+    fn the_blocker_says_it_on_discord_and_in_one_line_for_the_site() {
+        let rights = blocker(Some(missing_embed()), true).expect("bloqué");
+        assert!(matches!(rights, Blocker::Rights(_)), "le droit manquant d'abord");
+        assert!(rights.for_discord().contains("<#55>") && rights.for_discord().contains("Intégrer des liens"));
+        assert_eq!(rights.short(), "il me manque « Intégrer des liens » dans #classements");
+        let public = Blocker::Public;
+        assert!(public.for_discord().contains("réservé au clan"));
+        for line in [rights.short(), public.short()] {
+            assert!(!line.contains("<#") && !line.contains("Choisis"), "lisible sur le site : {line}");
+        }
     }
 
     fn check(channel: &str) -> ChannelCheck {
