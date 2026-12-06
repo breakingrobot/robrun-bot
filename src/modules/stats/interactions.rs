@@ -4,7 +4,7 @@
 
 use super::{
     commands, parse_typed_years, service,
-    views::{self, Click, YEARS_FIELD, cid},
+    views::{self, Click, YEARS_FIELD},
 };
 use crate::{
     discord::{
@@ -34,15 +34,16 @@ pub async fn component(ix: &Ix, custom_id: &CustomId<'_>) -> Result<()> {
 }
 
 pub async fn modal(ix: &Ix, custom_id: &CustomId<'_>, data: &ModalInteractionData) -> Result<()> {
-    if views::click(custom_id.action, custom_id.id) != Some(Click::Declared) {
+    let Some(Click::Declared { cycle }) = views::click(custom_id.action, custom_id.id) else {
         return Ok(());
-    }
+    };
     let years = match parse_typed_years(&modal_text(data, YEARS_FIELD)) {
         Ok(years) => years,
         Err(message) => return ix.reply(Reply::ephemeral(message)).await,
     };
-    // Mêmes règles que `/stats prison` : droit, garde membre, cycle déclarable, journal.
-    commands::prison(ix, years, ix.user_id(), &ix.username(), None).await
+    // Mêmes règles que `/stats prison` : droit, garde membre, cycle du serveur
+    // encore déclarable (revérifiés ici, le formulaire a pu rester ouvert), journal.
+    commands::prison(ix, years, ix.user_id(), &ix.username(), Some(cycle)).await
 }
 
 /// Classements d'une période, en réponse éphémère (le panneau public reste
@@ -69,9 +70,10 @@ async fn declare_modal(ix: &Ix) -> Result<()> {
     }
     let (db, guild) = (&ix.ctx.db, guild_id.to_string());
     let declarable = service::declarable(db, &guild, DbTime::now()).await?;
-    let (title, current) = match declarable.as_slice() {
+    let (cycle, title, current) = match declarable.as_slice() {
         [] => return ix.reply(Reply::ephemeral(service::NO_DECLARABLE)).await,
         [only] => (
+            only.id.clone(),
             format!("Années de prison · {}", service::period_label(Some(only))),
             service::declared(db, &guild, &only.id, &ix.user_id().to_string()).await?,
         ),
@@ -90,5 +92,5 @@ async fn declare_modal(ix: &Ix) -> Result<()> {
         Some("0 efface ta déclaration"),
         Component::TextInput(input),
     );
-    ix.modal(cid("prison-modal", "panel"), title, vec![field]).await
+    ix.modal(views::declare_modal_id(&cycle), title, vec![field]).await
 }

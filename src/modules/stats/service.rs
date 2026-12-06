@@ -45,7 +45,7 @@ pub async fn clan_of(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Result<HashSet<Str
 /// tâche de fond.
 pub fn changed(ctx: &crate::context::Context, guild: &str) {
     ctx.events.publish(guild, crate::events::Topic::Cycles);
-    super::panel::refresh_in_background(ctx, guild);
+    super::panel::request(guild);
 }
 
 /// Libellé d'une période : `Cycle EU-0 1810 · Burning Peak` ou `Tous les temps`.
@@ -352,6 +352,18 @@ pub async fn declarable(db: &SqlitePool, guild: &str, now: DbTime) -> Result<Vec
     Ok(listed)
 }
 
+/// Distinctions d'un cycle, parmi les membres `clan`.
+pub async fn awards_of(
+    db: &SqlitePool,
+    guild: &str,
+    cycle: &Cycle,
+    clan: &HashSet<String>,
+    now: DbTime,
+) -> Result<Vec<super::Award>> {
+    let figures = figures(db, guild, &Period::cycle(cycle, now)).await?;
+    Ok(super::awards(&figures, clan))
+}
+
 /// Distinctions d'un cycle pour son bilan, déjà rédigées.
 pub async fn award_lines(
     db: &SqlitePool,
@@ -360,8 +372,7 @@ pub async fn award_lines(
     clan: &HashSet<String>,
     now: DbTime,
 ) -> Result<Vec<String>> {
-    let figures = figures(db, guild, &Period::cycle(cycle, now)).await?;
-    Ok(super::awards(&figures, clan).iter().map(super::Award::line).collect())
+    Ok(awards_of(db, guild, cycle, clan, now).await?.iter().map(super::Award::line).collect())
 }
 
 /// Ligne du journal du staff (mentions en texte, jamais pingées).

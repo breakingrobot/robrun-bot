@@ -225,12 +225,22 @@ pub struct Award {
 impl Award {
     /// Ligne du bilan : `🛡️ **Rempart** — <@1>, <@2> (3 défenses)`.
     pub fn line(&self) -> String {
-        let users: Vec<String> = self.users.iter().map(|user| format!("<@{user}>")).collect();
+        self.summary(usize::MAX)
+    }
+
+    /// Ligne résumée : les `shown` premiers ex æquo, puis leur nombre
+    /// (`<@1>, <@2>, <@3> et 12 autres`) ; une mention n'est jamais coupée.
+    pub fn summary(&self, shown: usize) -> String {
+        let mut users = self.users.iter().take(shown).map(|user| format!("<@{user}>")).collect::<Vec<_>>().join(", ");
+        match self.users.len().saturating_sub(shown) {
+            0 => {}
+            1 => users.push_str(" et 1 autre"),
+            rest => users.push_str(&format!(" et {rest} autres")),
+        }
         format!(
-            "{} **{}** — {} ({})",
+            "{} **{}** — {users} ({})",
             self.category.emoji(),
             self.category.award().unwrap_or_default(),
-            users.join(", "),
             self.category.display(self.value)
         )
     }
@@ -393,6 +403,17 @@ mod tests {
             ]
         );
         assert_eq!(awards[2].line(), "⛓️ **Taulard** — <@u1> (40 ans)");
+    }
+
+    #[test]
+    fn a_long_tie_is_summed_up_without_cutting_a_mention() {
+        let users = (1..=15).map(|n| format!("u{n}")).collect();
+        let tie = Award { category: Category::Assiduite, users, value: 2 };
+        assert_eq!(tie.summary(3), "📋 **Toujours présent** — <@u1>, <@u2>, <@u3> et 12 autres (2 ops)");
+        let four = Award { users: tie.users[..4].to_vec(), ..tie.clone() };
+        assert!(four.summary(3).contains("<@u3> et 1 autre (2 ops)"));
+        let two = Award { users: tie.users[..2].to_vec(), ..tie };
+        assert_eq!(two.summary(3), two.line(), "rien à résumer");
     }
 
     fn cycle(id: &str, opened: DbTime, closed: Option<DbTime>) -> Cycle {

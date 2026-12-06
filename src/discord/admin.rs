@@ -54,6 +54,10 @@ pub async fn handle_config(ix: &Ix, options: &Options) -> Result<()> {
     if options.sub() == "accueil" {
         return crate::modules::accueil::commands::config(ix, options).await;
     }
+    // Les stats journalisent elles-mêmes ce qu'elles écrivent (pas un refus ni un affichage).
+    if options.sub() == "stats" {
+        return crate::modules::stats::commands::config(ix, options).await;
+    }
     let result = match options.sub() {
         "journal" => audit::config(ix, options).await,
         "permission" => crate::modules::permissions::commands::config(ix, options, &guild).await,
@@ -72,7 +76,6 @@ pub async fn handle_config(ix: &Ix, options: &Options) -> Result<()> {
         "bonsplans" => crate::modules::bonsplans::commands::config(ix, options).await,
         "annonces" => crate::modules::annonces::commands::config(ix, options).await,
         "infos" => crate::modules::infos::commands::config(ix, options).await,
-        "stats" => crate::modules::stats::commands::config(ix, options).await,
         _ => Ok(()),
     };
     // Sans option, la commande ne fait qu'afficher : rien à journaliser.

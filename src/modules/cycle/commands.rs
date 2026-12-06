@@ -227,6 +227,8 @@ pub async fn declare(ix: &Ix, form: Declaration) -> Result<()> {
     )
     .await;
     crate::modules::panneaux::clan_changed(&ix.ctx, &guild).await;
+    // Nouveau cycle : le panneau des classements y passe.
+    crate::modules::stats::panel::request(&guild);
     let mut message = format!(
         "🎯 Serveur du clan déclaré : **{label}**.\nOuverture <t:{}:f> · wipe <t:{wipe}:f> (<t:{wipe}:R>), {}.",
         cycle.opened_at.unix(),
@@ -317,6 +319,8 @@ pub async fn close(ix: &Ix, raw: &str, with_summary: bool) -> Result<()> {
     let bilan = if with_summary { "avec bilan" } else { "sans bilan" };
     audit::record(ix, Entry::new(Action::CycleClose, None, format!("**{label}** ({bilan})"))).await;
     crate::modules::panneaux::clan_changed(&ix.ctx, &guild).await;
+    // Cycle clos : le panneau des classements rappelle ses distinctions.
+    crate::modules::stats::panel::request(&guild);
     respond(ix, format!("🏁 Cycle de **{label}** clos ({bilan}). Il reste consultable dans l'archive du site.")).await
 }
 

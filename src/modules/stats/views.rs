@@ -17,8 +17,12 @@ use crate::{
 use twilight_model::channel::message::{Component, component::ButtonStyle};
 
 pub const NAMESPACE: &str = "stats";
-/// Lignes de chaque catégorie sur le panneau : le podium.
+/// Rangs montrés de chaque catégorie sur le panneau : le podium, ex æquo compris.
 pub const PANEL_TOP: usize = 3;
+/// Lignes au plus par catégorie ; les autres ex æquo du podium sont comptés.
+pub const PANEL_LINES: usize = 4;
+/// Ex æquo nommés dans une distinction rappelée ; les autres sont comptés.
+pub const AWARD_NAMES: usize = 3;
 const ACCENT: u32 = 0xf1_c4_0f;
 
 /// `custom_id` d'un composant des stats. `id` : `panel` (panneau public) ou
@@ -34,6 +38,8 @@ pub struct Board {
     pub period: String,
     /// Tous les temps (vue éphémère) plutôt que le cycle.
     pub all_time: bool,
+    /// Un cycle est ouvert (sinon le cycle montré est le dernier clos).
+    pub running: bool,
     /// Classement de chaque catégorie, membres actuels du clan seulement.
     pub boards: Vec<(Category, Vec<Ranked>)>,
     pub collective: Collective,
@@ -61,8 +67,13 @@ fn category_block(category: Category, lines: &[Ranked], all_time: bool) -> Strin
     if lines.is_empty() {
         block.push_str("\n-# Personne pour l'instant.");
     }
-    for line in lines.iter().take(PANEL_TOP) {
+    let podium: Vec<&Ranked> = lines.iter().take_while(|line| line.rank <= PANEL_TOP).collect();
+    for line in podium.iter().take(PANEL_LINES) {
         block.push_str(&format!("\n{} <@{}> — {}", place(line.rank), line.user, category.display(line.value)));
+    }
+    match podium.len().saturating_sub(PANEL_LINES) {
+        0 => {}
+        rest => block.push_str(&format!("\n-# … et {rest} ex æquo")),
     }
     block
 }
@@ -70,7 +81,8 @@ fn category_block(category: Category, lines: &[Ranked], all_time: bool) -> Strin
 /// Texte du panneau, au plus 2000 octets (message éphémère, et majorant des
 /// limites Components V2) : les distinctions prennent la place qui reste.
 pub fn board_markdown(board: &Board) -> String {
-    let mut parts = vec![format!("## 🏆 Classements du clan\n**{}**", truncate(&board.period, 100))];
+    let closed = if board.all_time || board.running { "" } else { " (clos)" };
+    let mut parts = vec![format!("## 🏆 Classements du clan\n**{}**{closed}", truncate(&board.period, 100))];
     parts.extend(board.boards.iter().map(|(category, lines)| category_block(*category, lines, board.all_time)));
     parts.push(format!("### 🏁 Résultats du clan\n{}", collective_line(&board.collective)));
     parts.push(format!(
@@ -81,8 +93,8 @@ pub fn board_markdown(board: &Board) -> String {
     if let Some((label, awards)) = board.previous.as_ref().filter(|(_, awards)| !awards.is_empty()) {
         let title = format!("\n### 🎖️ Distinctions du {}\n", lowercase(&truncate(label, 100)));
         let budget = MESSAGE_LIMIT.saturating_sub(text.len() + title.len());
-        let lines: Vec<String> = awards.iter().map(|line| truncate(line, 300)).collect();
-        let section = bounded_lines(&lines, budget, |n| format!("… et {n} autre(s)"));
+        // Lignes entières (déjà résumées) : une mention n'est jamais coupée.
+        let section = bounded_lines(awards, budget, |n| format!("… et {n} autre(s)"));
         if !section.is_empty() && text.len() + title.len() + section.len() <= MESSAGE_LIMIT {
             text.push_str(&title);
             text.push_str(&section);
@@ -112,7 +124,8 @@ pub fn panel(board: &Board, site: Option<Component>) -> Vec<Component> {
 /// Vue éphémère : le texte et le bouton qui bascule vers l'autre période.
 pub fn view(board: &Board) -> (String, Vec<Component>) {
     let toggle = if board.all_time {
-        button("cycle", "vue", "Cycle en cours", "🔁", ButtonStyle::Secondary)
+        let label = if board.running { "Cycle en cours" } else { "Dernier cycle" };
+        button("cycle", "vue", label, "🔁", ButtonStyle::Secondary)
     } else {
         button("tout", "vue", "Tous les temps", "📜", ButtonStyle::Secondary)
     };
@@ -122,7 +135,7 @@ pub fn view(board: &Board) -> (String, Vec<Component>) {
 /// Clic sur un composant des stats, lu dans son `custom_id` (qui vient du
 /// client : tout le reste est refusé).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Click {
+pub enum Click<'a> {
     /// Classements d'une période ; `in_place` : remplace la vue éphémère
     /// cliquée plutôt que d'en ouvrir une.
     Period {
@@ -132,11 +145,22 @@ pub enum Click {
     Sheet,
     /// Ouvre le formulaire des années de prison.
     Declare,
-    /// Formulaire des années de prison envoyé.
-    Declared,
+    /// Formulaire des années de prison envoyé, pour ce cycle (revérifié à l'envoi).
+    Declared {
+        cycle: &'a str,
+    },
 }
 
-pub fn click(action: &str, id: &str) -> Option<Click> {
+/// `custom_id` du formulaire des années de prison : le cycle visé.
+pub fn declare_modal_id(cycle: &str) -> String {
+    cid("prison-modal", cycle)
+}
+
+pub fn click<'a>(action: &str, id: &'a str) -> Option<Click<'a>> {
+    if action == "prison-modal" {
+        let plausible = !id.is_empty() && id.len() <= 32 && id.bytes().all(|b| b.is_ascii_alphanumeric());
+        return plausible.then_some(Click::Declared { cycle: id });
+    }
     let in_place = match id {
         "panel" => false,
         "vue" => true,
@@ -147,7 +171,6 @@ pub fn click(action: &str, id: &str) -> Option<Click> {
         ("cycle", _) => Click::Period { all_time: false, in_place },
         ("fiche", false) => Click::Sheet,
         ("prison", false) => Click::Declare,
-        ("prison-modal", false) => Click::Declared,
         _ => return None,
     })
 }
@@ -174,6 +197,7 @@ mod tests {
         Board {
             period: "Cycle EU-0 1810".to_owned(),
             all_time: false,
+            running: true,
             boards: vec![
                 podium(Category::TempsDeJeu, &[("u1", 7200), ("u2", 3600), ("u3", 1800), ("u4", 60)]),
                 podium(Category::Assiduite, &[("u2", 3)]),
@@ -252,6 +276,26 @@ mod tests {
         assert!(text.contains("**Tous les temps**") && !text.contains("Distinctions"), "{text}");
         assert!(!text.contains("· tous les temps"), "déjà tous les temps : {text}");
         assert_eq!(buttons(&components), [vec![("stats:cycle:vue".to_owned(), "Cycle en cours".to_owned())]]);
+        let after_wipe = Board { running: false, ..all_time };
+        let (_, components) = view(&after_wipe);
+        assert_eq!(buttons(&components)[0][0].1, "Dernier cycle", "aucun cycle ouvert");
+        let closed = Board { running: false, ..sample() };
+        assert!(view(&closed).0.contains("**Cycle EU-0 1810** (clos)"));
+    }
+
+    #[test]
+    fn ties_on_the_podium_are_all_kept_up_to_a_cap() {
+        let tie = |rank, user: &str| Ranked { rank, user: user.to_owned(), value: 60 };
+        let crowded = vec![tie(1, "a"), tie(2, "b"), tie(2, "c"), tie(2, "d"), tie(2, "e"), tie(2, "f"), tie(7, "g")];
+        let board = Board { boards: vec![(Category::Defenses, crowded)], previous: None, ..sample() };
+        let text = board_markdown(&board);
+        assert!(text.contains("🥇 <@a>") && text.contains("🥈 <@b>") && text.contains("🥈 <@d>"), "{text}");
+        assert!(!text.contains("<@e>") && text.contains("-# … et 2 ex æquo"), "{text}");
+        assert!(!text.contains("<@g>"), "hors du podium : {text}");
+        let third = vec![tie(1, "a"), tie(2, "b"), tie(3, "c"), tie(3, "d")];
+        let board = Board { boards: vec![(Category::Defenses, third)], previous: None, ..sample() };
+        let text = board_markdown(&board);
+        assert!(text.contains("🥉 <@c>") && text.contains("🥉 <@d>") && !text.contains("ex æquo"), "{text}");
     }
 
     #[test]
@@ -260,7 +304,9 @@ mod tests {
         assert_eq!(click("cycle", "vue"), Some(Click::Period { all_time: false, in_place: true }));
         assert_eq!(click("fiche", "panel"), Some(Click::Sheet));
         assert_eq!(click("prison", "panel"), Some(Click::Declare));
-        assert_eq!(click("prison-modal", "panel"), Some(Click::Declared));
+        assert_eq!(click("prison-modal", "c0abc9"), Some(Click::Declared { cycle: "c0abc9" }));
+        assert_eq!(click("prison-modal", "c0:x"), None, "cycle forgé");
+        assert_eq!(declare_modal_id("c0abc9"), "stats:prison-modal:c0abc9");
         assert_eq!(click("fiche", "123"), None, "identifiant forgé");
         assert_eq!(click("supprimer", "panel"), None);
         assert_eq!(click("prison", "vue"), None);
@@ -270,16 +316,20 @@ mod tests {
     fn the_longest_panel_still_fits_discord() {
         let id = |n: usize| format!("{}", 100_000_000_000_000_000_u64 + n as u64);
         let ids: Vec<String> = (0..30).map(id).collect();
+        // Toute la catégorie ex æquo en tête : le plafond de lignes joue.
         let full = |category| {
-            let users: Vec<(&str, i64)> = ids.iter().take(PANEL_TOP + 2).map(|u| (u.as_str(), 999_999_999)).collect();
-            podium(category, &users)
+            let lines =
+                ids.iter().map(|user| Ranked { rank: 1, user: user.clone(), value: 999_999_999 }).collect::<Vec<_>>();
+            (category, lines)
         };
-        let tie: Vec<String> = ids.iter().map(|u| format!("<@{u}>")).collect();
-        let awards =
-            (0..5).map(|_| format!("⏱️ **Pilier du serveur** — {} (99999 h 59 min)", tie.join(", "))).collect();
+        let names: Vec<String> = ids.iter().take(AWARD_NAMES).map(|u| format!("<@{u}>")).collect();
+        let awards = (0..5)
+            .map(|_| format!("⏱️ **Pilier du serveur** — {} et 27 autres (99999 h 59 min)", names.join(", ")))
+            .collect();
         let board = Board {
             period: format!("Cycle {}", "X".repeat(200)),
             all_time: false,
+            running: true,
             boards: Category::ALL.into_iter().map(full).collect(),
             collective: Collective { ops_won: 99_999, ..Collective::default() },
             previous: Some((format!("Cycle {}", "Y".repeat(200)), awards)),
@@ -289,6 +339,10 @@ mod tests {
         assert!(text <= V2_TEXT_LIMIT && count <= V2_COMPONENT_LIMIT, "{text} octets, {count} composants");
         let (ephemeral, _) = view(&board);
         assert!(crate::util::format::len16(&ephemeral) <= MESSAGE_LIMIT, "{}", ephemeral.len());
-        assert!(ephemeral.contains("🥉"), "le podium passe avant les distinctions");
+        assert!(ephemeral.contains("… et 26 ex æquo"), "le podium passe avant les distinctions");
+        let whole = |text: &str| {
+            text.split("<@").skip(1).all(|rest| rest.split_once('>').is_some_and(|(id, _)| id.parse::<u64>().is_ok()))
+        };
+        assert!(whole(&ephemeral) && whole(&v2_text(&components)), "aucune mention coupée");
     }
 }

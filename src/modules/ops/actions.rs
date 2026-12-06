@@ -161,7 +161,7 @@ pub async fn close(
     }
     publish::refresh(ctx, guild, op_id).await;
     // Assiduité et résultats du clan : le panneau des classements suit.
-    crate::modules::stats::panel::refresh(ctx, guild).await;
+    crate::modules::stats::panel::request(guild);
     Ok(Ok(service::get(&ctx.db, guild, op_id).await?.unwrap_or(op)))
 }
 

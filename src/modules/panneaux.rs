@@ -18,8 +18,6 @@ pub async fn clan_changed(ctx: &Ctx, guild: &str) {
     crate::modules::raid::publish::refresh_panel(ctx, guild).await;
     // Minuteurs : un départ efface ceux du membre.
     crate::modules::minuteurs::publish::refresh_panel(ctx, guild).await;
-    // Classements : nouveau cycle, cycle clos (distinctions), départ d'un membre.
-    crate::modules::stats::panel::refresh(ctx, guild).await;
 }
 
 /// Salons d'équipe à suivre après une écriture du site.

@@ -2,6 +2,7 @@
 //! permanent des classements et message publié.
 
 use crate::modules::{
+    permissions::Level,
     status::{ModuleStatus, module, optional_ref, required},
     status_lot1::Probe,
 };
@@ -55,10 +56,22 @@ pub async fn update(db: &SqlitePool, guild: &str, change: &Change, now: DbTime) 
     get(db, guild).await
 }
 
-/// Retient le message du panneau, après l'avoir (re)publié.
-pub async fn set_panel_message(db: &SqlitePool, guild: &str, message_id: &str) -> Result<()> {
-    sqlx::query(r#"UPDATE "StatsConfig" SET "panelMessageId" = ? WHERE "guildId" = ?"#)
+/// Retient le message du panneau, après l'avoir (re)publié dans `channel`.
+/// `false` si le salon réglé n'est plus celui-là (changé ou arrêté entre-temps) :
+/// rien n'est retenu.
+pub async fn set_panel_message(db: &SqlitePool, guild: &str, channel: &str, message_id: &str) -> Result<bool> {
+    let done = sqlx::query(r#"UPDATE "StatsConfig" SET "panelMessageId" = ? WHERE "guildId" = ? AND "channelId" = ?"#)
         .bind(message_id)
+        .bind(guild)
+        .bind(channel)
+        .execute(db)
+        .await?;
+    Ok(done.rows_affected() > 0)
+}
+
+/// Oublie le message du panneau (retiré d'un salon devenu visible de tous).
+pub async fn clear_panel_message(db: &SqlitePool, guild: &str) -> Result<()> {
+    sqlx::query(r#"UPDATE "StatsConfig" SET "panelMessageId" = NULL WHERE "guildId" = ?"#)
         .bind(guild)
         .execute(db)
         .await?;
@@ -72,9 +85,77 @@ pub async fn guilds_with_panel(db: &SqlitePool) -> Result<Vec<String>> {
     Ok(rows.into_iter().map(|(guild,)| guild).collect())
 }
 
+/// Refus d'un salon que tout le serveur voit : le panneau contournerait `stats.voir`.
+pub const PUBLIC_CHANNEL: &str = "Ce salon est visible de tout le serveur : choisis un salon réservé au clan.";
+/// Le salon du panneau est devenu visible de tous (`/config etat`, passage périodique).
+pub const BECAME_PUBLIC: &str =
+    "Salon devenu visible de tout le serveur : le panneau n'y est plus publié. Choisis un salon réservé au clan.";
+
+/// Ce qui empêche le panneau d'être publié dans son salon : droit manquant au
+/// bot (`bot_problem`, rédigé), ou salon visible de @everyone.
+pub fn blocker(bot_problem: Option<String>, everyone_sees: bool) -> Option<String> {
+    bot_problem.or_else(|| everyone_sees.then(|| BECAME_PUBLIC.to_owned()))
+}
+
+/// Ce que le bot sait du salon demandé à `/config stats salon:`, lu dans le cache.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChannelCheck {
+    pub channel: String,
+    /// Droit qui manque au bot pour publier, rédigé.
+    pub bot_problem: Option<String>,
+    /// @everyone voit le salon.
+    pub everyone_sees: bool,
+    /// Niveau réglé de `stats.voir`.
+    pub voir: Level,
+}
+
+/// Ce que fait `/config stats`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Plan {
+    /// Afficher le réglage (rien d'écrit, rien de journalisé).
+    Show,
+    /// Refuser sans rien écrire.
+    Refuse(String),
+    /// Plus de panneau ; `old` : (salon, message) du panneau à retirer.
+    Stop { old: Option<(String, String)> },
+    /// Régler le salon et publier ; `old` : panneau d'un autre salon à retirer ;
+    /// `warning` : avertissement sans refus.
+    Set { channel: String, old: Option<(String, String)>, warning: Option<String> },
+}
+
+/// Décide de `/config stats` d'après le réglage actuel et les options.
+pub fn plan(before: &StatsConfig, salon: Option<&ChannelCheck>, stop: bool) -> Plan {
+    let panel = |keep: Option<&str>| match (&before.channel_id, &before.panel_message_id) {
+        (Some(channel), Some(message)) if Some(channel.as_str()) != keep => Some((channel.clone(), message.clone())),
+        _ => None,
+    };
+    match (salon, stop) {
+        (Some(_), true) => Plan::Refuse(
+            "Choisis : `salon:` pour publier le panneau, ou `arreter:true` pour le retirer, pas les deux.".to_owned(),
+        ),
+        (None, false) => Plan::Show,
+        (None, true) => Plan::Stop { old: panel(None) },
+        (Some(check), false) => {
+            if let Some(problem) = &check.bot_problem {
+                Plan::Refuse(format!("{problem} Rien n'est enregistré."))
+            } else if check.everyone_sees {
+                Plan::Refuse(PUBLIC_CHANNEL.to_owned())
+            } else {
+                let warning = (check.voir > Level::Membre).then(|| {
+                    format!(
+                        "`stats.voir` est réservé {} : le panneau reste visible de tous ceux qui voient ce salon.",
+                        check.voir.who()
+                    )
+                });
+                Plan::Set { channel: check.channel.clone(), old: panel(Some(&check.channel)), warning }
+            }
+        }
+    }
+}
+
 /// État pour `/config etat` et le site. Le panneau est facultatif (`/stats`
 /// et le site suffisent) ; réglé, il doit pouvoir être publié : `blocked` dit
-/// ce qui en empêche le bot (droit manquant dans le salon).
+/// ce qui l'en empêche (droit manquant au bot, salon visible de tous).
 pub fn status(config: &StatsConfig, channel: Probe, blocked: Option<String>) -> ModuleStatus {
     const LABEL: &str = "Salon du panneau des classements";
     const FIX: &str = "/config stats salon:#…";
@@ -97,7 +178,7 @@ mod tests {
         let db = crate::db::open_main(&dir.join("bot.db")).await.unwrap();
         assert_eq!(get(&db, "g1").await.unwrap(), StatsConfig::default());
         update(&db, "g1", &Change::Channel("10".into()), DbTime::now()).await.unwrap();
-        set_panel_message(&db, "g1", "99").await.unwrap();
+        assert!(set_panel_message(&db, "g1", "10", "99").await.unwrap());
         let same = update(&db, "g1", &Change::Channel("10".into()), DbTime::now()).await.unwrap();
         assert_eq!(same.panel_message_id.as_deref(), Some("99"), "même salon : le panneau reste");
         let moved = update(&db, "g1", &Change::Channel("11".into()), DbTime::now()).await.unwrap();
@@ -105,7 +186,12 @@ mod tests {
         update(&db, "g2", &Change::Channel("20".into()), DbTime::now()).await.unwrap();
         assert_eq!(guilds_with_panel(&db).await.unwrap().len(), 2);
 
-        set_panel_message(&db, "g1", "98").await.unwrap();
+        assert!(!set_panel_message(&db, "g1", "10", "97").await.unwrap(), "ancien salon : message oublié");
+        assert_eq!(get(&db, "g1").await.unwrap().panel_message_id, None);
+        assert!(set_panel_message(&db, "g1", "11", "98").await.unwrap());
+        clear_panel_message(&db, "g1").await.unwrap();
+        assert_eq!(get(&db, "g1").await.unwrap().panel_message_id, None);
+        assert!(set_panel_message(&db, "g1", "11", "98").await.unwrap());
         let stopped = update(&db, "g1", &Change::Stop, DbTime::now()).await.unwrap();
         assert_eq!(stopped, StatsConfig::default(), "arrêter oublie salon et message");
         assert_eq!(guilds_with_panel(&db).await.unwrap(), ["g2"]);
@@ -127,5 +213,52 @@ mod tests {
         assert!(blocked.checks[0].detail.as_deref().unwrap().contains("Intégrer des liens"));
         let deleted = StatsConfig { channel_id: Some("9".into()), ..StatsConfig::default() };
         assert_eq!(status(&deleted, &probe, None).status, Status::Incomplete, "salon réglé puis supprimé");
+        let public = status(&set, &probe, blocker(None, true));
+        assert_eq!(public.status, Status::Incomplete, "salon devenu visible de tous : bloquant");
+        assert_eq!(public.checks[0].detail.as_deref(), Some(BECAME_PUBLIC));
+        assert_eq!(blocker(Some("droit".into()), true).as_deref(), Some("droit"), "le droit manquant d'abord");
+        assert_eq!(blocker(None, false), None);
+    }
+
+    fn check(channel: &str) -> ChannelCheck {
+        ChannelCheck { channel: channel.to_owned(), bot_problem: None, everyone_sees: false, voir: Level::Membre }
+    }
+
+    fn published(channel: &str, message: &str) -> StatsConfig {
+        StatsConfig { channel_id: Some(channel.into()), panel_message_id: Some(message.into()) }
+    }
+
+    #[test]
+    fn config_stats_shows_refuses_or_stops_without_publishing_anywhere_public() {
+        let before = published("10", "99");
+        assert_eq!(plan(&before, None, false), Plan::Show);
+        assert!(matches!(plan(&before, Some(&check("11")), true), Plan::Refuse(text) if text.contains("pas les deux")));
+        assert_eq!(plan(&before, None, true), Plan::Stop { old: Some(("10".into(), "99".into())) });
+        assert_eq!(plan(&StatsConfig::default(), None, true), Plan::Stop { old: None });
+
+        let public = ChannelCheck { everyone_sees: true, ..check("11") };
+        assert_eq!(plan(&before, Some(&public), false), Plan::Refuse(PUBLIC_CHANNEL.to_owned()));
+        let mute =
+            ChannelCheck { bot_problem: Some("Le bot n'a pas le droit « Voir le salon ».".into()), ..check("11") };
+        assert!(matches!(plan(&before, Some(&mute), false), Plan::Refuse(text) if text.contains("Voir le salon")));
+    }
+
+    #[test]
+    fn a_new_channel_removes_the_old_panel_and_a_raised_right_only_warns() {
+        let before = published("10", "99");
+        assert_eq!(
+            plan(&before, Some(&check("11")), false),
+            Plan::Set { channel: "11".into(), old: Some(("10".into(), "99".into())), warning: None }
+        );
+        assert_eq!(
+            plan(&before, Some(&check("10")), false),
+            Plan::Set { channel: "10".into(), old: None, warning: None },
+            "même salon : le panneau est réédité, pas retiré"
+        );
+        let restricted = ChannelCheck { voir: Level::Grade, ..check("11") };
+        let Plan::Set { warning: Some(warning), .. } = plan(&before, Some(&restricted), false) else {
+            panic!("avertissement attendu, sans refus");
+        };
+        assert!(warning.contains("lieutenants") && warning.contains("visible"), "{warning}");
     }
 }

@@ -4,8 +4,10 @@
 
 use super::{
     Category, DISCORD_TOP, Figures, Ranked,
-    config::{self, Change},
-    default_cycle, panel, rank,
+    config::{self, Change, ChannelCheck, Plan},
+    default_cycle,
+    panel::{self, Published},
+    rank,
     service::{self, Collective, Period, Submission},
 };
 use crate::{
@@ -33,7 +35,10 @@ use twilight_model::{
     },
     channel::ChannelType,
     guild::Permissions,
-    id::{Id, marker::UserMarker},
+    id::{
+        Id,
+        marker::{GuildMarker, UserMarker},
+    },
 };
 use twilight_util::builder::command::{
     BooleanBuilder, ChannelBuilder, CommandBuilder, IntegerBuilder, StringBuilder, SubCommandBuilder, UserBuilder,
@@ -156,7 +161,12 @@ pub(super) async fn sheet(ix: &Ix, target: Id<UserMarker>) -> Result<()> {
     let (db, guild, now) = (&ix.ctx.db, guild_id.to_string(), DbTime::now());
     let user = target.to_string();
     if !service::clan_of(&ix.ctx, guild_id).await?.contains(&user) {
-        return say(ix, "Ce membre n'est pas du clan : il n'a pas de fiche.").await;
+        let text = if target == ix.user_id() {
+            "Tu n'es pas dans le clan : pas de fiche."
+        } else {
+            "Ce membre n'est pas du clan : il n'a pas de fiche."
+        };
+        return say(ix, text).await;
     }
     let cycles = service::cycles(db, &guild, CYCLES_READ).await?;
     let cycle = default_cycle(&cycles);
@@ -242,69 +252,104 @@ pub fn config_subcommand() -> SubCommandBuilder {
         .option(BooleanBuilder::new("arreter", "Oui : retire le panneau"))
 }
 
+/// `/config stats`. Journalise lui-même ce qu'il écrit : un affichage ou un
+/// refus ne va pas au journal du staff.
 pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
     let Some(guild_id) = ix.guild_id() else {
         return ix.reply(Reply::ephemeral(GUILD_ONLY)).await;
     };
     let (db, guild) = (&ix.ctx.db, guild_id.to_string());
-    let change = match (options.channel("salon"), options.boolean("arreter").unwrap_or(false)) {
-        (Some(_), true) => {
-            return say(
-                ix,
-                "Choisis : `salon:` pour publier le panneau, ou `arreter:true` pour le retirer, pas les deux.",
-            )
-            .await;
-        }
-        (Some(channel), false) => Some((channel, Change::Channel(channel.to_string()))),
-        (None, true) => None,
-        (None, false) => {
-            let settings = config::get(db, &guild).await?;
-            return say(ix, config_text(&ix.ctx, &settings)).await;
-        }
-    };
+    let salon = options.channel("salon");
+    let stop = options.boolean("arreter").unwrap_or(false);
+    if salon.is_none() && !stop {
+        let settings = config::get(db, &guild).await?;
+        return say(ix, config_text(&ix.ctx, guild_id, &settings)).await;
+    }
     if !ix.has_permission(Permissions::MANAGE_GUILD) {
         return ix.reply(Reply::ephemeral(MANAGE_GUILD_ONLY)).await;
     }
-    let Some((channel_id, change)) = change else {
-        let before = config::get(db, &guild).await?;
-        config::update(db, &guild, &Change::Stop, DbTime::now()).await?;
-        panel::remove(&ix.ctx, before.channel_id.as_deref(), before.panel_message_id.as_deref()).await;
-        return say(ix, "Panneau des classements retiré. `/stats` et le site restent là.").await;
+    let check = match salon {
+        Some(channel_id) => {
+            let levels = permissions::service::levels(db, &guild).await?;
+            Some(ChannelCheck {
+                channel: channel_id.to_string(),
+                bot_problem: droits::panel_problem(&ix.ctx, channel_id),
+                everyone_sees: panel::everyone_sees(&ix.ctx, guild_id, channel_id),
+                voir: levels.get(Perm::StatsVoir.key()).copied().unwrap_or(Perm::StatsVoir.default_level()),
+            })
+        }
+        None => None,
     };
-    // Avant d'enregistrer : le bot doit pouvoir publier dans ce salon (jamais de ✅ sans panneau).
-    if let Some(problem) = droits::panel_problem(&ix.ctx, channel_id) {
-        return say(ix, format!("⚠️ {problem} Rien n'est enregistré.")).await;
-    }
+    // La publication peut attendre le verrou du serveur.
     ix.defer(true).await?;
+    let _guard = panel::lock(&guild).await;
     let before = config::get(db, &guild).await?;
-    config::update(db, &guild, &change, DbTime::now()).await?;
-    // Nouveau salon : l'ancien panneau disparaît.
-    if before.channel_id.as_deref() != Some(channel_id.to_string().as_str()) {
-        panel::remove(&ix.ctx, before.channel_id.as_deref(), before.panel_message_id.as_deref()).await;
-    }
-    let text = match panel::publish(&ix.ctx, &guild, true).await {
-        Ok(Ok(())) => format!("✅ Panneau des classements publié dans <#{channel_id}> : il se met à jour tout seul."),
-        Ok(Err(problem)) => format!("⚠️ Salon enregistré, mais le panneau n'est pas publié. {problem}"),
-        Err(error) => {
-            tracing::warn!(%guild, ?error, "panneau des classements : première publication impossible");
-            format!(
-                "⚠️ Salon enregistré, mais Discord a refusé le panneau : vérifie les droits du bot dans \
-                 <#{channel_id}>, puis relance `/config stats salon:`."
-            )
+    let text = match config::plan(&before, check.as_ref(), stop) {
+        Plan::Show => config_text(&ix.ctx, guild_id, &before),
+        Plan::Refuse(reason) => format!("⚠️ {reason}"),
+        Plan::Stop { old } => {
+            config::update(db, &guild, &Change::Stop, DbTime::now()).await?;
+            if let Some((channel, message)) = old {
+                panel::remove(&ix.ctx, &guild, &channel, &message).await;
+            }
+            journal(ix, options).await;
+            "Panneau des classements retiré. `/stats` et le site restent là.".to_owned()
+        }
+        Plan::Set { channel, old, warning } => {
+            config::update(db, &guild, &Change::Channel(channel.clone()), DbTime::now()).await?;
+            // Nouveau salon : l'ancien panneau disparaît.
+            if let Some((old_channel, message)) = old {
+                panel::remove(&ix.ctx, &guild, &old_channel, &message).await;
+            }
+            journal(ix, options).await;
+            let mut text = match panel::publish_locked(&ix.ctx, &guild, true).await {
+                Ok(Published::Posted | Published::Unchanged) => {
+                    format!("✅ Panneau des classements publié dans <#{channel}> : il se met à jour tout seul.")
+                }
+                Ok(Published::NotReady) => format!(
+                    "⏳ Salon enregistré : le panneau paraîtra dans <#{channel}> dès que le bot aura chargé les \
+                     membres du serveur."
+                ),
+                Ok(Published::Blocked(problem)) => {
+                    format!("⚠️ Salon enregistré, mais le panneau n'est pas publié. {problem}")
+                }
+                Ok(Published::NoPanel) => {
+                    "⚠️ Le salon a changé pendant la publication : relance la commande.".to_owned()
+                }
+                Err(error) => {
+                    tracing::warn!(%guild, ?error, "panneau des classements : première publication impossible");
+                    format!(
+                        "⚠️ Salon enregistré, mais Discord a refusé le panneau : vérifie les droits du bot dans \
+                         <#{channel}>, puis relance `/config stats salon:`."
+                    )
+                }
+            };
+            if let Some(warning) = warning {
+                text.push_str(&format!("\n⚠️ {warning}"));
+            }
+            text
         }
     };
     say(ix, text).await
 }
 
+/// Réglage écrit par `/config stats`, au journal du staff (comme les autres `/config`).
+async fn journal(ix: &Ix, options: &Options) {
+    audit::record(ix, Entry::new(Action::Config, None, format!("**stats** — {}", options.summary()))).await;
+}
+
 /// Réglage affiché par `/config stats` sans option, avec ce qui bloque le panneau.
-fn config_text(ctx: &crate::context::Ctx, settings: &config::StatsConfig) -> String {
+fn config_text(ctx: &crate::context::Ctx, guild_id: Id<GuildMarker>, settings: &config::StatsConfig) -> String {
     let Some(channel) = settings.channel_id.as_deref() else {
         return "Panneau des classements : aucun (`/config stats salon:#…`).".to_owned();
     };
-    let problem = crate::discord::messages::parse_id(channel).and_then(|id| droits::panel_problem(ctx, id));
+    let problem = crate::discord::messages::parse_id(channel).and_then(|id| panel::blocker(ctx, guild_id, id));
     match problem {
         Some(problem) => format!("Panneau des classements : <#{channel}>\n⚠️ {problem}"),
-        None => format!("Panneau des classements : <#{channel}>, mis à jour tout seul."),
+        None => format!(
+            "Panneau des classements : <#{channel}>, mis à jour tout seul. Il est visible de tous ceux qui voient \
+             ce salon."
+        ),
     }
 }
 
