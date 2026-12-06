@@ -113,7 +113,16 @@ Sauvegarder le volume (snapshots de volume Northflank) suffit à tout sauvegarde
 
 Dans l'image, le bot ne tourne pas en root : le conteneur démarre en root, donne les fichiers de `/app/data` au compte
 `bot` (identifiant 10001), puis lâche ses droits. Un volume d'une image précédente, dont les fichiers appartiennent à
-root, est donc repris tel quel au premier démarrage. Sur une plateforme qui interdit de démarrer en root, lancer le
-conteneur avec l'utilisateur `10001` et un volume qui lui appartient.
+root, est donc repris tel quel au premier démarrage, sans rien régler.
+
+Sur une plateforme qui interdit de démarrer en root, lancer le conteneur avec l'utilisateur `10001` et un volume qui
+lui appartient. Le conteneur refuse alors de démarrer, avec l'explication dans ses logs, tant que `/app/data` n'est
+pas accessible en écriture.
+
+| Plateforme | Réglage |
+|---|---|
+| Docker | `docker run --user 10001:10001 -v bot-data:/app/data …` ; pour un volume existant, une fois : `docker run --rm --user 0 --entrypoint chown -v bot-data:/app/data <image> -R 10001:10001 /app/data` |
+| Docker Compose | `user: "10001:10001"` sur le service |
+| Kubernetes | `securityContext` du pod : `runAsUser: 10001`, `runAsGroup: 10001`, `runAsNonRoot: true`, `fsGroup: 10001` |
 
 Pour reprendre une installation modmailbot : [Tickets](tickets.md#reprendre-une-installation-modmailbot).
