@@ -536,13 +536,19 @@ d'index illisible) compte comme un échec et garde sa **dernière version valide
 Une cible n'est retirée qu'absente de **deux lectures complètes consécutives**, et jamais quand plus de deux cibles
 (ou plus d'un quart) disparaîtraient d'un coup : le bot laisse alors tout en place et le note dans ses journaux.
 `/config etat` part de la dernière lecture réussie des deux index, datée de la **fin** du passage (les pages prennent
-quelques minutes, rien n'est enregistré avant la dernière), et signale les pages illisibles du dernier passage
+quelques minutes, rien n'est enregistré avant la dernière ; le calendrier, lui, part du début du passage, sans glisser
+d'un jour à l'autre), et signale les pages illisibles du dernier passage
 (« 2 page(s) illisible(s) : … ») ; le bot réessaie six heures après un échec.
 
 - **Homonymes** : plusieurs bâtiments portent le même nom dans le même quartier (trois « Convenience Store » à
   Downtown). Le bot leur ajoute un qualificatif tiré de l'adresse de leur page (« Convenience Store (Est) »,
   « (Pont) », « (Ouest) », « (Jetée) »…), à défaut un numéro tiré de l'adresse (« n° 2 »), et l'adresse elle-même en
-  dernier recours ; partout : panneau, menu, autocomplétion, titre de la fiche, encart de l'encyclopédie.
+  dernier recours ; partout : panneau, menu, autocomplétion, titre de la fiche, encart de l'encyclopédie (avec un
+  bouton « Voir sur ROB RUN Wiki (Est · Downtown) » par cible). `/encyclopedie wiki cible:` accepte aussi un nom
+  tapé, sans tenir compte des majuscules : le libellé de l'autocomplétion (« Convenience Store (Est) — Downtown »),
+  le nom qualifié ou le nom seul. Si ce nom désigne plusieurs cibles (le nom seul, ou « Convenience Store (Est) »
+  à Downtown et à Sunny Beach), le bot répond « Plusieurs cibles portent ce nom : » avec leurs libellés complets,
+  quartier compris, et demande de choisir dans la liste proposée.
 
 - **Crédits** : chaque embed porte « Source : ROB RUN Wiki · données de la version du jeu 0.7.0 vérifiées le … ·
   traduites, reformatées et totalisées par le bot » et un **lien actif vers la page source** (titre de la fiche,

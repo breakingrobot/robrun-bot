@@ -32,8 +32,9 @@ const MORE_RESERVE: usize = 60;
 const DESCRIPTION_MAX: usize = 4000;
 /// Panneau : les deux descriptions tiennent ensemble dans 5300 octets (les
 /// deux embeds, titres et crédits compris, dans 6000 caractères). Les
-/// braquages prennent ce qu'il leur faut (1700 au plus), les bâtiments le
-/// reste, dans la limite d'une description.
+/// braquages ont droit à 1700 octets, plus ce que les bâtiments laissent ;
+/// les bâtiments prennent ce que les braquages n'utilisent pas. Chacun dans
+/// la limite d'une description.
 const SUMMARY_TOTAL: usize = 5300;
 const SUMMARY_HEISTS: usize = 1700;
 /// Options d'un menu déroulant.
@@ -245,7 +246,7 @@ pub fn detail(target: &Target) -> Embed {
     // 6000 caractères pour tout l'embed : les portes se partagent ce qui reste
     // (comptés en octets, un majorant).
     let credits = target_credits(target);
-    let used = target.name.len() + description.iter().map(|l| l.len() + 1).sum::<usize>() + credits.len() + 1100;
+    let used = target.label().len() + description.iter().map(|l| l.len() + 1).sum::<usize>() + credits.len() + 1100;
     let mut left = EMBED_TOTAL.saturating_sub(used);
     let mut shown = 0;
     for door in target.doors.iter().take(DOORS_SHOWN) {
@@ -318,7 +319,6 @@ pub fn summary(targets: &[Target]) -> Vec<Embed> {
             line
         })
         .collect();
-    let heists_body = bounded_lines(&heist_lines, SUMMARY_HEISTS, more);
     let legend = "-# Perceuse = Drill · mini-perceuse = Mini Drill · carte = ID Card, Keycard · \
                   clé = Room Key, Safe Key · clé USB = USB Hacking Tool";
     let lines: Vec<String> = buildings
@@ -328,6 +328,11 @@ pub fn summary(targets: &[Target]) -> Vec<Embed> {
             format!("{}{district} — {}", linked(t), kit_line(t))
         })
         .collect();
+    // Place que demanderaient tous les bâtiments : le reste revient aux braquages.
+    let buildings_need = legend.len() + 2 + lines.iter().map(|l| l.len() + 1).sum::<usize>();
+    let heists_budget =
+        SUMMARY_TOTAL.saturating_sub(buildings_need.min(DESCRIPTION_MAX)).clamp(SUMMARY_HEISTS, DESCRIPTION_MAX);
+    let heists_body = bounded_lines(&heist_lines, heists_budget, more);
     let budget = SUMMARY_TOTAL.saturating_sub(heists_body.len()).min(DESCRIPTION_MAX) - legend.len() - 2;
     let body = bounded_lines(&lines, budget, more);
     let mut embeds = vec![
@@ -400,6 +405,30 @@ pub fn panel_components(targets: &[Target]) -> Vec<Component> {
     vec![row(vec![Component::SelectMenu(string_select(cid("detail", "menu"), &placeholder, options))])]
 }
 
+/// Ce qui distingue une cible de ses homonymes : « Est · Downtown »,
+/// « Sunny Beach ».
+fn tag(target: &Target) -> Option<String> {
+    let parts: Vec<&str> = [target.qualifier.as_deref(), target.district.as_deref()].into_iter().flatten().collect();
+    (!parts.is_empty()).then(|| parts.join(" · "))
+}
+
+/// Boutons vers les pages des cibles de l'encart (les [`WIKI_LINKS_MAX`]
+/// premières) ; s'il y en a plusieurs, chacun dit laquelle il ouvre
+/// (« Voir sur ROB RUN Wiki (Est · Downtown) », texte brut, 80 caractères au plus).
+pub fn wiki_buttons(targets: &[&Target]) -> Vec<Component> {
+    let several = targets.len() > 1;
+    targets
+        .iter()
+        .take(WIKI_LINKS_MAX)
+        .map(|target| match tag(target).filter(|_| several) {
+            Some(tag) => {
+                site::link_button(target.url.clone(), &truncate(&plain(&format!("{WIKI_BUTTON} ({tag})")), 80))
+            }
+            None => wiki_button(&target.url),
+        })
+        .collect()
+}
+
 /// Encart « Selon ROB RUN Wiki » sous une fiche de braquage de
 /// l'encyclopédie : le matériel du wiki, à côté de la fiche du staff (qui
 /// n'est jamais modifiée). Crédits juste sous le titre, puis
@@ -417,10 +446,9 @@ pub fn encyclopedia_note(targets: &[&Target]) -> Option<String> {
         vec!["### 📖 Selon ROB RUN Wiki".to_owned(), format!("-# {}", credits(version, &dates, from_heists))];
     let several = targets.len() > 1;
     for target in targets.iter().take(WIKI_LINKS_MAX) {
-        let label = match (several, target.district.as_deref(), target.qualifier.as_deref()) {
-            (true, Some(district), Some(qualifier)) => format!("{} ({qualifier} · {district})", target.name),
-            (true, Some(district), None) => format!("{} ({district})", target.name),
-            _ => target.label(),
+        let label = match tag(target).filter(|_| several) {
+            Some(tag) => format!("{} ({tag})", target.name),
+            None => target.label(),
         };
         // `<…>` : lien actif, sans aperçu de la page sous la réponse.
         lines.push(format!("[{label}](<{}>) : {}", target.url, kit_line(target)));
@@ -602,6 +630,55 @@ mod tests {
         let embed = detail(&big);
         valid(&embed);
         assert!(twilight_validate::embed::chars(&embed) <= 6000);
+    }
+
+    #[test]
+    fn a_huge_page_with_a_long_qualifier_still_fits() {
+        let mut big = bank();
+        big.name = "B".into();
+        big.qualifier = Some("q".repeat(250));
+        let long = "x".repeat(1000);
+        big.doors = (0..10).map(|i| door(&format!("Room Key {i}"), &[(1, long.as_str())], &[])).collect();
+        let embed = detail(&big);
+        valid(&embed);
+        assert!(twilight_validate::embed::chars(&embed) <= 6000);
+    }
+
+    #[test]
+    fn the_heists_take_the_room_left_by_few_buildings() {
+        let embeds = summary(&wiki_like(3, 20));
+        embeds.iter().for_each(valid);
+        let total: usize = embeds.iter().map(twilight_validate::embed::chars).sum();
+        assert!(total <= 6000, "{total}");
+        assert_eq!(announced(embeds[1].description.as_deref().unwrap()), 0, "20 braquages tiennent");
+        assert_eq!(announced(embeds[0].description.as_deref().unwrap()), 0);
+    }
+
+    // Relecture : un bouton par homonyme, chacun dit lequel il ouvre.
+    #[test]
+    fn each_encyclopedia_button_names_its_homonym() {
+        let label = |component: &Component| match component {
+            Component::Button(button) => button.label.clone().unwrap(),
+            _ => panic!("un bouton"),
+        };
+        let mut targets = vec![station(), station(), station()];
+        for (t, slug) in targets.iter_mut().zip(["shop_alpha", "shop_beta", "shop_gamma"]) {
+            t.slug = format!("buildings/{slug}");
+        }
+        targets[2].district = Some("Sunny Beach".into());
+        crate::modules::wiki::homonyms::qualify(&mut targets);
+        let refs: Vec<&Target> = targets.iter().collect();
+        let buttons = wiki_buttons(&refs);
+        assert_eq!(buttons.len(), WIKI_LINKS_MAX);
+        assert_eq!(label(&buttons[0]), "Voir sur ROB RUN Wiki (shop_alpha · Downtown)", "texte brut, sans échappement");
+        assert_eq!(label(&buttons[1]), "Voir sur ROB RUN Wiki (shop_beta · Downtown)");
+        let beach = wiki_buttons(&[&targets[0], &targets[2]]);
+        assert_eq!(label(&beach[1]), "Voir sur ROB RUN Wiki (Sunny Beach)", "sans qualificatif : le quartier");
+        assert_eq!(label(&wiki_buttons(&[&targets[0]])[0]), WIKI_BUTTON, "une seule cible : le texte simple");
+        let mut long = station();
+        long.qualifier = Some("y".repeat(200));
+        let long = wiki_buttons(&[&long, &targets[2]]);
+        assert!(label(&long[0]).chars().count() <= 80, "limite Discord des boutons");
     }
 
     #[test]

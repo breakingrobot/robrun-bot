@@ -199,9 +199,12 @@ async fn read<T>(fetch: &impl Fetch, url: &str, parse: impl Fn(&str) -> Result<T
 }
 
 /// Un passage complet. `pause` sépare deux requêtes (zéro dans les tests) ;
-/// `clock` donne l'heure notée, celle de la fin du passage : les pages
-/// prennent plusieurs minutes, et rien n'est enregistré avant la dernière.
+/// `clock` donne l'heure. L'essai est noté à son début (le calendrier de
+/// [`due`] en part, sans glisser d'un jour à l'autre) ; la lecture réussie et
+/// les cibles à sa fin : les pages prennent plusieurs minutes, et rien n'est
+/// enregistré avant la dernière.
 pub async fn run(db: &SqlitePool, fetch: &impl Fetch, pause: Duration, clock: impl Fn() -> DbTime) -> Result<Report> {
+    let started = clock();
     let mut report = Report::default();
     let before = service::targets(db).await?;
     let never_read = service::sync_state(db).await?.last_index_at.is_none();
@@ -220,7 +223,7 @@ pub async fn run(db: &SqlitePool, fetch: &impl Fetch, pause: Duration, clock: im
         Err(error) => {
             tracing::warn!(%error, "wiki : index illisibles, données précédentes gardées");
             let pass = Pass { index_read: false, read: 0, failed: 1, error: Some("index illisibles") };
-            service::record_sync(db, clock(), &pass).await?;
+            service::record_sync(db, started, clock(), &pass).await?;
             report.failed.push("index".to_owned());
             return Ok(report);
         }
@@ -299,7 +302,7 @@ pub async fn run(db: &SqlitePool, fetch: &impl Fetch, pause: Duration, clock: im
         failed: report.failed.len() as i64,
         error: error.as_deref(),
     };
-    service::record_sync(db, now, &pass).await?;
+    service::record_sync(db, started, now, &pass).await?;
     report.changed = service::targets(db).await? != before;
     report.first = never_read;
     Ok(report)
@@ -322,6 +325,13 @@ pub async fn pass(
     Ok(report)
 }
 
+/// Vérification ordinaire des panneaux à ce tour : aucune si `pass` vient de
+/// les republier ; sinon `Some(force)`, forcée un tour sur [`FORCE_EVERY`]
+/// (pour republier un panneau supprimé à la main).
+fn routine_publish(refreshed: bool, passes: u32) -> Option<bool> {
+    (!refreshed).then(|| passes.is_multiple_of(FORCE_EVERY))
+}
+
 /// Lance la tâche : lecture quotidienne du wiki ; les panneaux sont
 /// republiés dès qu'une lecture change les données, et vérifiés toutes les
 /// 30 minutes.
@@ -334,11 +344,17 @@ pub fn spawn(ctx: Context) {
         loop {
             ticker.tick().await;
             let mut refreshed = false;
-            // Tâche à part : la publication (un appel Discord par serveur) ne retient pas la boucle.
+            // Tâche à part : la publication (un appel Discord par serveur) ne
+            // retient pas la boucle ; une panique y est tracée, pas perdue.
             let refresh = || {
                 refreshed = true;
                 let ctx = Arc::clone(&ctx);
-                tokio::spawn(async move { super::panel::publish_all(&ctx, true).await });
+                let task = tokio::spawn(async move { super::panel::publish_all(&ctx, true).await });
+                tokio::spawn(async move {
+                    if let Err(error) = task.await {
+                        tracing::error!(?error, "wiki : republication des panneaux interrompue");
+                    }
+                });
             };
             match service::sync_state(&ctx.db).await {
                 Ok(state) if due(&state, DbTime::now()) => {
@@ -357,9 +373,9 @@ pub fn spawn(ctx: Context) {
                 Ok(_) => {}
                 Err(error) => tracing::warn!(?error, "wiki : état de la synchronisation illisible"),
             }
-            let force = passes.is_multiple_of(FORCE_EVERY);
+            let routine = routine_publish(refreshed, passes);
             passes = passes.wrapping_add(1);
-            if !refreshed {
+            if let Some(force) = routine {
                 super::panel::publish_all(&ctx, force).await;
             }
         }
@@ -634,6 +650,39 @@ mod tests {
         let state = service::sync_state(&db).await.unwrap();
         assert_eq!(state.last_index_at, Some(utc(2026, 12, 7, 0, 16, 0)), "cinq pages d'une minute : 00:16, pas 00:11");
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    // Relecture : daté de sa fin, le passage suivant glissait d'un tick (30 min)
+    // par jour. L'essai est daté de son début, la lecture réussie de sa fin.
+    #[tokio::test]
+    async fn the_schedule_follows_the_start_of_the_pass_and_does_not_drift() {
+        let (db, dir) = temp_db().await;
+        let wiki = Fake::full();
+        let minutes = AtomicI8::new(0);
+        let clock = || utc(2026, 12, 6, 4, minutes.load(Ordering::SeqCst), 0);
+        run(&db, &Slow(&wiki, &minutes), Duration::ZERO, clock).await.unwrap();
+        let state = service::sync_state(&db).await.unwrap();
+        assert_eq!(state.last_attempt_at, Some(utc(2026, 12, 6, 4, 0, 0)), "essai : début du passage");
+        assert_eq!(state.last_index_at, Some(utc(2026, 12, 6, 4, 5, 0)), "lecture réussie : fin du passage");
+        assert!(due(&state, utc(2026, 12, 7, 4, 0, 0)), "dû 24 h après le début, pas au tick suivant");
+
+        wiki.set("robberies/", Ok("<main>Maintenance</main>"));
+        let minutes = AtomicI8::new(0);
+        let clock = || utc(2026, 12, 7, 4, minutes.load(Ordering::SeqCst), 0);
+        run(&db, &Slow(&wiki, &minutes), Duration::ZERO, clock).await.unwrap();
+        let state = service::sync_state(&db).await.unwrap();
+        assert_eq!(state.last_attempt_at, Some(utc(2026, 12, 7, 4, 0, 0)));
+        assert!(due(&state, utc(2026, 12, 7, 10, 0, 0)), "échec : nouvel essai 6 h après le début");
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn the_routine_publication_is_skipped_right_after_a_refresh_and_forced_every_six_hours() {
+        assert_eq!(routine_publish(true, 0), None, "pass vient de republier les panneaux");
+        assert_eq!(routine_publish(true, 5), None);
+        assert_eq!(routine_publish(false, 0), Some(true), "premier tour : forcé");
+        assert_eq!(routine_publish(false, 1), Some(false), "sinon : seulement si le rendu a changé");
+        assert_eq!(routine_publish(false, FORCE_EVERY), Some(true), "un tour sur douze");
     }
 
     #[test]
