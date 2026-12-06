@@ -2,7 +2,7 @@
 //! Tables **globales** (sans `"guildId"`) : le wiki est le même pour tous les
 //! serveurs, et ces tables ne contiennent rien de propre à un clan.
 
-use super::{Kind, Target};
+use super::{Kind, Target, homonyms};
 use crate::util::time::DbTime;
 use anyhow::Result;
 use sqlx::SqlitePool;
@@ -40,7 +40,8 @@ fn decode(slug: &str, data: &str) -> Option<Target> {
     }
 }
 
-/// Toutes les cibles : braquages d'abord, puis bâtiments, par nom.
+/// Toutes les cibles : braquages d'abord, puis bâtiments, par nom. Les
+/// homonymes d'un même quartier reçoivent leur qualificatif (« Est », « Pont »).
 pub async fn targets(db: &SqlitePool) -> Result<Vec<Target>> {
     let rows: Vec<(String, String)> = sqlx::query_as(
         r#"SELECT "slug", "data" FROM "WikiTarget"
@@ -48,15 +49,15 @@ pub async fn targets(db: &SqlitePool) -> Result<Vec<Target>> {
     )
     .fetch_all(db)
     .await?;
-    Ok(rows.iter().filter_map(|(slug, data)| decode(slug, data)).collect())
+    let mut targets: Vec<Target> = rows.iter().filter_map(|(slug, data)| decode(slug, data)).collect();
+    homonyms::qualify(&mut targets);
+    Ok(targets)
 }
 
+/// Une cible, qualifiée parmi toutes (son qualificatif dépend de ses homonymes).
 pub async fn target(db: &SqlitePool, slug: &str) -> Result<Option<Target>> {
-    let row: Option<(String,)> = sqlx::query_as(r#"SELECT "data" FROM "WikiTarget" WHERE "slug" = ?"#)
-        .bind(slug.trim())
-        .fetch_optional(db)
-        .await?;
-    Ok(row.and_then(|(data,)| decode(slug, &data)))
+    let slug = slug.trim();
+    Ok(targets(db).await?.into_iter().find(|target| target.slug == slug))
 }
 
 /// Note un passage complet : les cibles vues repartent de zéro, les autres
@@ -197,6 +198,23 @@ pub(crate) mod tests {
 
         assert_eq!(remove(&db, &["buildings/bank".to_owned()]).await.unwrap(), 1);
         assert_eq!(target(&db, "buildings/bank").await.unwrap(), None);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[tokio::test]
+    async fn homonyms_read_from_the_base_carry_their_qualifier() {
+        let (db, dir) = temp_db().await;
+        for slug in ["buildings/city_mini_market_west", "buildings/city_mini_market_east"] {
+            let store = sample(slug, Kind::Building, "Convenience Store", vec![door("Key", &[], &[])]);
+            save_target(&db, &store, DbTime::now()).await.unwrap();
+        }
+        let labels: Vec<String> = targets(&db).await.unwrap().iter().map(Target::label).collect();
+        assert_eq!(labels, ["Convenience Store (Est)", "Convenience Store (Ouest)"]);
+        let west = target(&db, " buildings/city_mini_market_west ").await.unwrap().unwrap();
+        assert_eq!(west.label(), "Convenience Store (Ouest)", "une cible seule aussi");
+        let stored: (String,) =
+            sqlx::query_as(r#"SELECT "data" FROM "WikiTarget" LIMIT 1"#).fetch_one(&db).await.unwrap();
+        assert!(!stored.0.contains("qualifier"), "calculé, jamais enregistré");
         std::fs::remove_dir_all(dir).ok();
     }
 

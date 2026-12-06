@@ -30,8 +30,11 @@ const EMBED_TOTAL: usize = 5900;
 const MORE_RESERVE: usize = 60;
 /// Description d'un embed : 4096 caractères, en octets par prudence.
 const DESCRIPTION_MAX: usize = 4000;
-/// Panneau : les deux embeds tiennent ensemble dans 6000 caractères.
-const SUMMARY_BUILDINGS: usize = 3600;
+/// Panneau : les deux descriptions tiennent ensemble dans 5300 octets (les
+/// deux embeds, titres et crédits compris, dans 6000 caractères). Les
+/// braquages prennent ce qu'il leur faut (1700 au plus), les bâtiments le
+/// reste, dans la limite d'une description.
+const SUMMARY_TOTAL: usize = 5300;
 const SUMMARY_HEISTS: usize = 1700;
 /// Options d'un menu déroulant.
 const MENU_MAX: usize = 25;
@@ -224,7 +227,7 @@ pub fn detail(target: &Target) -> Embed {
     }
     let kit = kit_lines(target);
     let mut embed = EmbedBuilder::new()
-        .title(truncate(&format!("{emoji} {}", target.name), 256))
+        .title(truncate(&format!("{emoji} {}", target.label()), 256))
         .url(target.url.clone())
         .color(COLOR)
         .field(field(
@@ -279,7 +282,7 @@ fn group_credits(targets: &[&Target], version: Option<&str>) -> String {
 
 /// Lien actif vers la page d'une cible (nom déjà échappé, crochets compris).
 fn linked(target: &Target) -> String {
-    format!("**[{}]({})**", target.name, target.url)
+    format!("**[{}]({})**", target.label(), target.url)
 }
 
 /// Panneau « Matériel par braquage » : les bâtiments à portes verrouillées,
@@ -299,6 +302,23 @@ pub fn summary(targets: &[Target]) -> Vec<Embed> {
                 .build(),
         ];
     }
+    let more = |n: usize| format!("… et {n} autre(s) : `/encyclopedie wiki`");
+    let heist_lines: Vec<String> = heists
+        .iter()
+        .map(|t| {
+            let status = t.status.map(|s| format!("{} ", s.emoji())).unwrap_or_default();
+            let location = t.location.as_deref().map(|l| format!(" · {l}")).unwrap_or_default();
+            let mut line = format!("{status}{}{location}", linked(t));
+            if let Some(needs) = needs_line(t) {
+                line.push_str(&format!(" — pour commencer : {needs}"));
+            }
+            if !t.doors.is_empty() {
+                line.push_str(&format!(" — {}", kit_line(t)));
+            }
+            line
+        })
+        .collect();
+    let heists_body = bounded_lines(&heist_lines, SUMMARY_HEISTS, more);
     let legend = "-# Perceuse = Drill · mini-perceuse = Mini Drill · carte = ID Card, Keycard · \
                   clé = Room Key, Safe Key · clé USB = USB Hacking Tool";
     let lines: Vec<String> = buildings
@@ -308,9 +328,8 @@ pub fn summary(targets: &[Target]) -> Vec<Embed> {
             format!("{}{district} — {}", linked(t), kit_line(t))
         })
         .collect();
-    let body = bounded_lines(&lines, SUMMARY_BUILDINGS - legend.len() - 2, |n| {
-        format!("… et {n} autre(s) : `/encyclopedie wiki`")
-    });
+    let budget = SUMMARY_TOTAL.saturating_sub(heists_body.len()).min(DESCRIPTION_MAX) - legend.len() - 2;
+    let body = bounded_lines(&lines, budget, more);
     let mut embeds = vec![
         EmbedBuilder::new()
             .title("🛠️ Matériel par braquage")
@@ -320,28 +339,11 @@ pub fn summary(targets: &[Target]) -> Vec<Embed> {
             .build(),
     ];
     if !heists.is_empty() {
-        let lines: Vec<String> = heists
-            .iter()
-            .map(|t| {
-                let status = t.status.map(|s| format!("{} ", s.emoji())).unwrap_or_default();
-                let location = t.location.as_deref().map(|l| format!(" · {l}")).unwrap_or_default();
-                let mut line = format!("{status}{}{location}", linked(t));
-                if let Some(needs) = needs_line(t) {
-                    line.push_str(&format!(" — pour commencer : {needs}"));
-                }
-                if !t.doors.is_empty() {
-                    line.push_str(&format!(" — {}", kit_line(t)));
-                }
-                line
-            })
-            .collect();
         embeds.push(
             EmbedBuilder::new()
                 .title("💰 Braquages et événements")
                 .color(COLOR)
-                .description(bounded_lines(&lines, SUMMARY_HEISTS, |n| {
-                    format!("… et {n} autre(s) : `/encyclopedie wiki`")
-                }))
+                .description(heists_body)
                 .footer(footer(group_credits(&heists, version.as_deref())))
                 .build(),
         );
@@ -360,7 +362,7 @@ fn menu_targets(targets: &[Target]) -> Vec<&Target> {
 /// Option du menu : nom, lieu et matériel en bref.
 fn menu_option(target: &Target) -> SelectMenuOption {
     // Discord affiche les menus tels quels : sans les échappements Markdown.
-    let mut option = select_option(truncate(&plain(&target.name), 100), target.slug.clone());
+    let mut option = select_option(truncate(&plain(&target.label()), 100), target.slug.clone());
     let kit = target.kit();
     let mut parts: Vec<String> = place(target).into_iter().collect();
     let minis = kit.count(&[Tool::MiniDrill]);
@@ -378,13 +380,24 @@ fn menu_option(target: &Target) -> SelectMenuOption {
     option
 }
 
+/// Texte du menu : il dit quand il ne montre pas toutes les cibles (25 options
+/// au plus chez Discord).
+fn menu_placeholder(shown: usize, total: usize) -> String {
+    if shown < total {
+        format!("Détail d'un braquage ({shown} sur {total}, les autres : /encyclopedie wiki)")
+    } else {
+        "Détail d'un braquage".to_owned()
+    }
+}
+
 /// Composants du panneau : le menu « Détail d'un braquage » (rien sans cible).
 pub fn panel_components(targets: &[Target]) -> Vec<Component> {
     let options: Vec<SelectMenuOption> = menu_targets(targets).into_iter().map(menu_option).collect();
     if options.is_empty() {
         return Vec::new();
     }
-    vec![row(vec![Component::SelectMenu(string_select(cid("detail", "menu"), "Détail d'un braquage", options))])]
+    let placeholder = menu_placeholder(options.len(), targets.len());
+    vec![row(vec![Component::SelectMenu(string_select(cid("detail", "menu"), &placeholder, options))])]
 }
 
 /// Encart « Selon ROB RUN Wiki » sous une fiche de braquage de
@@ -404,9 +417,10 @@ pub fn encyclopedia_note(targets: &[&Target]) -> Option<String> {
         vec!["### 📖 Selon ROB RUN Wiki".to_owned(), format!("-# {}", credits(version, &dates, from_heists))];
     let several = targets.len() > 1;
     for target in targets.iter().take(WIKI_LINKS_MAX) {
-        let label = match (several, target.district.as_deref()) {
-            (true, Some(district)) => format!("{} ({district})", target.name),
-            _ => target.name.clone(),
+        let label = match (several, target.district.as_deref(), target.qualifier.as_deref()) {
+            (true, Some(district), Some(qualifier)) => format!("{} ({qualifier} · {district})", target.name),
+            (true, Some(district), None) => format!("{} ({district})", target.name),
+            _ => target.label(),
         };
         // `<…>` : lien actif, sans aperçu de la page sous la réponse.
         lines.push(format!("[{label}](<{}>) : {}", target.url, kit_line(target)));
@@ -642,6 +656,105 @@ mod tests {
         assert!(panel_components(&[]).is_empty());
     }
 
+    /// Nombre annoncé par « … et N autre(s) », zéro sans coupe.
+    fn announced(description: &str) -> usize {
+        description.lines().find_map(|line| line.strip_prefix("… et ")?.split(' ').next()?.parse().ok()).unwrap_or(0)
+    }
+
+    /// Cibles du wiki aux chemins et noms réalistes : `buildings` bâtiments,
+    /// `heists` braquages.
+    fn wiki_like(buildings: usize, heists: usize) -> Vec<Target> {
+        let mut targets: Vec<Target> = (0..heists)
+            .map(|i| Target {
+                slug: format!("robberies/heist-number-{i}"),
+                url: format!("https://robrunwiki.com/en/robberies/heist-number-{i}/"),
+                name: format!("Heist Number {i}"),
+                ..vault()
+            })
+            .collect();
+        targets.extend((0..buildings).map(|i| {
+            let mut b = if i % 2 == 0 { station() } else { bank() };
+            b.slug = format!("buildings/city_building_number_{i}_east");
+            b.url = format!("https://robrunwiki.com/en/{}/", b.slug);
+            b.name = format!("Building Number {i}");
+            b
+        }));
+        targets
+    }
+
+    #[test]
+    fn no_target_is_cut_from_the_panel_without_saying_so() {
+        for (buildings, heists) in [(21, 7), (25, 3), (33, 7), (40, 12)] {
+            let targets = wiki_like(buildings, heists);
+            let embeds = summary(&targets);
+            embeds.iter().for_each(valid);
+            let total: usize = embeds.iter().map(twilight_validate::embed::chars).sum();
+            assert!(total <= 6000, "{total}");
+            for (embed, kind, count) in [(&embeds[0], Kind::Building, buildings), (&embeds[1], Kind::Heist, heists)] {
+                let description = embed.description.as_deref().unwrap();
+                let shown = targets.iter().filter(|t| t.kind == kind && description.contains(&t.url)).count();
+                assert_eq!(shown + announced(description), count, "{buildings}+{heists} : {description}");
+                if shown < count {
+                    assert!(description.ends_with("autre(s) : `/encyclopedie wiki`"), "{description}");
+                }
+            }
+        }
+        // Production : 28 cibles, toutes montrées.
+        let embeds = summary(&wiki_like(21, 7));
+        assert_eq!(announced(embeds[0].description.as_deref().unwrap()), 0, "21 bâtiments tiennent");
+        assert_eq!(announced(embeds[1].description.as_deref().unwrap()), 0);
+    }
+
+    #[test]
+    fn the_menu_says_when_it_shows_only_25_of_the_targets() {
+        let menu = |targets: &[Target]| {
+            let components = panel_components(targets);
+            let Component::ActionRow(row) = &components[0] else { panic!("une ligne") };
+            let Component::SelectMenu(menu) = &row.components[0] else { panic!("un menu") };
+            (menu.options.as_ref().unwrap().len(), menu.placeholder.clone().unwrap())
+        };
+        let (options, placeholder) = menu(&wiki_like(33, 7));
+        assert_eq!(options, 25);
+        assert_eq!(placeholder, "Détail d'un braquage (25 sur 40, les autres : /encyclopedie wiki)");
+        assert!(placeholder.chars().count() <= 150, "limite Discord");
+        assert_eq!(menu(&wiki_like(18, 7)), (25, "Détail d'un braquage".to_owned()), "tout tient : rien à dire");
+    }
+
+    #[test]
+    fn homonyms_are_told_apart_in_the_panel_the_menu_the_sheet_and_the_encyclopedia() {
+        let mut targets: Vec<Target> =
+            ["city_mini_market_east", "city_mini_market_east_bridge", "city_mini_market_west"]
+                .iter()
+                .map(|slug| {
+                    let mut store = station();
+                    store.slug = format!("buildings/{slug}");
+                    store.url = format!("https://robrunwiki.com/en/buildings/{slug}/");
+                    store.name = "Convenience Store".into();
+                    store
+                })
+                .collect();
+        crate::modules::wiki::homonyms::qualify(&mut targets);
+        let panel = summary(&targets);
+        let lines = panel[0].description.as_deref().unwrap();
+        for label in ["Convenience Store (Est)", "Convenience Store (Pont)", "Convenience Store (Ouest)"] {
+            assert!(lines.contains(&format!("**[{label}](")), "{lines}");
+        }
+        let components = panel_components(&targets);
+        let Component::ActionRow(row) = &components[0] else { panic!("une ligne") };
+        let Component::SelectMenu(menu) = &row.components[0] else { panic!("un menu") };
+        let mut labels: Vec<&str> = menu.options.as_ref().unwrap().iter().map(|o| o.label.as_str()).collect();
+        labels.sort_unstable();
+        assert_eq!(labels, ["Convenience Store (Est)", "Convenience Store (Ouest)", "Convenience Store (Pont)"]);
+        assert_eq!(detail(&targets[1]).title.as_deref(), Some("🏢 Convenience Store (Pont)"));
+        let refs: Vec<&Target> = targets.iter().collect();
+        let note = encyclopedia_note(&refs).unwrap();
+        assert!(
+            note.contains("[Convenience Store (Est · Downtown)]")
+                && note.contains("[Convenience Store (Pont · Downtown)]"),
+            "{note}"
+        );
+    }
+
     #[test]
     fn the_detail_menu_offers_at_most_25_targets_heists_first() {
         let mut targets = vec![station(), bank()];
@@ -657,7 +770,11 @@ mod tests {
         assert_eq!(options[1].value, "buildings/test_bank", "puis la perceuse");
         assert_eq!(options[1].description.as_deref(), Some("Downtown · 1 perceuse · 3 mini-perceuses"));
         assert_eq!(menu.custom_id, "wiki:detail:menu");
-        assert_eq!(menu.placeholder.as_deref(), Some("Détail d'un braquage"));
+        assert_eq!(
+            menu.placeholder.as_deref(),
+            Some("Détail d'un braquage (25 sur 33, les autres : /encyclopedie wiki)"),
+            "coupe dite"
+        );
     }
 
     #[test]

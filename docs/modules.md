@@ -535,8 +535,14 @@ refusée. Une page qui ne se lit plus (réseau, structure du site changée, cibl
 d'index illisible) compte comme un échec et garde sa **dernière version valide** : rien n'est effacé sur un échec.
 Une cible n'est retirée qu'absente de **deux lectures complètes consécutives**, et jamais quand plus de deux cibles
 (ou plus d'un quart) disparaîtraient d'un coup : le bot laisse alors tout en place et le note dans ses journaux.
-`/config etat` part de la dernière lecture réussie des deux index et signale les pages illisibles du dernier
-passage (« 2 page(s) illisible(s) : … ») ; le bot réessaie six heures après un échec.
+`/config etat` part de la dernière lecture réussie des deux index, datée de la **fin** du passage (les pages prennent
+quelques minutes, rien n'est enregistré avant la dernière), et signale les pages illisibles du dernier passage
+(« 2 page(s) illisible(s) : … ») ; le bot réessaie six heures après un échec.
+
+- **Homonymes** : plusieurs bâtiments portent le même nom dans le même quartier (trois « Convenience Store » à
+  Downtown). Le bot leur ajoute un qualificatif tiré de l'adresse de leur page (« Convenience Store (Est) »,
+  « (Pont) », « (Ouest) », « (Jetée) »…), à défaut un numéro tiré de l'adresse (« n° 2 »), et l'adresse elle-même en
+  dernier recours ; partout : panneau, menu, autocomplétion, titre de la fiche, encart de l'encyclopédie.
 
 - **Crédits** : chaque embed porte « Source : ROB RUN Wiki · données de la version du jeu 0.7.0 vérifiées le … ·
   traduites, reformatées et totalisées par le bot » et un **lien actif vers la page source** (titre de la fiche,
@@ -551,8 +557,10 @@ passage (« 2 page(s) illisible(s) : … ») ; le bot réessaie six heures aprè
 
 `/config wiki salon:#…` publie le panneau permanent **Matériel par braquage** : une ligne par bâtiment à portes
 verrouillées (perceuses, mini-perceuses, cartes, clés, points de clé USB), ceux qui demandent une perceuse
-d'abord, puis une ligne par braquage ou événement. Il est édité en place quand les données changent (vérifié
-toutes les 30 minutes, republié dans les six heures s'il a été supprimé). `/config wiki arreter:true` le retire.
+d'abord, puis une ligne par braquage ou événement. Il est édité en place **dès la fin** d'une lecture qui change
+les données (et après la première lecture réussie), vérifié toutes les 30 minutes et republié dans les six heures
+s'il a été supprimé. Si toutes les lignes ne tiennent pas dans le message, le panneau le dit (« … et N autre(s) :
+`/encyclopedie wiki` »). `/config wiki arreter:true` le retire.
 
 - **Visibilité** : comme le panneau des classements, il est visible de tous ceux qui voient le salon, sans passer
   par `encyclopedie.consulter` : `/config wiki` refuse un salon que @everyone peut voir, et avertit si
@@ -563,7 +571,7 @@ toutes les 30 minutes, republié dans les six heures s'il a été supprimé). `/
 
 | Menu | Pour qui | Effet |
 |---|---|---|
-| Détail d'un braquage | `encyclopedie.consulter` | La fiche complète de la cible, visible de soi seul, avec le bouton « Voir sur ROB RUN Wiki ». 25 cibles au plus (braquages, puis bâtiments par perceuses) ; les autres par `/encyclopedie wiki`. |
+| Détail d'un braquage | `encyclopedie.consulter` | La fiche complète de la cible, visible de soi seul, avec le bouton « Voir sur ROB RUN Wiki ». 25 cibles au plus (braquages, puis bâtiments par perceuses) ; au-delà, le menu l'annonce (« 25 sur 28, les autres : /encyclopedie wiki »). |
 
 ## Bons plans
 

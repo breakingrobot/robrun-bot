@@ -21,7 +21,7 @@ use crate::{
 };
 use anyhow::{Result, bail};
 use sqlx::SqlitePool;
-use std::{future::Future, time::Duration};
+use std::{future::Future, sync::Arc, time::Duration};
 
 /// Pause entre deux requêtes : le wiki est un projet bénévole.
 const PAUSE: Duration = Duration::from_secs(4);
@@ -111,6 +111,19 @@ pub struct Report {
     pub saved: usize,
     /// Cibles retirées du wiki.
     pub removed: u64,
+    /// Les cibles en base ont changé (nouvelles, modifiées ou retirées).
+    pub changed: bool,
+    /// Première lecture réussie des index.
+    pub first: bool,
+}
+
+impl Report {
+    /// Les panneaux sont à republier tout de suite : les données ont changé,
+    /// ou c'est la première lecture réussie (le panneau attend « Première
+    /// lecture en cours »).
+    pub fn refresh_panels(&self) -> bool {
+        self.changed || self.first
+    }
 }
 
 /// Résumé court du dernier passage, pour `/config etat`.
@@ -147,6 +160,7 @@ fn heist_target(row: &HeistRow, page: Page, url: String) -> Target {
         checked_on: page.checked_on,
         game_version: page.game_version,
         version_from_heists: false,
+        qualifier: None,
     }
 }
 
@@ -169,6 +183,7 @@ fn building_target(row: &BuildingRow, page: Page, url: String, version: Option<S
         checked_on: page.checked_on,
         game_version: page.game_version.or(version),
         version_from_heists,
+        qualifier: None,
     }
 }
 
@@ -183,9 +198,13 @@ async fn read<T>(fetch: &impl Fetch, url: &str, parse: impl Fn(&str) -> Result<T
     parse(&body)
 }
 
-/// Un passage complet. `pause` sépare deux requêtes (zéro dans les tests).
-pub async fn run(db: &SqlitePool, fetch: &impl Fetch, pause: Duration, now: DbTime) -> Result<Report> {
+/// Un passage complet. `pause` sépare deux requêtes (zéro dans les tests) ;
+/// `clock` donne l'heure notée, celle de la fin du passage : les pages
+/// prennent plusieurs minutes, et rien n'est enregistré avant la dernière.
+pub async fn run(db: &SqlitePool, fetch: &impl Fetch, pause: Duration, clock: impl Fn() -> DbTime) -> Result<Report> {
     let mut report = Report::default();
+    let before = service::targets(db).await?;
+    let never_read = service::sync_state(db).await?.last_index_at.is_none();
     let indexes = async {
         let heists = read(fetch, &format!("{BASE_URL}/en/robberies/"), parse::heist_index)
             .await
@@ -201,7 +220,7 @@ pub async fn run(db: &SqlitePool, fetch: &impl Fetch, pause: Duration, now: DbTi
         Err(error) => {
             tracing::warn!(%error, "wiki : index illisibles, données précédentes gardées");
             let pass = Pass { index_read: false, read: 0, failed: 1, error: Some("index illisibles") };
-            service::record_sync(db, now, &pass).await?;
+            service::record_sync(db, clock(), &pass).await?;
             report.failed.push("index".to_owned());
             return Ok(report);
         }
@@ -211,7 +230,7 @@ pub async fn run(db: &SqlitePool, fetch: &impl Fetch, pause: Duration, now: DbTi
         tracing::warn!(%name, "wiki : ligne d'index illisible");
         report.failed.push(name.clone());
     }
-    let known: Vec<String> = service::targets(db).await?.into_iter().map(|target| target.slug).collect();
+    let known: Vec<String> = before.iter().map(|target| target.slug.clone()).collect();
     // Pages vues (lues ou gardées) : les autres cibles manquent à ce passage.
     let mut seen = Vec::new();
     let mut fresh = Vec::new();
@@ -231,7 +250,7 @@ pub async fn run(db: &SqlitePool, fetch: &impl Fetch, pause: Duration, now: DbTi
         }
         seen.push(slug);
     }
-    let previous = service::site_version(&service::targets(db).await?);
+    let previous = service::site_version(&before);
     let version = service::site_version(&fresh).or(previous);
     for row in &buildings.rows {
         tokio::time::sleep(pause).await;
@@ -258,6 +277,7 @@ pub async fn run(db: &SqlitePool, fetch: &impl Fetch, pause: Duration, now: DbTi
             }
         }
     }
+    let now = clock();
     for target in &fresh {
         service::save_target(db, target, now).await?;
     }
@@ -280,10 +300,31 @@ pub async fn run(db: &SqlitePool, fetch: &impl Fetch, pause: Duration, now: DbTi
         error: error.as_deref(),
     };
     service::record_sync(db, now, &pass).await?;
+    report.changed = service::targets(db).await? != before;
+    report.first = never_read;
     Ok(report)
 }
 
-/// Lance la tâche : lecture quotidienne du wiki, puis mise à jour des panneaux.
+/// Un passage, puis `refresh` (republication des panneaux) dès qu'il change
+/// les données ou réussit la première lecture : sans attendre la vérification
+/// suivante.
+pub async fn pass(
+    db: &SqlitePool,
+    fetch: &impl Fetch,
+    pause: Duration,
+    clock: impl Fn() -> DbTime,
+    refresh: impl FnOnce(),
+) -> Result<Report> {
+    let report = run(db, fetch, pause, clock).await?;
+    if report.refresh_panels() {
+        refresh();
+    }
+    Ok(report)
+}
+
+/// Lance la tâche : lecture quotidienne du wiki ; les panneaux sont
+/// republiés dès qu'une lecture change les données, et vérifiés toutes les
+/// 30 minutes.
 pub fn spawn(ctx: Context) {
     tokio::spawn(async move {
         tokio::time::sleep(STARTUP_DELAY).await;
@@ -292,23 +333,35 @@ pub fn spawn(ctx: Context) {
         let mut passes: u32 = 0;
         loop {
             ticker.tick().await;
+            let mut refreshed = false;
+            // Tâche à part : la publication (un appel Discord par serveur) ne retient pas la boucle.
+            let refresh = || {
+                refreshed = true;
+                let ctx = Arc::clone(&ctx);
+                tokio::spawn(async move { super::panel::publish_all(&ctx, true).await });
+            };
             match service::sync_state(&ctx.db).await {
-                Ok(state) if due(&state, DbTime::now()) => match run(&ctx.db, &Http, PAUSE, DbTime::now()).await {
-                    Ok(report) => tracing::info!(
-                        read = report.read,
-                        failed = report.failed.len(),
-                        saved = report.saved,
-                        removed = report.removed,
-                        "wiki : lecture terminée"
-                    ),
-                    Err(error) => tracing::warn!(?error, "wiki : lecture interrompue"),
-                },
+                Ok(state) if due(&state, DbTime::now()) => {
+                    match pass(&ctx.db, &Http, PAUSE, DbTime::now, refresh).await {
+                        Ok(report) => tracing::info!(
+                            read = report.read,
+                            failed = report.failed.len(),
+                            saved = report.saved,
+                            removed = report.removed,
+                            changed = report.changed,
+                            "wiki : lecture terminée"
+                        ),
+                        Err(error) => tracing::warn!(?error, "wiki : lecture interrompue"),
+                    }
+                }
                 Ok(_) => {}
                 Err(error) => tracing::warn!(?error, "wiki : état de la synchronisation illisible"),
             }
             let force = passes.is_multiple_of(FORCE_EVERY);
             passes = passes.wrapping_add(1);
-            super::panel::publish_all(&ctx, force).await;
+            if !refreshed {
+                super::panel::publish_all(&ctx, force).await;
+            }
         }
     });
     tracing::info!("tâche du wiki démarrée (lecture quotidienne, panneaux toutes les 30 minutes)");
@@ -321,6 +374,7 @@ mod tests {
     use crate::util::time::utc;
     use std::collections::HashMap;
     use std::sync::Mutex;
+    use std::sync::atomic::{AtomicI8, AtomicUsize, Ordering};
 
     // Extraits FICTIFS, écrits à la main (structure seule, noms inventés).
     const HEISTS: &str = r#"<main><section class="robbery-compare"><table><tbody>
@@ -400,7 +454,7 @@ mod tests {
     async fn a_full_pass_saves_heists_and_buildings_with_locked_doors() {
         let (db, dir) = temp_db().await;
         let now = utc(2026, 12, 6, 4, 0, 0);
-        let report = run(&db, &Fake::full(), Duration::ZERO, now).await.unwrap();
+        let report = run(&db, &Fake::full(), Duration::ZERO, || now).await.unwrap();
         assert_eq!((report.read, report.saved, report.failed.len()), (5, 2, 0));
         assert_eq!(
             slugs(&db).await,
@@ -426,14 +480,14 @@ mod tests {
         let (db, dir) = temp_db().await;
         let first = utc(2026, 12, 6, 4, 0, 0);
         let wiki = Fake::full();
-        run(&db, &wiki, Duration::ZERO, first).await.unwrap();
+        run(&db, &wiki, Duration::ZERO, || first).await.unwrap();
         let before = service::targets(&db).await.unwrap();
 
         // Structure changée sur la banque, réseau coupé sur le braquage.
         wiki.set("buildings/test_bank/", Ok(&bank("Test test_bank").replace("<article", "<div")));
         wiki.set("robberies/test-vault/", Err("délai dépassé"));
         let later = utc(2026, 12, 7, 4, 0, 0);
-        let report = run(&db, &wiki, Duration::ZERO, later).await.unwrap();
+        let report = run(&db, &wiki, Duration::ZERO, || later).await.unwrap();
         assert_eq!(report.failed, ["Test Vault", "Name test bank"]);
         assert_eq!(service::targets(&db).await.unwrap(), before, "dernières données valides gardées");
         let state = service::sync_state(&db).await.unwrap();
@@ -446,7 +500,7 @@ mod tests {
 
         // Index illisible : rien n'est touché.
         wiki.set("robberies/", Ok("<main>Maintenance</main>"));
-        let report = run(&db, &wiki, Duration::ZERO, utc(2026, 12, 8, 4, 0, 0)).await.unwrap();
+        let report = run(&db, &wiki, Duration::ZERO, || utc(2026, 12, 8, 4, 0, 0)).await.unwrap();
         assert_eq!((report.read, report.saved), (0, 0));
         let state = service::sync_state(&db).await.unwrap();
         assert_eq!((state.last_index_at, state.last_error.as_deref()), (Some(later), Some("index illisibles")));
@@ -458,13 +512,13 @@ mod tests {
     async fn a_known_target_coming_back_without_doors_is_a_failure_not_a_removal() {
         let (db, dir) = temp_db().await;
         let wiki = Fake::full();
-        run(&db, &wiki, Duration::ZERO, utc(2026, 12, 6, 4, 0, 0)).await.unwrap();
+        run(&db, &wiki, Duration::ZERO, || utc(2026, 12, 6, 4, 0, 0)).await.unwrap();
         // Les deux intitulés renommés : la page se lit, mais sans porte.
         let renamed =
             bank("Test test_bank").replace("Keys and locked rooms", "Doors").replace("Locked areas open with", "Doors");
         wiki.set("buildings/test_bank/", Ok(&renamed));
         for day in 7..10 {
-            let report = run(&db, &wiki, Duration::ZERO, utc(2026, 12, day, 4, 0, 0)).await.unwrap();
+            let report = run(&db, &wiki, Duration::ZERO, || utc(2026, 12, day, 4, 0, 0)).await.unwrap();
             assert_eq!((report.failed.clone(), report.removed), (vec!["Name test bank".to_owned()], 0));
         }
         assert_eq!(slugs(&db).await, ["robberies/test-vault", "buildings/test_bank"], "aucune cible retirée");
@@ -475,12 +529,12 @@ mod tests {
     async fn an_unreadable_index_card_is_a_failure() {
         let (db, dir) = temp_db().await;
         let wiki = Fake::full();
-        run(&db, &wiki, Duration::ZERO, utc(2026, 12, 6, 4, 0, 0)).await.unwrap();
+        run(&db, &wiki, Duration::ZERO, || utc(2026, 12, 6, 4, 0, 0)).await.unwrap();
         let broken = r#"<main><a class="location-card" href="/en/buildings/test_bank/"><p>?</p></a>
             <a class="location-card" href="/en/buildings/test_kiosk/"><h2>Test Kiosk</h2></a></main>"#;
         wiki.set("buildings/", Ok(broken));
         for day in 7..10 {
-            let report = run(&db, &wiki, Duration::ZERO, utc(2026, 12, day, 4, 0, 0)).await.unwrap();
+            let report = run(&db, &wiki, Duration::ZERO, || utc(2026, 12, day, 4, 0, 0)).await.unwrap();
             assert_eq!(report.failed, ["test_bank"]);
         }
         assert_eq!(slugs(&db).await.len(), 2, "carte illisible : la banque reste");
@@ -491,17 +545,17 @@ mod tests {
     async fn a_target_gone_from_the_wiki_is_removed_after_two_complete_passes() {
         let (db, dir) = temp_db().await;
         let wiki = Fake::with(&["b1", "b2", "b3", "b4"]);
-        run(&db, &wiki, Duration::ZERO, utc(2026, 12, 6, 4, 0, 0)).await.unwrap();
+        run(&db, &wiki, Duration::ZERO, || utc(2026, 12, 6, 4, 0, 0)).await.unwrap();
         assert_eq!(slugs(&db).await.len(), 5);
         wiki.set("buildings/", Ok(&cards(&["b1", "b2", "b3", "test_kiosk"])));
-        let report = run(&db, &wiki, Duration::ZERO, utc(2026, 12, 7, 4, 0, 0)).await.unwrap();
+        let report = run(&db, &wiki, Duration::ZERO, || utc(2026, 12, 7, 4, 0, 0)).await.unwrap();
         assert_eq!(report.removed, 0, "une absence ne suffit pas");
         // Un passage partiel ne compte pas.
         wiki.set("robberies/test-vault/", Err("panne"));
-        run(&db, &wiki, Duration::ZERO, utc(2026, 12, 8, 4, 0, 0)).await.unwrap();
+        run(&db, &wiki, Duration::ZERO, || utc(2026, 12, 8, 4, 0, 0)).await.unwrap();
         assert_eq!(slugs(&db).await.len(), 5);
         wiki.set("robberies/test-vault/", Ok(VAULT));
-        let report = run(&db, &wiki, Duration::ZERO, utc(2026, 12, 9, 4, 0, 0)).await.unwrap();
+        let report = run(&db, &wiki, Duration::ZERO, || utc(2026, 12, 9, 4, 0, 0)).await.unwrap();
         assert_eq!(report.removed, 1, "deuxième passage complet sans elle");
         assert!(!slugs(&db).await.contains(&"buildings/b4".to_owned()));
         std::fs::remove_dir_all(dir).ok();
@@ -511,16 +565,74 @@ mod tests {
     async fn a_massive_drop_removes_nothing() {
         let (db, dir) = temp_db().await;
         let wiki = Fake::with(&["b1", "b2", "b3", "b4", "b5", "b6", "b7"]);
-        run(&db, &wiki, Duration::ZERO, utc(2026, 12, 6, 4, 0, 0)).await.unwrap();
+        run(&db, &wiki, Duration::ZERO, || utc(2026, 12, 6, 4, 0, 0)).await.unwrap();
         wiki.set("buildings/", Ok(&cards(&["b1", "b2", "b3", "b4", "test_kiosk"])));
         for day in 7..10 {
-            let report = run(&db, &wiki, Duration::ZERO, utc(2026, 12, day, 4, 0, 0)).await.unwrap();
+            let report = run(&db, &wiki, Duration::ZERO, || utc(2026, 12, day, 4, 0, 0)).await.unwrap();
             assert_eq!(report.removed, 0, "trois d'un coup : rien n'est retiré");
         }
         assert_eq!(slugs(&db).await.len(), 8);
         assert!(removal_allowed(2, 8) && removal_allowed(1, 4) && removal_allowed(0, 0));
         assert!(!removal_allowed(3, 100), "plus de deux");
         assert!(!removal_allowed(2, 7), "plus d'un quart");
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// Wiki lent : chaque page prend une minute (horloge partagée).
+    struct Slow<'a>(&'a Fake, &'a AtomicI8);
+
+    impl Fetch for Slow<'_> {
+        async fn get(&self, url: &str) -> Result<String> {
+            self.1.fetch_add(1, Ordering::SeqCst);
+            self.0.get(url).await
+        }
+    }
+
+    // Production, 7 décembre : lecture notée « 00:11 », panneau encore vide à
+    // 00:15. La lecture était datée de son début ; elle l'est de sa fin, et
+    // les panneaux sont republiés à ce moment-là.
+    #[tokio::test]
+    async fn panels_are_refreshed_as_soon_as_a_pass_changes_the_data() {
+        let (db, dir) = temp_db().await;
+        let wiki = Fake::full();
+        let refreshes = AtomicUsize::new(0);
+        let refresh = || {
+            refreshes.fetch_add(1, Ordering::SeqCst);
+        };
+        let day = |day| move || utc(2026, 12, day, 4, 0, 0);
+        let report = pass(&db, &wiki, Duration::ZERO, day(6), refresh).await.unwrap();
+        assert!(report.first && report.changed);
+        assert_eq!(refreshes.load(Ordering::SeqCst), 1, "première lecture réussie : panneaux republiés");
+
+        let report = pass(&db, &wiki, Duration::ZERO, day(7), refresh).await.unwrap();
+        assert!(!report.first && !report.changed);
+        assert_eq!(refreshes.load(Ordering::SeqCst), 1, "rien de changé : rien à republier");
+
+        wiki.set("buildings/test_bank/", Ok(&bank("Test test_bank").replace("×2", "×3")));
+        assert!(pass(&db, &wiki, Duration::ZERO, day(8), refresh).await.unwrap().changed);
+        assert_eq!(refreshes.load(Ordering::SeqCst), 2, "matériel changé : republiés");
+
+        wiki.set("robberies/", Ok("<main>Maintenance</main>"));
+        pass(&db, &wiki, Duration::ZERO, day(9), refresh).await.unwrap();
+        assert_eq!(refreshes.load(Ordering::SeqCst), 2, "index illisibles : données gardées, rien à republier");
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[tokio::test]
+    async fn a_first_pass_without_indexes_refreshes_nothing_and_the_pass_is_dated_when_it_ends() {
+        let (db, dir) = temp_db().await;
+        let wiki = Fake::full();
+        wiki.set("buildings/", Err("panne"));
+        let report = run(&db, &wiki, Duration::ZERO, || utc(2026, 12, 7, 0, 0, 0)).await.unwrap();
+        assert!(!report.refresh_panels(), "aucune lecture réussie");
+
+        wiki.set("buildings/", Ok(&cards(&["test_bank", "test_kiosk"])));
+        let minutes = AtomicI8::new(11);
+        let clock = || utc(2026, 12, 7, 0, minutes.load(Ordering::SeqCst), 0);
+        let report = run(&db, &Slow(&wiki, &minutes), Duration::ZERO, clock).await.unwrap();
+        assert!(report.first && report.refresh_panels());
+        let state = service::sync_state(&db).await.unwrap();
+        assert_eq!(state.last_index_at, Some(utc(2026, 12, 7, 0, 16, 0)), "cinq pages d'une minute : 00:16, pas 00:11");
         std::fs::remove_dir_all(dir).ok();
     }
 

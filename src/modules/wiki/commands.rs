@@ -50,13 +50,14 @@ pub fn config_subcommand() -> SubCommandBuilder {
         .option(BooleanBuilder::new("arreter", "Oui : retire le panneau"))
 }
 
-/// Cible choisie dans l'autocomplétion (chemin) ou tapée (nom, sans les
-/// échappements Markdown gardés en base).
+/// Cible choisie dans l'autocomplétion (chemin) ou tapée (nom affiché, qualifié
+/// pour un homonyme, ou nom seul ; sans les échappements Markdown gardés en base).
 fn find<'a>(targets: &'a [Target], typed: &str) -> Option<&'a Target> {
     let typed = typed.trim();
     targets
         .iter()
         .find(|t| t.slug == typed)
+        .or_else(|| targets.iter().find(|t| plain(&t.label()).eq_ignore_ascii_case(typed)))
         .or_else(|| targets.iter().find(|t| plain(&t.name).eq_ignore_ascii_case(typed)))
 }
 
@@ -79,10 +80,11 @@ pub async fn show(ix: &Ix, options: &Options) -> Result<()> {
     }
 }
 
-/// Libellé d'autocomplétion : « Looty Bay Bank — Downtown ». Discord
-/// l'affiche tel quel : sans les échappements Markdown.
+/// Libellé d'autocomplétion : « Looty Bay Bank — Downtown », « Convenience
+/// Store (Est) — Downtown ». Discord l'affiche tel quel : sans les
+/// échappements Markdown.
 fn choice_label(target: &Target) -> String {
-    let mut label = plain(&target.name);
+    let mut label = plain(&target.label());
     if let Some(district) = &target.district {
         label.push_str(&format!(" — {}", plain(district)));
     }
@@ -98,7 +100,7 @@ pub async fn autocomplete(ix: &Ix, options: &Options) -> Result<()> {
     let choices = service::targets(&ix.ctx.db)
         .await?
         .iter()
-        .filter(|t| plain(&t.name).to_lowercase().contains(&typed))
+        .filter(|t| plain(&t.label()).to_lowercase().contains(&typed))
         .take(25)
         .map(|t| choice(&choice_label(t), t.slug.clone()))
         .collect();
@@ -223,5 +225,19 @@ mod tests {
         let escaped = [target("buildings/c", Kind::Building, "Joe's \\*Bar\\*", Vec::new())];
         assert_eq!(find(&escaped, "joe's *bar*").map(|t| t.slug.as_str()), Some("buildings/c"));
         assert_eq!(choice_label(&escaped[0]), "Joe's *Bar* — Downtown");
+    }
+
+    #[test]
+    fn homonyms_are_told_apart_in_the_autocompletion_and_found_by_their_label() {
+        let mut targets = [
+            target("buildings/city_mini_market_east", Kind::Building, "Convenience Store", Vec::new()),
+            target("buildings/city_mini_market_west", Kind::Building, "Convenience Store", Vec::new()),
+        ];
+        crate::modules::wiki::homonyms::qualify(&mut targets);
+        assert_eq!(choice_label(&targets[0]), "Convenience Store (Est) — Downtown");
+        assert_eq!(choice_label(&targets[1]), "Convenience Store (Ouest) — Downtown");
+        let found = find(&targets, "convenience store (ouest)").map(|t| t.slug.as_str());
+        assert_eq!(found, Some("buildings/city_mini_market_west"));
+        assert!(find(&targets, "Convenience Store").is_some(), "le nom seul trouve encore une cible");
     }
 }
