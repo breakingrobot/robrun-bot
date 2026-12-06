@@ -394,6 +394,7 @@ pub async fn open(
     let details = format!("**{server}** — wipe le {}", format_date_label(cycle.wipe_at));
     record(&ctx, &session, guild_id, Entry::new(Action::CycleOpen, None, details)).await;
     panneaux::after_site_write(&ctx, guild_id.to_string(), Salons::Aucun);
+    crate::modules::stats::panel::request(&guild_id.to_string());
     Ok(created(&summary(&cycle, now)))
 }
 
@@ -473,6 +474,7 @@ pub async fn close(
     let details = format!("**{}** (avec bilan)", cycle.server_id);
     record(&ctx, &session, guild_id, Entry::new(Action::CycleClose, None, details)).await;
     panneaux::after_site_write(&ctx, guild_id.to_string(), Salons::Aucun);
+    crate::modules::stats::panel::request(&guild_id.to_string());
     Ok(json(&summary(&find(&ctx, guild_id, &cycle.id).await?, now)))
 }
 

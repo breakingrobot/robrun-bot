@@ -232,6 +232,16 @@ pub async fn config_status(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Result<Confi
         ctx.modmail.is_some(),
         &|panel| super::infos::publish::problem(ctx, panel),
     ));
+    // Stats : panneau des classements, et les droits du bot dans son salon.
+    let stats = super::stats::config::get(db, &guild).await?;
+    let stats_blocked = stats
+        .channel_id
+        .as_deref()
+        .and_then(parse_id)
+        .filter(|id| ctx.cache.channel(*id).is_some())
+        .and_then(|id| super::stats::panel::blocker(ctx, guild_id, id, stats.panel_message_id.is_some()))
+        .map(|blocker| blocker.short());
+    modules.push(super::stats::config::status(&stats, &channel, stats_blocked));
 
     // Tickets : seulement si le module est configuré.
     if let Some(modmail) = &ctx.modmail {

@@ -300,6 +300,8 @@ async fn after_close(ctx: &Ctx, closed: Alert) -> Result<Alert> {
         service::forget_voice(&ctx.db, &guild, &closed.id).await?;
     }
     publish::refresh(ctx, &guild, &closed.id).await;
+    // Défenses, temps de réponse et résultats du clan : le panneau des classements suit.
+    crate::modules::stats::panel::request(&guild);
     Ok(service::get(&ctx.db, &guild, &closed.id).await?.unwrap_or(closed))
 }
 

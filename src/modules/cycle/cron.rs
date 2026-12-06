@@ -173,6 +173,8 @@ pub fn spawn(ctx: Context) {
                         // le panneau du cycle est resynchronisé juste après.
                         crate::modules::equipes::panel::refresh(&ctx, guild).await;
                         crate::modules::steam::changed(&ctx, guild).await;
+                        // Wipe : le panneau des classements rappelle les distinctions du cycle clos.
+                        crate::modules::stats::panel::request(guild);
                     }
                 }
                 Err(error) => tracing::error!(?error, "tâche du cycle"),

@@ -12,7 +12,11 @@
 //! sous-modules.
 
 pub mod commands;
+pub mod config;
+pub mod interactions;
+pub mod panel;
 pub mod service;
+pub mod views;
 
 use crate::modules::cycle::{JAIL_YEARS_MAX, notice::duration, service::Cycle};
 use crate::util::time::DbTime;
@@ -221,12 +225,22 @@ pub struct Award {
 impl Award {
     /// Ligne du bilan : `🛡️ **Rempart** — <@1>, <@2> (3 défenses)`.
     pub fn line(&self) -> String {
-        let users: Vec<String> = self.users.iter().map(|user| format!("<@{user}>")).collect();
+        self.summary(usize::MAX)
+    }
+
+    /// Ligne résumée : les `shown` premiers ex æquo, puis leur nombre
+    /// (`<@1>, <@2>, <@3> et 12 autres`) ; une mention n'est jamais coupée.
+    pub fn summary(&self, shown: usize) -> String {
+        let mut users = self.users.iter().take(shown).map(|user| format!("<@{user}>")).collect::<Vec<_>>().join(", ");
+        match self.users.len().saturating_sub(shown) {
+            0 => {}
+            1 => users.push_str(" et 1 autre"),
+            rest => users.push_str(&format!(" et {rest} autres")),
+        }
         format!(
-            "{} **{}** — {} ({})",
+            "{} **{}** — {users} ({})",
             self.category.emoji(),
             self.category.award().unwrap_or_default(),
-            users.join(", "),
             self.category.display(self.value)
         )
     }
@@ -257,7 +271,12 @@ pub fn window(cycle: &Cycle, now: DbTime) -> (DbTime, DbTime) {
 /// sinon le dernier clos. `cycles` : en cours et clos, dans n'importe quel ordre.
 pub fn default_cycle(cycles: &[Cycle]) -> Option<&Cycle> {
     let active = cycles.iter().filter(|c| c.closed_at.is_none()).min_by_key(|c| (c.wipe_at, c.id.clone()));
-    active.or_else(|| cycles.iter().filter(|c| c.closed_at.is_some()).max_by_key(|c| (c.closed_at, c.id.clone())))
+    active.or_else(|| last_closed(cycles))
+}
+
+/// Dernier cycle clos : le panneau rappelle ses distinctions jusqu'au wipe suivant.
+pub fn last_closed(cycles: &[Cycle]) -> Option<&Cycle> {
+    cycles.iter().filter(|c| c.closed_at.is_some()).max_by_key(|c| (c.closed_at, c.id.clone()))
 }
 
 /// Les années d'un cycle se déclarent tant qu'il est en cours et pendant
@@ -277,6 +296,14 @@ pub fn parse_years(years: i64) -> Result<i64, String> {
         Ok(years)
     } else {
         Err(format!("Indique entre 0 et {JAIL_YEARS_MAX} ans de prison (le maximum d'un wipe)."))
+    }
+}
+
+/// Années saisies dans le formulaire du panneau (texte libre).
+pub fn parse_typed_years(raw: &str) -> Result<i64, String> {
+    match raw.trim().parse::<i64>() {
+        Ok(years) => parse_years(years),
+        Err(_) => parse_years(-1),
     }
 }
 
@@ -378,6 +405,17 @@ mod tests {
         assert_eq!(awards[2].line(), "⛓️ **Taulard** — <@u1> (40 ans)");
     }
 
+    #[test]
+    fn a_long_tie_is_summed_up_without_cutting_a_mention() {
+        let users = (1..=15).map(|n| format!("u{n}")).collect();
+        let tie = Award { category: Category::Assiduite, users, value: 2 };
+        assert_eq!(tie.summary(3), "📋 **Toujours présent** — <@u1>, <@u2>, <@u3> et 12 autres (2 ops)");
+        let four = Award { users: tie.users[..4].to_vec(), ..tie.clone() };
+        assert!(four.summary(3).contains("<@u3> et 1 autre (2 ops)"));
+        let two = Award { users: tie.users[..2].to_vec(), ..tie };
+        assert_eq!(two.summary(3), two.line(), "rien à résumer");
+    }
+
     fn cycle(id: &str, opened: DbTime, closed: Option<DbTime>) -> Cycle {
         let mut cycle = Cycle::sample(id, WipeSource::Computed, opened, crate::modules::cycle::wipe_after(opened));
         cycle.closed_at = closed;
@@ -426,6 +464,17 @@ mod tests {
     }
 
     #[test]
+    fn after_the_wipe_the_panel_recalls_the_last_closed_cycle() {
+        let old = cycle("old", at(1, 0), Some(at(2, 0)));
+        let recent = cycle("recent", at(1, 0), Some(at(4, 0)));
+        let next = cycle("next", at(4, 1), None);
+        let all = [old.clone(), next.clone(), recent.clone()];
+        assert_eq!(default_cycle(&all).map(|c| c.id.as_str()), Some("c-next"), "le panneau passe au nouveau cycle");
+        assert_eq!(last_closed(&all).map(|c| c.id.as_str()), Some("c-recent"), "et rappelle le cycle clos");
+        assert_eq!(last_closed(&[next]), None);
+    }
+
+    #[test]
     fn years_are_declared_until_two_days_after_the_closing() {
         let running = cycle("a", at(1, 18), None);
         assert_eq!(may_declare(&running, false, at(5, 0)), Ok(()));
@@ -442,5 +491,8 @@ mod tests {
         assert_eq!(parse_years(40), Ok(40));
         assert!(parse_years(41).is_err());
         assert!(parse_years(-1).is_err());
+        assert_eq!(parse_typed_years(" 12 "), Ok(12));
+        assert!(parse_typed_years("douze").unwrap_err().contains("entre 0 et 40"));
+        assert!(parse_typed_years("41").is_err());
     }
 }
