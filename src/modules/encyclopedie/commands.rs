@@ -1,7 +1,8 @@
 //! `/encyclopedie` : fiches (braquage, objet, troc, clé, carte) et
 //! calculateurs (revente, prison, décodeurs, blanchiment, rentabilité).
 //! Les fiches se corrigent sur le site (`encyclopedie.modifier`) ; Discord les
-//! consulte. Une fiche de braquage porte le bouton « Lancer en op ».
+//! consulte. Une fiche de braquage porte le bouton « Lancer en op », et le
+//! matériel selon ROB RUN Wiki quand le wiki décrit le même lieu (`wiki`).
 
 use super::{Kind, decoder_plan, defense_total, jail, service, views};
 use crate::{
@@ -11,7 +12,10 @@ use crate::{
         options::Options,
         site,
     },
-    modules::permissions::{self, Perm},
+    modules::{
+        permissions::{self, Perm},
+        wiki,
+    },
     util::format::{MESSAGE_LIMIT, truncate},
 };
 use anyhow::Result;
@@ -43,6 +47,7 @@ pub fn definition() -> Command {
             .option(StringBuilder::new("cible", "Braquage").required(true).autocomplete(true))
             .option(players()),
     )
+    .option(crate::modules::wiki::commands::subcommand())
     .option(
         SubCommandBuilder::new("fiche", "Fiche d'un objet, d'un troc de Lenny, d'une clé ou d'une carte")
             .option(StringBuilder::new("nom", "Fiche").required(true).autocomplete(true)),
@@ -93,6 +98,7 @@ pub async fn handle(ix: &Ix, options: &Options) -> Result<()> {
                 None => say(ix, NOT_FOUND).await,
             };
         }
+        "wiki" => return crate::modules::wiki::commands::show(ix, options).await,
         "fiche" => {
             let id = options.string("nom").unwrap_or_default();
             let Some(fiche) = find(ix, &guild, &id, None).await? else { return say(ix, NOT_FOUND).await };
@@ -145,14 +151,27 @@ async fn find(ix: &Ix, guild: &str, typed: &str, kind: Option<Kind>) -> Result<O
         .find(|f| f.id == typed || f.name.eq_ignore_ascii_case(typed)))
 }
 
+/// Pages du wiki citées sous une fiche (le bouton « Ouvrir sur le site » et
+/// « Lancer en op » complètent la ligne de cinq boutons).
+const WIKI_LINKS_MAX: usize = 2;
+
 /// Fiche d'un braquage ; « Lancer en op » seulement avec `op.creer`, comme sur le site.
+/// Si ROB RUN Wiki décrit le même lieu, son matériel s'affiche à côté (« Selon
+/// ROB RUN Wiki », crédits et lien), sans rien changer à la fiche du staff.
 async fn show_heist(ix: &Ix, guild: &str, fiche: &service::Fiche, players: i64) -> Result<()> {
     let mut buttons = Vec::new();
     if permissions::can(ix, Perm::OpCreer).await? {
         let launch = button(views::cid("op", &fiche.id), "Lancer en op", ButtonStyle::Primary).with_emoji("📅");
         buttons.push(Component::Button(launch));
     }
-    reply_with_site(ix, guild, views::heist(fiche, players), buttons).await
+    let mut text = views::heist(fiche, players);
+    let targets = wiki::service::targets(&ix.ctx.db).await?;
+    let matching = wiki::matching(&targets, &fiche.name);
+    if let Some(note) = wiki::views::encyclopedia_note(&matching) {
+        text.push_str(&format!("\n{note}"));
+        buttons.extend(matching.iter().take(WIKI_LINKS_MAX).map(|t| wiki::views::wiki_button(&t.url)));
+    }
+    reply_with_site(ix, guild, text, buttons).await
 }
 
 /// Réponse éphémère avec ses boutons et « Ouvrir sur le site ».
@@ -172,6 +191,10 @@ pub async fn autocomplete(ix: &Ix, options: &Options) -> Result<()> {
     let Some(guild_id) = ix.guild_id() else {
         return ix.autocomplete(Vec::new()).await;
     };
+    // `/encyclopedie wiki cible:` : les cibles du wiki, pas les fiches du serveur.
+    if options.sub() == "wiki" {
+        return wiki::commands::autocomplete(ix, options).await;
+    }
     if !permissions::can(ix, Perm::EncyclopedieConsulter).await? {
         return ix.autocomplete(Vec::new()).await;
     }

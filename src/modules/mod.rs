@@ -28,6 +28,7 @@ pub mod status_lot1;
 pub mod status_lot2;
 pub mod steam;
 pub mod vocaux;
+pub mod wiki;
 
 /// Motif `LIKE` « contient », avec échappement des jokers saisis par l'utilisateur.
 #[allow(dead_code)]

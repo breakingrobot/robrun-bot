@@ -169,7 +169,14 @@ pub const CATALOGUE: &[Entry] = &[
         "Calculateurs du jeu",
         P(Perm::EncyclopedieConsulter),
     ),
+    entry(
+        "📚 Encyclopédie",
+        "Panneau · /encyclopedie wiki",
+        "Matériel par braquage selon ROB RUN Wiki : perceuses, clés, clé USB",
+        P(Perm::EncyclopedieConsulter),
+    ),
     entry("📚 Encyclopédie", "Site · Encyclopédie", "Corriger les fiches et le barème", P(Perm::EncyclopedieModifier)),
+    entry("📚 Encyclopédie", "/config wiki", "Salon du panneau du matériel (ROB RUN Wiki)", Admin),
     entry("💡 Bons plans", "Panneau · /bonplan", "Proposer, parcourir, voter 👍", P(Perm::BonPlanProposer)),
     entry("💡 Bons plans", "/bonplan attente · valider · refuser", "Relire les propositions", P(Perm::BonPlanValider)),
     entry("💡 Bons plans", "/config bonsplans", "Salon du panneau", Admin),
@@ -309,6 +316,7 @@ mod tests {
         let text = commands(&visible(&rank(Level::Membre), false));
         assert!(text.contains("/equipe creer"), "{text}");
         assert!(text.contains("/cycle proposer"));
+        assert!(text.contains("/encyclopedie wiki"), "matériel selon ROB RUN Wiki");
         assert!(!text.contains("/cycle objectif"), "réservé aux Lieutenants");
         assert!(!text.contains("/cycle ouvrir"));
         assert!(!text.contains("/config"));
@@ -321,7 +329,7 @@ mod tests {
         let lead = commands(&visible(&rank(Level::Lead), false));
         assert!(lead.contains("/cycle ouvrir") && lead.contains("candidature") && !lead.contains("/config"));
         let admin = commands(&visible(&rank(Level::Admin), true));
-        assert!(admin.contains("/config etat") && admin.contains("/config stats"));
+        assert!(admin.contains("/config etat") && admin.contains("/config stats") && admin.contains("/config wiki"));
         assert!(visible(&|_| false, false).is_empty(), "hors du clan : rien");
     }
 
