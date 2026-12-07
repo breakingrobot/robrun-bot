@@ -1,6 +1,7 @@
-//! Menu « Détail d'un braquage » du panneau : la fiche complète, en
-//! éphémère. Le droit est revérifié au clic (le panneau est visible de tous
-//! ceux qui voient le salon) et la cible relue en base (la valeur vient du client).
+//! Menus « Détail d'un bâtiment » et « Détail d'un braquage ou événement » du
+//! panneau : la fiche complète, en éphémère. Le droit est revérifié au clic
+//! (le panneau est visible de tous ceux qui voient le salon) et la cible
+//! relue en base (la valeur vient du client).
 
 use super::{commands, service};
 use crate::{

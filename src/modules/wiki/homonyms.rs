@@ -1,10 +1,16 @@
 //! Cibles homonymes : le wiki a plusieurs magasins du même nom dans le même
-//! quartier (« Convenience Store · Downtown » ×3), que seul leur chemin
-//! distingue (`city_mini_market_east`, `…_east_bridge`, `…_west`). Chacune
-//! reçoit un qualificatif lisible tiré du chemin (« Est », « Pont »,
-//! « Ouest »), sinon un numéro tiré du chemin, et le chemin en dernier recours.
+//! quartier (deux « Convenience Store » à Downtown), que seul leur chemin
+//! distingue (`city_mini_market_east`, `…_east_bridge`). Chacune reçoit un
+//! qualificatif lisible : celui que le wiki donne à ses clés (« Room Key
+//! Convenience Store (Downtown North) »), sinon des mots tirés du chemin
+//! (« Est », « Pont », « Ouest »), sinon un numéro tiré du chemin. Le chemin
+//! brut est le tout dernier recours, et jamais dans un menu ni
+//! l'autocomplétion (un numéro à la place).
+//!
+//! Le qualificatif est gardé **brut** et échappé une seule fois, au rendu
+//! ([`Qualifier::markdown`]).
 
-use super::{Target, comparable};
+use super::{Target, comparable, parse, plain};
 
 /// Mots des chemins du wiki, traduits pour le qualificatif.
 const WORDS: &[(&str, &str)] = &[
@@ -42,6 +48,34 @@ const WORDS: &[(&str, &str)] = &[
     ("buildings", "Bâtiment"),
 ];
 
+/// Qualificatif d'un homonyme, brut (jamais échappé).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Qualifier {
+    /// Texte lisible : « Downtown North », « Est », « n° 2 ».
+    Readable(String),
+    /// Dernier recours : le chemin dans les embeds, un numéro dans les menus.
+    Path { path: String, number: usize },
+}
+
+impl Qualifier {
+    /// Pour un texte Markdown (embed, message) : échappé ici, une fois ; le
+    /// chemin en code, inerte et sans barre oblique.
+    pub fn markdown(&self) -> String {
+        match self {
+            Self::Readable(text) => parse::neutralize(text),
+            Self::Path { path, .. } => format!("`{path}`"),
+        }
+    }
+
+    /// Pour un menu ou l'autocomplétion, affichés tels quels : jamais le chemin.
+    pub fn plain(&self) -> String {
+        match self {
+            Self::Readable(text) => text.clone(),
+            Self::Path { number, .. } => format!("n° {number}"),
+        }
+    }
+}
+
 /// Mots d'un chemin : `buildings/city_mini_market_east` → buildings, city, mini, market, east.
 fn tokens(slug: &str) -> Vec<String> {
     slug.split(['/', '_', '-']).filter(|t| !t.is_empty()).map(str::to_lowercase).collect()
@@ -51,55 +85,110 @@ fn word(token: &str) -> Option<&'static str> {
     WORDS.iter().find(|(english, _)| *english == token).map(|(_, french)| *french)
 }
 
-/// Qualificatifs d'un groupe d'homonymes, dans l'ordre du groupe (chemins
-/// tous différents). Les mots communs à tout le groupe sont écartés ; un
-/// membre dont les mots restants contiennent ceux d'un autre ne garde que les
-/// siens (`east_bridge` face à `east` : « Pont »).
-fn group_qualifiers(slugs: &[&str]) -> Vec<String> {
-    let all: Vec<Vec<String>> = slugs.iter().map(|slug| tokens(slug)).collect();
-    let distinct: Vec<Vec<String>> = all
+/// Qualificatif que le wiki donne lui-même aux objets d'une cible : « Room
+/// Key Convenience Store (Downtown North) » → « Downtown North ». Il doit être
+/// le même sur tous les objets qui en portent un (« (left) » et « (right) »
+/// désignent des salles, pas le lieu).
+fn wiki_qualifier(target: &Target) -> Option<String> {
+    let wanted = format!("{} (", plain(&target.name).trim().to_ascii_lowercase());
+    let items = target
+        .doors
         .iter()
-        .map(|mine| mine.iter().filter(|t| !all.iter().all(|other| other.contains(t))).cloned().collect())
+        .flat_map(|door| std::iter::once(&door.opener).chain(door.bring.iter().map(|bring| &bring.item)));
+    let mut found: Option<String> = None;
+    for item in items {
+        let item = plain(item);
+        let item = item.trim();
+        // Minuscules ASCII : les positions d'octets restent celles de l'original.
+        let Some(start) = item.to_ascii_lowercase().find(&wanted) else { continue };
+        let Some(inner) = item[start + wanted.len()..].strip_suffix(')') else { continue };
+        let inner = inner.trim();
+        if inner.is_empty() || inner.contains(['(', ')']) {
+            continue;
+        }
+        match &found {
+            None => found = Some(inner.to_owned()),
+            Some(seen) if seen.eq_ignore_ascii_case(inner) => {}
+            Some(_) => return None,
+        }
+    }
+    found
+}
+
+/// Mots connus du chemin de chaque membre, traduits. Les mots communs à tout
+/// le groupe sont écartés, sauf pour un membre qui n'aurait plus rien : il
+/// garde son dernier mot (`east` face à `east_bridge` : « Est »). Un membre
+/// dont les mots contiennent ceux d'un autre ne garde que les siens
+/// (`east_bridge` : « Pont »).
+fn path_words(slugs: &[&str]) -> Vec<Option<String>> {
+    let known: Vec<Vec<String>> = slugs
+        .iter()
+        .map(|slug| {
+            let mut words: Vec<String> = tokens(slug).into_iter().filter(|t| word(t).is_some()).collect();
+            words.dedup();
+            words
+        })
         .collect();
-    let reduced: Vec<Vec<String>> = distinct
+    let common = |t: &String| known.iter().all(|other| other.contains(t));
+    let own: Vec<Vec<String>> = known
         .iter()
+        .map(|mine| {
+            let rest: Vec<String> = mine.iter().filter(|t| !common(t)).cloned().collect();
+            if rest.is_empty() { mine.last().cloned().into_iter().collect() } else { rest }
+        })
+        .collect();
+    own.iter()
         .enumerate()
         .map(|(i, mine)| {
-            let inner: Vec<&String> = distinct
+            let inner: Vec<&String> = own
                 .iter()
                 .enumerate()
                 .filter(|(j, other)| *j != i && other.len() < mine.len() && other.iter().all(|t| mine.contains(t)))
                 .flat_map(|(_, other)| other)
                 .collect();
-            mine.iter().filter(|t| !inner.contains(t)).cloned().collect()
+            let words: Vec<&str> = mine.iter().filter(|t| !inner.contains(t)).filter_map(|t| word(t)).collect();
+            (!words.is_empty()).then(|| words.join(", "))
         })
-        .collect();
-    let unique = |labels: &[String]| {
-        labels.iter().enumerate().all(|(i, a)| !a.is_empty() && labels.iter().skip(i + 1).all(|b| b != a))
-    };
-    // 1. Des mots connus : « Est », « Pont », « Ouest ».
-    let words: Option<Vec<String>> = reduced
-        .iter()
-        .map(|mine| mine.iter().map(|t| word(t)).collect::<Option<Vec<_>>>().map(|w| w.join(", ")))
-        .collect();
-    if let Some(words) = words.filter(|w| unique(w)) {
-        return words;
+        .collect()
+}
+
+/// Tous présents et deux à deux différents (sans tenir compte de la casse).
+fn unique(labels: &[Option<String>]) -> Option<Vec<String>> {
+    let labels: Vec<String> = labels.iter().cloned().collect::<Option<_>>()?;
+    let keys: Vec<String> = labels.iter().map(|l| comparable(l)).collect();
+    let distinct = keys.iter().enumerate().all(|(i, a)| !a.is_empty() && !keys[i + 1..].contains(a));
+    distinct.then_some(labels)
+}
+
+/// Qualificatifs d'un groupe d'homonymes, dans l'ordre du groupe.
+fn group_qualifiers(members: &[&Target]) -> Vec<Qualifier> {
+    let slugs: Vec<&str> = members.iter().map(|t| t.slug.as_str()).collect();
+    let words = path_words(&slugs);
+    let readable = |labels: Vec<String>| labels.into_iter().map(Qualifier::Readable).collect();
+    // 1. Le nom que le wiki donne aux clés, sinon les mots du chemin.
+    let preferred: Vec<Option<String>> =
+        members.iter().zip(&words).map(|(t, words)| wiki_qualifier(t).or_else(|| words.clone())).collect();
+    if let Some(labels) = unique(&preferred).or_else(|| unique(&words)) {
+        return readable(labels);
     }
     // 2. Un numéro tiré du chemin : « n° 2 ».
-    let numbers: Option<Vec<String>> = distinct
+    let numbers: Vec<Option<String>> = slugs
         .iter()
-        .map(|mine| {
+        .map(|slug| {
+            let all = tokens(slug);
+            let mine: Vec<&String> =
+                all.iter().filter(|t| !slugs.iter().all(|other| tokens(other).contains(t))).collect();
             (!mine.is_empty() && mine.iter().all(|t| t.bytes().all(|b| b.is_ascii_digit())))
-                .then(|| format!("n° {}", mine.join(" ")))
+                .then(|| format!("n° {}", mine.iter().map(|t| t.as_str()).collect::<Vec<_>>().join(" ")))
         })
         .collect();
-    if let Some(numbers) = numbers.filter(|n| unique(n)) {
-        return numbers;
+    if let Some(labels) = unique(&numbers) {
+        return readable(labels);
     }
-    // 3. Le chemin lui-même, sans le dossier s'il suffit.
-    let pages: Vec<String> = slugs.iter().map(|slug| slug.rsplit('/').next().unwrap_or(slug).to_owned()).collect();
-    let paths = if unique(&pages) { pages } else { slugs.iter().map(|slug| (*slug).to_owned()).collect() };
-    paths.iter().map(|path| super::parse::neutralize(path)).collect()
+    // 3. Le chemin (sans le dossier s'il suffit), numéroté pour les menus.
+    let pages: Vec<Option<String>> = slugs.iter().map(|slug| slug.rsplit('/').next().map(str::to_owned)).collect();
+    let paths = unique(&pages).unwrap_or_else(|| slugs.iter().map(|slug| (*slug).to_owned()).collect());
+    paths.into_iter().enumerate().map(|(i, path)| Qualifier::Path { path, number: i + 1 }).collect()
 }
 
 /// Donne un qualificatif aux cibles qui portent le même nom affiché dans le
@@ -122,9 +211,9 @@ pub fn qualify(targets: &mut [Target]) {
         if group.len() < 2 {
             continue;
         }
-        let slugs: Vec<String> = group.iter().map(|&j| targets[j].slug.clone()).collect();
-        let refs: Vec<&str> = slugs.iter().map(String::as_str).collect();
-        for (&j, qualifier) in group.iter().zip(group_qualifiers(&refs)) {
+        let members: Vec<&Target> = group.iter().map(|&j| &targets[j]).collect();
+        let qualifiers = group_qualifiers(&members);
+        for (&j, qualifier) in group.iter().zip(qualifiers) {
             targets[j].qualifier = Some(qualifier);
         }
     }
@@ -133,10 +222,13 @@ pub fn qualify(targets: &mut [Target]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::modules::wiki::{Kind, plain, tests::target};
+    use crate::modules::wiki::{
+        Kind,
+        tests::{door, target},
+    };
 
     fn labels(targets: &[Target]) -> Vec<String> {
-        targets.iter().map(|t| plain(&t.label())).collect()
+        targets.iter().map(Target::plain_label).collect()
     }
 
     fn building(slug: &str, name: &str) -> Target {
@@ -168,6 +260,25 @@ mod tests {
         assert_eq!(targets[5].qualifier, None, "nom unique : rien d'ajouté");
     }
 
+    // Production, 7 décembre : seuls `…_east` et `…_east_bridge` sont à
+    // Downtown (chemins tels qu'enregistrés dans WikiTarget). « east » est
+    // alors commun aux deux : le magasin `…_east` n'avait plus aucun mot à lui
+    // et le groupe tombait sur le chemin brut.
+    #[test]
+    fn the_real_downtown_pair_gets_est_and_pont() {
+        let mut targets = vec![
+            target("buildings/city_mini_market_east_bridge", Kind::Building, "Convenience Store", Vec::new()),
+            target("buildings/city_mini_market_east", Kind::Building, "Convenience Store", Vec::new()),
+            target("buildings/city_gun_shop_east", Kind::Building, "Gun Shop", Vec::new()),
+            target("buildings/city_gun_shop_west", Kind::Building, "Gun Shop", Vec::new()),
+        ];
+        qualify(&mut targets);
+        assert_eq!(
+            labels(&targets),
+            ["Convenience Store (Pont)", "Convenience Store (Est)", "Gun Shop (Est)", "Gun Shop (Ouest)"]
+        );
+    }
+
     #[test]
     fn homonyms_in_different_districts_stay_as_they_are() {
         let mut targets = vec![building("pharmacy_east", "Pharmacy"), building("pharmacy_west", "Pharmacy")];
@@ -184,13 +295,61 @@ mod tests {
 
         let mut shops = vec![building("shop_alpha", "Shop"), building("shop_beta_gamma", "Shop")];
         qualify(&mut shops);
-        assert_eq!(labels(&shops), ["Shop (shop_alpha)", "Shop (shop_beta_gamma)"], "dernier recours : le chemin");
-        assert_eq!(shops[0].label(), "Shop (shop\\_alpha)", "échappé pour les embeds");
+        assert_eq!(labels(&shops), ["Shop (n° 1)", "Shop (n° 2)"], "menus et autocomplétion : jamais le chemin");
+        assert_eq!(shops[0].label(), "Shop (`shop_alpha`)", "embeds : le chemin, inerte, sans barre oblique");
+        assert_eq!(shops[1].label(), "Shop (`shop_beta_gamma`)");
 
         let mut mixed = vec![building("bank_vault", "Bank Vault")];
         mixed.push(target("robberies/bank-vault", Kind::Heist, "Bank Vault", Vec::new()));
         qualify(&mut mixed);
         assert_eq!(labels(&mixed), ["Bank Vault (Bâtiment)", "Bank Vault (Braquage)"]);
+    }
+
+    #[test]
+    fn the_qualifier_the_wiki_gives_to_the_keys_is_preferred() {
+        let keys = |slug: &str, keys: &[&str]| {
+            let doors = keys.iter().map(|key| door(key, &[], &[])).collect();
+            target(slug, Kind::Building, "Convenience Store", doors)
+        };
+        let mut targets = vec![
+            keys(
+                "buildings/city_mini_market_east_bridge",
+                &[
+                    "Drill",
+                    "Room Key Convenience Store (Downtown North)",
+                    "Safe Key Convenience Store (Downtown North)",
+                ],
+            ),
+            keys("buildings/city_mini_market_east", &["Room Key Convenience Store"]),
+        ];
+        qualify(&mut targets);
+        assert_eq!(labels(&targets), ["Convenience Store (Downtown North)", "Convenience Store (Est)"]);
+
+        // Deux qualificatifs différents (salles gauche et droite) : pas un nom de lieu.
+        let mut stations = vec![
+            keys(
+                "buildings/city_mini_market_east_bridge",
+                &["Room Key Convenience Store (left)", "Room Key Convenience Store (right)"],
+            ),
+            keys("buildings/city_mini_market_east", &[]),
+        ];
+        qualify(&mut stations);
+        assert_eq!(labels(&stations), ["Convenience Store (Pont)", "Convenience Store (Est)"]);
+
+        // Le même qualificatif sur les deux : il ne les distingue pas, les chemins si.
+        let mut same = vec![
+            keys("buildings/city_mini_market_east_bridge", &["Room Key Convenience Store (Downtown)"]),
+            keys("buildings/city_mini_market_east", &["Safe Key Convenience Store (Downtown)"]),
+        ];
+        qualify(&mut same);
+        assert_eq!(labels(&same), ["Convenience Store (Pont)", "Convenience Store (Est)"]);
+
+        // Texte du wiki neutralisé à la lecture : comparé brut, gardé brut.
+        let escaped = crate::modules::wiki::parse::neutralize("Room Key Convenience Store (North_Side *2*)");
+        let mut odd = vec![keys("buildings/a_east", &[&escaped]), keys("buildings/a_west", &[])];
+        qualify(&mut odd);
+        assert_eq!(labels(&odd)[0], "Convenience Store (North_Side *2*)");
+        assert_eq!(odd[0].label(), "Convenience Store (North\\_Side \\*2\\*)", "échappé une fois, au rendu");
     }
 
     #[test]

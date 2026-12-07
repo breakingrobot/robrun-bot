@@ -154,16 +154,26 @@ pub struct Target {
     /// Qualificatif d'une cible homonyme (« Est », « Pont ») : calculé à la
     /// lecture de la base sur l'ensemble des cibles, jamais enregistré.
     #[serde(skip)]
-    pub qualifier: Option<String>,
+    pub qualifier: Option<homonyms::Qualifier>,
 }
 
 impl Target {
-    /// Nom affiché, qualifié s'il a des homonymes : « Convenience Store (Est) ».
-    /// Échappé comme le nom (Markdown) ; `plain` pour les menus.
+    /// Nom affiché dans un texte Markdown, qualifié s'il a des homonymes :
+    /// « Convenience Store (Est) ». Le nom arrive neutralisé de la lecture, le
+    /// qualificatif est échappé ici : chaque texte l'est une fois.
     pub fn label(&self) -> String {
         match &self.qualifier {
-            Some(qualifier) => format!("{} ({qualifier})", self.name),
+            Some(qualifier) => format!("{} ({})", self.name, qualifier.markdown()),
             None => self.name.clone(),
+        }
+    }
+
+    /// Nom affiché tel quel (menus, autocomplétion, boutons) : sans
+    /// échappement, et jamais le chemin brut.
+    pub fn plain_label(&self) -> String {
+        match &self.qualifier {
+            Some(qualifier) => format!("{} ({})", plain(&self.name), qualifier.plain()),
+            None => plain(&self.name),
         }
     }
 

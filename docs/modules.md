@@ -540,10 +540,12 @@ quelques minutes, rien n'est enregistré avant la dernière ; le calendrier, lui
 d'un jour à l'autre), et signale les pages illisibles du dernier passage
 (« 2 page(s) illisible(s) : … ») ; le bot réessaie six heures après un échec.
 
-- **Homonymes** : plusieurs bâtiments portent le même nom dans le même quartier (trois « Convenience Store » à
-  Downtown). Le bot leur ajoute un qualificatif tiré de l'adresse de leur page (« Convenience Store (Est) »,
-  « (Pont) », « (Ouest) », « (Jetée) »…), à défaut un numéro tiré de l'adresse (« n° 2 »), et l'adresse elle-même en
-  dernier recours ; partout : panneau, menu, autocomplétion, titre de la fiche, encart de l'encyclopédie (avec un
+- **Homonymes** : plusieurs bâtiments portent le même nom dans le même quartier (deux « Convenience Store » à
+  Downtown). Le bot leur ajoute un qualificatif : celui que le wiki donne lui-même à leurs clés (« Room Key
+  Convenience Store (Downtown North) » → « Convenience Store (Downtown North) »), sinon des mots tirés de l'adresse
+  de leur page (« (Est) », « (Pont) », « (Ouest) », « (Jetée) »…), à défaut un numéro tiré de l'adresse (« n° 2 »).
+  L'adresse elle-même n'est qu'un dernier recours, jamais montré dans un menu ni l'autocomplétion (un numéro à la
+  place) ; partout : panneau, menu, autocomplétion, titre de la fiche, encart de l'encyclopédie (avec un
   bouton « Voir sur ROB RUN Wiki (Est · Downtown) » par cible). `/encyclopedie wiki cible:` accepte aussi un nom
   tapé, sans tenir compte des majuscules : le libellé de l'autocomplétion (« Convenience Store (Est) — Downtown »),
   le nom qualifié ou le nom seul. Si ce nom désigne plusieurs cibles (le nom seul, ou « Convenience Store (Est) »
@@ -577,7 +579,7 @@ s'il a été supprimé. Si toutes les lignes ne tiennent pas dans le message, le
 
 | Menu | Pour qui | Effet |
 |---|---|---|
-| Détail d'un braquage | `encyclopedie.consulter` | La fiche complète de la cible, visible de soi seul, avec le bouton « Voir sur ROB RUN Wiki ». 25 cibles au plus (braquages, puis bâtiments par perceuses) ; au-delà, le menu l'annonce (« 25 sur 28, les autres : /encyclopedie wiki »). |
+| Détail d'un bâtiment · Détail d'un braquage ou événement | `encyclopedie.consulter` | Deux menus, un par sorte de cible : la fiche complète de la cible, visible de soi seul, avec le bouton « Voir sur ROB RUN Wiki ». 25 cibles au plus par menu (bâtiments par perceuses, braquages dans l'ordre du wiki) ; au-delà, le menu l'annonce (« 25 sur 40, les autres : /encyclopedie wiki »). |
 
 ## Bons plans
 

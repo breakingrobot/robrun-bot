@@ -73,7 +73,7 @@ fn find<'a>(targets: &'a [Target], typed: &str) -> Found<'a> {
     let same = |text: &str| text.to_lowercase() == typed;
     let mut found: Vec<&Target> = targets.iter().filter(|t| same(&choice_label(t))).collect();
     if found.is_empty() {
-        found = targets.iter().filter(|t| same(&plain(&t.label())) || same(&plain(&t.name))).collect();
+        found = targets.iter().filter(|t| same(&t.plain_label()) || same(&plain(&t.name))).collect();
     }
     match found.as_slice() {
         [] => Found::Missing,
@@ -118,7 +118,7 @@ pub async fn show(ix: &Ix, options: &Options) -> Result<()> {
 /// Store (Est) — Downtown ». Discord l'affiche tel quel : sans les
 /// échappements Markdown.
 fn choice_label(target: &Target) -> String {
-    let mut label = plain(&target.label());
+    let mut label = target.plain_label();
     if let Some(district) = &target.district {
         label.push_str(&format!(" — {}", plain(district)));
     }
@@ -134,7 +134,7 @@ pub async fn autocomplete(ix: &Ix, options: &Options) -> Result<()> {
     let choices = service::targets(&ix.ctx.db)
         .await?
         .iter()
-        .filter(|t| plain(&t.label()).to_lowercase().contains(&typed))
+        .filter(|t| t.plain_label().to_lowercase().contains(&typed))
         .take(25)
         .map(|t| choice(&choice_label(t), t.slug.clone()))
         .collect();
