@@ -14,6 +14,7 @@
 //! traduits) ; la lecture des pages, la base, la synchronisation et Discord
 //! sont dans les sous-modules.
 
+pub mod board;
 pub mod commands;
 pub mod config;
 pub mod homonyms;
@@ -246,7 +247,7 @@ impl Tool {
         match self {
             Self::Drill => "🔩",
             Self::MiniDrill => "🪛",
-            Self::IdCard | Self::Keycard => "💳",
+            Self::IdCard | Self::Keycard => "🪪",
             Self::RoomKey | Self::SafeKey => "🔑",
             Self::Usb => "💾",
             Self::GlassCutter | Self::Jammer | Self::Other => "🧰",

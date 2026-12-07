@@ -11,7 +11,6 @@ use super::{
 };
 use crate::{
     discord::{
-        components::row,
         interaction::{GUILD_ONLY, Ix, MANAGE_GUILD_ONLY, Reply, choice},
         options::Options,
         rights,
@@ -96,9 +95,7 @@ fn ambiguous(targets: &[&Target]) -> String {
 
 /// Fiche complète d'une cible, en éphémère, avec le lien vers sa page.
 pub async fn reply_detail(ix: &Ix, target: &Target) -> Result<()> {
-    let reply =
-        Reply::embed(views::detail(target)).hidden().with_components(vec![row(vec![views::wiki_button(&target.url)])]);
-    ix.reply(reply).await
+    ix.reply(Reply::components_v2(views::detail(target)).hidden()).await
 }
 
 /// `/encyclopedie wiki cible:` (droit déjà vérifié par `/encyclopedie`).

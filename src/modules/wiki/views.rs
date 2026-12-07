@@ -1,48 +1,47 @@
-//! Embeds du wiki, en français : fiche d'une cible (matériel, portes) et
-//! panneau « Matériel par braquage ». Chaque embed porte les crédits exigés
-//! par le wiki : « ROB RUN Wiki », lien actif vers la page source (lien du
-//! titre et bouton), version du jeu, date de vérification, et la mention de
-//! ce que le bot a changé (traduit, reformaté et totalisé). Les textes du wiki
-//! arrivent déjà neutralisés (Markdown, mentions, liens nus : `parse::text`).
+//! Rendu du wiki en Components V2, en français : fiche d'une cible (matériel,
+//! portes), encart de l'encyclopédie, menus du panneau ; le panneau lui-même
+//! est dans [`super::board`]. Chaque rendu porte les crédits exigés par le
+//! wiki : « ROB RUN Wiki », lien actif vers la page source, version du jeu,
+//! date de vérification, et la mention de ce que le bot a changé (traduit,
+//! reformaté et totalisé). Les textes du wiki arrivent déjà neutralisés
+//! (Markdown, mentions, liens nus : `parse::text`) : ils ne sont pas
+//! réchappés ici ; les qualificatifs des homonymes le sont une fois
+//! (`Target::label`).
 
-use super::{Kind, Target, Tool, item_label, need_label, phrase, plain, service::site_version};
+use super::{Kind, Target, Tool, comparable, item_label, need_label, phrase, plain};
 use crate::{
     discord::{
-        components::{row, select_option, string_select},
-        embed::{EmbedBuilder, footer},
+        components::{container, row, select_option, separator, string_select, text_display, text_displays},
         site,
     },
     util::{
-        format::{bounded_lines, field, truncate},
+        format::{V2_TEXT_LIMIT, truncate},
         ids::encode_custom_id,
     },
 };
-use twilight_model::channel::message::{Component, Embed, component::SelectMenuOption};
+use twilight_model::channel::message::{Component, component::SelectMenuOption};
 
 pub const NAMESPACE: &str = "wiki";
-/// Couleur des embeds du wiki.
-const COLOR: u32 = 0xc0392b;
-/// Portes détaillées au plus sur une fiche (25 champs par embed, 6000 caractères).
+/// Couleur des bâtiments et des fiches.
+pub const COLOR: u32 = 0xc0_39_2b;
+/// Couleur des braquages et événements.
+pub const HEIST_COLOR: u32 = 0xe6_7e_22;
+/// Portes détaillées au plus sur une fiche.
 const DOORS_SHOWN: usize = 10;
-/// Total d'un embed (titre, description, champs, pied), avec une marge.
-const EMBED_TOTAL: usize = 5900;
-/// Place gardée pour le champ « … autres portes ».
-const MORE_RESERVE: usize = 60;
-/// Description d'un embed : 4096 caractères, en octets par prudence.
-const DESCRIPTION_MAX: usize = 4000;
-/// Panneau : les deux descriptions tiennent ensemble dans 5300 octets (les
-/// deux embeds, titres et crédits compris, dans 6000 caractères). Les
-/// braquages ont droit à 1700 octets, plus ce que les bâtiments laissent ;
-/// les bâtiments prennent ce que les braquages n'utilisent pas. Chacun dans
-/// la limite d'une description.
-const SUMMARY_TOTAL: usize = 5300;
-const SUMMARY_HEISTS: usize = 1700;
+/// Une porte décrite en 600 octets au plus.
+const DOOR_MAX: usize = 600;
+/// Texte d'une fiche : la limite V2 avec une marge (en octets, un majorant).
+const CARD_TEXT: usize = V2_TEXT_LIMIT - 100;
+/// Place gardée pour la ligne « … autres portes ».
+const MORE_RESERVE: usize = 80;
 /// Options d'un menu déroulant.
 const MENU_MAX: usize = 25;
 /// Texte du bouton vers la page source.
 pub const WIKI_BUTTON: &str = "Voir sur ROB RUN Wiki";
-/// Cibles du wiki citées au plus sous une fiche de l'encyclopédie (lignes et boutons).
+/// Cibles du wiki citées au plus sous une fiche de l'encyclopédie (blocs et boutons).
 pub const WIKI_LINKS_MAX: usize = 2;
+/// Légende des icônes du matériel.
+pub const LEGEND: &str = "🔩 perceuse · 🪛 mini-perceuse · 🔑 clé · 🪪 carte · 💾 clé USB";
 
 pub fn cid(action: &str, id: &str) -> String {
     encode_custom_id(NAMESPACE, action, id, None)
@@ -77,10 +76,27 @@ pub fn credits(version: Option<&str>, checked: &[&str], from_heists: bool) -> St
     format!("Source : ROB RUN Wiki · données {version} {when} · traduites, reformatées et totalisées par le bot")
 }
 
-/// Crédits d'une seule page.
+/// Crédits avec un lien actif sur « ROB RUN Wiki » (`<…>` : sans aperçu).
+pub fn linked_credits(url: &str, version: Option<&str>, checked: &[&str], from_heists: bool) -> String {
+    credits(version, checked, from_heists).replacen("ROB RUN Wiki", &format!("[ROB RUN Wiki](<{url}>)"), 1)
+}
+
+/// Crédits d'une seule page, liés à elle.
 fn target_credits(target: &Target) -> String {
     let checked: Vec<&str> = target.checked_on.as_deref().into_iter().collect();
-    credits(target.game_version.as_deref(), &checked, target.version_from_heists)
+    linked_credits(&target.url, target.game_version.as_deref(), &checked, target.version_from_heists)
+}
+
+/// Texte coupé à `max` octets au plus, sur un caractère entier, « … » compris.
+pub fn cut(text: &str, max: usize) -> String {
+    if text.len() <= max {
+        return text.to_owned();
+    }
+    let mut end = max.saturating_sub('…'.len_utf8());
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}…", &text[..end])
 }
 
 /// Bouton lien vers la page source.
@@ -93,35 +109,72 @@ fn counted(count: u32, one: &str, many: &str) -> String {
     format!("{count} {}", if count > 1 { many } else { one })
 }
 
-/// Matériel en une ligne, perceuses en gras : « 🔩 **1 perceuse** · 🪛 **3
-/// mini-perceuses** · 🔑 2 clés · 💾 clé USB 2 pts ».
-pub fn kit_line(target: &Target) -> String {
+/// Matériel d'un bloc du panneau ou de l'encart : la ligne principale, en
+/// icônes (perceuses en gras : « 🔩 **1** · 🪛 **3** · 🔑 2 »), et la ligne
+/// secondaire, en petit (clé USB, portes). Rien à apporter : pas de ligne
+/// principale.
+pub fn kit_block(target: &Target) -> (Option<String>, Option<String>) {
     let kit = target.kit();
-    let mut parts = Vec::new();
-    let drills = kit.count(&[Tool::Drill]);
-    if drills > 0 {
-        parts.push(format!("{} **{}**", Tool::Drill.emoji(), counted(drills, "perceuse", "perceuses")));
+    let mut main = Vec::new();
+    for (tools, emoji, bold) in [
+        (&[Tool::Drill][..], Tool::Drill.emoji(), true),
+        (&[Tool::MiniDrill][..], Tool::MiniDrill.emoji(), true),
+        (&[Tool::RoomKey, Tool::SafeKey][..], Tool::RoomKey.emoji(), false),
+        (&[Tool::IdCard, Tool::Keycard][..], Tool::IdCard.emoji(), false),
+        (&[Tool::GlassCutter, Tool::Jammer, Tool::Other][..], Tool::Other.emoji(), false),
+    ] {
+        match kit.count(tools) {
+            0 => {}
+            n if bold => main.push(format!("{emoji} **{n}**")),
+            n => main.push(format!("{emoji} {n}")),
+        }
     }
-    let minis = kit.count(&[Tool::MiniDrill]);
-    if minis > 0 {
-        parts.push(format!("{} **{}**", Tool::MiniDrill.emoji(), counted(minis, "mini-perceuse", "mini-perceuses")));
-    }
-    let cards = kit.count(&[Tool::IdCard, Tool::Keycard]);
-    if cards > 0 {
-        parts.push(format!("{} {}", Tool::IdCard.emoji(), counted(cards, "carte", "cartes")));
-    }
-    let keys = kit.count(&[Tool::RoomKey, Tool::SafeKey]);
-    if keys > 0 {
-        parts.push(format!("{} {}", Tool::RoomKey.emoji(), counted(keys, "clé", "clés")));
-    }
+    let mut small = Vec::new();
     if let Some(usb) = usb_short(kit.usb_points, kit.usb_unspecified) {
-        parts.push(format!("{} clé USB {usb}", Tool::Usb.emoji()));
+        small.push(format!("{} {usb}", Tool::Usb.emoji()));
     }
-    let others = kit.count(&[Tool::GlassCutter, Tool::Jammer, Tool::Other]);
-    if others > 0 {
-        parts.push(format!("{} {}", Tool::Other.emoji(), counted(others, "autre objet", "autres objets")));
+    match target.doors.len() {
+        0 => {}
+        1 => small.push("1 porte".to_owned()),
+        n => small.push(format!("{n} portes")),
     }
-    if parts.is_empty() { "rien à apporter".to_owned() } else { parts.join(" · ") }
+    ((!main.is_empty()).then(|| main.join(" · ")), (!small.is_empty()).then(|| small.join(" · ")))
+}
+
+/// Nom gras, lié à sa page (nom et qualificatif échappés une fois).
+pub fn linked(target: &Target) -> String {
+    format!("**[{}]({})**", target.label(), target.url)
+}
+
+/// Bloc d'une cible : nom lié, puis matériel ; un braquage dit aussi son
+/// statut, ce qu'il faut pour commencer et son lieu.
+pub fn target_block(target: &Target, name: &str) -> String {
+    let mut lines = Vec::new();
+    match target.status {
+        Some(status) => lines.push(format!("{} {name}", status.emoji())),
+        None => lines.push(name.to_owned()),
+    }
+    if let Some(needs) = needs_line(target) {
+        lines.push(format!("🎒 {needs}"));
+    }
+    let (main, small) = kit_block(target);
+    if let Some(main) = main {
+        lines.push(main);
+    }
+    let mut extra: Vec<String> = small.into_iter().collect();
+    // Le lieu d'un braquage, s'il ne porte pas déjà son nom.
+    if target.kind == Kind::Heist
+        && let Some(location) = target.location.as_ref().filter(|l| comparable(l) != comparable(&target.name))
+    {
+        extra.insert(0, format!("📍 {location}"));
+    }
+    if target.kind == Kind::Building && target.doors.is_empty() {
+        extra.push("rien à apporter".to_owned());
+    }
+    if !extra.is_empty() {
+        lines.push(format!("-# {}", extra.join(" · ")));
+    }
+    lines.join("\n")
 }
 
 /// Points de clé USB en bref : « 2 pts », « (points non précisés) ».
@@ -129,7 +182,7 @@ fn usb_short(points: u32, unspecified: bool) -> Option<String> {
     let counted = (points > 0).then(|| format!("{points} pt{}", if points > 1 { "s" } else { "" }));
     match (counted, unspecified) {
         (None, false) => None,
-        (None, true) => Some("(points non précisés)".to_owned()),
+        (None, true) => Some("points non précisés".to_owned()),
         (Some(counted), false) => Some(counted),
         (Some(counted), true) => Some(format!("{counted} + points non précisés")),
     }
@@ -177,12 +230,13 @@ fn needs_line(target: &Target) -> Option<String> {
     (!target.needs.is_empty()).then(|| target.needs.iter().map(|n| need_label(n)).collect::<Vec<_>>().join(", "))
 }
 
-/// Une porte : ce qu'elle ouvre, ce qu'elle cache, ce qu'il faut apporter.
-fn door_field(door: &super::Door) -> (String, String) {
-    let mut lines = Vec::new();
-    if let Some(opens) = &door.opens {
-        lines.push(format!("Ouvre : {}", phrase(opens, 1)));
-    }
+/// Une porte : l'outil ou la clé, ce qu'elle ouvre, ce qu'elle cache, ce
+/// qu'il faut apporter ; le butin en petit.
+fn door_block(door: &super::Door) -> String {
+    let mut lines = vec![match &door.opens {
+        Some(opens) => format!("**🔓 {}** · ouvre {}", item_label(&door.opener), phrase(opens, 1)),
+        None => format!("**🔓 {}**", item_label(&door.opener)),
+    }];
     if !door.behind.is_empty() {
         let behind: Vec<String> =
             door.behind.iter().map(|b| format!("{} {}", b.count, phrase(&b.what, b.count))).collect();
@@ -199,161 +253,75 @@ fn door_field(door: &super::Door) -> (String, String) {
         lines.push(line);
     }
     if !door.inside.is_empty() {
-        lines.push(format!("Butin : {}", door.inside.join(", ")));
+        lines.push(format!("-# Butin : {}", door.inside.join(", ")));
     }
-    if lines.is_empty() {
-        lines.push("Rien de plus indiqué.".to_owned());
-    }
-    (truncate(&format!("🔓 {}", item_label(&door.opener)), 256), truncate(&lines.join("\n"), 1024))
+    cut(&lines.join("\n"), DOOR_MAX)
 }
 
-/// Fiche complète d'une cible.
-pub fn detail(target: &Target) -> Embed {
+/// Fiche complète d'une cible : titre lié à la page, « À apporter »
+/// (perceuses d'abord), « Portes », crédits et bouton vers la page.
+pub fn detail(target: &Target) -> Vec<Component> {
     let emoji = match target.kind {
         Kind::Heist => "💰",
         Kind::Building => "🏢",
     };
-    let mut description = Vec::new();
-    if let Some(category) = category(target) {
-        description.push(format!("-# {category}"));
-    }
-    if let Some(place) = place(target) {
-        description.push(format!("📍 {place}"));
+    let mut head = vec![format!("## {emoji} [{}]({})", target.label(), target.url)];
+    let mut meta: Vec<String> = category(target).into_iter().collect();
+    meta.extend(place(target).map(|place| format!("📍 {place}")));
+    if !meta.is_empty() {
+        head.push(format!("-# {}", meta.join(" · ")));
     }
     if let Some(status) = target.status {
-        description.push(format!("{} {}", status.emoji(), status.label()));
+        head.push(format!("{} {}", status.emoji(), status.label()));
     }
     if let Some(needs) = needs_line(target) {
-        description.push(format!("🎒 Pour commencer : **{needs}**"));
+        head.push(format!("🎒 Pour commencer : **{needs}**"));
     }
+    let head = cut(&head.join("\n"), 1200);
     let kit = kit_lines(target);
-    let mut embed = EmbedBuilder::new()
-        .title(truncate(&format!("{emoji} {}", target.label()), 256))
-        .url(target.url.clone())
-        .color(COLOR)
-        .field(field(
-            "🛠️ Matériel à apporter",
-            if kit.is_empty() {
-                "Aucune porte verrouillée indiquée par le wiki.".to_owned()
-            } else {
-                truncate(&kit.join("\n"), 1024)
-            },
-            false,
-        ));
-    if !description.is_empty() {
-        embed = embed.description(truncate(&description.join("\n"), DESCRIPTION_MAX));
-    }
-    // 6000 caractères pour tout l'embed : les portes se partagent ce qui reste
-    // (comptés en octets, un majorant).
-    let credits = target_credits(target);
-    let used = target.label().len() + description.iter().map(|l| l.len() + 1).sum::<usize>() + credits.len() + 1100;
-    let mut left = EMBED_TOTAL.saturating_sub(used);
+    let kit = if kit.is_empty() {
+        "### 🛠️ À apporter\nAucune porte verrouillée indiquée par le wiki.".to_owned()
+    } else {
+        let lines: Vec<String> = kit.iter().map(|line| format!("- {line}")).collect();
+        cut(&format!("### 🛠️ À apporter\n{}", lines.join("\n")), 1000)
+    };
+    let credits = format!("-# {}", target_credits(target));
+    // Les portes se partagent ce qui reste (comptés en octets, un majorant).
+    let mut left = CARD_TEXT.saturating_sub(head.len() + kit.len() + credits.len() + 20);
+    let mut doors = vec!["### 🚪 Portes".to_owned()];
     let mut shown = 0;
     for door in target.doors.iter().take(DOORS_SHOWN) {
-        let (name, value) = door_field(door);
-        if name.len() + value.len() + MORE_RESERVE > left {
+        let block = door_block(door);
+        if block.len() + 1 + MORE_RESERVE > left {
             break;
         }
-        left -= name.len() + value.len();
-        embed = embed.field(field(name, value, false));
+        left -= block.len() + 1;
+        doors.push(block);
         shown += 1;
     }
     if target.doors.len() > shown {
-        let more = target.doors.len() - shown;
-        embed = embed.field(field("…", format!("{more} autre(s) porte(s) sur la page du wiki."), false));
+        doors.push(format!("-# … et {} autre(s) porte(s) sur la page du wiki.", target.doors.len() - shown));
     }
-    embed.footer(footer(credits)).build()
+    let mut inner = text_displays(&head);
+    inner.push(separator());
+    inner.extend(text_displays(&kit));
+    if !target.doors.is_empty() {
+        inner.push(separator());
+        inner.extend(text_displays(&doors.join("\n")));
+    }
+    inner.push(separator());
+    inner.push(text_display(credits));
+    inner.push(row(vec![wiki_button(&target.url)]));
+    vec![container(Some(COLOR), inner)]
 }
 
 /// Ordre du panneau et du menu : perceuses, puis mini-perceuses, puis nom.
-fn by_drills(a: &&Target, b: &&Target) -> std::cmp::Ordering {
+pub(super) fn by_drills(a: &&Target, b: &&Target) -> std::cmp::Ordering {
     let key = |t: &Target| {
         let kit = t.kit();
         (std::cmp::Reverse(kit.count(&[Tool::Drill])), std::cmp::Reverse(kit.count(&[Tool::MiniDrill])))
     };
     key(a).cmp(&key(b)).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-}
-
-/// Pages citées par un groupe de cibles ; la version est celle des pages des
-/// braquages, dite comme telle pour un groupe de bâtiments.
-fn group_credits(targets: &[&Target], version: Option<&str>) -> String {
-    let dates: Vec<&str> = targets.iter().filter_map(|t| t.checked_on.as_deref()).collect();
-    credits(version, &dates, targets.iter().any(|t| t.kind == Kind::Building))
-}
-
-/// Lien actif vers la page d'une cible (nom déjà échappé, crochets compris).
-fn linked(target: &Target) -> String {
-    format!("**[{}]({})**", target.label(), target.url)
-}
-
-/// Panneau « Matériel par braquage » : les bâtiments à portes verrouillées,
-/// puis les braquages et événements. Chaque nom renvoie vers sa page.
-pub fn summary(targets: &[Target]) -> Vec<Embed> {
-    let version = site_version(targets);
-    let mut buildings: Vec<&Target> = targets.iter().filter(|t| t.kind == Kind::Building).collect();
-    buildings.sort_by(by_drills);
-    let heists: Vec<&Target> = targets.iter().filter(|t| t.kind == Kind::Heist).collect();
-    if buildings.is_empty() && heists.is_empty() {
-        return vec![
-            EmbedBuilder::new()
-                .title("🛠️ Matériel par braquage")
-                .color(COLOR)
-                .description("Première lecture de ROB RUN Wiki en cours : ce panneau se remplira tout seul.")
-                .footer(footer("Source : ROB RUN Wiki"))
-                .build(),
-        ];
-    }
-    let more = |n: usize| format!("… et {n} autre(s) : `/encyclopedie wiki`");
-    let heist_lines: Vec<String> = heists
-        .iter()
-        .map(|t| {
-            let status = t.status.map(|s| format!("{} ", s.emoji())).unwrap_or_default();
-            let location = t.location.as_deref().map(|l| format!(" · {l}")).unwrap_or_default();
-            let mut line = format!("{status}{}{location}", linked(t));
-            if let Some(needs) = needs_line(t) {
-                line.push_str(&format!(" — pour commencer : {needs}"));
-            }
-            if !t.doors.is_empty() {
-                line.push_str(&format!(" — {}", kit_line(t)));
-            }
-            line
-        })
-        .collect();
-    let legend = "-# Perceuse = Drill · mini-perceuse = Mini Drill · carte = ID Card, Keycard · \
-                  clé = Room Key, Safe Key · clé USB = USB Hacking Tool";
-    let lines: Vec<String> = buildings
-        .iter()
-        .map(|t| {
-            let district = t.district.as_deref().map(|d| format!(" · {d}")).unwrap_or_default();
-            format!("{}{district} — {}", linked(t), kit_line(t))
-        })
-        .collect();
-    // Place que demanderaient tous les bâtiments : le reste revient aux braquages.
-    let buildings_need = legend.len() + 2 + lines.iter().map(|l| l.len() + 1).sum::<usize>();
-    let heists_budget =
-        SUMMARY_TOTAL.saturating_sub(buildings_need.min(DESCRIPTION_MAX)).clamp(SUMMARY_HEISTS, DESCRIPTION_MAX);
-    let heists_body = bounded_lines(&heist_lines, heists_budget, more);
-    let budget = SUMMARY_TOTAL.saturating_sub(heists_body.len()).min(DESCRIPTION_MAX) - legend.len() - 2;
-    let body = bounded_lines(&lines, budget, more);
-    let mut embeds = vec![
-        EmbedBuilder::new()
-            .title("🛠️ Matériel par braquage")
-            .color(COLOR)
-            .description(format!("{legend}\n\n{body}"))
-            .footer(footer(group_credits(&buildings, version.as_deref())))
-            .build(),
-    ];
-    if !heists.is_empty() {
-        embeds.push(
-            EmbedBuilder::new()
-                .title("💰 Braquages et événements")
-                .color(COLOR)
-                .description(heists_body)
-                .footer(footer(group_credits(&heists, version.as_deref())))
-                .build(),
-        );
-    }
-    embeds
 }
 
 /// Menus du panneau, un par sorte de cible (25 options au plus chacun) : les
@@ -443,43 +411,61 @@ pub fn wiki_buttons(targets: &[&Target]) -> Vec<Component> {
         .collect()
 }
 
-/// Encart « Selon ROB RUN Wiki » sous une fiche de braquage de
+/// Texte de l'encart « Selon ROB RUN Wiki » sous une fiche de braquage de
 /// l'encyclopédie : le matériel du wiki, à côté de la fiche du staff (qui
-/// n'est jamais modifiée). Crédits juste sous le titre, puis
-/// [`WIKI_LINKS_MAX`] cibles au plus : la fiche peut tronquer la fin, jamais
-/// les crédits.
+/// n'est jamais modifiée). Crédits juste sous le titre, puis un bloc par
+/// cible comme sur le panneau, [`WIKI_LINKS_MAX`] au plus.
 pub fn encyclopedia_note(targets: &[&Target]) -> Option<String> {
-    if targets.is_empty() {
-        return None;
-    }
+    let first = targets.first()?;
     let dates: Vec<&str> = targets.iter().filter_map(|t| t.checked_on.as_deref()).collect();
     let source = targets.iter().find(|t| t.game_version.is_some());
     let version = source.and_then(|t| t.game_version.as_deref());
     let from_heists = source.is_some_and(|t| t.version_from_heists);
-    let mut lines =
-        vec!["### 📖 Selon ROB RUN Wiki".to_owned(), format!("-# {}", credits(version, &dates, from_heists))];
+    let mut blocks =
+        vec![format!("### 📖 Selon ROB RUN Wiki\n-# {}", linked_credits(&first.url, version, &dates, from_heists))];
     let several = targets.len() > 1;
     for target in targets.iter().take(WIKI_LINKS_MAX) {
-        let label = match tag(target, true).filter(|_| several) {
-            Some(tag) => format!("{} ({tag})", target.name),
-            None => target.label(),
+        let name = match tag(target, true).filter(|_| several) {
+            Some(tag) => format!("**[{} ({tag})]({})**", target.name, target.url),
+            None => linked(target),
         };
-        // `<…>` : lien actif, sans aperçu de la page sous la réponse.
-        lines.push(format!("[{label}](<{}>) : {}", target.url, kit_line(target)));
+        blocks.push(target_block(target, &name));
     }
     if targets.len() > WIKI_LINKS_MAX {
-        lines.push(format!("… et {} autre(s) : `/encyclopedie wiki`", targets.len() - WIKI_LINKS_MAX));
+        blocks.push(format!("-# … et {} autre(s) : `/encyclopedie wiki`", targets.len() - WIKI_LINKS_MAX));
     }
-    Some(lines.join("\n"))
+    Some(blocks.join("\n"))
+}
+
+/// Fiche de braquage de l'encyclopédie suivie de l'encart « Selon ROB RUN
+/// Wiki », au même aspect que la fiche du wiki : un encadré avec le texte et
+/// un bouton par page citée ; `buttons` (« Lancer en op », site) dessous.
+/// `None` si le wiki ne décrit pas ce lieu. La fiche du staff cède la place
+/// à l'encart : ses crédits ne sont jamais tronqués.
+pub fn encyclopedia_message(staff: &str, targets: &[&Target], buttons: Vec<Component>) -> Option<Vec<Component>> {
+    let note = encyclopedia_note(targets)?;
+    let staff = cut(staff, V2_TEXT_LIMIT.saturating_sub(note.len() + 64));
+    let mut inner = text_displays(&note);
+    inner.push(row(wiki_buttons(targets)));
+    let mut components = text_displays(&staff);
+    components.push(container(Some(COLOR), inner));
+    if !buttons.is_empty() {
+        components.push(row(buttons));
+    }
+    Some(components)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::modules::wiki::{
-        Availability,
-        homonyms::Qualifier,
-        tests::{door, target},
+    use crate::{
+        discord::components::{v2_text, v2_usage},
+        modules::wiki::{
+            Availability,
+            homonyms::Qualifier,
+            tests::{door, target},
+        },
+        util::format::V2_COMPONENT_LIMIT,
     };
 
     fn bank() -> Target {
@@ -522,8 +508,29 @@ mod tests {
         vault
     }
 
-    fn valid(embed: &Embed) {
-        twilight_validate::embed::embed(embed).unwrap_or_else(|error| panic!("embed refusé : {error}"));
+    /// Composants valides et dans les limites V2 ; rend leur texte.
+    fn checked(components: &[Component]) -> String {
+        for component in components {
+            twilight_validate::component::component_v2(component).unwrap_or_else(|e| panic!("composant : {e}"));
+        }
+        let (text, count) = v2_usage(components);
+        assert!(text <= V2_TEXT_LIMIT && count <= V2_COMPONENT_LIMIT, "{text} octets, {count} composants");
+        v2_text(components)
+    }
+
+    /// Boutons d'un message V2, imbriqués compris : (libellé, adresse).
+    fn buttons(components: &[Component]) -> Vec<(String, String)> {
+        components
+            .iter()
+            .flat_map(|component| match component {
+                Component::Container(container) => buttons(&container.components),
+                Component::ActionRow(row) => buttons(&row.components),
+                Component::Button(button) => {
+                    vec![(button.label.clone().unwrap_or_default(), button.url.clone().unwrap_or_default())]
+                }
+                _ => Vec::new(),
+            })
+            .collect()
     }
 
     #[test]
@@ -543,75 +550,74 @@ mod tests {
                 .contains("du 10/11/2026 au 13/11/2026")
         );
         assert!(credits(None, &[], true).contains("de version du jeu inconnue date de vérification inconnue"));
+        assert!(
+            linked_credits("https://robrunwiki.com/en/robberies/", Some("0.7.0"), &[], false)
+                .starts_with("Source : [ROB RUN Wiki](<https://robrunwiki.com/en/robberies/>) · données")
+        );
         let mut bank = bank();
         bank.version_from_heists = true;
-        assert!(detail(&bank).footer.unwrap().text.contains("(indiquée sur les pages des braquages)"));
+        assert!(checked(&detail(&bank)).contains("(indiquée sur les pages des braquages)"));
     }
 
     #[test]
-    fn a_target_embed_puts_drills_first_and_links_its_source_page() {
-        let embed = detail(&bank());
-        valid(&embed);
-        assert_eq!(embed.url.as_deref(), Some("https://robrunwiki.com/en/buildings/test_bank/"), "lien actif");
-        assert_eq!(embed.title.as_deref(), Some("🏢 Test Bank"));
-        let kit = &embed.fields[0];
-        assert_eq!(kit.name, "🛠️ Matériel à apporter");
+    fn a_card_links_its_page_lists_what_to_bring_drills_first_then_the_doors() {
+        let card = detail(&bank());
+        let text = checked(&card);
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines[0], "## 🏢 [Test Bank](https://robrunwiki.com/en/buildings/test_bank/)", "titre lié");
+        assert_eq!(lines[1], "-# Grand commerce · 📍 Downtown");
+        let bring = text.find("### 🛠️ À apporter").unwrap();
         assert_eq!(
-            kit.value,
-            "🔩 **1 × Perceuse (Drill)**\n🪛 **3 × Mini-perceuse (Mini Drill)**\n💳 1 × Carte d'identité (ID Card Test Bank)"
+            &text[bring..].lines().skip(1).take(3).collect::<Vec<_>>(),
+            &[
+                "- 🔩 **1 × Perceuse (Drill)**",
+                "- 🪛 **3 × Mini-perceuse (Mini Drill)**",
+                "- 🪪 1 × Carte d'identité (ID Card Test Bank)"
+            ]
         );
-        let drill = &embed.fields[1];
-        assert_eq!(drill.name, "🔓 Perceuse (Drill)");
+        let doors = text.find("### 🚪 Portes").unwrap();
+        assert!(bring < doors);
+        assert!(text[doors..].starts_with(
+            "### 🚪 Portes\n**🔓 Perceuse (Drill)** · ouvre la salle forte\nDerrière : 3 grands coffres, 12 coffres de \
+             dépôt\nÀ apporter : 3 × Mini-perceuse (Mini Drill)\n-# Butin : Gold Bar"
+        ));
+        let credits = lines.iter().find(|l| l.starts_with("-# Source")).unwrap();
+        assert!(credits.starts_with("-# Source : [ROB RUN Wiki](<https://robrunwiki.com/en/buildings/test_bank/>)"));
+        assert!(credits.contains("0.7.0") && credits.ends_with("traduites, reformatées et totalisées par le bot"));
         assert_eq!(
-            drill.value,
-            "Ouvre : la salle forte\nDerrière : 3 grands coffres, 12 coffres de dépôt\nÀ apporter : 3 × Mini-perceuse \
-             (Mini Drill)\nButin : Gold Bar"
-        );
-        assert!(embed.description.as_deref().unwrap().contains("Grand commerce"));
-        let footer = embed.footer.unwrap().text;
-        assert!(
-            footer.starts_with("Source : ROB RUN Wiki")
-                && footer.contains("0.7.0")
-                && footer.contains("traduites, reformatées et totalisées")
+            buttons(&card),
+            [(WIKI_BUTTON.to_owned(), "https://robrunwiki.com/en/buildings/test_bank/".to_owned())]
         );
     }
 
     #[test]
     fn the_usb_key_is_counted_in_points() {
-        let embed = detail(&station());
-        valid(&embed);
-        assert!(embed.fields[0].value.contains("💾 Clé USB de piratage (USB Hacking Tool) : 2 point(s)"));
-        assert!(
-            embed.fields[1]
-                .value
-                .contains("À apporter : Clé USB de piratage (USB Hacking Tool) (2 point(s) par ordinateur)")
-        );
-        assert_eq!(kit_line(&station()), "🪛 **1 mini-perceuse** · 🔑 2 clés · 💾 clé USB 2 pts");
+        let text = checked(&detail(&station()));
+        assert!(text.contains("- 💾 Clé USB de piratage (USB Hacking Tool) : 2 point(s)"));
+        assert!(text.contains("À apporter : Clé USB de piratage (USB Hacking Tool) (2 point(s) par ordinateur)"));
+        assert_eq!(kit_block(&station()), (Some("🪛 **1** · 🔑 2".to_owned()), Some("💾 2 pts · 2 portes".to_owned())));
     }
 
     #[test]
     fn a_usb_key_without_points_is_shown_not_dropped() {
         let mut station = station();
         station.doors[0].bring[1].points_per = None;
-        let embed = detail(&station);
-        assert!(embed.fields[0].value.contains("💾 Clé USB de piratage (USB Hacking Tool) : points non précisés"));
-        assert!(
-            embed.fields[1].value.contains("À apporter : Clé USB de piratage (USB Hacking Tool) (points non précisés)")
-        );
-        assert_eq!(kit_line(&station), "🪛 **1 mini-perceuse** · 🔑 2 clés · 💾 clé USB (points non précisés)");
+        let text = checked(&detail(&station));
+        assert!(text.contains("- 💾 Clé USB de piratage (USB Hacking Tool) : points non précisés"));
+        assert!(text.contains("À apporter : Clé USB de piratage (USB Hacking Tool) (points non précisés)"));
+        assert_eq!(kit_block(&station).1.as_deref(), Some("💾 points non précisés · 2 portes"));
     }
 
     #[test]
     fn escaped_wiki_text_stays_inert_in_links_and_plain_in_menus() {
         let mut evil = station();
         evil.name = crate::modules::wiki::parse::neutralize("[x](https://evil) @everyone");
-        let embeds = summary(std::slice::from_ref(&evil));
-        let line = embeds[0].description.as_deref().unwrap();
+        let block = target_block(&evil, &linked(&evil));
         assert!(
-            line.contains(
+            block.starts_with(
                 "**[\\[x\\](https:\u{200b}//evil) \\@everyone](https://robrunwiki.com/en/buildings/test_station/)**"
             ),
-            "{line}"
+            "{block}"
         );
         let components = panel_components(&[evil]);
         let Component::ActionRow(row) = &components[0] else { panic!("une ligne") };
@@ -620,18 +626,17 @@ mod tests {
     }
 
     #[test]
-    fn a_heist_embed_says_what_starts_it_and_its_status() {
-        let embed = detail(&vault());
-        valid(&embed);
-        let description = embed.description.unwrap();
-        assert!(description.contains("🔴 Indisponible"), "{description}");
-        assert!(description.contains("Pour commencer : **Drill, Jammer (impossible à obtenir)**"), "{description}");
-        assert!(description.contains("📍 Test Bank · Downtown"), "{description}");
-        assert_eq!(embed.fields[0].value, "Aucune porte verrouillée indiquée par le wiki.");
+    fn a_heist_card_says_what_starts_it_and_its_status() {
+        let text = checked(&detail(&vault()));
+        assert!(text.contains("🔴 Indisponible"), "{text}");
+        assert!(text.contains("🎒 Pour commencer : **Drill, Jammer (impossible à obtenir)**"), "{text}");
+        assert!(text.contains("📍 Test Bank · Downtown"), "{text}");
+        assert!(text.contains("Aucune porte verrouillée indiquée par le wiki."));
+        assert!(!text.contains("### 🚪 Portes"), "sans porte : pas de rubrique vide");
     }
 
     #[test]
-    fn a_huge_page_still_fits_in_one_embed() {
+    fn a_huge_page_still_fits_in_one_card() {
         let mut big = bank();
         let long = "x".repeat(300);
         big.doors = (0..30)
@@ -642,31 +647,13 @@ mod tests {
                 d
             })
             .collect();
-        let embed = detail(&big);
-        valid(&embed);
-        assert!(twilight_validate::embed::chars(&embed) <= 6000);
-    }
-
-    #[test]
-    fn a_huge_page_with_a_long_qualifier_still_fits() {
-        let mut big = bank();
-        big.name = "B".into();
-        big.qualifier = Some(Qualifier::Readable("q".repeat(250)));
-        let long = "x".repeat(1000);
-        big.doors = (0..10).map(|i| door(&format!("Room Key {i}"), &[(1, long.as_str())], &[])).collect();
-        let embed = detail(&big);
-        valid(&embed);
-        assert!(twilight_validate::embed::chars(&embed) <= 6000);
-    }
-
-    #[test]
-    fn the_heists_take_the_room_left_by_few_buildings() {
-        let embeds = summary(&wiki_like(3, 20));
-        embeds.iter().for_each(valid);
-        let total: usize = embeds.iter().map(twilight_validate::embed::chars).sum();
-        assert!(total <= 6000, "{total}");
-        assert_eq!(announced(embeds[1].description.as_deref().unwrap()), 0, "20 braquages tiennent");
-        assert_eq!(announced(embeds[0].description.as_deref().unwrap()), 0);
+        let text = checked(&detail(&big));
+        assert!(text.contains("autre(s) porte(s) sur la page du wiki."), "coupe dite");
+        let mut named = bank();
+        named.name = "B".into();
+        named.qualifier = Some(Qualifier::Readable("q".repeat(250)));
+        named.doors = (0..10).map(|i| door(&format!("Room Key {i}"), &[(1, long.as_str())], &[])).collect();
+        checked(&detail(&named));
     }
 
     // Relecture : un bouton par homonyme, chacun dit lequel il ouvre.
@@ -696,63 +683,6 @@ mod tests {
         assert!(label(&long[0]).chars().count() <= 80, "limite Discord des boutons");
     }
 
-    #[test]
-    fn the_panel_lists_one_line_per_target_with_its_link_and_credits() {
-        let targets = [vault(), station(), bank()];
-        let embeds = summary(&targets);
-        assert_eq!(embeds.len(), 2);
-        for embed in &embeds {
-            valid(embed);
-            assert!(
-                embed.footer.as_ref().unwrap().text.starts_with("Source : ROB RUN Wiki"),
-                "crédits sur chaque embed"
-            );
-        }
-        let total: usize = embeds.iter().map(twilight_validate::embed::chars).sum();
-        assert!(total <= 6000, "{total}");
-        let buildings = embeds[0].description.as_deref().unwrap();
-        let bank_line = buildings.find("Test Bank").unwrap();
-        assert!(bank_line < buildings.find("Test Station").unwrap(), "la perceuse d'abord");
-        assert!(buildings.contains(
-            "**[Test Bank](https://robrunwiki.com/en/buildings/test_bank/)** · Downtown — 🔩 **1 perceuse** · 🪛 **3 \
-             mini-perceuses** · 💳 1 carte"
-        ));
-        assert!(buildings.contains("mini-perceuse = Mini Drill"), "noms d'origine rappelés");
-        let heists = embeds[1].description.as_deref().unwrap();
-        assert!(heists.contains("🔴 **[Test Vault](https://robrunwiki.com/en/robberies/test-vault/)** · Test Bank"));
-        assert!(!buildings.contains("<@") && !heists.contains("@everyone"), "aucune mention");
-
-        // Beaucoup de cibles aux noms longs : le panneau reste dans les limites.
-        let mut many: Vec<Target> = (0..40)
-            .map(|i| {
-                let mut b = station();
-                b.slug = format!("buildings/b{i}");
-                b.name = format!("Very Long Building Name Number {i} {}", "y".repeat(40));
-                b
-            })
-            .collect();
-        many.extend((0..12).map(|i| Target {
-            slug: format!("robberies/h{i}"),
-            name: format!("Heist {i} {}", "z".repeat(60)),
-            ..vault()
-        }));
-        let embeds = summary(&many);
-        embeds.iter().for_each(valid);
-        let total: usize = embeds.iter().map(twilight_validate::embed::chars).sum();
-        assert!(total <= 6000, "{total}");
-        assert!(embeds[0].description.as_deref().unwrap().contains("autre(s) : `/encyclopedie wiki`"));
-
-        let empty = summary(&[]);
-        assert_eq!(empty.len(), 1);
-        assert!(empty[0].description.as_deref().unwrap().contains("Première lecture"));
-        assert!(panel_components(&[]).is_empty());
-    }
-
-    /// Nombre annoncé par « … et N autre(s) », zéro sans coupe.
-    fn announced(description: &str) -> usize {
-        description.lines().find_map(|line| line.strip_prefix("… et ")?.split(' ').next()?.parse().ok()).unwrap_or(0)
-    }
-
     /// Cibles du wiki aux chemins et noms réalistes : `buildings` bâtiments,
     /// `heists` braquages.
     fn wiki_like(buildings: usize, heists: usize) -> Vec<Target> {
@@ -775,30 +705,7 @@ mod tests {
     }
 
     #[test]
-    fn no_target_is_cut_from_the_panel_without_saying_so() {
-        for (buildings, heists) in [(21, 7), (25, 3), (33, 7), (40, 12)] {
-            let targets = wiki_like(buildings, heists);
-            let embeds = summary(&targets);
-            embeds.iter().for_each(valid);
-            let total: usize = embeds.iter().map(twilight_validate::embed::chars).sum();
-            assert!(total <= 6000, "{total}");
-            for (embed, kind, count) in [(&embeds[0], Kind::Building, buildings), (&embeds[1], Kind::Heist, heists)] {
-                let description = embed.description.as_deref().unwrap();
-                let shown = targets.iter().filter(|t| t.kind == kind && description.contains(&t.url)).count();
-                assert_eq!(shown + announced(description), count, "{buildings}+{heists} : {description}");
-                if shown < count {
-                    assert!(description.ends_with("autre(s) : `/encyclopedie wiki`"), "{description}");
-                }
-            }
-        }
-        // Production : 28 cibles, toutes montrées.
-        let embeds = summary(&wiki_like(21, 7));
-        assert_eq!(announced(embeds[0].description.as_deref().unwrap()), 0, "21 bâtiments tiennent");
-        assert_eq!(announced(embeds[1].description.as_deref().unwrap()), 0);
-    }
-
-    #[test]
-    fn homonyms_are_told_apart_in_the_panel_the_menu_the_sheet_and_the_encyclopedia() {
+    fn homonyms_are_told_apart_in_the_menu_the_card_and_the_encyclopedia() {
         let mut targets: Vec<Target> =
             ["city_mini_market_east", "city_mini_market_east_bridge", "city_mini_market_west"]
                 .iter()
@@ -811,23 +718,19 @@ mod tests {
                 })
                 .collect();
         crate::modules::wiki::homonyms::qualify(&mut targets);
-        let panel = summary(&targets);
-        let lines = panel[0].description.as_deref().unwrap();
-        for label in ["Convenience Store (Est)", "Convenience Store (Pont)", "Convenience Store (Ouest)"] {
-            assert!(lines.contains(&format!("**[{label}](")), "{lines}");
-        }
         let components = panel_components(&targets);
         let Component::ActionRow(row) = &components[0] else { panic!("une ligne") };
         let Component::SelectMenu(menu) = &row.components[0] else { panic!("un menu") };
         let mut labels: Vec<&str> = menu.options.as_ref().unwrap().iter().map(|o| o.label.as_str()).collect();
         labels.sort_unstable();
         assert_eq!(labels, ["Convenience Store (Est)", "Convenience Store (Ouest)", "Convenience Store (Pont)"]);
-        assert_eq!(detail(&targets[1]).title.as_deref(), Some("🏢 Convenience Store (Pont)"));
+        let card = checked(&detail(&targets[1]));
+        assert!(card.starts_with("## 🏢 [Convenience Store (Pont)]("), "{card}");
         let refs: Vec<&Target> = targets.iter().collect();
         let note = encyclopedia_note(&refs).unwrap();
         assert!(
-            note.contains("[Convenience Store (Est · Downtown)]")
-                && note.contains("[Convenience Store (Pont · Downtown)]"),
+            note.contains("**[Convenience Store (Est · Downtown)](")
+                && note.contains("**[Convenience Store (Pont · Downtown)]("),
             "{note}"
         );
     }
@@ -874,40 +777,6 @@ mod tests {
         assert!(heists.iter().chain(&many).all(|(_, placeholder, _)| placeholder.chars().count() <= 150));
     }
 
-    // Production : « city\_mini\_market\_east » affiché avec ses barres obliques.
-    #[test]
-    fn each_text_is_escaped_once_in_the_panel() {
-        let mut targets = vec![station(), station()];
-        for (t, slug) in targets.iter_mut().zip(["city_shop_alpha", "city_shop_beta"]) {
-            t.slug = format!("buildings/{slug}");
-        }
-        let mut odd = station();
-        odd.slug = "buildings/odd".into();
-        odd.name = crate::modules::wiki::parse::neutralize("Joe_s *Bar*");
-        targets.push(odd);
-        crate::modules::wiki::homonyms::qualify(&mut targets);
-        let panel = summary(&targets);
-        let text = panel[0].description.as_deref().unwrap();
-        assert!(text.contains("Test Station (`city_shop_alpha`)"), "{text}");
-        assert!(!text.contains("\\_shop") && !text.contains("city\\_"), "chemin sans barre oblique : {text}");
-        assert!(text.contains("Joe\\_s \\*Bar\\*"), "nom du wiki neutralisé une fois : {text}");
-        assert!(!text.contains("\\\\"), "jamais deux fois : {text}");
-        let labels: Vec<String> = panel_components(&targets)
-            .iter()
-            .flat_map(|c| match c {
-                Component::ActionRow(row) => row.components.clone(),
-                _ => Vec::new(),
-            })
-            .flat_map(|c| match c {
-                Component::SelectMenu(menu) => menu.options.unwrap_or_default(),
-                _ => Vec::new(),
-            })
-            .map(|o| o.label)
-            .collect();
-        assert!(labels.contains(&"Joe_s *Bar*".to_owned()), "menu : texte brut {labels:?}");
-        assert!(labels.contains(&"Test Station (n° 1)".to_owned()), "menu : un numéro, pas le chemin {labels:?}");
-    }
-
     #[test]
     fn the_building_menu_puts_drills_first_and_says_when_it_is_cut() {
         let mut targets = vec![station(), bank()];
@@ -934,20 +803,22 @@ mod tests {
     }
 
     #[test]
-    fn the_encyclopedia_shows_the_wiki_next_to_the_staff_sheet_with_credits() {
+    fn the_encyclopedia_box_looks_like_the_card_with_credits_first() {
         assert_eq!(encyclopedia_note(&[]), None);
+        assert!(encyclopedia_message("Fiche", &[], Vec::new()).is_none(), "le wiki ne décrit pas ce lieu");
         let bank = bank();
         let note = encyclopedia_note(&[&bank]).unwrap();
         let lines: Vec<&str> = note.lines().collect();
         assert_eq!(lines[0], "### 📖 Selon ROB RUN Wiki");
         assert!(
-            lines[1]
-                .starts_with("-# Source : ROB RUN Wiki · données de la version du jeu 0.7.0 vérifiées le 13/11/2026"),
+            lines[1].starts_with(
+                "-# Source : [ROB RUN Wiki](<https://robrunwiki.com/en/buildings/test_bank/>) · données de la version \
+                 du jeu 0.7.0 vérifiées le 13/11/2026"
+            ),
             "crédits juste sous le titre : {note}"
         );
-        assert!(
-            lines[2].starts_with("[Test Bank](<https://robrunwiki.com/en/buildings/test_bank/>) : 🔩 **1 perceuse**")
-        );
+        assert_eq!(lines[2], "**[Test Bank](https://robrunwiki.com/en/buildings/test_bank/)**");
+        assert_eq!(lines[3], "🔩 **1** · 🪛 **3** · 🪪 1", "même bloc que le panneau");
         let (a, mut b) = (station(), station());
         b.district = Some("Sunny Beach".into());
         let two = encyclopedia_note(&[&a, &b]).unwrap();
@@ -955,7 +826,21 @@ mod tests {
         let many: Vec<Target> = (0..5).map(|_| station()).collect();
         let refs: Vec<&Target> = many.iter().collect();
         let capped = encyclopedia_note(&refs).unwrap();
-        assert_eq!(capped.lines().filter(|l| l.starts_with("[Test Station")).count(), WIKI_LINKS_MAX);
-        assert!(capped.ends_with("… et 3 autre(s) : `/encyclopedie wiki`"), "{capped}");
+        assert_eq!(capped.lines().filter(|l| l.starts_with("**[Test Station")).count(), WIKI_LINKS_MAX);
+        assert!(capped.ends_with("-# … et 3 autre(s) : `/encyclopedie wiki`"), "{capped}");
+
+        // Fiche du staff très longue : elle cède la place, l'encart reste entier.
+        let staff = format!("## 💰 Test Bank\n{}", "Butin du staff. ".repeat(400));
+        let launch = Component::Button(crate::discord::components::button(
+            "encyclopedie:op:1".into(),
+            "Lancer en op",
+            twilight_model::channel::message::component::ButtonStyle::Primary,
+        ));
+        let message = encyclopedia_message(&staff, &[&bank], vec![launch]).unwrap();
+        let text = checked(&message);
+        assert!(text.starts_with("## 💰 Test Bank") && text.contains("…\n### 📖 Selon ROB RUN Wiki"), "{text}");
+        assert!(text.trim_end().ends_with("🔩 **1** · 🪛 **3** · 🪪 1\n-# 2 portes"), "{text}");
+        let labels: Vec<String> = buttons(&message).into_iter().map(|(label, _)| label).collect();
+        assert_eq!(labels, [WIKI_BUTTON, "Lancer en op"]);
     }
 }

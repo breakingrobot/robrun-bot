@@ -40,6 +40,20 @@ impl Reply {
         Self { message: Outgoing::embeds(vec![embed]), ephemeral: false }
     }
 
+    /// Message Components V2 : tout le texte est dans les composants.
+    pub fn components_v2(components: Vec<Component>) -> Self {
+        Self { message: Outgoing::components_v2(components), ephemeral: false }
+    }
+
+    /// Drapeaux de la réponse : ceux du message (Components V2), plus éphémère.
+    fn flags(&self) -> Option<MessageFlags> {
+        let mut flags = self.message.flags.unwrap_or(MessageFlags::empty());
+        if self.ephemeral {
+            flags |= MessageFlags::EPHEMERAL;
+        }
+        (!flags.is_empty()).then_some(flags)
+    }
+
     pub fn hidden(mut self) -> Self {
         self.ephemeral = true;
         self
@@ -57,7 +71,7 @@ impl Reply {
             embeds: (!self.message.embeds.is_empty()).then(|| self.message.embeds.clone()),
             components: (!self.message.components.is_empty()).then(|| self.message.components.clone()),
             allowed_mentions: Some(self.message.mentions.to_allowed()),
-            flags: self.ephemeral.then_some(MessageFlags::EPHEMERAL),
+            flags: self.flags(),
             ..Default::default()
         }
     }
@@ -168,6 +182,10 @@ impl Ix {
         let allowed = reply.message.mentions.to_allowed();
         let client = self.ctx.interaction();
         let mut request = client.create_followup(&self.interaction.token).allowed_mentions(Some(&allowed));
+        // Avant `components` : twilight choisit la validation V1 ou V2 d'après les flags.
+        if let Some(flags) = reply.flags() {
+            request = request.flags(flags);
+        }
         if let Some(content) = &reply.message.content {
             request = request.content(content);
         }
@@ -176,9 +194,6 @@ impl Ix {
         }
         if !reply.message.components.is_empty() {
             request = request.components(&reply.message.components);
-        }
-        if reply.ephemeral {
-            request = request.flags(MessageFlags::EPHEMERAL);
         }
         request.await?;
         Ok(())
@@ -223,3 +238,17 @@ pub fn choice(name: &str, value: impl Into<String>) -> CommandOptionChoice {
 pub const GUILD_ONLY: &str = "Commande utilisable en serveur uniquement.";
 pub const MANAGE_GUILD_ONLY: &str =
     "Seuls les membres avec la permission « Gérer le serveur » peuvent modifier la configuration.";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_components_v2_reply_keeps_its_flag_when_ephemeral() {
+        let v2 = Reply::components_v2(Vec::new()).hidden();
+        assert_eq!(v2.data().flags, Some(MessageFlags::IS_COMPONENTS_V2 | MessageFlags::EPHEMERAL));
+        assert_eq!(Reply::components_v2(Vec::new()).data().flags, Some(MessageFlags::IS_COMPONENTS_V2));
+        assert_eq!(Reply::ephemeral("x").data().flags, Some(MessageFlags::EPHEMERAL));
+        assert_eq!(Reply::text("x").data().flags, None);
+    }
+}

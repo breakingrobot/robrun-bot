@@ -4,7 +4,7 @@
 //! d'un braquage ou événement » renvoient la fiche complète en éphémère.
 //! Jamais dans un salon que @everyone peut voir.
 
-use super::{config, service, views};
+use super::{board, config, service};
 use crate::{
     context::{Context, Ctx},
     discord::{
@@ -97,7 +97,10 @@ pub async fn publish_locked(ctx: &Ctx, guild: &str, force: bool) -> Result<Publi
         return Ok(Published::Blocked(problem));
     }
     let targets = service::targets(&ctx.db).await?;
-    let message = Outgoing::embeds(views::summary(&targets)).with_components(views::panel_components(&targets));
+    let updated = service::sync_state(&ctx.db).await?.last_index_at;
+    // Components V2 : un ancien panneau en embeds est édité avec le drapeau,
+    // ou republié (et l'ancien supprimé) si Discord refuse la conversion.
+    let message = Outgoing::components_v2(board::panel(&targets, updated));
     let rendered = serde_json::to_string(&(&message.embeds, &message.components))?;
     if !crate::modules::stats::panel::should_publish(force, known.is_some(), seen(guild).as_deref(), &rendered) {
         return Ok(Published::Unchanged);
