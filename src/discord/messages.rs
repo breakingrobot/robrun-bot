@@ -158,11 +158,38 @@ pub async fn delete_quietly(ctx: &Ctx, channel_id: Id<ChannelMarker>, message_id
     }
 }
 
+/// Édition refusée d'un message, d'après les drapeaux de l'ancien (`None` :
+/// illisible).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Rejection {
+    /// Ancien message à embeds : Discord refuse la conversion en V2.
+    Conversion,
+    /// Ancien message déjà en V2 : le contenu lui-même est refusé.
+    Content,
+    /// Ancien message illisible : republié par prudence.
+    Unknown,
+}
+
+fn rejection(old: Option<MessageFlags>) -> Rejection {
+    match old {
+        Some(flags) if flags.contains(MessageFlags::IS_COMPONENTS_V2) => Rejection::Content,
+        Some(_) => Rejection::Conversion,
+        None => Rejection::Unknown,
+    }
+}
+
+/// Drapeaux d'un message publié, `None` s'il est illisible (supprimé, droits).
+pub async fn flags(ctx: &Ctx, channel_id: Id<ChannelMarker>, message_id: Id<MessageMarker>) -> Option<MessageFlags> {
+    let message = ctx.http.message(channel_id, message_id).await.ok()?.model().await.ok()?;
+    Some(message.flags.unwrap_or(MessageFlags::empty()))
+}
+
 /// Édite le message mémorisé s'il existe encore, sinon en publie un nouveau.
 /// Renvoie l'identifiant du nouveau message quand il a fallu republier.
 ///
 /// Un ancien message à embeds peut refuser la conversion en Components V2 :
-/// il est alors remplacé. Le nouveau est publié avant la suppression de
+/// il est alors remplacé (un message déjà en V2 refusé l'est pour son
+/// contenu : l'erreur remonte). Le nouveau est publié avant la suppression de
 /// l'ancien, pour qu'un contenu invalide (refusé aux deux étapes) ne fasse pas
 /// disparaître le tableau de bord.
 pub async fn upsert(
@@ -178,7 +205,16 @@ pub async fn upsert(
             Err(error) => match error.downcast_ref::<twilight_http::Error>() {
                 Some(http) if is_not_found(http) => {}
                 Some(http) if message.is_v2() && is_rejected(http) => {
-                    tracing::info!(%channel_id, %message_id, %http, "conversion en Components V2 refusée, message republié");
+                    match rejection(flags(ctx, channel_id, message_id).await) {
+                        Rejection::Conversion => {
+                            tracing::info!(%channel_id, %message_id, %http, "conversion en Components V2 refusée, message republié");
+                        }
+                        // Déjà en V2 : c'est le contenu qui est refusé, republier n'y changerait rien.
+                        Rejection::Content => return Err(error),
+                        Rejection::Unknown => {
+                            tracing::info!(%channel_id, %message_id, %http, "édition refusée, message republié");
+                        }
+                    }
                     replaced = Some(message_id);
                 }
                 _ => return Err(error),
@@ -199,6 +235,15 @@ pub fn parse_id<T>(raw: &str) -> Option<Id<T>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Relecture #31, point 5 : « conversion refusée » seulement pour un
+    // ancien message qui n'était pas en Components V2.
+    #[test]
+    fn a_rejected_edit_is_a_conversion_only_from_an_old_style_message() {
+        assert_eq!(rejection(Some(MessageFlags::empty())), Rejection::Conversion);
+        assert_eq!(rejection(Some(MessageFlags::IS_COMPONENTS_V2)), Rejection::Content);
+        assert_eq!(rejection(None), Rejection::Unknown);
+    }
 
     #[tokio::test]
     async fn the_http_client_pings_nobody_unless_a_request_says_so() {

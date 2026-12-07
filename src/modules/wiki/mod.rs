@@ -14,6 +14,7 @@
 //! traduits) ; la lecture des pages, la base, la synchronisation et Discord
 //! sont dans les sous-modules.
 
+pub mod board;
 pub mod commands;
 pub mod config;
 pub mod homonyms;
@@ -158,29 +159,9 @@ pub struct Target {
 }
 
 impl Target {
-    /// Nom affiché dans un texte Markdown hors lien, qualifié s'il a des
-    /// homonymes : « Convenience Store (Est) », « Shop (n° 1) ». Le nom arrive
-    /// neutralisé de la lecture, le qualificatif est échappé ici : chaque
-    /// texte l'est une fois.
-    pub fn label(&self) -> String {
-        match &self.qualifier {
-            Some(qualifier) => format!("{} ({})", self.name, qualifier.markdown()),
-            None => self.name.clone(),
-        }
-    }
-
-    /// Libellé de la fiche et de l'encart, hors lien : celui de
-    /// [`Self::label`], plus le nom de la page quand seul un numéro distingue
-    /// la cible (« Shop (n° 1 · `shop_alpha`) »).
-    pub fn full_label(&self) -> String {
-        match (&self.qualifier, self.page()) {
-            (Some(qualifier), Some(page)) => format!("{} ({} · `{page}`)", self.name, qualifier.markdown()),
-            _ => self.label(),
-        }
-    }
-
-    /// Texte d'un lien masqué vers la page : le libellé du menu, inerte sans
-    /// barre oblique ([`parse::link_text`]).
+    /// Nom affiché dans un texte Markdown : toujours un lien masqué vers la
+    /// page, avec le libellé du menu rendu inerte sans barre oblique
+    /// ([`parse::link_text`]) : « Convenience Store (Est) », « Shop (n° 1) ».
     pub fn link_label(&self) -> String {
         parse::link_text(&self.plain_label())
     }
@@ -272,7 +253,7 @@ impl Tool {
         match self {
             Self::Drill => "🔩",
             Self::MiniDrill => "🪛",
-            Self::IdCard | Self::Keycard => "💳",
+            Self::IdCard | Self::Keycard => "🪪",
             Self::RoomKey | Self::SafeKey => "🔑",
             Self::Usb => "💾",
             Self::GlassCutter | Self::Jammer | Self::Other => "🧰",

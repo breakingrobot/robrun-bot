@@ -40,6 +40,20 @@ impl Reply {
         Self { message: Outgoing::embeds(vec![embed]), ephemeral: false }
     }
 
+    /// Message Components V2 : tout le texte est dans les composants.
+    pub fn components_v2(components: Vec<Component>) -> Self {
+        Self { message: Outgoing::components_v2(components), ephemeral: false }
+    }
+
+    /// Drapeaux de la réponse : ceux du message (Components V2), plus éphémère.
+    fn flags(&self) -> Option<MessageFlags> {
+        let mut flags = self.message.flags.unwrap_or(MessageFlags::empty());
+        if self.ephemeral {
+            flags |= MessageFlags::EPHEMERAL;
+        }
+        (!flags.is_empty()).then_some(flags)
+    }
+
     pub fn hidden(mut self) -> Self {
         self.ephemeral = true;
         self
@@ -51,13 +65,31 @@ impl Reply {
         self
     }
 
+    /// Drapeaux d'une édition (réponse différée, message d'un composant) :
+    /// ceux du message seulement, éphémère ne se change plus.
+    fn edit_flags(&self) -> Option<MessageFlags> {
+        self.message.flags.filter(|flags| !flags.is_empty())
+    }
+
+    /// Réponse UpdateMessage : remplace le message qui porte le composant.
+    fn update_data(&self) -> InteractionResponseData {
+        InteractionResponseData {
+            content: self.message.content.clone(),
+            embeds: Some(self.message.embeds.clone()),
+            components: Some(self.message.components.clone()),
+            allowed_mentions: Some(self.message.mentions.to_allowed()),
+            flags: self.edit_flags(),
+            ..Default::default()
+        }
+    }
+
     fn data(&self) -> InteractionResponseData {
         InteractionResponseData {
             content: self.message.content.clone(),
             embeds: (!self.message.embeds.is_empty()).then(|| self.message.embeds.clone()),
             components: (!self.message.components.is_empty()).then(|| self.message.components.clone()),
             allowed_mentions: Some(self.message.mentions.to_allowed()),
-            flags: self.ephemeral.then_some(MessageFlags::EPHEMERAL),
+            flags: self.flags(),
             ..Default::default()
         }
     }
@@ -137,9 +169,12 @@ impl Ix {
     pub async fn edit(&self, reply: Reply) -> Result<()> {
         let allowed = reply.message.mentions.to_allowed();
         let client = self.ctx.interaction();
-        client
-            .update_response(&self.interaction.token)
-            .allowed_mentions(Some(&allowed))
+        let mut request = client.update_response(&self.interaction.token).allowed_mentions(Some(&allowed));
+        // Avant `components` : twilight choisit la validation V1 ou V2 d'après les flags.
+        if let Some(flags) = reply.edit_flags() {
+            request = request.flags(flags);
+        }
+        request
             .content(reply.message.content.as_deref())
             .embeds(Some(&reply.message.embeds))
             .components(Some(&reply.message.components))
@@ -149,14 +184,7 @@ impl Ix {
 
     /// Répond à un composant en remplaçant le message qui le porte (boutons compris).
     pub async fn update(&self, reply: Reply) -> Result<()> {
-        let data = InteractionResponseData {
-            content: reply.message.content.clone(),
-            embeds: Some(reply.message.embeds.clone()),
-            components: Some(reply.message.components.clone()),
-            allowed_mentions: Some(reply.message.mentions.to_allowed()),
-            ..Default::default()
-        };
-        self.respond(InteractionResponseType::UpdateMessage, Some(data)).await
+        self.respond(InteractionResponseType::UpdateMessage, Some(reply.update_data())).await
     }
 
     pub async fn edit_text(&self, content: impl Into<String>) -> Result<()> {
@@ -168,6 +196,10 @@ impl Ix {
         let allowed = reply.message.mentions.to_allowed();
         let client = self.ctx.interaction();
         let mut request = client.create_followup(&self.interaction.token).allowed_mentions(Some(&allowed));
+        // Avant `components` : twilight choisit la validation V1 ou V2 d'après les flags.
+        if let Some(flags) = reply.flags() {
+            request = request.flags(flags);
+        }
         if let Some(content) = &reply.message.content {
             request = request.content(content);
         }
@@ -176,9 +208,6 @@ impl Ix {
         }
         if !reply.message.components.is_empty() {
             request = request.components(&reply.message.components);
-        }
-        if reply.ephemeral {
-            request = request.flags(MessageFlags::EPHEMERAL);
         }
         request.await?;
         Ok(())
@@ -223,3 +252,28 @@ pub fn choice(name: &str, value: impl Into<String>) -> CommandOptionChoice {
 pub const GUILD_ONLY: &str = "Commande utilisable en serveur uniquement.";
 pub const MANAGE_GUILD_ONLY: &str =
     "Seuls les membres avec la permission « Gérer le serveur » peuvent modifier la configuration.";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_components_v2_reply_keeps_its_flag_when_ephemeral() {
+        let v2 = Reply::components_v2(Vec::new()).hidden();
+        assert_eq!(v2.data().flags, Some(MessageFlags::IS_COMPONENTS_V2 | MessageFlags::EPHEMERAL));
+        assert_eq!(Reply::components_v2(Vec::new()).data().flags, Some(MessageFlags::IS_COMPONENTS_V2));
+        assert_eq!(Reply::ephemeral("x").data().flags, Some(MessageFlags::EPHEMERAL));
+        assert_eq!(Reply::text("x").data().flags, None);
+    }
+
+    // Relecture #31, point 3 : après `defer` (édition) ou sur un composant
+    // (UpdateMessage), le drapeau V2 suit lui aussi ; éphémère ne se change pas.
+    #[test]
+    fn edits_and_updates_keep_the_components_v2_flag() {
+        let v2 = Reply::components_v2(Vec::new()).hidden();
+        assert_eq!(v2.edit_flags(), Some(MessageFlags::IS_COMPONENTS_V2));
+        assert_eq!(v2.update_data().flags, Some(MessageFlags::IS_COMPONENTS_V2));
+        assert_eq!(Reply::text("x").edit_flags(), None);
+        assert_eq!(Reply::ephemeral("x").update_data().flags, None);
+    }
+}

@@ -7,10 +7,10 @@
 //! dernier recours, un numéro d'ordre partout (« n° 1 »), et le nom de la
 //! page à part dans la fiche et l'encart.
 //!
-//! Le qualificatif est gardé **brut** et échappé une seule fois, au rendu
-//! ([`Qualifier::markdown`]).
+//! Le qualificatif est gardé **brut** et rendu inerte une seule fois, au
+//! rendu ([`Target::link_label`]).
 
-use super::{Target, Tool, comparable, parse, plain};
+use super::{Target, Tool, comparable, plain};
 
 /// Mots des chemins du wiki, traduits pour le qualificatif.
 const WORDS: &[(&str, &str)] = &[
@@ -68,19 +68,11 @@ pub enum Qualifier {
     /// Texte lisible : « Downtown North », « Est », « n° 2 ».
     Readable(String),
     /// Dernier recours : un numéro partout, et le nom de la page (`path`)
-    /// montré à part dans la fiche et l'encart ([`Target::full_label`]).
+    /// montré à part dans la fiche et l'encart ([`Target::page`]).
     Path { path: String, number: usize },
 }
 
 impl Qualifier {
-    /// Pour un texte Markdown hors lien : échappé ici, une fois.
-    pub fn markdown(&self) -> String {
-        match self {
-            Self::Readable(text) => parse::neutralize(text),
-            Self::Path { number, .. } => format!("n° {number}"),
-        }
-    }
-
     /// Pour un menu ou l'autocomplétion, affichés tels quels.
     pub fn plain(&self) -> String {
         match self {
@@ -344,7 +336,7 @@ mod tests {
         let mut shops = vec![building("shop_alpha", "Shop"), building("shop_beta_gamma", "Shop")];
         qualify(&mut shops);
         assert_eq!(labels(&shops), ["Shop (n° 1)", "Shop (n° 2)"], "menus et autocomplétion : jamais le chemin");
-        assert_eq!(shops[0].label(), "Shop (n° 1)", "le numéro partout, la page à part");
+        assert_eq!(shops[0].link_label(), "Shop (n° 1)", "le numéro partout, la page à part");
 
         let mut mixed = vec![building("bank_vault", "Bank Vault")];
         mixed.push(target("robberies/bank-vault", Kind::Heist, "Bank Vault", Vec::new()));
@@ -396,7 +388,7 @@ mod tests {
         let mut odd = vec![keys("buildings/a_east", &[&escaped]), keys("buildings/a_west", &[])];
         qualify(&mut odd);
         assert_eq!(labels(&odd)[0], "Convenience Store (North_Side *2*)");
-        assert_eq!(odd[0].label(), "Convenience Store (North\\_Side \\*2\\*)", "échappé une fois, au rendu");
+        assert_eq!(odd[0].link_label(), "Convenience Store (North Side 2)", "inerte dans un lien, sans barre oblique");
     }
 
     #[test]
@@ -489,12 +481,12 @@ mod tests {
     fn the_last_resort_is_numbered_everywhere_and_names_its_page_apart() {
         let mut shops = vec![building("shop_alpha", "Shop"), building("shop_beta_gamma", "Shop")];
         qualify(&mut shops);
-        assert_eq!(shops[0].label(), "Shop (n° 1)");
+        assert_eq!(shops[0].link_label(), "Shop (n° 1)");
         assert_eq!(shops[0].plain_label(), "Shop (n° 1)");
         assert_eq!(shops[0].page(), Some("shop_alpha"));
-        assert_eq!(shops[1].full_label(), "Shop (n° 2 · `shop_beta_gamma`)");
+        assert_eq!(shops[1].page(), Some("shop_beta_gamma"));
         let mut east = vec![building("a_east", "Shop"), building("a_west", "Shop")];
         qualify(&mut east);
-        assert_eq!((east[0].page(), east[0].full_label()), (None, "Shop (Est)".to_owned()));
+        assert_eq!((east[0].page(), east[0].link_label()), (None, "Shop (Est)".to_owned()));
     }
 }

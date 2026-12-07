@@ -210,10 +210,10 @@ pub(crate) mod tests {
             let store = sample(slug, Kind::Building, "Convenience Store", vec![door("Key", &[], &[])]);
             save_target(&db, &store, DbTime::now()).await.unwrap();
         }
-        let labels: Vec<String> = targets(&db).await.unwrap().iter().map(Target::label).collect();
+        let labels: Vec<String> = targets(&db).await.unwrap().iter().map(Target::plain_label).collect();
         assert_eq!(labels, ["Convenience Store (Est)", "Convenience Store (Ouest)"]);
         let west = target(&db, " buildings/city_mini_market_west ").await.unwrap().unwrap();
-        assert_eq!(west.label(), "Convenience Store (Ouest)", "une cible seule aussi");
+        assert_eq!(west.plain_label(), "Convenience Store (Ouest)", "une cible seule aussi");
         let stored: (String,) =
             sqlx::query_as(r#"SELECT "data" FROM "WikiTarget" LIMIT 1"#).fetch_one(&db).await.unwrap();
         assert!(!stored.0.contains("qualifier"), "calculé, jamais enregistré");

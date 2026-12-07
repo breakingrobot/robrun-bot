@@ -150,6 +150,21 @@ pub fn v2_usage(components: &[Component]) -> (usize, usize) {
     })
 }
 
+/// Texte des TextDisplay en unités UTF-16, comme Discord compte la limite
+/// V2 de 4000 caractères (les sauts entre deux textes ne comptent pas).
+#[cfg(test)]
+pub fn v2_len16(components: &[Component]) -> usize {
+    components
+        .iter()
+        .map(|component| match component {
+            Component::TextDisplay(display) => crate::util::format::len16(&display.content),
+            Component::Container(container) => v2_len16(&container.components),
+            Component::Section(section) => v2_len16(&section.components),
+            _ => 0,
+        })
+        .sum()
+}
+
 /// Texte de tous les TextDisplay, imbriqués compris, pour les tests.
 #[cfg(test)]
 pub fn v2_text(components: &[Component]) -> String {

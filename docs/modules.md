@@ -555,23 +555,37 @@ d'un jour à l'autre), et signale les pages illisibles du dernier passage
   « Convenience Store (Est) » à Downtown et à Sunny Beach), le bot répond « Plusieurs cibles portent ce nom : »
   avec les libellés de l'autocomplétion, quartier compris, et demande de choisir dans la liste proposée.
 
-- **Crédits** : chaque embed porte « Source : ROB RUN Wiki · données de la version du jeu 0.7.0 vérifiées le … ·
-  traduites, reformatées et totalisées par le bot » et un **lien actif vers la page source** (titre de la fiche,
-  nom de chaque ligne du panneau, bouton « Voir sur ROB RUN Wiki »). Les noms d'objets gardent leur nom anglais du
+- **Crédits** : le panneau, chaque fiche et l'encart portent en petit « Source : ROB RUN Wiki · données de la
+  version du jeu 0.7.0 vérifiées le … · traduites, reformatées et totalisées par le bot », « ROB RUN Wiki » lié au
+  wiki, et un **lien actif vers la page source** (titre de la fiche, nom de chaque cible du panneau et de l'encart,
+  bouton « Voir sur ROB RUN Wiki »). Les noms d'objets gardent leur nom anglais du
   jeu, entre parenthèses après la traduction (« Mini-perceuse (Mini Drill) »). Les pages des bâtiments ne donnant
-  pas la version du jeu, c'est celle des pages de braquage qui est indiquée, et les crédits le disent (« version
-  du jeu 0.7.0 (indiquée sur les pages des braquages) »).
+  pas la version du jeu, c'est celle des pages de braquage qui est indiquée, et les crédits le disent quand aucune
+  page de braquage n'est citée (« version du jeu 0.7.0 (indiquée sur les pages des braquages) »).
 - **Encyclopédie** : les fiches de braquage restent celles du staff. Si une fiche porte le nom d'une cible du wiki
-  (« Looty Bay Bank », « Strip Club »…), `/encyclopedie braquage` ajoute dessous « Selon ROB RUN Wiki » : les
-  crédits juste sous le titre, le matériel de deux cibles au plus (les autres : `/encyclopedie wiki`) et un bouton
-  par page. La fiche n'est jamais modifiée ; trop longue, c'est elle qui est raccourcie, jamais les crédits.
+  (« Looty Bay Bank », « Strip Club »…), `/encyclopedie braquage` ajoute dessous un encadré « Selon ROB RUN Wiki »,
+  au même aspect que la fiche du wiki : les crédits juste sous le titre, le matériel de deux cibles au plus (même
+  bloc que le panneau ; les autres : `/encyclopedie wiki`) et un bouton par page. La fiche n'est jamais modifiée ;
+  trop longue, c'est elle qui est raccourcie, jamais les crédits.
 
-`/config wiki salon:#…` publie le panneau permanent **Matériel par braquage** : une ligne par bâtiment à portes
-verrouillées (perceuses, mini-perceuses, cartes, clés, points de clé USB), ceux qui demandent une perceuse
-d'abord, puis une ligne par braquage ou événement. Il est édité en place **dès la fin** d'une lecture qui change
-les données (et après la première lecture réussie), vérifié toutes les 30 minutes et republié dans les six heures
-s'il a été supprimé. Si toutes les lignes ne tiennent pas dans le message, le panneau le dit (« … et N autre(s) :
-`/encyclopedie wiki` »). `/config wiki arreter:true` le retire.
+`/config wiki salon:#…` publie le panneau permanent **Matériel par braquage** (Components V2, lisible d'abord sur
+téléphone) : un en-tête (légende des icônes montrées, 🔩 perceuse · 🪛 mini-perceuse · 🔑 clé · 🪪 carte · 💾 clé
+USB (points) · 🧰 autre objet · 🎒 pour commencer · 🚪 portes, avec dessous en petit les noms du jeu, « carte = ID
+Card, Keycard »… ; puis l'heure de la dernière lecture, absente tant que rien n'est lu), un encadré **Braquages et
+événements** (statut, ce qu'il faut pour commencer, lieu), puis les **bâtiments par quartier** (Downtown, Sunny
+Beach…), ceux qui demandent une perceuse d'abord. Chaque cible est un bloc court : son nom lié à sa page, puis son
+matériel sur une ligne (« 🔩 **1** 🪛 **5** 🔑 1 💾 2 🚪 2 », perceuses en gras ; trop longue, la clé USB et les portes
+passent dessous en petit). Dessous, les deux menus, puis les crédits. Un ancien panneau en embeds est converti à sa
+prochaine mise à jour (republié, l'ancien message supprimé, si Discord refuse la conversion) : tant qu'il n'est pas
+su en Components V2, le bot doit aussi pouvoir « Envoyer des messages » dans le salon, et `/config etat` le signale.
+La fiche d'une cible (menus, `/encyclopedie wiki`) suit le même aspect : titre lié à la page, « À apporter »
+(perceuses d'abord), « Portes », crédits et bouton « Voir sur ROB RUN Wiki ». Le panneau est édité en place **dès la
+fin** d'une lecture qui change les données (et après la première lecture réussie), vérifié toutes les 30 minutes et
+republié dans les six heures s'il a été supprimé. Le message est limité à 4000 caractères : les cibles montrées sont
+choisies d'abord, **les braquages et événements, puis les bâtiments qui demandent le plus de perceuses (puis de
+mini-perceuses), tous quartiers confondus** ; elles sont ensuite rangées par quartier. Ce qui ne tient pas est
+annoncé après un séparateur, sous les encadrés (« … et N autre(s) : `/encyclopedie wiki` »). `/config wiki
+arreter:true` le retire.
 
 - **Visibilité** : comme le panneau des classements, il est visible de tous ceux qui voient le salon, sans passer
   par `encyclopedie.consulter` : `/config wiki` refuse un salon que @everyone peut voir, et avertit si

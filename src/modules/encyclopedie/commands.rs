@@ -160,17 +160,16 @@ async fn show_heist(ix: &Ix, guild: &str, fiche: &service::Fiche, players: i64) 
         let launch = button(views::cid("op", &fiche.id), "Lancer en op", ButtonStyle::Primary).with_emoji("📅");
         buttons.push(Component::Button(launch));
     }
-    let mut text = views::heist(fiche, players);
+    let text = views::heist(fiche, players);
     let targets = wiki::service::targets(&ix.ctx.db).await?;
     let matching = wiki::matching(&targets, &fiche.name);
-    if let Some(note) = wiki::views::encyclopedia_note(&matching) {
-        // La fiche cède la place à l'encart : ses crédits ne sont jamais tronqués.
-        text = format!(
-            "{}\n{note}",
-            truncate(&text, MESSAGE_LIMIT.saturating_sub(note.encode_utf16().count() + 1).max(1))
-        );
-        // Une page par ligne citée (« Lancer en op » et « Ouvrir sur le site » complètent la ligne de cinq).
-        buttons.extend(wiki::views::wiki_buttons(&matching));
+    // Encart du wiki : Components V2, au même aspect que la fiche du wiki.
+    let mut below = buttons.clone();
+    if let Some(guild_id) = crate::discord::messages::parse_id(guild) {
+        below.extend(site::button(&ix.ctx, guild_id, site::Page::Encyclopedie));
+    }
+    if let Some(components) = wiki::views::encyclopedia_message(&text, &matching, below) {
+        return ix.reply(Reply::components_v2(components).hidden()).await;
     }
     reply_with_site(ix, guild, text, buttons).await
 }
