@@ -2,7 +2,7 @@
 //! Tables **globales** (sans `"guildId"`) : le wiki est le même pour tous les
 //! serveurs, et ces tables ne contiennent rien de propre à un clan.
 
-use super::{Kind, Target};
+use super::{Kind, Target, homonyms};
 use crate::util::time::DbTime;
 use anyhow::Result;
 use sqlx::SqlitePool;
@@ -40,7 +40,8 @@ fn decode(slug: &str, data: &str) -> Option<Target> {
     }
 }
 
-/// Toutes les cibles : braquages d'abord, puis bâtiments, par nom.
+/// Toutes les cibles : braquages d'abord, puis bâtiments, par nom. Les
+/// homonymes d'un même quartier reçoivent leur qualificatif (« Est », « Pont »).
 pub async fn targets(db: &SqlitePool) -> Result<Vec<Target>> {
     let rows: Vec<(String, String)> = sqlx::query_as(
         r#"SELECT "slug", "data" FROM "WikiTarget"
@@ -48,15 +49,15 @@ pub async fn targets(db: &SqlitePool) -> Result<Vec<Target>> {
     )
     .fetch_all(db)
     .await?;
-    Ok(rows.iter().filter_map(|(slug, data)| decode(slug, data)).collect())
+    let mut targets: Vec<Target> = rows.iter().filter_map(|(slug, data)| decode(slug, data)).collect();
+    homonyms::qualify(&mut targets);
+    Ok(targets)
 }
 
+/// Une cible, qualifiée parmi toutes (son qualificatif dépend de ses homonymes).
 pub async fn target(db: &SqlitePool, slug: &str) -> Result<Option<Target>> {
-    let row: Option<(String,)> = sqlx::query_as(r#"SELECT "data" FROM "WikiTarget" WHERE "slug" = ?"#)
-        .bind(slug.trim())
-        .fetch_optional(db)
-        .await?;
-    Ok(row.and_then(|(data,)| decode(slug, &data)))
+    let slug = slug.trim();
+    Ok(targets(db).await?.into_iter().find(|target| target.slug == slug))
 }
 
 /// Note un passage complet : les cibles vues repartent de zéro, les autres
@@ -143,9 +144,11 @@ pub struct Pass<'a> {
     pub error: Option<&'a str>,
 }
 
-/// Note un passage ; sans index lus, la dernière lecture réussie reste celle d'avant.
-pub async fn record_sync(db: &SqlitePool, now: DbTime, pass: &Pass<'_>) -> Result<()> {
-    let index_at = pass.index_read.then_some(now);
+/// Note un passage : l'essai à son début `started` (le calendrier en part),
+/// la lecture réussie à sa fin `ended`. Sans index lus, la dernière lecture
+/// réussie reste celle d'avant.
+pub async fn record_sync(db: &SqlitePool, started: DbTime, ended: DbTime, pass: &Pass<'_>) -> Result<()> {
+    let index_at = pass.index_read.then_some(ended);
     sqlx::query(
         r#"INSERT INTO "WikiSync" ("id", "lastAttemptAt", "lastIndexAt", "lastError", "pagesRead", "pagesFailed")
            VALUES (1, ?1, ?2, ?3, ?4, ?5)
@@ -154,7 +157,7 @@ pub async fn record_sync(db: &SqlitePool, now: DbTime, pass: &Pass<'_>) -> Resul
                "lastIndexAt" = COALESCE(?2, "WikiSync"."lastIndexAt"),
                "lastError" = ?3, "pagesRead" = ?4, "pagesFailed" = ?5"#,
     )
-    .bind(now)
+    .bind(started)
     .bind(index_at)
     .bind(pass.error)
     .bind(pass.read)
@@ -201,6 +204,23 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
+    async fn homonyms_read_from_the_base_carry_their_qualifier() {
+        let (db, dir) = temp_db().await;
+        for slug in ["buildings/city_mini_market_west", "buildings/city_mini_market_east"] {
+            let store = sample(slug, Kind::Building, "Convenience Store", vec![door("Key", &[], &[])]);
+            save_target(&db, &store, DbTime::now()).await.unwrap();
+        }
+        let labels: Vec<String> = targets(&db).await.unwrap().iter().map(Target::label).collect();
+        assert_eq!(labels, ["Convenience Store (Est)", "Convenience Store (Ouest)"]);
+        let west = target(&db, " buildings/city_mini_market_west ").await.unwrap().unwrap();
+        assert_eq!(west.label(), "Convenience Store (Ouest)", "une cible seule aussi");
+        let stored: (String,) =
+            sqlx::query_as(r#"SELECT "data" FROM "WikiTarget" LIMIT 1"#).fetch_one(&db).await.unwrap();
+        assert!(!stored.0.contains("qualifier"), "calculé, jamais enregistré");
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[tokio::test]
     async fn absences_count_in_a_row_and_a_returning_target_starts_over() {
         let (db, dir) = temp_db().await;
         let now = DbTime::now();
@@ -226,17 +246,17 @@ pub(crate) mod tests {
         let (db, dir) = temp_db().await;
         assert_eq!(sync_state(&db).await.unwrap(), SyncState::default());
         let first = utc(2026, 12, 6, 4, 0, 0);
-        record_sync(&db, first, &Pass { index_read: true, read: 28, failed: 0, error: None }).await.unwrap();
+        record_sync(&db, first, first, &Pass { index_read: true, read: 28, failed: 0, error: None }).await.unwrap();
         let later = utc(2026, 12, 7, 4, 0, 0);
         let partial = Pass { index_read: true, read: 26, failed: 2, error: Some("2 page(s) illisible(s) : A, B") };
-        record_sync(&db, later, &partial).await.unwrap();
+        record_sync(&db, later, later, &partial).await.unwrap();
         let state = sync_state(&db).await.unwrap();
         assert_eq!(state.last_attempt_at, Some(later));
         assert_eq!(state.last_index_at, Some(later), "index lus malgré deux pages illisibles");
         assert_eq!(state.last_error.as_deref(), Some("2 page(s) illisible(s) : A, B"));
         assert_eq!((state.pages_read, state.pages_failed), (26, 2));
         let down = Pass { index_read: false, read: 0, failed: 1, error: Some("index illisibles") };
-        record_sync(&db, utc(2026, 12, 8, 4, 0, 0), &down).await.unwrap();
+        record_sync(&db, utc(2026, 12, 8, 4, 0, 0), utc(2026, 12, 8, 4, 0, 0), &down).await.unwrap();
         let state = sync_state(&db).await.unwrap();
         assert_eq!((state.last_index_at, state.last_error.as_deref()), (Some(later), Some("index illisibles")));
         std::fs::remove_dir_all(dir).ok();

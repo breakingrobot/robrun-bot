@@ -16,6 +16,7 @@
 
 pub mod commands;
 pub mod config;
+pub mod homonyms;
 pub mod interactions;
 pub mod panel;
 pub mod parse;
@@ -150,9 +151,22 @@ pub struct Target {
     /// Bâtiment : la version vient des pages des braquages (la sienne n'en donne pas).
     #[serde(default)]
     pub version_from_heists: bool,
+    /// Qualificatif d'une cible homonyme (« Est », « Pont ») : calculé à la
+    /// lecture de la base sur l'ensemble des cibles, jamais enregistré.
+    #[serde(skip)]
+    pub qualifier: Option<String>,
 }
 
 impl Target {
+    /// Nom affiché, qualifié s'il a des homonymes : « Convenience Store (Est) ».
+    /// Échappé comme le nom (Markdown) ; `plain` pour les menus.
+    pub fn label(&self) -> String {
+        match &self.qualifier {
+            Some(qualifier) => format!("{} ({qualifier})", self.name),
+            None => self.name.clone(),
+        }
+    }
+
     /// Matériel total à apporter.
     pub fn kit(&self) -> Kit {
         kit(&self.doors)
@@ -432,6 +446,7 @@ pub(crate) mod tests {
             checked_on: Some("2026-11-13".to_owned()),
             game_version: Some("0.7.0".to_owned()),
             version_from_heists: false,
+            qualifier: None,
         }
     }
 

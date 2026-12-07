@@ -170,8 +170,7 @@ async fn show_heist(ix: &Ix, guild: &str, fiche: &service::Fiche, players: i64) 
             truncate(&text, MESSAGE_LIMIT.saturating_sub(note.encode_utf16().count() + 1).max(1))
         );
         // Une page par ligne citée (« Lancer en op » et « Ouvrir sur le site » complètent la ligne de cinq).
-        let links = matching.iter().take(wiki::views::WIKI_LINKS_MAX);
-        buttons.extend(links.map(|t| wiki::views::wiki_button(&t.url)));
+        buttons.extend(wiki::views::wiki_buttons(&matching));
     }
     reply_with_site(ix, guild, text, buttons).await
 }

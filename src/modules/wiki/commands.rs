@@ -50,14 +50,48 @@ pub fn config_subcommand() -> SubCommandBuilder {
         .option(BooleanBuilder::new("arreter", "Oui : retire le panneau"))
 }
 
-/// Cible choisie dans l'autocomplétion (chemin) ou tapée (nom, sans les
-/// échappements Markdown gardés en base).
-fn find<'a>(targets: &'a [Target], typed: &str) -> Option<&'a Target> {
+/// Cible cherchée par `/encyclopedie wiki cible:`.
+#[derive(Debug)]
+enum Found<'a> {
+    One(&'a Target),
+    /// Le nom tapé désigne plusieurs cibles (homonymes).
+    Several(Vec<&'a Target>),
+    Missing,
+}
+
+/// Cible choisie dans l'autocomplétion (chemin) ou tapée : libellé
+/// d'autocomplétion (quartier compris), nom affiché (qualifié pour un
+/// homonyme) ou nom seul, sans les échappements Markdown gardés en base et
+/// sans tenir compte des majuscules. Un nom tapé partagé par plusieurs cibles
+/// ne choisit pas la première : elles sont toutes rendues.
+fn find<'a>(targets: &'a [Target], typed: &str) -> Found<'a> {
     let typed = typed.trim();
-    targets
+    if let Some(target) = targets.iter().find(|t| t.slug == typed) {
+        return Found::One(target);
+    }
+    let typed = typed.to_lowercase();
+    let same = |text: &str| text.to_lowercase() == typed;
+    let mut found: Vec<&Target> = targets.iter().filter(|t| same(&choice_label(t))).collect();
+    if found.is_empty() {
+        found = targets.iter().filter(|t| same(&plain(&t.label())) || same(&plain(&t.name))).collect();
+    }
+    match found.as_slice() {
+        [] => Found::Missing,
+        [one] => Found::One(one),
+        _ => Found::Several(found),
+    }
+}
+
+/// Réponse à un nom tapé ambigu : les libellés complets, quartier compris.
+fn ambiguous(targets: &[&Target]) -> String {
+    let lines: Vec<String> = targets
         .iter()
-        .find(|t| t.slug == typed)
-        .or_else(|| targets.iter().find(|t| plain(&t.name).eq_ignore_ascii_case(typed)))
+        .map(|t| match &t.district {
+            Some(district) => format!("- {} — {district}", t.label()),
+            None => format!("- {}", t.label()),
+        })
+        .collect();
+    format!("Plusieurs cibles portent ce nom :\n{}\nChoisis-la dans la liste proposée.", lines.join("\n"))
 }
 
 /// Fiche complète d'une cible, en éphémère, avec le lien vers sa page.
@@ -74,15 +108,17 @@ pub async fn show(ix: &Ix, options: &Options) -> Result<()> {
         return ix.reply(Reply::ephemeral(NOT_READ)).await;
     }
     match find(&targets, &options.string("cible").unwrap_or_default()) {
-        Some(target) => reply_detail(ix, target).await,
-        None => ix.reply(Reply::ephemeral(NOT_FOUND)).await,
+        Found::One(target) => reply_detail(ix, target).await,
+        Found::Several(several) => ix.reply(Reply::ephemeral(truncate(&ambiguous(&several), MESSAGE_LIMIT))).await,
+        Found::Missing => ix.reply(Reply::ephemeral(NOT_FOUND)).await,
     }
 }
 
-/// Libellé d'autocomplétion : « Looty Bay Bank — Downtown ». Discord
-/// l'affiche tel quel : sans les échappements Markdown.
+/// Libellé d'autocomplétion : « Looty Bay Bank — Downtown », « Convenience
+/// Store (Est) — Downtown ». Discord l'affiche tel quel : sans les
+/// échappements Markdown.
 fn choice_label(target: &Target) -> String {
-    let mut label = plain(&target.name);
+    let mut label = plain(&target.label());
     if let Some(district) = &target.district {
         label.push_str(&format!(" — {}", plain(district)));
     }
@@ -98,7 +134,7 @@ pub async fn autocomplete(ix: &Ix, options: &Options) -> Result<()> {
     let choices = service::targets(&ix.ctx.db)
         .await?
         .iter()
-        .filter(|t| plain(&t.name).to_lowercase().contains(&typed))
+        .filter(|t| plain(&t.label()).to_lowercase().contains(&typed))
         .take(25)
         .map(|t| choice(&choice_label(t), t.slug.clone()))
         .collect();
@@ -209,19 +245,76 @@ mod tests {
     use super::*;
     use crate::modules::wiki::{Kind, tests::target};
 
+    fn one(found: Found<'_>) -> Option<&Target> {
+        match found {
+            Found::One(target) => Some(target),
+            _ => None,
+        }
+    }
+
     #[test]
     fn a_target_is_found_by_its_path_or_its_typed_name() {
         let targets = [
             target("buildings/a", Kind::Building, "Looty Bay Bank", Vec::new()),
             target("robberies/b", Kind::Heist, "Gold Vault Heist", Vec::new()),
         ];
-        assert_eq!(find(&targets, "robberies/b").map(|t| t.name.as_str()), Some("Gold Vault Heist"));
-        assert_eq!(find(&targets, " looty bay bank ").map(|t| t.slug.as_str()), Some("buildings/a"));
-        assert!(find(&targets, "nothing").is_none());
+        assert_eq!(one(find(&targets, "robberies/b")).map(|t| t.name.as_str()), Some("Gold Vault Heist"));
+        assert_eq!(one(find(&targets, " looty bay bank ")).map(|t| t.slug.as_str()), Some("buildings/a"));
+        assert!(one(find(&targets, "nothing")).is_none());
         assert_eq!(choice_label(&targets[0]), "Looty Bay Bank — Downtown");
         // Noms gardés échappés en base : tapés et proposés sans les barres obliques.
         let escaped = [target("buildings/c", Kind::Building, "Joe's \\*Bar\\*", Vec::new())];
-        assert_eq!(find(&escaped, "joe's *bar*").map(|t| t.slug.as_str()), Some("buildings/c"));
+        assert_eq!(one(find(&escaped, "joe's *bar*")).map(|t| t.slug.as_str()), Some("buildings/c"));
         assert_eq!(choice_label(&escaped[0]), "Joe's *Bar* — Downtown");
+    }
+
+    #[test]
+    fn homonyms_are_told_apart_in_the_autocompletion() {
+        let mut targets = [
+            target("buildings/city_mini_market_east", Kind::Building, "Convenience Store", Vec::new()),
+            target("buildings/city_mini_market_west", Kind::Building, "Convenience Store", Vec::new()),
+        ];
+        crate::modules::wiki::homonyms::qualify(&mut targets);
+        assert_eq!(choice_label(&targets[0]), "Convenience Store (Est) — Downtown");
+        assert_eq!(choice_label(&targets[1]), "Convenience Store (Ouest) — Downtown");
+    }
+
+    // Relecture : un nom tapé qui désigne plusieurs cibles ne choisit plus la
+    // première ; la réponse les liste, quartier compris.
+    #[test]
+    fn a_typed_name_shared_by_several_targets_lists_them_with_their_district() {
+        let store = |slug: &str, district: &str| {
+            let mut t = target(slug, Kind::Building, "Convenience Store", Vec::new());
+            t.district = Some(district.to_owned());
+            t
+        };
+        let mut targets = vec![
+            store("buildings/city_mini_market_east", "Downtown"),
+            store("buildings/city_mini_market_west", "Downtown"),
+            store("buildings/beach_mini_market_east", "Sunny Beach"),
+            store("buildings/beach_mini_market_west", "Sunny Beach"),
+            target("buildings/island_bank", Kind::Building, "Île Bank", Vec::new()),
+        ];
+        crate::modules::wiki::homonyms::qualify(&mut targets);
+        let slug = |found: Found| match found {
+            Found::One(t) => t.slug.clone(),
+            other => panic!("une cible attendue : {other:?}"),
+        };
+        assert_eq!(slug(find(&targets, "Convenience Store (Ouest) — Downtown")), "buildings/city_mini_market_west");
+        assert_eq!(slug(find(&targets, " convenience store (est) — sunny beach ")), "buildings/beach_mini_market_east");
+        assert_eq!(slug(find(&targets, "buildings/city_mini_market_east")), "buildings/city_mini_market_east");
+        assert_eq!(slug(find(&targets, "ÎLE BANK")), "buildings/island_bank", "minuscules hors ASCII aussi");
+        assert!(matches!(find(&targets, "nothing"), Found::Missing));
+
+        let Found::Several(same_label) = find(&targets, "Convenience Store (Est)") else {
+            panic!("deux quartiers, même libellé : ambigu")
+        };
+        assert_eq!(
+            ambiguous(&same_label),
+            "Plusieurs cibles portent ce nom :\n- Convenience Store (Est) — Downtown\n- Convenience Store (Est) — Sunny \
+             Beach\nChoisis-la dans la liste proposée."
+        );
+        let Found::Several(by_name) = find(&targets, "convenience store") else { panic!("nom seul : ambigu") };
+        assert_eq!(by_name.len(), 4);
     }
 }
