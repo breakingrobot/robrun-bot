@@ -162,12 +162,15 @@ pub async fn config(ix: &Ix, options: &Options) -> Result<()> {
     let _guard = panel::lock(&guild).await;
     let before = config::get(db, &guild).await?;
     let known = |channel: &str| before.channel_id.as_deref() == Some(channel) && before.panel_message_id.is_some();
+    let stored = |channel: &str| {
+        if known(channel) { panel::stored(&guild, before.panel_message_id.as_deref()) } else { panel::Stored::None }
+    };
     let check = match salon {
         Some(channel_id) => {
             let (channel, levels) = (channel_id.to_string(), permissions::service::levels(db, &guild).await?);
             let consult = Perm::EncyclopedieConsulter;
             Some(ChannelCheck {
-                bot_problem: panel::rights_problem(&ix.ctx, channel_id, known(&channel)).map(|p| p.for_discord()),
+                bot_problem: panel::rights_problem(&ix.ctx, channel_id, stored(&channel)).map(|p| p.for_discord()),
                 everyone_sees: crate::modules::stats::panel::everyone_sees(&ix.ctx, guild_id, channel_id),
                 consult: levels.get(consult.key()).copied().unwrap_or(consult.default_level()),
                 channel,
@@ -228,8 +231,8 @@ fn config_text(ctx: &crate::context::Ctx, guild_id: Id<GuildMarker>, settings: &
     let Some(channel) = settings.channel_id.as_deref() else {
         return "Panneau du matériel des braquages : aucun (`/config wiki salon:#…`).".to_owned();
     };
-    let known = settings.panel_message_id.is_some();
-    let problem = crate::discord::messages::parse_id(channel).and_then(|id| panel::blocker(ctx, guild_id, id, known));
+    let stored = panel::stored(&guild_id.to_string(), settings.panel_message_id.as_deref());
+    let problem = crate::discord::messages::parse_id(channel).and_then(|id| panel::blocker(ctx, guild_id, id, stored));
     match problem {
         Some(problem) => format!("Panneau du matériel des braquages : <#{channel}>\n⚠️ {}", problem.for_discord()),
         None => format!("Panneau du matériel des braquages : <#{channel}>, tenu à jour depuis ROB RUN Wiki."),

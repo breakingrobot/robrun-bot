@@ -17,14 +17,21 @@ use anyhow::Result;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 use tokio::sync::{Mutex as AsyncMutex, OwnedMutexGuard};
-use twilight_model::id::{
-    Id,
-    marker::{ChannelMarker, GuildMarker},
+use twilight_model::{
+    channel::message::MessageFlags,
+    guild::Permissions,
+    id::{
+        Id,
+        marker::{ChannelMarker, GuildMarker},
+    },
 };
 
 /// Dernier rendu publié par serveur depuis le démarrage : un panneau inchangé
 /// n'est pas réédité.
 static SEEN: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(Mutex::default);
+/// Panneau connu en Components V2, par serveur (identifiant du message) :
+/// publié ou lu ainsi depuis le démarrage.
+static V2: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(Mutex::default);
 /// Un verrou par serveur : publication, réglage et retrait ne se croisent pas.
 static LOCKS: LazyLock<Mutex<HashMap<String, Arc<AsyncMutex<()>>>>> = LazyLock::new(Mutex::default);
 
@@ -50,15 +57,47 @@ pub async fn lock(guild: &str) -> OwnedMutexGuard<()> {
     lock.lock_owned().await
 }
 
-/// Droits qui manquent au bot pour publier (ou, `known`, éditer) le panneau.
-pub fn rights_problem(ctx: &Ctx, channel_id: Id<ChannelMarker>, known: bool) -> Option<rights::Problem> {
-    let needed = if known { rights::UPDATE_EMBED } else { rights::POST_EMBED };
-    rights::check(ctx, config::WHAT, &channel_id.to_string(), needed, known)
+/// Panneau déjà publié, d'après ce qu'en sait le bot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stored {
+    /// Aucun : il faut le publier.
+    None,
+    /// Publié, mais pas (encore) su en Components V2 : un ancien panneau à
+    /// embeds dont la conversion peut demander de le republier.
+    NotYetV2,
+    /// Publié en Components V2 : une édition suffit.
+    V2,
+}
+
+fn remember_v2(guild: &str, message: &str) {
+    if let Ok(mut v2) = V2.lock() {
+        v2.insert(guild.to_owned(), message.to_owned());
+    }
+}
+
+/// État du panneau `message` d'un serveur.
+pub fn stored(guild: &str, message: Option<&str>) -> Stored {
+    let Some(message) = message else { return Stored::None };
+    let v2 = V2.lock().ok().is_some_and(|v2| v2.get(guild).is_some_and(|known| known == message));
+    if v2 { Stored::V2 } else { Stored::NotYetV2 }
+}
+
+/// Droits nécessaires : éditer un panneau V2, sinon pouvoir (re)publier.
+fn needed(stored: Stored) -> Permissions {
+    match stored {
+        Stored::V2 => rights::UPDATE_EMBED,
+        Stored::None | Stored::NotYetV2 => rights::POST_EMBED,
+    }
+}
+
+/// Droits qui manquent au bot pour publier ou tenir à jour le panneau.
+pub fn rights_problem(ctx: &Ctx, channel_id: Id<ChannelMarker>, stored: Stored) -> Option<rights::Problem> {
+    rights::check(ctx, config::WHAT, &channel_id.to_string(), needed(stored), stored != Stored::None)
 }
 
 /// Ce qui empêche le panneau d'être publié dans ce salon, d'après le cache.
-pub fn blocker(ctx: &Ctx, guild_id: Id<GuildMarker>, channel_id: Id<ChannelMarker>, known: bool) -> Option<Blocker> {
-    config::blocker(rights_problem(ctx, channel_id, known), everyone_sees(ctx, guild_id, channel_id))
+pub fn blocker(ctx: &Ctx, guild_id: Id<GuildMarker>, channel_id: Id<ChannelMarker>, stored: Stored) -> Option<Blocker> {
+    config::blocker(rights_problem(ctx, channel_id, stored), everyone_sees(ctx, guild_id, channel_id))
 }
 
 /// Issue d'une publication.
@@ -87,7 +126,17 @@ pub async fn publish_locked(ctx: &Ctx, guild: &str, force: bool) -> Result<Publi
         return Ok(Published::NoPanel);
     };
     let known = settings.panel_message_id.as_deref().and_then(parse_id);
-    if let Some(problem) = blocker(ctx, guild_id, channel_id, known.is_some()) {
+    let mut state = stored(guild, settings.panel_message_id.as_deref());
+    // Pas encore su en V2 (démarrage) : le message le dit lui-même.
+    if let (Stored::NotYetV2, Some(message_id)) = (state, known)
+        && messages::flags(ctx, channel_id, message_id)
+            .await
+            .is_some_and(|flags| flags.contains(MessageFlags::IS_COMPONENTS_V2))
+    {
+        remember_v2(guild, &message_id.to_string());
+        state = Stored::V2;
+    }
+    if let Some(problem) = blocker(ctx, guild_id, channel_id, state) {
         // Salon devenu visible de tous : le panneau déjà publié s'en va.
         if let Some(message_id) = known.filter(|_| problem == Blocker::Public) {
             messages::delete_quietly(ctx, channel_id, message_id).await;
@@ -105,12 +154,19 @@ pub async fn publish_locked(ctx: &Ctx, guild: &str, force: bool) -> Result<Publi
     if !crate::modules::stats::panel::should_publish(force, known.is_some(), seen(guild).as_deref(), &rendered) {
         return Ok(Published::Unchanged);
     }
-    if let Some(message_id) = messages::upsert(ctx, channel_id, known, &message).await? {
-        // Le salon a changé entre-temps : ce message n'est plus le panneau.
-        if !config::set_panel_message(&ctx.db, guild, &channel_id.to_string(), &message_id.to_string()).await? {
-            messages::delete_quietly(ctx, channel_id, message_id).await;
-            return Ok(Published::NoPanel);
+    let published = match messages::upsert(ctx, channel_id, known, &message).await? {
+        Some(message_id) => {
+            // Le salon a changé entre-temps : ce message n'est plus le panneau.
+            if !config::set_panel_message(&ctx.db, guild, &channel_id.to_string(), &message_id.to_string()).await? {
+                messages::delete_quietly(ctx, channel_id, message_id).await;
+                return Ok(Published::NoPanel);
+            }
+            Some(message_id)
         }
+        None => known,
+    };
+    if let Some(message_id) = published {
+        remember_v2(guild, &message_id.to_string());
     }
     remember(guild, Some(rendered));
     Ok(Published::Posted)
@@ -138,5 +194,24 @@ pub async fn publish_all(ctx: &Context, force: bool) {
             Ok(_) => {}
             Err(error) => tracing::warn!(%guild, ?error, "panneau du wiki : mise à jour impossible"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Relecture #31, point 4 : un panneau pas encore en Components V2 peut
+    // devoir être republié ; il faut alors aussi pouvoir écrire dans le salon.
+    #[test]
+    fn a_panel_not_yet_in_components_v2_also_needs_to_post() {
+        assert_eq!(needed(Stored::None), rights::POST_EMBED);
+        assert_eq!(needed(Stored::NotYetV2), rights::POST_EMBED);
+        assert_eq!(needed(Stored::V2), rights::UPDATE_EMBED);
+        remember_v2("1", "10");
+        assert_eq!(stored("1", Some("10")), Stored::V2);
+        assert_eq!(stored("1", Some("11")), Stored::NotYetV2, "autre message : rien de su");
+        assert_eq!(stored("2", Some("10")), Stored::NotYetV2);
+        assert_eq!(stored("1", None), Stored::None);
     }
 }

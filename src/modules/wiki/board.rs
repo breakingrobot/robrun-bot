@@ -4,36 +4,47 @@
 //! quartier, un bloc court par cible (nom lié à sa page, matériel dessous),
 //! enfin les deux menus et les crédits en petit.
 //!
-//! Limites V2 : 4000 caractères pour tous les textes (comptés en octets, un
-//! majorant) et 40 composants. Ce qui ne tient pas est annoncé (« … et N
-//! autre(s) : `/encyclopedie wiki` »), jamais coupé en silence.
+//! Limites V2 : 4000 caractères UTF-16 pour tous les textes (les sauts entre
+//! deux textes ne comptent pas) et 40 composants. Les cibles montrées sont
+//! choisies d'abord (braquages et événements, puis bâtiments à perceuse,
+//! tous quartiers confondus), puis rangées par quartier. Ce qui ne tient pas
+//! est annoncé après un séparateur (« … et N autre(s) : `/encyclopedie
+//! wiki` »), jamais coupé en silence.
 
 use super::{
     BASE_URL, Kind, Target,
     service::site_version,
-    views::{self, COLOR, HEIST_COLOR, LEGEND},
+    views::{self, COLOR, HEIST_COLOR},
 };
 use crate::{
     discord::components::{container, separator, text_display, text_displays},
-    util::{format::V2_TEXT_LIMIT, time::DbTime},
+    util::{
+        format::{V2_TEXT_LIMIT, len16},
+        time::DbTime,
+    },
 };
 use twilight_model::channel::message::Component;
 
-/// Marge sous la limite V2 (séparateurs de lignes entre les textes).
-const MARGIN: usize = 64;
 /// Quartiers séparés au plus (un texte et un séparateur chacun) : au-delà,
 /// ils partagent un texte pour rester sous 40 composants.
 const DISTRICTS_SPLIT: usize = 8;
 /// Quartier d'une cible qui n'en donne pas.
 const NO_DISTRICT: &str = "Autres lieux";
+const HEISTS_TITLE: &str = "### 💰 Braquages et événements";
+const BUILDINGS_TITLE: &str = "### 🏢 Bâtiments";
 
 fn more(n: usize) -> String {
     format!("-# … et {n} autre(s) : `/encyclopedie wiki`")
 }
 
-/// En-tête : titre, légende, heure de la dernière lecture réussie.
-fn header(updated: Option<DbTime>) -> String {
-    let mut text = format!("## 🔧 Matériel par braquage\n-# {LEGEND}");
+/// En-tête : titre, légende des icônes montrées, heure de la dernière
+/// lecture réussie.
+fn header(targets: &[Target], updated: Option<DbTime>) -> String {
+    let mut text = "## 🔧 Matériel par braquage".to_owned();
+    let legend = views::legend(targets);
+    if !legend.is_empty() {
+        text.push_str(&format!("\n{legend}"));
+    }
     if let Some(at) = updated {
         text.push_str(&format!("\n-# Mis à jour <t:{}:R>", at.unix()));
     }
@@ -44,111 +55,108 @@ fn header(updated: Option<DbTime>) -> String {
 fn footer(targets: &[Target]) -> String {
     let version = site_version(targets);
     let dates: Vec<&str> = targets.iter().filter_map(|t| t.checked_on.as_deref()).collect();
-    let from_heists = targets.iter().any(|t| t.kind == Kind::Building);
+    // La version vient des pages des braquages : à préciser seulement si
+    // aucune n'est citée.
+    let from_heists = targets.iter().all(|t| t.kind == Kind::Building);
     let index = format!("{BASE_URL}/en/robberies/");
     format!("-# {}", views::linked_credits(&index, version.as_deref(), &dates, from_heists))
 }
 
-/// Blocs mis bout à bout dans `budget` octets ; rend le texte et le nombre
-/// de blocs montrés. La place de la ligne « … et N autre(s) » est réservée.
-fn pack(title: &str, blocks: &[String], budget: usize) -> (String, usize) {
-    let mut text = title.to_owned();
-    for (index, block) in blocks.iter().enumerate() {
-        let after = blocks.len() - index - 1;
-        let reserve = if after > 0 { more(after).len() + 1 } else { 0 };
-        if text.len() + 1 + block.len() + reserve > budget {
-            text.push('\n');
-            text.push_str(&more(blocks.len() - index));
-            return (text, index);
-        }
-        text.push('\n');
-        text.push_str(block);
-    }
-    (text, blocks.len())
+fn district(target: &Target) -> &str {
+    target.district.as_deref().unwrap_or(NO_DISTRICT)
 }
 
-/// Bâtiments par quartier (ordre alphabétique, sans quartier à la fin),
-/// perceuses d'abord dans chacun.
-fn districts(targets: &[Target]) -> Vec<(String, Vec<&Target>)> {
-    let mut groups: Vec<(String, Vec<&Target>)> = Vec::new();
-    for target in targets.iter().filter(|t| t.kind == Kind::Building) {
-        let district = target.district.clone().unwrap_or_else(|| NO_DISTRICT.to_owned());
-        match groups.iter_mut().find(|(name, _)| *name == district) {
-            Some((_, group)) => group.push(target),
-            None => groups.push((district, vec![target])),
-        }
-    }
-    groups.sort_by(|(a, _), (b, _)| (a == NO_DISTRICT).cmp(&(b == NO_DISTRICT)).then_with(|| a.cmp(b)));
-    for (_, group) in &mut groups {
-        group.sort_by(views::by_drills);
-    }
-    groups
+fn district_title(name: &str) -> String {
+    format!("**📍 {name}**")
 }
 
-/// Textes des bâtiments, un par quartier, dans `budget` octets : les
-/// quartiers suivent tant qu'il reste de la place, la suite est annoncée.
-fn building_sections(targets: &[Target], budget: usize) -> Vec<String> {
-    let groups = districts(targets);
-    let total: usize = groups.iter().map(|(_, group)| group.len()).sum();
-    let mut left = budget;
-    let mut shown = 0;
-    let mut sections: Vec<String> = Vec::new();
-    'districts: for (district, group) in &groups {
-        let mut text = format!("**📍 {district}**");
-        let mut any = false;
-        for target in group {
-            let block = views::target_block(target, &views::linked(target));
-            let after = total - shown - 1;
-            let reserve = if after > 0 { more(after).len() + 2 } else { 0 };
-            let cost = block.len() + 1 + if any { 0 } else { text.len() + 2 };
-            if cost + reserve > left {
-                if any {
-                    sections.push(text);
+fn block(target: &Target) -> String {
+    views::target_block(target, &views::linked(target))
+}
+
+/// Ordre de priorité : braquages et événements (ordre du wiki), puis
+/// bâtiments, perceuses d'abord, tous quartiers confondus.
+fn by_priority(targets: &[Target]) -> Vec<&Target> {
+    let mut buildings: Vec<&Target> = targets.iter().filter(|t| t.kind == Kind::Building).collect();
+    buildings.sort_by(views::by_drills);
+    targets.iter().filter(|t| t.kind == Kind::Heist).chain(buildings).collect()
+}
+
+/// Cibles montrées dans `budget` caractères, par priorité, jusqu'à la
+/// première qui ne tient pas ; la place de l'annonce de la suite est
+/// réservée. Compte les titres (encadré, quartier) à leur première cible.
+fn select(targets: &[Target], budget: usize) -> Vec<&Target> {
+    let ordered = by_priority(targets);
+    let reserve = len16(&more(ordered.len()));
+    let mut used = 0;
+    let mut shown: Vec<&Target> = Vec::new();
+    for (index, target) in ordered.iter().enumerate() {
+        let first_of = |kind: Kind| !shown.iter().any(|t| t.kind == kind);
+        let mut cost = 1 + len16(&block(target));
+        match target.kind {
+            Kind::Heist if first_of(Kind::Heist) => cost += len16(HEISTS_TITLE),
+            Kind::Building => {
+                if first_of(Kind::Building) {
+                    cost += len16(BUILDINGS_TITLE);
                 }
-                break 'districts;
+                if !shown.iter().any(|t| t.kind == Kind::Building && district(t) == district(target)) {
+                    // Titre du quartier, et l'écart avec le précédent s'ils partagent un texte.
+                    cost += 2 + len16(&district_title(district(target)));
+                }
             }
-            left -= cost;
-            text.push('\n');
-            text.push_str(&block);
-            any = true;
-            shown += 1;
+            Kind::Heist => {}
         }
-        sections.push(text);
+        let last = index + 1 == ordered.len();
+        if used + cost + if last { 0 } else { reserve } > budget {
+            break;
+        }
+        used += cost;
+        shown.push(target);
     }
-    if shown < total {
-        let line = more(total - shown);
-        match sections.last_mut() {
-            Some(last) => {
-                last.push('\n');
-                last.push_str(&line);
-            }
-            None => sections.push(line),
+    shown
+}
+
+/// Textes des bâtiments montrés, un par quartier (ordre alphabétique, sans
+/// quartier à la fin), perceuses d'abord dans chacun.
+fn building_sections(shown: &[&Target]) -> Vec<String> {
+    let mut groups: Vec<(&str, Vec<&Target>)> = Vec::new();
+    for target in shown.iter().filter(|t| t.kind == Kind::Building) {
+        match groups.iter_mut().find(|(name, _)| *name == district(target)) {
+            Some((_, group)) => group.push(target),
+            None => groups.push((district(target), vec![target])),
         }
     }
-    sections
+    groups.sort_by(|(a, _), (b, _)| (*a == NO_DISTRICT).cmp(&(*b == NO_DISTRICT)).then_with(|| a.cmp(b)));
+    groups
+        .into_iter()
+        .map(|(name, mut group)| {
+            group.sort_by(views::by_drills);
+            let mut lines = vec![district_title(name)];
+            lines.extend(group.iter().map(|t| block(t)));
+            lines.join("\n")
+        })
+        .collect()
 }
 
 /// Panneau complet. `updated` : dernière lecture réussie du wiki.
 pub fn panel(targets: &[Target], updated: Option<DbTime>) -> Vec<Component> {
-    let header = header(updated);
     if targets.is_empty() {
-        let text = format!("{header}\nPremière lecture de ROB RUN Wiki en cours : ce panneau se remplira tout seul.");
+        let text = "## 🔧 Matériel par braquage\nPremière lecture de ROB RUN Wiki en cours : ce panneau se remplira tout \
+                    seul.";
         return vec![text_display(text), text_display("-# Source : ROB RUN Wiki")];
     }
+    let header = header(targets, updated);
     let footer = footer(targets);
-    let mut budget = V2_TEXT_LIMIT.saturating_sub(header.len() + footer.len() + MARGIN);
+    let shown = select(targets, V2_TEXT_LIMIT.saturating_sub(len16(&header) + len16(&footer)));
     let mut components = vec![text_display(header)];
-    let heists: Vec<String> =
-        targets.iter().filter(|t| t.kind == Kind::Heist).map(|t| views::target_block(t, &views::linked(t))).collect();
+    let heists: Vec<String> = shown.iter().filter(|t| t.kind == Kind::Heist).map(|t| block(t)).collect();
     if !heists.is_empty() {
-        let (text, _) = pack("### 💰 Braquages et événements", &heists, budget);
-        budget = budget.saturating_sub(text.len() + 1);
+        let text = format!("{HEISTS_TITLE}\n{}", heists.join("\n"));
         components.push(container(Some(HEIST_COLOR), text_displays(&text)));
     }
-    if targets.iter().any(|t| t.kind == Kind::Building) {
-        const TITLE: &str = "### 🏢 Bâtiments";
-        let sections = building_sections(targets, budget.saturating_sub(TITLE.len() + 1));
-        let mut inner = text_displays(TITLE);
+    let sections = building_sections(&shown);
+    if !sections.is_empty() {
+        let mut inner = text_displays(BUILDINGS_TITLE);
         if sections.len() <= DISTRICTS_SPLIT {
             for (index, section) in sections.iter().enumerate() {
                 if index > 0 {
@@ -161,6 +169,10 @@ pub fn panel(targets: &[Target], updated: Option<DbTime>) -> Vec<Component> {
         }
         components.push(container(Some(COLOR), inner));
     }
+    if shown.len() < targets.len() {
+        components.push(separator());
+        components.push(text_display(more(targets.len() - shown.len())));
+    }
     components.extend(views::panel_components(targets));
     components.push(text_display(footer));
     components
@@ -170,7 +182,7 @@ pub fn panel(targets: &[Target], updated: Option<DbTime>) -> Vec<Component> {
 pub(crate) mod tests {
     use super::*;
     use crate::{
-        discord::components::{v2_text, v2_usage},
+        discord::components::{v2_len16, v2_text, v2_usage},
         modules::wiki::{
             Availability, homonyms,
             tests::{door, target},
@@ -257,12 +269,18 @@ pub(crate) mod tests {
         targets
     }
 
+    /// Plafond du panneau de production : 15 % de marge sous 4000. Les 25 %
+    /// visés ne tiennent pas avec un lien par cible (les adresses font déjà
+    /// 1462 caractères) : au-delà, deux messages.
+    const PRODUCTION_MAX: usize = 3400;
+
     fn check_limits(components: &[Component]) {
         for component in components {
             twilight_validate::component::component_v2(component).unwrap_or_else(|e| panic!("composant : {e}"));
         }
-        let (text, count) = v2_usage(components);
-        assert!(text <= V2_TEXT_LIMIT && count <= V2_COMPONENT_LIMIT, "{text} octets, {count} composants");
+        let (_, count) = v2_usage(components);
+        let text = v2_len16(components);
+        assert!(text <= V2_TEXT_LIMIT && count <= V2_COMPONENT_LIMIT, "{text} caractères, {count} composants");
     }
 
     /// Cibles montrées (leur lien est dans le texte) et nombre annoncé.
@@ -301,17 +319,18 @@ pub(crate) mod tests {
         let text = v2_text(&panel(&production(), None));
         let bank = text.find("**[Looty Bay Bank](https://robrunwiki.com/en/buildings/city_bank/)**").unwrap();
         let block: Vec<&str> = text[bank..].lines().take(3).collect();
-        assert_eq!(block[1], "🔩 **1** · 🪛 **5** · 🔑 1", "{block:?}");
-        assert_eq!(block[2], "-# 💾 2 pts · 2 portes");
+        // Ligne courte : la clé USB et les portes la rejoignent.
+        assert_eq!(block[1], "🔩 **1** 🪛 **5** 🔑 1 💾 2 🚪 2", "{block:?}");
+        assert!(block[2].starts_with("**["), "deux lignes par bâtiment : {block:?}");
         let police = text.find("🟢 **[Police Station]").unwrap();
         let block: Vec<&str> = text[police..].lines().take(3).collect();
         assert_eq!(block[1], "🎒 Drill, Keycard Police Station");
         assert!(block[2].starts_with("🟢 **[Museum]"), "lieu du même nom : pas répété");
         let cargo = text.find("🟢 **[Cargo Ship]").unwrap();
-        assert_eq!(text[cargo..].lines().nth(2), Some("-# 📍 Harbor"));
+        assert_eq!(text[cargo..].lines().nth(1), Some("🎒 Drill · 📍 Harbor"));
         assert!(!text.contains("Mis à jour"), "sans lecture : pas d'heure");
-        for line in text.lines() {
-            assert!(line.matches(" · ").count() <= 4, "pas de longue chaîne : {line}");
+        for line in text.lines().filter(|line| !line.starts_with("-#")) {
+            assert!(line.matches(" · ").count() <= 5, "pas de longue chaîne : {line}");
         }
     }
 
@@ -347,8 +366,74 @@ pub(crate) mod tests {
 
     #[test]
     fn an_empty_wiki_says_the_first_reading_is_on_its_way() {
-        let components = panel(&[], None);
+        let components = panel(&[], Some(utc(2026, 12, 7, 0, 21, 0)));
         check_limits(&components);
-        assert!(v2_text(&components).contains("Première lecture de ROB RUN Wiki en cours"));
+        let text = v2_text(&components);
+        assert!(text.contains("Première lecture de ROB RUN Wiki en cours"));
+        assert!(!text.contains("Mis à jour"), "rien de lu : pas d'heure");
+    }
+
+    // Relecture #31, point 1 : de la marge sous les 4000 caractères UTF-16,
+    // et six bâtiments de plus tiennent encore entiers.
+    #[test]
+    fn the_production_panel_leaves_room_and_six_more_buildings_fit_whole() {
+        let at = Some(utc(2026, 12, 7, 0, 21, 0));
+        let size = v2_len16(&panel(&production(), at));
+        assert!(size <= PRODUCTION_MAX, "production : {size} caractères");
+        let mut targets = production();
+        for (slug, name, district) in [
+            ("city_pawn_shop", "Pawn Shop", "Downtown"),
+            ("city_barber", "Barber Shop", "Downtown"),
+            ("beach_bakery", "Bakery", "Sunny Beach"),
+            ("beach_bookstore", "Bookstore", "Sunny Beach"),
+            ("hill_laundromat", "Laundromat", "Pine Hills"),
+            ("hill_florist", "Florist", "Pine Hills"),
+        ] {
+            targets.push(building(slug, name, district, false));
+        }
+        homonyms::qualify(&mut targets);
+        let components = panel(&targets, at);
+        check_limits(&components);
+        assert_eq!(shown_and_announced(&v2_text(&components), &targets), (34, 0));
+    }
+
+    // Point 2 : la coupe garde les perceuses, quel que soit le quartier, et
+    // l'annonce vient après un séparateur, hors du dernier quartier.
+    #[test]
+    fn the_cut_keeps_drills_first_across_districts_and_is_announced_apart() {
+        let mut targets: Vec<Target> =
+            (0..45).map(|i| building(&format!("a_shop_{i}"), &format!("Shop {i}"), "Aaa", false)).collect();
+        targets.extend((0..3).map(|i| building(&format!("z_vault_{i}"), &format!("Vault {i}"), "Zzz", true)));
+        let components = panel(&targets, None);
+        check_limits(&components);
+        let text = v2_text(&components);
+        let (shown, announced) = shown_and_announced(&text, &targets);
+        assert!(announced > 0 && shown + announced == 48, "{shown} + {announced}");
+        assert!(targets[45..].iter().all(|t| text.contains(&format!("]({})", t.url))), "perceuses gardées : {text}");
+        assert!(text.find("**📍 Aaa**").unwrap() < text.find("**📍 Zzz**").unwrap(), "affichés par quartier");
+        let more = components
+            .iter()
+            .position(|c| matches!(c, Component::TextDisplay(d) if d.content.starts_with("-# … et ")))
+            .expect("annonce hors des encadrés");
+        assert!(matches!(components[more - 1], Component::Separator(_)), "après un séparateur");
+    }
+
+    // Point 6 : la légende dit ce que montrent les blocs, noms anglais compris.
+    #[test]
+    fn the_legend_explains_every_icon_shown_with_the_english_names() {
+        let mut targets = production();
+        let mut odd = building("city_odd", "Odd Shop", "Downtown", false);
+        odd.doors.push(door("Keycard Odd Shop", &[], &[("Crowbar", Some(1), None)]));
+        targets.push(odd);
+        let text = v2_text(&panel(&targets, None));
+        let legend: Vec<&str> = text.lines().skip(1).take(2).collect();
+        for icon in
+            ["🔩 perceuse", "🪛 mini-perceuse", "🔑 clé", "🪪 carte", "💾 clé USB", "🧰 autre objet", "🎒", "🚪"]
+        {
+            assert!(legend[0].contains(icon), "{icon} : {legend:?}");
+        }
+        assert!(legend[1].starts_with("-# ") && legend[1].contains("carte = ID Card, Keycard"), "{legend:?}");
+        let plain = v2_text(&panel(&production()[7..], None));
+        assert!(!plain.lines().nth(1).unwrap().contains("🧰"), "pas d'autre objet : pas d'icône");
     }
 }

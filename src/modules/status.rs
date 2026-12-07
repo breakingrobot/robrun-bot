@@ -244,12 +244,14 @@ pub async fn config_status(ctx: &Ctx, guild_id: Id<GuildMarker>) -> Result<Confi
     modules.push(super::stats::config::status(&stats, &channel, stats_blocked));
     // ROB RUN Wiki : lecture (globale) et panneau du matériel du serveur.
     let wiki = super::wiki::config::get(db, &guild).await?;
+    // Panneau pas encore en Components V2 : il faut aussi pouvoir le republier.
+    let wiki_stored = super::wiki::panel::stored(&guild, wiki.panel_message_id.as_deref());
     let wiki_blocked = wiki
         .channel_id
         .as_deref()
         .and_then(parse_id)
         .filter(|id| ctx.cache.channel(*id).is_some())
-        .and_then(|id| super::wiki::panel::blocker(ctx, guild_id, id, wiki.panel_message_id.is_some()))
+        .and_then(|id| super::wiki::panel::blocker(ctx, guild_id, id, wiki_stored))
         .map(|blocker| blocker.short());
     let wiki_targets = super::wiki::service::targets(db).await?.len();
     let wiki_sync = super::wiki::service::sync_state(db).await?;

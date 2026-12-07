@@ -15,7 +15,7 @@ use crate::{
         site,
     },
     util::{
-        format::{V2_TEXT_LIMIT, truncate},
+        format::{V2_TEXT_LIMIT, len16, truncate},
         ids::encode_custom_id,
     },
 };
@@ -30,18 +30,15 @@ pub const HEIST_COLOR: u32 = 0xe6_7e_22;
 const DOORS_SHOWN: usize = 10;
 /// Une porte décrite en 600 octets au plus.
 const DOOR_MAX: usize = 600;
-/// Texte d'une fiche : la limite V2 avec une marge (en octets, un majorant).
-const CARD_TEXT: usize = V2_TEXT_LIMIT - 100;
-/// Place gardée pour la ligne « … autres portes ».
-const MORE_RESERVE: usize = 80;
 /// Options d'un menu déroulant.
 const MENU_MAX: usize = 25;
 /// Texte du bouton vers la page source.
 pub const WIKI_BUTTON: &str = "Voir sur ROB RUN Wiki";
 /// Cibles du wiki citées au plus sous une fiche de l'encyclopédie (blocs et boutons).
 pub const WIKI_LINKS_MAX: usize = 2;
-/// Légende des icônes du matériel.
-pub const LEGEND: &str = "🔩 perceuse · 🪛 mini-perceuse · 🔑 clé · 🪪 carte · 💾 clé USB";
+/// Ligne d'un bloc qui garde la clé USB et les portes avec le matériel
+/// (caractères UTF-16) ; au-delà, elles passent dessous, en petit.
+const KIT_LINE_MAX: usize = 48;
 
 pub fn cid(action: &str, id: &str) -> String {
     encode_custom_id(NAMESPACE, action, id, None)
@@ -110,9 +107,9 @@ fn counted(count: u32, one: &str, many: &str) -> String {
 }
 
 /// Matériel d'un bloc du panneau ou de l'encart : la ligne principale, en
-/// icônes (perceuses en gras : « 🔩 **1** · 🪛 **3** · 🔑 2 »), et la ligne
-/// secondaire, en petit (clé USB, portes). Rien à apporter : pas de ligne
-/// principale.
+/// icônes (perceuses en gras : « 🔩 **1** 🪛 **3** 🔑 2 » ; chaque nombre
+/// suit son icône, sans autre séparateur), et le secondaire (points de clé
+/// USB, portes : « 💾 2 🚪 2 »). Rien à apporter : pas de ligne principale.
 pub fn kit_block(target: &Target) -> (Option<String>, Option<String>) {
     let kit = target.kit();
     let mut main = Vec::new();
@@ -130,15 +127,51 @@ pub fn kit_block(target: &Target) -> (Option<String>, Option<String>) {
         }
     }
     let mut small = Vec::new();
-    if let Some(usb) = usb_short(kit.usb_points, kit.usb_unspecified) {
+    let usb = match (kit.usb_points, kit.usb_unspecified) {
+        (0, false) => None,
+        (0, true) => Some("points non précisés".to_owned()),
+        (points, false) => Some(points.to_string()),
+        (points, true) => Some(format!("{points} + non précisés")),
+    };
+    if let Some(usb) = usb {
         small.push(format!("{} {usb}", Tool::Usb.emoji()));
     }
-    match target.doors.len() {
-        0 => {}
-        1 => small.push("1 porte".to_owned()),
-        n => small.push(format!("{n} portes")),
+    if !target.doors.is_empty() {
+        small.push(format!("🚪 {}", target.doors.len()));
     }
-    ((!main.is_empty()).then(|| main.join(" · ")), (!small.is_empty()).then(|| small.join(" · ")))
+    ((!main.is_empty()).then(|| main.join(" ")), (!small.is_empty()).then(|| small.join(" ")))
+}
+
+/// Légende des icônes montrées par `targets`, puis les noms anglais du jeu
+/// en petit (« carte = ID Card, Keycard »).
+pub fn legend(targets: &[Target]) -> String {
+    let kits: Vec<super::Kit> = targets.iter().map(Target::kit).collect();
+    let any = |tools: &[Tool]| kits.iter().any(|kit| kit.count(tools) > 0);
+    let entries = [
+        (any(&[Tool::Drill]), "🔩 perceuse", Some("perceuse = Drill")),
+        (any(&[Tool::MiniDrill]), "🪛 mini-perceuse", Some("mini-perceuse = Mini Drill")),
+        (any(&[Tool::RoomKey, Tool::SafeKey]), "🔑 clé", Some("clé = Room Key, Safe Key")),
+        (any(&[Tool::IdCard, Tool::Keycard]), "🪪 carte", Some("carte = ID Card, Keycard")),
+        (
+            kits.iter().any(|kit| kit.usb_points > 0 || kit.usb_unspecified),
+            "💾 clé USB (points)",
+            Some("clé USB = USB Hacking Tool"),
+        ),
+        (any(&[Tool::GlassCutter, Tool::Jammer, Tool::Other]), "🧰 autre objet", None),
+        (targets.iter().any(|t| !t.needs.is_empty()), "🎒 pour commencer", None),
+        (targets.iter().any(|t| !t.doors.is_empty()), "🚪 portes", None),
+    ];
+    let shown: Vec<_> = entries.iter().filter(|(present, ..)| *present).collect();
+    if shown.is_empty() {
+        return String::new();
+    }
+    let icons: Vec<&str> = shown.iter().map(|(_, icon, _)| *icon).collect();
+    let mut text = format!("-# {}", icons.join(" · "));
+    let english: Vec<&str> = shown.iter().filter_map(|(.., english)| *english).collect();
+    if !english.is_empty() {
+        text.push_str(&format!("\n-# {}", english.join(" · ")));
+    }
+    text
 }
 
 /// Nom gras, lié à sa page : texte inerte sans barre oblique (Discord
@@ -164,35 +197,37 @@ pub fn target_block(target: &Target, name: &str) -> String {
     if let Some(needs) = needs_line(target) {
         lines.push(format!("🎒 {needs}"));
     }
-    let (main, small) = kit_block(target);
-    if let Some(main) = main {
-        lines.push(main);
-    }
-    let mut extra: Vec<String> = small.into_iter().collect();
     // Le lieu d'un braquage, s'il ne porte pas déjà son nom.
-    if target.kind == Kind::Heist
-        && let Some(location) = target.location.as_ref().filter(|l| comparable(l) != comparable(&target.name))
-    {
-        extra.insert(0, format!("📍 {location}"));
+    let location = target
+        .location
+        .as_ref()
+        .filter(|l| target.kind == Kind::Heist && comparable(l) != comparable(&target.name))
+        .map(|location| format!("📍 {location}"));
+    let (main, small) = kit_block(target);
+    let mut small: Vec<String> = small.into_iter().collect();
+    match (lines.last_mut().filter(|_| !target.needs.is_empty()), location) {
+        // « 🎒 Drill · 📍 Harbor » : le lieu rejoint ce qu'il faut pour commencer.
+        (Some(needs), Some(location)) => needs.push_str(&format!(" · {location}")),
+        (_, Some(location)) => small.insert(0, location),
+        _ => {}
     }
     if target.kind == Kind::Building && target.doors.is_empty() {
-        extra.push("rien à apporter".to_owned());
+        small.push("rien à apporter".to_owned());
     }
-    if !extra.is_empty() {
-        lines.push(format!("-# {}", extra.join(" · ")));
+    let small = (!small.is_empty()).then(|| small.join(" · "));
+    match (main, small) {
+        // Ligne courte : le secondaire la rejoint, sinon il passe dessous en petit.
+        (Some(main), Some(small)) if len16(&main) + 1 + len16(&small) <= KIT_LINE_MAX => {
+            lines.push(format!("{main} {small}"))
+        }
+        (Some(main), small) => {
+            lines.push(main);
+            lines.extend(small.map(|small| format!("-# {small}")));
+        }
+        (None, Some(small)) => lines.push(format!("-# {small}")),
+        (None, None) => {}
     }
     lines.join("\n")
-}
-
-/// Points de clé USB en bref : « 2 pts », « (points non précisés) ».
-fn usb_short(points: u32, unspecified: bool) -> Option<String> {
-    let counted = (points > 0).then(|| format!("{points} pt{}", if points > 1 { "s" } else { "" }));
-    match (counted, unspecified) {
-        (None, false) => None,
-        (None, true) => Some("points non précisés".to_owned()),
-        (Some(counted), false) => Some(counted),
-        (Some(counted), true) => Some(format!("{counted} + points non précisés")),
-    }
 }
 
 /// Matériel détaillé, une ligne par objet, perceuses d'abord et en gras.
@@ -293,21 +328,26 @@ pub fn detail(target: &Target) -> Vec<Component> {
         cut(&format!("### 🛠️ À apporter\n{}", lines.join("\n")), 1000)
     };
     let credits = format!("-# {}", target_credits(target));
-    // Les portes se partagent ce qui reste (comptés en octets, un majorant).
-    let mut left = CARD_TEXT.saturating_sub(head.len() + kit.len() + credits.len() + 20);
-    let mut doors = vec!["### 🚪 Portes".to_owned()];
+    // Les portes se partagent ce qui reste des 4000 caractères UTF-16 (les
+    // sauts entre deux textes ne comptent pas), l'annonce de la suite gardée.
+    let more = |n: usize| format!("-# … et {n} autre(s) porte(s) sur la page du wiki.");
+    let title = "### 🚪 Portes";
+    let reserve = len16(&more(target.doors.len())) + 1;
+    let mut left = V2_TEXT_LIMIT.saturating_sub(len16(&head) + len16(&kit) + len16(&credits) + len16(title));
+    let mut doors = vec![title.to_owned()];
     let mut shown = 0;
-    for door in target.doors.iter().take(DOORS_SHOWN) {
+    for (index, door) in target.doors.iter().take(DOORS_SHOWN).enumerate() {
         let block = door_block(door);
-        if block.len() + 1 + MORE_RESERVE > left {
+        let last = index + 1 == target.doors.len();
+        if len16(&block) + 1 + if last { 0 } else { reserve } > left {
             break;
         }
-        left -= block.len() + 1;
+        left -= len16(&block) + 1;
         doors.push(block);
         shown += 1;
     }
     if target.doors.len() > shown {
-        doors.push(format!("-# … et {} autre(s) porte(s) sur la page du wiki.", target.doors.len() - shown));
+        doors.push(more(target.doors.len() - shown));
     }
     let mut inner = text_displays(&head);
     inner.push(separator());
@@ -453,7 +493,8 @@ pub fn encyclopedia_note(targets: &[&Target]) -> Option<String> {
 /// à l'encart : ses crédits ne sont jamais tronqués.
 pub fn encyclopedia_message(staff: &str, targets: &[&Target], buttons: Vec<Component>) -> Option<Vec<Component>> {
     let note = encyclopedia_note(targets)?;
-    let staff = cut(staff, V2_TEXT_LIMIT.saturating_sub(note.len() + 64));
+    // `cut` compte en octets : un majorant des caractères UTF-16 de Discord.
+    let staff = cut(staff, V2_TEXT_LIMIT.saturating_sub(len16(&note)));
     let mut inner = text_displays(&note);
     inner.push(row(wiki_buttons(targets)));
     let mut components = text_displays(&staff);
@@ -468,7 +509,7 @@ pub fn encyclopedia_message(staff: &str, targets: &[&Target], buttons: Vec<Compo
 mod tests {
     use super::*;
     use crate::{
-        discord::components::{v2_text, v2_usage},
+        discord::components::{v2_len16, v2_text, v2_usage},
         modules::wiki::{
             Availability,
             homonyms::Qualifier,
@@ -522,8 +563,9 @@ mod tests {
         for component in components {
             twilight_validate::component::component_v2(component).unwrap_or_else(|e| panic!("composant : {e}"));
         }
-        let (text, count) = v2_usage(components);
-        assert!(text <= V2_TEXT_LIMIT && count <= V2_COMPONENT_LIMIT, "{text} octets, {count} composants");
+        let (_, count) = v2_usage(components);
+        let text = v2_len16(components);
+        assert!(text <= V2_TEXT_LIMIT && count <= V2_COMPONENT_LIMIT, "{text} caractères, {count} composants");
         v2_text(components)
     }
 
@@ -604,7 +646,7 @@ mod tests {
         let text = checked(&detail(&station()));
         assert!(text.contains("- 💾 Clé USB de piratage (USB Hacking Tool) : 2 point(s)"));
         assert!(text.contains("À apporter : Clé USB de piratage (USB Hacking Tool) (2 point(s) par ordinateur)"));
-        assert_eq!(kit_block(&station()), (Some("🪛 **1** · 🔑 2".to_owned()), Some("💾 2 pts · 2 portes".to_owned())));
+        assert_eq!(kit_block(&station()), (Some("🪛 **1** 🔑 2".to_owned()), Some("💾 2 🚪 2".to_owned())));
     }
 
     #[test]
@@ -614,7 +656,7 @@ mod tests {
         let text = checked(&detail(&station));
         assert!(text.contains("- 💾 Clé USB de piratage (USB Hacking Tool) : points non précisés"));
         assert!(text.contains("À apporter : Clé USB de piratage (USB Hacking Tool) (points non précisés)"));
-        assert_eq!(kit_block(&station).1.as_deref(), Some("💾 points non précisés · 2 portes"));
+        assert_eq!(kit_block(&station).1.as_deref(), Some("💾 points non précisés 🚪 2"));
     }
 
     #[test]
@@ -842,7 +884,7 @@ mod tests {
             "crédits juste sous le titre : {note}"
         );
         assert_eq!(lines[2], "**[Test Bank](https://robrunwiki.com/en/buildings/test_bank/)**");
-        assert_eq!(lines[3], "🔩 **1** · 🪛 **3** · 🪪 1", "même bloc que le panneau");
+        assert_eq!(lines[3], "🔩 **1** 🪛 **3** 🪪 1 🚪 2", "même bloc que le panneau");
         let (a, mut b) = (station(), station());
         b.district = Some("Sunny Beach".into());
         let two = encyclopedia_note(&[&a, &b]).unwrap();
@@ -863,7 +905,7 @@ mod tests {
         let message = encyclopedia_message(&staff, &[&bank], vec![launch]).unwrap();
         let text = checked(&message);
         assert!(text.starts_with("## 💰 Test Bank") && text.contains("…\n### 📖 Selon ROB RUN Wiki"), "{text}");
-        assert!(text.trim_end().ends_with("🔩 **1** · 🪛 **3** · 🪪 1\n-# 2 portes"), "{text}");
+        assert!(text.trim_end().ends_with("🔩 **1** 🪛 **3** 🪪 1 🚪 2"), "{text}");
         let labels: Vec<String> = buttons(&message).into_iter().map(|(label, _)| label).collect();
         assert_eq!(labels, [WIKI_BUTTON, "Lancer en op"]);
     }
