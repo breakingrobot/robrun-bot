@@ -7,7 +7,7 @@ use super::{
     Target,
     config::{self, ChannelCheck, Plan},
     panel::{self, Published},
-    plain, service, views,
+    parse, plain, service, views,
 };
 use crate::{
     discord::{
@@ -60,7 +60,7 @@ enum Found<'a> {
 
 /// Cible choisie dans l'autocomplétion (chemin) ou tapée : libellé
 /// d'autocomplétion (quartier compris), nom affiché (qualifié pour un
-/// homonyme) ou nom seul, sans les échappements Markdown gardés en base et
+/// homonyme), nom seul ou nom de la page, sans les échappements Markdown gardés en base et
 /// sans tenir compte des majuscules. Un nom tapé partagé par plusieurs cibles
 /// ne choisit pas la première : elles sont toutes rendues.
 fn find<'a>(targets: &'a [Target], typed: &str) -> Found<'a> {
@@ -74,6 +74,10 @@ fn find<'a>(targets: &'a [Target], typed: &str) -> Found<'a> {
     if found.is_empty() {
         found = targets.iter().filter(|t| same(&t.plain_label()) || same(&plain(&t.name))).collect();
     }
+    if found.is_empty() {
+        // Le nom seul de la page (`city_mini_market_east`), montré par la fiche.
+        found = targets.iter().filter(|t| t.slug.rsplit('/').next().is_some_and(same)).collect();
+    }
     match found.as_slice() {
         [] => Found::Missing,
         [one] => Found::One(one),
@@ -81,15 +85,10 @@ fn find<'a>(targets: &'a [Target], typed: &str) -> Found<'a> {
     }
 }
 
-/// Réponse à un nom tapé ambigu : les libellés complets, quartier compris.
+/// Réponse à un nom tapé ambigu : les libellés de l'autocomplétion, quartier
+/// compris, neutralisés pour le message.
 fn ambiguous(targets: &[&Target]) -> String {
-    let lines: Vec<String> = targets
-        .iter()
-        .map(|t| match &t.district {
-            Some(district) => format!("- {} — {district}", t.label()),
-            None => format!("- {}", t.label()),
-        })
-        .collect();
+    let lines: Vec<String> = targets.iter().map(|t| format!("- {}", parse::neutralize(&choice_label(t)))).collect();
     format!("Plusieurs cibles portent ce nom :\n{}\nChoisis-la dans la liste proposée.", lines.join("\n"))
 }
 
@@ -313,5 +312,24 @@ mod tests {
         );
         let Found::Several(by_name) = find(&targets, "convenience store") else { panic!("nom seul : ambigu") };
         assert_eq!(by_name.len(), 4);
+    }
+    // Relecture #30, point 4 : le nom seul de la page est accepté, et la
+    // réponse ambiguë reprend les libellés de l'autocomplétion.
+    #[test]
+    fn the_bare_page_name_is_accepted_and_the_ambiguity_uses_the_autocompletion_labels() {
+        let mut targets = vec![
+            target("buildings/shop_alpha", Kind::Building, "Shop", Vec::new()),
+            target("buildings/shop_beta", Kind::Building, "Shop", Vec::new()),
+            target("buildings/odd", Kind::Building, "Joe's \\*Bar\\*", Vec::new()),
+        ];
+        crate::modules::wiki::homonyms::qualify(&mut targets);
+        assert_eq!(one(find(&targets, " SHOP_BETA ")).map(|t| t.slug.as_str()), Some("buildings/shop_beta"));
+        let Found::Several(shops) = find(&targets, "shop") else { panic!("nom seul : ambigu") };
+        assert_eq!(
+            ambiguous(&shops),
+            "Plusieurs cibles portent ce nom :\n- Shop (n° 1) — Downtown\n- Shop (n° 2) — Downtown\nChoisis-la dans la \
+             liste proposée."
+        );
+        assert_eq!(ambiguous(&[&targets[2]]).lines().nth(1), Some("- Joe's \\*Bar\\* — Downtown"), "inerte");
     }
 }

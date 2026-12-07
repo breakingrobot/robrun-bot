@@ -339,9 +339,10 @@ pub(crate) mod tests {
         targets.extend(shops);
         homonyms::qualify(&mut targets);
         let text = v2_text(&panel(&targets, None));
-        assert!(text.contains("Joe\\_s \\*Bar\\* \\@everyone"), "neutralisé une fois : {text}");
-        assert!(text.contains("Shop (`city_shop_alpha`)") && !text.contains("city\\_"), "{text}");
-        assert!(!text.contains("\\\\"), "jamais deux fois");
+        // Chaque nom est un lien masqué : inerte, sans barre oblique.
+        assert!(text.contains("**[Joe s Bar @\u{200b}everyone]("), "{text}");
+        assert!(text.contains("**[Shop (n° 1)](") && text.contains("**[Shop (n° 2)]("), "{text}");
+        assert!(!text.contains('\\'), "aucune barre oblique : {text}");
     }
 
     #[test]

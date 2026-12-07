@@ -12,8 +12,14 @@ use crate::{
 use anyhow::Result;
 use twilight_model::application::interaction::message_component::MessageComponentInteractionData;
 
+/// Menus servis : `wiki:detail:buildings`, `wiki:detail:heists`, et
+/// `wiki:detail:menu`, l'unique menu d'un panneau pas encore mis à jour.
+fn serves(custom_id: &CustomId<'_>) -> bool {
+    custom_id.namespace == super::views::NAMESPACE && custom_id.action == "detail"
+}
+
 pub async fn component(ix: &Ix, custom_id: &CustomId<'_>, data: &MessageComponentInteractionData) -> Result<()> {
-    if custom_id.action != "detail" {
+    if !serves(custom_id) {
         return Ok(());
     }
     if !permissions::require(ix, Perm::EncyclopedieConsulter).await? {
@@ -26,5 +32,21 @@ pub async fn component(ix: &Ix, custom_id: &CustomId<'_>, data: &MessageComponen
             ix.reply(Reply::ephemeral("Cette cible n'est plus sur ROB RUN Wiki : le panneau va se mettre à jour."))
                 .await
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::util::ids::decode_custom_id;
+
+    // Relecture #30, point 7 : un panneau d'avant les deux menus (un seul,
+    // `wiki:detail:menu`) reste servi jusqu'à sa mise à jour.
+    #[test]
+    fn the_old_single_menu_is_still_served() {
+        for raw in ["wiki:detail:menu", "wiki:detail:buildings", "wiki:detail:heists"] {
+            assert!(serves(&decode_custom_id(raw).expect("identifiant lisible")), "{raw}");
+        }
+        assert!(!serves(&decode_custom_id("wiki:other:menu").unwrap()));
     }
 }

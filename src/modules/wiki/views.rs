@@ -5,10 +5,10 @@
 //! date de vérification, et la mention de ce que le bot a changé (traduit,
 //! reformaté et totalisé). Les textes du wiki arrivent déjà neutralisés
 //! (Markdown, mentions, liens nus : `parse::text`) : ils ne sont pas
-//! réchappés ici ; les qualificatifs des homonymes le sont une fois
-//! (`Target::label`).
+//! réchappés ici. Un nom placé dans un lien masqué est rendu inerte sans
+//! barre oblique (`Target::link_label`, `parse::link_text`).
 
-use super::{Kind, Target, Tool, comparable, item_label, need_label, phrase, plain};
+use super::{Kind, Target, Tool, comparable, item_label, need_label, parse, phrase, plain};
 use crate::{
     discord::{
         components::{container, row, select_option, separator, string_select, text_display, text_displays},
@@ -141,9 +141,16 @@ pub fn kit_block(target: &Target) -> (Option<String>, Option<String>) {
     ((!main.is_empty()).then(|| main.join(" · ")), (!small.is_empty()).then(|| small.join(" · ")))
 }
 
-/// Nom gras, lié à sa page (nom et qualificatif échappés une fois).
+/// Nom gras, lié à sa page : texte inerte sans barre oblique (Discord
+/// affiche les échappements dans un lien masqué).
 pub fn linked(target: &Target) -> String {
-    format!("**[{}]({})**", target.label(), target.url)
+    format!("**[{}]({})**", target.link_label(), target.url)
+}
+
+/// Nom de la page d'une cible que seul un numéro distingue, à part : un
+/// lien masqué n'a pas de code (« · `shop_alpha` »).
+fn page_suffix(target: &Target) -> String {
+    target.page().map(|page| format!(" · `{page}`")).unwrap_or_default()
 }
 
 /// Bloc d'une cible : nom lié, puis matériel ; un braquage dit aussi son
@@ -265,7 +272,7 @@ pub fn detail(target: &Target) -> Vec<Component> {
         Kind::Heist => "💰",
         Kind::Building => "🏢",
     };
-    let mut head = vec![format!("## {emoji} [{}]({})", target.label(), target.url)];
+    let mut head = vec![format!("## {emoji} [{}]({}){}", target.link_label(), target.url, page_suffix(target))];
     let mut meta: Vec<String> = category(target).into_iter().collect();
     meta.extend(place(target).map(|place| format!("📍 {place}")));
     if !meta.is_empty() {
@@ -386,12 +393,11 @@ pub fn panel_components(targets: &[Target]) -> Vec<Component> {
         .collect()
 }
 
-/// Ce qui distingue une cible de ses homonymes : « Est · Downtown »,
-/// « Sunny Beach ».
-/// `markdown` : pour un texte Markdown (échappé), sinon tel quel.
-fn tag(target: &Target, markdown: bool) -> Option<String> {
-    let qualifier = target.qualifier.as_ref().map(|q| if markdown { q.markdown() } else { q.plain() });
-    let district = target.district.as_deref().map(|d| if markdown { d.to_owned() } else { plain(d) });
+/// Ce qui distingue une cible de ses homonymes, en texte brut (bouton, ou
+/// lien après [`parse::link_text`]) : « Est · Downtown », « Sunny Beach ».
+fn tag(target: &Target) -> Option<String> {
+    let qualifier = target.qualifier.as_ref().map(|q| q.plain());
+    let district = target.district.as_deref().map(plain);
     let parts: Vec<String> = [qualifier, district].into_iter().flatten().collect();
     (!parts.is_empty()).then(|| parts.join(" · "))
 }
@@ -404,7 +410,7 @@ pub fn wiki_buttons(targets: &[&Target]) -> Vec<Component> {
     targets
         .iter()
         .take(WIKI_LINKS_MAX)
-        .map(|target| match tag(target, false).filter(|_| several) {
+        .map(|target| match tag(target).filter(|_| several) {
             Some(tag) => site::link_button(target.url.clone(), &truncate(&format!("{WIKI_BUTTON} ({tag})"), 80)),
             None => wiki_button(&target.url),
         })
@@ -425,11 +431,14 @@ pub fn encyclopedia_note(targets: &[&Target]) -> Option<String> {
         vec![format!("### 📖 Selon ROB RUN Wiki\n-# {}", linked_credits(&first.url, version, &dates, from_heists))];
     let several = targets.len() > 1;
     for target in targets.iter().take(WIKI_LINKS_MAX) {
-        let name = match tag(target, true).filter(|_| several) {
-            Some(tag) => format!("**[{} ({tag})]({})**", target.name, target.url),
+        let name = match tag(target).filter(|_| several) {
+            Some(tag) => {
+                let text = parse::link_text(&format!("{} ({tag})", plain(&target.name)));
+                format!("**[{text}]({})**", target.url)
+            }
             None => linked(target),
         };
-        blocks.push(target_block(target, &name));
+        blocks.push(target_block(target, &format!("{name}{}", page_suffix(target))));
     }
     if targets.len() > WIKI_LINKS_MAX {
         blocks.push(format!("-# … et {} autre(s) : `/encyclopedie wiki`", targets.len() - WIKI_LINKS_MAX));
@@ -613,11 +622,26 @@ mod tests {
         let mut evil = station();
         evil.name = crate::modules::wiki::parse::neutralize("[x](https://evil) @everyone");
         let block = target_block(&evil, &linked(&evil));
+        // Texte de lien masqué : inerte sans barre oblique (Discord les y affiche).
         assert!(
             block.starts_with(
-                "**[\\[x\\](https:\u{200b}//evil) \\@everyone](https://robrunwiki.com/en/buildings/test_station/)**"
+                "**[x(https:\u{200b}//evil) @\u{200b}everyone](https://robrunwiki.com/en/buildings/test_station/)**"
             ),
             "{block}"
+        );
+        assert!(!block.contains('\\'), "{block}");
+        // Fiche : titre lié au libellé numéroté, le nom de la page à part.
+        let mut shops = vec![station(), station()];
+        for (t, slug) in shops.iter_mut().zip(["shop_alpha", "shop_beta"]) {
+            t.slug = format!("buildings/{slug}");
+        }
+        crate::modules::wiki::homonyms::qualify(&mut shops);
+        let card = checked(&detail(&shops[0]));
+        assert!(
+            card.starts_with(
+                "## 🏢 [Test Station (n° 1)](https://robrunwiki.com/en/buildings/test_station/) · `shop_alpha`"
+            ),
+            "{card}"
         );
         let components = panel_components(&[evil]);
         let Component::ActionRow(row) = &components[0] else { panic!("une ligne") };
