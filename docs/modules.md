@@ -542,15 +542,18 @@ d'un jour à l'autre), et signale les pages illisibles du dernier passage
 
 - **Homonymes** : plusieurs bâtiments portent le même nom dans le même quartier (deux « Convenience Store » à
   Downtown). Le bot leur ajoute un qualificatif : celui que le wiki donne lui-même à leurs clés (« Room Key
-  Convenience Store (Downtown North) » → « Convenience Store (Downtown North) »), sinon des mots tirés de l'adresse
-  de leur page (« (Est) », « (Pont) », « (Ouest) », « (Jetée) »…), à défaut un numéro tiré de l'adresse (« n° 2 »).
-  L'adresse elle-même n'est qu'un dernier recours, jamais montré dans un menu ni l'autocomplétion (un numéro à la
-  place) ; partout : panneau, menu, autocomplétion, titre de la fiche, encart de l'encyclopédie (avec un
-  bouton « Voir sur ROB RUN Wiki (Est · Downtown) » par cible). `/encyclopedie wiki cible:` accepte aussi un nom
-  tapé, sans tenir compte des majuscules : le libellé de l'autocomplétion (« Convenience Store (Est) — Downtown »),
-  le nom qualifié ou le nom seul. Si ce nom désigne plusieurs cibles (le nom seul, ou « Convenience Store (Est) »
-  à Downtown et à Sunny Beach), le bot répond « Plusieurs cibles portent ce nom : » avec leurs libellés complets,
-  quartier compris, et demande de choisir dans la liste proposée.
+  Convenience Store (Downtown North) » → « Convenience Store (Downtown North) » ; une salle comme « (left) », un
+  numéro, le nom du quartier ou un texte de plus de 40 caractères ne comptent pas), sinon des mots tirés de
+  l'adresse de leur page (« (Est) », « (Pont) », « (Ouest) », « (Jetée) »… ; « Bâtiment » ou « Braquage » seulement
+  entre un bâtiment et un braquage du même nom), à défaut un numéro tiré de l'adresse (« n° 2 »). En dernier
+  recours, un numéro d'ordre partout (« (n° 1) ») ; l'adresse elle-même n'est jamais montrée dans un menu ni
+  l'autocomplétion, seulement à côté, dans la fiche et l'encart (« Shop (n° 1 · `shop_alpha`) »). Partout :
+  panneau, menu, autocomplétion, titre de la fiche, encart de l'encyclopédie (avec un bouton « Voir sur ROB RUN
+  Wiki (Est · Downtown) » par cible). `/encyclopedie wiki cible:` accepte aussi un nom tapé, sans tenir compte des
+  majuscules : le libellé de l'autocomplétion (« Convenience Store (Est) — Downtown »), le nom qualifié, le nom
+  seul ou le nom de la page (`city_mini_market_east`). Si ce nom désigne plusieurs cibles (le nom seul, ou
+  « Convenience Store (Est) » à Downtown et à Sunny Beach), le bot répond « Plusieurs cibles portent ce nom : »
+  avec les libellés de l'autocomplétion, quartier compris, et demande de choisir dans la liste proposée.
 
 - **Crédits** : chaque embed porte « Source : ROB RUN Wiki · données de la version du jeu 0.7.0 vérifiées le … ·
   traduites, reformatées et totalisées par le bot » et un **lien actif vers la page source** (titre de la fiche,

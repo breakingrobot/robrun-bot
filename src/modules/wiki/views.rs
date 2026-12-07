@@ -5,7 +5,7 @@
 //! ce que le bot a changé (traduit, reformaté et totalisé). Les textes du wiki
 //! arrivent déjà neutralisés (Markdown, mentions, liens nus : `parse::text`).
 
-use super::{Kind, Target, Tool, item_label, need_label, phrase, plain, service::site_version};
+use super::{Kind, Target, Tool, item_label, need_label, parse, phrase, plain, service::site_version};
 use crate::{
     discord::{
         components::{row, select_option, string_select},
@@ -228,7 +228,7 @@ pub fn detail(target: &Target) -> Embed {
     }
     let kit = kit_lines(target);
     let mut embed = EmbedBuilder::new()
-        .title(truncate(&format!("{emoji} {}", target.label()), 256))
+        .title(truncate(&format!("{emoji} {}", target.full_label()), 256))
         .url(target.url.clone())
         .color(COLOR)
         .field(field(
@@ -246,7 +246,8 @@ pub fn detail(target: &Target) -> Embed {
     // 6000 caractères pour tout l'embed : les portes se partagent ce qui reste
     // (comptés en octets, un majorant).
     let credits = target_credits(target);
-    let used = target.label().len() + description.iter().map(|l| l.len() + 1).sum::<usize>() + credits.len() + 1100;
+    let used =
+        target.full_label().len() + description.iter().map(|l| l.len() + 1).sum::<usize>() + credits.len() + 1100;
     let mut left = EMBED_TOTAL.saturating_sub(used);
     let mut shown = 0;
     for door in target.doors.iter().take(DOORS_SHOWN) {
@@ -281,9 +282,10 @@ fn group_credits(targets: &[&Target], version: Option<&str>) -> String {
     credits(version, &dates, targets.iter().any(|t| t.kind == Kind::Building))
 }
 
-/// Lien actif vers la page d'une cible (nom déjà échappé, crochets compris).
+/// Lien actif vers la page d'une cible : texte inerte sans barre oblique
+/// (Discord affiche les échappements dans un lien masqué).
 fn linked(target: &Target) -> String {
-    format!("**[{}]({})**", target.label(), target.url)
+    format!("**[{}]({})**", target.link_label(), target.url)
 }
 
 /// Panneau « Matériel par braquage » : les bâtiments à portes verrouillées,
@@ -418,12 +420,11 @@ pub fn panel_components(targets: &[Target]) -> Vec<Component> {
         .collect()
 }
 
-/// Ce qui distingue une cible de ses homonymes : « Est · Downtown »,
-/// « Sunny Beach ».
-/// `markdown` : pour un texte Markdown (échappé), sinon tel quel.
-fn tag(target: &Target, markdown: bool) -> Option<String> {
-    let qualifier = target.qualifier.as_ref().map(|q| if markdown { q.markdown() } else { q.plain() });
-    let district = target.district.as_deref().map(|d| if markdown { d.to_owned() } else { plain(d) });
+/// Ce qui distingue une cible de ses homonymes, en texte brut (bouton, ou
+/// lien après [`parse::link_text`]) : « Est · Downtown », « Sunny Beach ».
+fn tag(target: &Target) -> Option<String> {
+    let qualifier = target.qualifier.as_ref().map(|q| q.plain());
+    let district = target.district.as_deref().map(plain);
     let parts: Vec<String> = [qualifier, district].into_iter().flatten().collect();
     (!parts.is_empty()).then(|| parts.join(" · "))
 }
@@ -436,7 +437,7 @@ pub fn wiki_buttons(targets: &[&Target]) -> Vec<Component> {
     targets
         .iter()
         .take(WIKI_LINKS_MAX)
-        .map(|target| match tag(target, false).filter(|_| several) {
+        .map(|target| match tag(target).filter(|_| several) {
             Some(tag) => site::link_button(target.url.clone(), &truncate(&format!("{WIKI_BUTTON} ({tag})"), 80)),
             None => wiki_button(&target.url),
         })
@@ -460,12 +461,14 @@ pub fn encyclopedia_note(targets: &[&Target]) -> Option<String> {
         vec!["### 📖 Selon ROB RUN Wiki".to_owned(), format!("-# {}", credits(version, &dates, from_heists))];
     let several = targets.len() > 1;
     for target in targets.iter().take(WIKI_LINKS_MAX) {
-        let label = match tag(target, true).filter(|_| several) {
-            Some(tag) => format!("{} ({tag})", target.name),
-            None => target.label(),
+        let label = match tag(target).filter(|_| several) {
+            Some(tag) => parse::link_text(&format!("{} ({tag})", plain(&target.name))),
+            None => target.link_label(),
         };
+        // Le nom de la page, à part : un lien masqué n'a pas de code.
+        let page = target.page().map(|page| format!(" · `{page}`")).unwrap_or_default();
         // `<…>` : lien actif, sans aperçu de la page sous la réponse.
-        lines.push(format!("[{label}](<{}>) : {}", target.url, kit_line(target)));
+        lines.push(format!("[{label}](<{}>){page} : {}", target.url, kit_line(target)));
     }
     if targets.len() > WIKI_LINKS_MAX {
         lines.push(format!("… et {} autre(s) : `/encyclopedie wiki`", targets.len() - WIKI_LINKS_MAX));
@@ -607,12 +610,14 @@ mod tests {
         evil.name = crate::modules::wiki::parse::neutralize("[x](https://evil) @everyone");
         let embeds = summary(std::slice::from_ref(&evil));
         let line = embeds[0].description.as_deref().unwrap();
+        // Texte de lien masqué : inerte sans barre oblique (Discord les y affiche).
         assert!(
             line.contains(
-                "**[\\[x\\](https:\u{200b}//evil) \\@everyone](https://robrunwiki.com/en/buildings/test_station/)**"
+                "**[x(https:\u{200b}//evil) @\u{200b}everyone](https://robrunwiki.com/en/buildings/test_station/)**"
             ),
             "{line}"
         );
+        assert!(!line.contains('\\'), "{line}");
         let components = panel_components(&[evil]);
         let Component::ActionRow(row) = &components[0] else { panic!("une ligne") };
         let Component::SelectMenu(menu) = &row.components[0] else { panic!("un menu") };
@@ -888,10 +893,16 @@ mod tests {
         crate::modules::wiki::homonyms::qualify(&mut targets);
         let panel = summary(&targets);
         let text = panel[0].description.as_deref().unwrap();
-        assert!(text.contains("Test Station (`city_shop_alpha`)"), "{text}");
-        assert!(!text.contains("\\_shop") && !text.contains("city\\_"), "chemin sans barre oblique : {text}");
-        assert!(text.contains("Joe\\_s \\*Bar\\*"), "nom du wiki neutralisé une fois : {text}");
-        assert!(!text.contains("\\\\"), "jamais deux fois : {text}");
+        assert!(text.contains("**[Test Station (n° 1)]("), "le numéro, pas le chemin : {text}");
+        assert!(text.contains("**[Joe s Bar]("), "nom du wiki inerte dans le lien : {text}");
+        assert!(!text.contains('\\'), "aucune barre oblique dans les liens : {text}");
+        // Fiche et encart : le numéro, plus le nom de la page (hors du lien).
+        assert_eq!(detail(&targets[0]).title.as_deref(), Some("🏢 Test Station (n° 1 · `city_shop_alpha`)"));
+        let note = encyclopedia_note(&[&targets[0], &targets[1]]).unwrap();
+        assert!(
+            note.contains("[Test Station (n° 1 · Downtown)](<https://robrunwiki.com/en/buildings/test_station/>) · `city_shop_alpha` : "),
+            "{note}"
+        );
         let labels: Vec<String> = panel_components(&targets)
             .iter()
             .flat_map(|c| match c {

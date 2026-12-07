@@ -3,14 +3,14 @@
 //! distingue (`city_mini_market_east`, `…_east_bridge`). Chacune reçoit un
 //! qualificatif lisible : celui que le wiki donne à ses clés (« Room Key
 //! Convenience Store (Downtown North) »), sinon des mots tirés du chemin
-//! (« Est », « Pont », « Ouest »), sinon un numéro tiré du chemin. Le chemin
-//! brut est le tout dernier recours, et jamais dans un menu ni
-//! l'autocomplétion (un numéro à la place).
+//! (« Est », « Pont », « Ouest »), sinon un numéro tiré du chemin. En tout
+//! dernier recours, un numéro d'ordre partout (« n° 1 »), et le nom de la
+//! page à part dans la fiche et l'encart.
 //!
 //! Le qualificatif est gardé **brut** et échappé une seule fois, au rendu
 //! ([`Qualifier::markdown`]).
 
-use super::{Target, comparable, parse, plain};
+use super::{Target, Tool, comparable, parse, plain};
 
 /// Mots des chemins du wiki, traduits pour le qualificatif.
 const WORDS: &[(&str, &str)] = &[
@@ -43,31 +43,45 @@ const WORDS: &[(&str, &str)] = &[
     ("small", "Petit"),
     ("big", "Grand"),
     ("large", "Grand"),
-    // Dossiers : un braquage et un bâtiment du même nom.
+    // Dossiers : seulement si le groupe mêle un braquage et un bâtiment.
     ("robberies", "Braquage"),
     ("buildings", "Bâtiment"),
 ];
+
+/// Dossiers du wiki : jamais un qualificatif dans un groupe d'un seul dossier.
+const FOLDERS: &[&str] = &["robberies", "buildings"];
+
+/// Familles d'objets qui portent le nom de leur bâtiment (« Room Key
+/// Convenience Store (Downtown North) »), telles que [`Tool::of`] les lit.
+const KEY_FAMILIES: &[&str] = &["room key", "safe key", "keycard", "id card"];
+
+/// Mots qui désignent une salle, pas un lieu : « Room Key Gas Station (left) ».
+const ROOM_WORDS: &[&str] =
+    &["left", "right", "front", "back", "upstairs", "downstairs", "top", "bottom", "main", "side"];
+
+/// Longueur au-delà de laquelle le qualificatif d'une clé n'est pas retenu.
+const KEY_QUALIFIER_MAX: usize = 40;
 
 /// Qualificatif d'un homonyme, brut (jamais échappé).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Qualifier {
     /// Texte lisible : « Downtown North », « Est », « n° 2 ».
     Readable(String),
-    /// Dernier recours : le chemin dans les embeds, un numéro dans les menus.
+    /// Dernier recours : un numéro partout, et le nom de la page (`path`)
+    /// montré à part dans la fiche et l'encart ([`Target::full_label`]).
     Path { path: String, number: usize },
 }
 
 impl Qualifier {
-    /// Pour un texte Markdown (embed, message) : échappé ici, une fois ; le
-    /// chemin en code, inerte et sans barre oblique.
+    /// Pour un texte Markdown hors lien : échappé ici, une fois.
     pub fn markdown(&self) -> String {
         match self {
             Self::Readable(text) => parse::neutralize(text),
-            Self::Path { path, .. } => format!("`{path}`"),
+            Self::Path { number, .. } => format!("n° {number}"),
         }
     }
 
-    /// Pour un menu ou l'autocomplétion, affichés tels quels : jamais le chemin.
+    /// Pour un menu ou l'autocomplétion, affichés tels quels.
     pub fn plain(&self) -> String {
         match self {
             Self::Readable(text) => text.clone(),
@@ -91,6 +105,7 @@ fn word(token: &str) -> Option<&'static str> {
 /// désignent des salles, pas le lieu).
 fn wiki_qualifier(target: &Target) -> Option<String> {
     let wanted = format!("{} (", plain(&target.name).trim().to_ascii_lowercase());
+    let district = target.district.as_deref().map(|d| comparable(&plain(d)));
     let items = target
         .doors
         .iter()
@@ -101,9 +116,19 @@ fn wiki_qualifier(target: &Target) -> Option<String> {
         let item = item.trim();
         // Minuscules ASCII : les positions d'octets restent celles de l'original.
         let Some(start) = item.to_ascii_lowercase().find(&wanted) else { continue };
+        // Juste avant le nom : une famille d'objet, exactement (« Store »
+        // ne prend pas la clé de « Convenience Store »).
+        if !key_family(&item[..start]) {
+            continue;
+        }
         let Some(inner) = item[start + wanted.len()..].strip_suffix(')') else { continue };
         let inner = inner.trim();
-        if inner.is_empty() || inner.contains(['(', ')']) {
+        if inner.is_empty()
+            || inner.contains(['(', ')'])
+            || inner.chars().count() > KEY_QUALIFIER_MAX
+            || room(inner)
+            || district.as_deref() == Some(comparable(inner).as_str())
+        {
             continue;
         }
         match &found {
@@ -115,16 +140,38 @@ fn wiki_qualifier(target: &Target) -> Option<String> {
     found
 }
 
+/// Le texte est-il exactement une famille d'objet à clé (« Room Key ») ?
+fn key_family(prefix: &str) -> bool {
+    let prefix = prefix.trim().to_lowercase();
+    KEY_FAMILIES.contains(&prefix.as_str()) && Tool::of(&prefix) != Tool::Other
+}
+
+/// Qualificatif qui ne désigne qu'une salle ou un numéro : « left »,
+/// « back side », « 2 », « Main 2 ».
+fn room(inner: &str) -> bool {
+    inner
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .all(|w| ROOM_WORDS.contains(&w.to_lowercase().as_str()) || w.chars().all(|c| c.is_ascii_digit()))
+}
+
 /// Mots connus du chemin de chaque membre, traduits. Les mots communs à tout
 /// le groupe sont écartés, sauf pour un membre qui n'aurait plus rien : il
-/// garde son dernier mot (`east` face à `east_bridge` : « Est »). Un membre
+/// garde son dernier mot (`east` face à `east_bridge` : « Est »). Le dossier
+/// (`buildings`) n'est un mot que si le groupe mêle les deux dossiers. Un membre
 /// dont les mots contiennent ceux d'un autre ne garde que les siens
 /// (`east_bridge` : « Pont »).
 fn path_words(slugs: &[&str]) -> Vec<Option<String>> {
+    // Le dossier ne distingue qu'un braquage d'un bâtiment.
+    let folder = |slug: &str| slug.split('/').next().unwrap_or_default().to_owned();
+    let mixed = slugs.iter().any(|slug| folder(slug) != folder(slugs[0]));
     let known: Vec<Vec<String>> = slugs
         .iter()
         .map(|slug| {
-            let mut words: Vec<String> = tokens(slug).into_iter().filter(|t| word(t).is_some()).collect();
+            let mut words: Vec<String> = tokens(slug)
+                .into_iter()
+                .filter(|t| word(t).is_some() && (mixed || !FOLDERS.contains(&t.as_str())))
+                .collect();
             words.dedup();
             words
         })
@@ -185,7 +232,8 @@ fn group_qualifiers(members: &[&Target]) -> Vec<Qualifier> {
     if let Some(labels) = unique(&numbers) {
         return readable(labels);
     }
-    // 3. Le chemin (sans le dossier s'il suffit), numéroté pour les menus.
+    // 3. Un numéro d'ordre, avec le nom de la page (sans le dossier s'il
+    // suffit) pour la fiche et l'encart.
     let pages: Vec<Option<String>> = slugs.iter().map(|slug| slug.rsplit('/').next().map(str::to_owned)).collect();
     let paths = unique(&pages).unwrap_or_else(|| slugs.iter().map(|slug| (*slug).to_owned()).collect());
     paths.into_iter().enumerate().map(|(i, path)| Qualifier::Path { path, number: i + 1 }).collect()
@@ -296,8 +344,7 @@ mod tests {
         let mut shops = vec![building("shop_alpha", "Shop"), building("shop_beta_gamma", "Shop")];
         qualify(&mut shops);
         assert_eq!(labels(&shops), ["Shop (n° 1)", "Shop (n° 2)"], "menus et autocomplétion : jamais le chemin");
-        assert_eq!(shops[0].label(), "Shop (`shop_alpha`)", "embeds : le chemin, inerte, sans barre oblique");
-        assert_eq!(shops[1].label(), "Shop (`shop_beta_gamma`)");
+        assert_eq!(shops[0].label(), "Shop (n° 1)", "le numéro partout, la page à part");
 
         let mut mixed = vec![building("bank_vault", "Bank Vault")];
         mixed.push(target("robberies/bank-vault", Kind::Heist, "Bank Vault", Vec::new()));
@@ -363,5 +410,91 @@ mod tests {
         seen.sort();
         seen.dedup();
         assert_eq!(seen.len(), 6, "{seen:?}");
+    }
+    // Relecture #30, point 1 : le dossier n'est pas un qualificatif, sauf si
+    // le groupe mêle un braquage et un bâtiment.
+    #[test]
+    fn the_folder_is_never_a_qualifier_within_a_single_folder() {
+        let mut targets = vec![
+            building("city_mini_market", "Convenience Store"),
+            building("city_mini_market_east", "Convenience Store"),
+        ];
+        qualify(&mut targets);
+        assert_eq!(labels(&targets), ["Convenience Store (n° 1)", "Convenience Store (n° 2)"]);
+
+        let mut heists = vec![
+            target("robberies/bank", Kind::Heist, "Bank", Vec::new()),
+            target("robberies/bank-east", Kind::Heist, "Bank", Vec::new()),
+        ];
+        qualify(&mut heists);
+        assert_eq!(labels(&heists), ["Bank (n° 1)", "Bank (n° 2)"]);
+    }
+
+    fn keyed(slug: &str, name: &str, keys: &[&str]) -> Target {
+        let doors = keys.iter().map(|key| door(key, &[], &[])).collect();
+        target(&format!("buildings/{slug}"), Kind::Building, name, doors)
+    }
+
+    // Point 2 : avant le nom du bâtiment, exactement une famille d'objet.
+    #[test]
+    fn the_key_qualifier_needs_an_item_family_right_before_the_name() {
+        let mut stores = vec![
+            keyed("a_east", "Store", &["Room Key Convenience Store (Downtown North)"]),
+            keyed("a_west", "Store", &[]),
+        ];
+        qualify(&mut stores);
+        assert_eq!(labels(&stores), ["Store (Est)", "Store (Ouest)"]);
+
+        for family in ["Room Key", "Safe Key", "Keycard", "ID Card"] {
+            let mut stores = vec![
+                keyed("a_east", "Store", &[&format!("{family} Store (Harbor Side)")]),
+                keyed("a_west", "Store", &[]),
+            ];
+            qualify(&mut stores);
+            assert_eq!(labels(&stores), ["Store (Harbor Side)", "Store (Ouest)"], "{family}");
+        }
+    }
+
+    // Point 3 : salles, nombres, quartier et qualificatifs trop longs écartés.
+    #[test]
+    fn room_words_numbers_the_district_and_long_texts_are_not_key_qualifiers() {
+        for inner in ["left", "Upstairs", "back side", "2", "Main 2", "Downtown", &"x".repeat(41)] {
+            let mut stations = vec![
+                keyed("hill_gas_station_east", "Gas Station", &[&format!("Room Key Gas Station ({inner})")]),
+                keyed("hill_gas_station_west", "Gas Station", &[]),
+            ];
+            for station in &mut stations {
+                station.district = Some("Downtown".into());
+            }
+            qualify(&mut stations);
+            assert_eq!(labels(&stations), ["Gas Station (Est)", "Gas Station (Ouest)"], "{inner}");
+        }
+        // 40 caractères : encore accepté ; une salle à côté du lieu : ignorée.
+        let forty = "y".repeat(40);
+        let mut stations = vec![
+            keyed(
+                "hill_gas_station_east",
+                "Gas Station",
+                &["Room Key Gas Station (left)", &format!("Safe Key Gas Station ({forty})")],
+            ),
+            keyed("hill_gas_station_west", "Gas Station", &[]),
+        ];
+        qualify(&mut stations);
+        assert_eq!(labels(&stations)[0], format!("Gas Station ({forty})"));
+    }
+
+    // Point 4 : le dernier recours est numéroté partout ; le nom de la page
+    // n'est donné qu'à part (fiche, encart).
+    #[test]
+    fn the_last_resort_is_numbered_everywhere_and_names_its_page_apart() {
+        let mut shops = vec![building("shop_alpha", "Shop"), building("shop_beta_gamma", "Shop")];
+        qualify(&mut shops);
+        assert_eq!(shops[0].label(), "Shop (n° 1)");
+        assert_eq!(shops[0].plain_label(), "Shop (n° 1)");
+        assert_eq!(shops[0].page(), Some("shop_alpha"));
+        assert_eq!(shops[1].full_label(), "Shop (n° 2 · `shop_beta_gamma`)");
+        let mut east = vec![building("a_east", "Shop"), building("a_west", "Shop")];
+        qualify(&mut east);
+        assert_eq!((east[0].page(), east[0].full_label()), (None, "Shop (Est)".to_owned()));
     }
 }
