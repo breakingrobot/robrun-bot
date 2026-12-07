@@ -154,16 +154,52 @@ pub struct Target {
     /// Qualificatif d'une cible homonyme (« Est », « Pont ») : calculé à la
     /// lecture de la base sur l'ensemble des cibles, jamais enregistré.
     #[serde(skip)]
-    pub qualifier: Option<String>,
+    pub qualifier: Option<homonyms::Qualifier>,
 }
 
 impl Target {
-    /// Nom affiché, qualifié s'il a des homonymes : « Convenience Store (Est) ».
-    /// Échappé comme le nom (Markdown) ; `plain` pour les menus.
+    /// Nom affiché dans un texte Markdown hors lien, qualifié s'il a des
+    /// homonymes : « Convenience Store (Est) », « Shop (n° 1) ». Le nom arrive
+    /// neutralisé de la lecture, le qualificatif est échappé ici : chaque
+    /// texte l'est une fois.
     pub fn label(&self) -> String {
         match &self.qualifier {
-            Some(qualifier) => format!("{} ({qualifier})", self.name),
+            Some(qualifier) => format!("{} ({})", self.name, qualifier.markdown()),
             None => self.name.clone(),
+        }
+    }
+
+    /// Libellé de la fiche et de l'encart, hors lien : celui de
+    /// [`Self::label`], plus le nom de la page quand seul un numéro distingue
+    /// la cible (« Shop (n° 1 · `shop_alpha`) »).
+    pub fn full_label(&self) -> String {
+        match (&self.qualifier, self.page()) {
+            (Some(qualifier), Some(page)) => format!("{} ({} · `{page}`)", self.name, qualifier.markdown()),
+            _ => self.label(),
+        }
+    }
+
+    /// Texte d'un lien masqué vers la page : le libellé du menu, inerte sans
+    /// barre oblique ([`parse::link_text`]).
+    pub fn link_label(&self) -> String {
+        parse::link_text(&self.plain_label())
+    }
+
+    /// Nom de la page d'une cible que seul un numéro distingue (dernier
+    /// recours des homonymes), à montrer à part : jamais dans un lien.
+    pub fn page(&self) -> Option<&str> {
+        match &self.qualifier {
+            Some(homonyms::Qualifier::Path { path, .. }) => Some(path),
+            _ => None,
+        }
+    }
+
+    /// Nom affiché tel quel (menus, autocomplétion, boutons) : sans
+    /// échappement, et jamais le chemin brut.
+    pub fn plain_label(&self) -> String {
+        match &self.qualifier {
+            Some(qualifier) => format!("{} ({})", plain(&self.name), qualifier.plain()),
+            None => plain(&self.name),
         }
     }
 

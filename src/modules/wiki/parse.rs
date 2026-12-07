@@ -159,6 +159,29 @@ fn zero_width(c: char) -> bool {
     matches!(c, '\u{200B}'..='\u{200D}' | '\u{2060}' | '\u{FEFF}' | '\u{00AD}')
 }
 
+/// Texte d'un lien masqué (`[texte](url)`) rendu inerte **sans barre
+/// oblique** : Discord y affiche les échappements. Accepte un texte brut ou
+/// déjà neutralisé (les barres sont retirées). Les marques Markdown sont
+/// ôtées, `_` devient une espace, `<` et `@` sont coupés d'un espace sans
+/// chasse (ni mention ni balise), les invisibles retirés, les URL nues cassées.
+pub fn link_text(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '\\' | '[' | ']' | '*' | '~' | '|' | '`' => {}
+            c if zero_width(c) || crate::modules::page_publique::hidden_char(c, false) => {}
+            '_' => out.push(' '),
+            '<' | '@' => {
+                out.push(c);
+                out.push('\u{200B}');
+            }
+            c => out.push(c),
+        }
+    }
+    let words: Vec<&str> = out.split(' ').filter(|w| !w.is_empty()).collect();
+    words.join(" ").replace("://", ":\u{200B}//")
+}
+
 /// Texte distant rendu inoffensif dans un message Discord.
 pub fn neutralize(text: &str) -> String {
     let visible: String = text.chars().filter(|&c| !zero_width(c)).collect();
@@ -487,6 +510,18 @@ mod tests {
         let page = page(&BUILDING.replace("Gold Bar</a>, ", "**Gold** @here</a>, "), Kind::Building).unwrap();
         assert_eq!(page.doors[0].inside[0], "\\*\\*Gold\\*\\* \\@here");
         assert_eq!(page.doors[0].bring[0].item, "Mini Drill", "texte ordinaire inchangé");
+    }
+
+    // Relecture #30, point 6 : dans le texte d'un lien masqué, Discord
+    // affiche les barres obliques d'échappement.
+    #[test]
+    fn a_link_text_is_inert_without_any_backslash() {
+        let hostile = neutralize("[x](https://evil) *a* ~~b~~ ||c|| `d` Joe_s <@&1> @everyone\u{200b}\u{2060}");
+        let text = link_text(&hostile);
+        assert!(!text.contains('\\'), "{text}");
+        assert!(!text.contains(['[', ']', '*', '~', '|', '`', '_', '\u{2060}']), "{text}");
+        assert_eq!(text, "x(https:\u{200b}//evil) a b c d Joe s <\u{200b}@\u{200b}&1> @\u{200b}everyone");
+        assert_eq!(link_text("Convenience Store (n° 1)"), "Convenience Store (n° 1)", "texte ordinaire inchangé");
     }
 
     #[test]

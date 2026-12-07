@@ -1,7 +1,8 @@
 //! Panneau permanent « Matériel par braquage » : publié dans le salon réglé
 //! (`/config wiki`), édité en place quand les données du wiki changent,
-//! republié s'il a disparu. Le menu « Détail d'un braquage » renvoie la fiche
-//! complète en éphémère. Jamais dans un salon que @everyone peut voir.
+//! republié s'il a disparu. Les menus « Détail d'un bâtiment » et « Détail
+//! d'un braquage ou événement » renvoient la fiche complète en éphémère.
+//! Jamais dans un salon que @everyone peut voir.
 
 use super::{config, service, views};
 use crate::{

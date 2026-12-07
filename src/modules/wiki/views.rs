@@ -5,7 +5,7 @@
 //! ce que le bot a changé (traduit, reformaté et totalisé). Les textes du wiki
 //! arrivent déjà neutralisés (Markdown, mentions, liens nus : `parse::text`).
 
-use super::{Kind, Target, Tool, item_label, need_label, phrase, plain, service::site_version};
+use super::{Kind, Target, Tool, item_label, need_label, parse, phrase, plain, service::site_version};
 use crate::{
     discord::{
         components::{row, select_option, string_select},
@@ -228,7 +228,7 @@ pub fn detail(target: &Target) -> Embed {
     }
     let kit = kit_lines(target);
     let mut embed = EmbedBuilder::new()
-        .title(truncate(&format!("{emoji} {}", target.label()), 256))
+        .title(truncate(&format!("{emoji} {}", target.full_label()), 256))
         .url(target.url.clone())
         .color(COLOR)
         .field(field(
@@ -246,7 +246,8 @@ pub fn detail(target: &Target) -> Embed {
     // 6000 caractères pour tout l'embed : les portes se partagent ce qui reste
     // (comptés en octets, un majorant).
     let credits = target_credits(target);
-    let used = target.label().len() + description.iter().map(|l| l.len() + 1).sum::<usize>() + credits.len() + 1100;
+    let used =
+        target.full_label().len() + description.iter().map(|l| l.len() + 1).sum::<usize>() + credits.len() + 1100;
     let mut left = EMBED_TOTAL.saturating_sub(used);
     let mut shown = 0;
     for door in target.doors.iter().take(DOORS_SHOWN) {
@@ -281,9 +282,10 @@ fn group_credits(targets: &[&Target], version: Option<&str>) -> String {
     credits(version, &dates, targets.iter().any(|t| t.kind == Kind::Building))
 }
 
-/// Lien actif vers la page d'une cible (nom déjà échappé, crochets compris).
+/// Lien actif vers la page d'une cible : texte inerte sans barre oblique
+/// (Discord affiche les échappements dans un lien masqué).
 fn linked(target: &Target) -> String {
-    format!("**[{}]({})**", target.label(), target.url)
+    format!("**[{}]({})**", target.link_label(), target.url)
 }
 
 /// Panneau « Matériel par braquage » : les bâtiments à portes verrouillées,
@@ -356,18 +358,19 @@ pub fn summary(targets: &[Target]) -> Vec<Embed> {
     embeds
 }
 
-/// Cibles du menu « Détail d'un braquage » : braquages, puis bâtiments par
-/// perceuses ; 25 au plus (les autres : `/encyclopedie wiki`).
-fn menu_targets(targets: &[Target]) -> Vec<&Target> {
+/// Menus du panneau, un par sorte de cible (25 options au plus chacun) : les
+/// bâtiments par perceuses, puis les braquages et événements.
+fn menu_groups(targets: &[Target]) -> [(Kind, Vec<&Target>); 2] {
     let mut buildings: Vec<&Target> = targets.iter().filter(|t| t.kind == Kind::Building).collect();
     buildings.sort_by(by_drills);
-    targets.iter().filter(|t| t.kind == Kind::Heist).chain(buildings).take(MENU_MAX).collect()
+    let heists: Vec<&Target> = targets.iter().filter(|t| t.kind == Kind::Heist).collect();
+    [(Kind::Building, buildings), (Kind::Heist, heists)]
 }
 
 /// Option du menu : nom, lieu et matériel en bref.
 fn menu_option(target: &Target) -> SelectMenuOption {
     // Discord affiche les menus tels quels : sans les échappements Markdown.
-    let mut option = select_option(truncate(&plain(&target.label()), 100), target.slug.clone());
+    let mut option = select_option(truncate(&target.plain_label(), 100), target.slug.clone());
     let kit = target.kit();
     let mut parts: Vec<String> = place(target).into_iter().collect();
     let minis = kit.count(&[Tool::MiniDrill]);
@@ -385,30 +388,44 @@ fn menu_option(target: &Target) -> SelectMenuOption {
     option
 }
 
-/// Texte du menu : il dit quand il ne montre pas toutes les cibles (25 options
-/// au plus chez Discord).
-fn menu_placeholder(shown: usize, total: usize) -> String {
+/// Texte d'un menu : il dit quand il ne montre pas toutes ses cibles (25
+/// options au plus chez Discord).
+fn menu_placeholder(kind: Kind, shown: usize, total: usize) -> String {
+    let what = match kind {
+        Kind::Building => "Détail d'un bâtiment",
+        Kind::Heist => "Détail d'un braquage ou événement",
+    };
     if shown < total {
-        format!("Détail d'un braquage ({shown} sur {total}, les autres : /encyclopedie wiki)")
+        format!("{what} ({shown} sur {total}, les autres : /encyclopedie wiki)")
     } else {
-        "Détail d'un braquage".to_owned()
+        what.to_owned()
     }
 }
 
-/// Composants du panneau : le menu « Détail d'un braquage » (rien sans cible).
+/// Composants du panneau : un menu « Détail d'un bâtiment » et un menu
+/// « Détail d'un braquage ou événement », chacun sur sa ligne (rien sans cible).
 pub fn panel_components(targets: &[Target]) -> Vec<Component> {
-    let options: Vec<SelectMenuOption> = menu_targets(targets).into_iter().map(menu_option).collect();
-    if options.is_empty() {
-        return Vec::new();
-    }
-    let placeholder = menu_placeholder(options.len(), targets.len());
-    vec![row(vec![Component::SelectMenu(string_select(cid("detail", "menu"), &placeholder, options))])]
+    menu_groups(targets)
+        .into_iter()
+        .filter(|(_, group)| !group.is_empty())
+        .map(|(kind, group)| {
+            let options: Vec<SelectMenuOption> = group.iter().take(MENU_MAX).map(|t| menu_option(t)).collect();
+            let placeholder = menu_placeholder(kind, options.len(), group.len());
+            let id = match kind {
+                Kind::Building => "buildings",
+                Kind::Heist => "heists",
+            };
+            row(vec![Component::SelectMenu(string_select(cid("detail", id), &placeholder, options))])
+        })
+        .collect()
 }
 
-/// Ce qui distingue une cible de ses homonymes : « Est · Downtown »,
-/// « Sunny Beach ».
+/// Ce qui distingue une cible de ses homonymes, en texte brut (bouton, ou
+/// lien après [`parse::link_text`]) : « Est · Downtown », « Sunny Beach ».
 fn tag(target: &Target) -> Option<String> {
-    let parts: Vec<&str> = [target.qualifier.as_deref(), target.district.as_deref()].into_iter().flatten().collect();
+    let qualifier = target.qualifier.as_ref().map(|q| q.plain());
+    let district = target.district.as_deref().map(plain);
+    let parts: Vec<String> = [qualifier, district].into_iter().flatten().collect();
     (!parts.is_empty()).then(|| parts.join(" · "))
 }
 
@@ -421,9 +438,7 @@ pub fn wiki_buttons(targets: &[&Target]) -> Vec<Component> {
         .iter()
         .take(WIKI_LINKS_MAX)
         .map(|target| match tag(target).filter(|_| several) {
-            Some(tag) => {
-                site::link_button(target.url.clone(), &truncate(&plain(&format!("{WIKI_BUTTON} ({tag})")), 80))
-            }
+            Some(tag) => site::link_button(target.url.clone(), &truncate(&format!("{WIKI_BUTTON} ({tag})"), 80)),
             None => wiki_button(&target.url),
         })
         .collect()
@@ -447,11 +462,13 @@ pub fn encyclopedia_note(targets: &[&Target]) -> Option<String> {
     let several = targets.len() > 1;
     for target in targets.iter().take(WIKI_LINKS_MAX) {
         let label = match tag(target).filter(|_| several) {
-            Some(tag) => format!("{} ({tag})", target.name),
-            None => target.label(),
+            Some(tag) => parse::link_text(&format!("{} ({tag})", plain(&target.name))),
+            None => target.link_label(),
         };
+        // Le nom de la page, à part : un lien masqué n'a pas de code.
+        let page = target.page().map(|page| format!(" · `{page}`")).unwrap_or_default();
         // `<…>` : lien actif, sans aperçu de la page sous la réponse.
-        lines.push(format!("[{label}](<{}>) : {}", target.url, kit_line(target)));
+        lines.push(format!("[{label}](<{}>){page} : {}", target.url, kit_line(target)));
     }
     if targets.len() > WIKI_LINKS_MAX {
         lines.push(format!("… et {} autre(s) : `/encyclopedie wiki`", targets.len() - WIKI_LINKS_MAX));
@@ -464,6 +481,7 @@ mod tests {
     use super::*;
     use crate::modules::wiki::{
         Availability,
+        homonyms::Qualifier,
         tests::{door, target},
     };
 
@@ -592,12 +610,14 @@ mod tests {
         evil.name = crate::modules::wiki::parse::neutralize("[x](https://evil) @everyone");
         let embeds = summary(std::slice::from_ref(&evil));
         let line = embeds[0].description.as_deref().unwrap();
+        // Texte de lien masqué : inerte sans barre oblique (Discord les y affiche).
         assert!(
             line.contains(
-                "**[\\[x\\](https:\u{200b}//evil) \\@everyone](https://robrunwiki.com/en/buildings/test_station/)**"
+                "**[x(https:\u{200b}//evil) @\u{200b}everyone](https://robrunwiki.com/en/buildings/test_station/)**"
             ),
             "{line}"
         );
+        assert!(!line.contains('\\'), "{line}");
         let components = panel_components(&[evil]);
         let Component::ActionRow(row) = &components[0] else { panic!("une ligne") };
         let Component::SelectMenu(menu) = &row.components[0] else { panic!("un menu") };
@@ -636,7 +656,7 @@ mod tests {
     fn a_huge_page_with_a_long_qualifier_still_fits() {
         let mut big = bank();
         big.name = "B".into();
-        big.qualifier = Some("q".repeat(250));
+        big.qualifier = Some(Qualifier::Readable("q".repeat(250)));
         let long = "x".repeat(1000);
         big.doors = (0..10).map(|i| door(&format!("Room Key {i}"), &[(1, long.as_str())], &[])).collect();
         let embed = detail(&big);
@@ -670,13 +690,13 @@ mod tests {
         let refs: Vec<&Target> = targets.iter().collect();
         let buttons = wiki_buttons(&refs);
         assert_eq!(buttons.len(), WIKI_LINKS_MAX);
-        assert_eq!(label(&buttons[0]), "Voir sur ROB RUN Wiki (shop_alpha · Downtown)", "texte brut, sans échappement");
-        assert_eq!(label(&buttons[1]), "Voir sur ROB RUN Wiki (shop_beta · Downtown)");
+        assert_eq!(label(&buttons[0]), "Voir sur ROB RUN Wiki (n° 1 · Downtown)", "texte brut, jamais le chemin");
+        assert_eq!(label(&buttons[1]), "Voir sur ROB RUN Wiki (n° 2 · Downtown)");
         let beach = wiki_buttons(&[&targets[0], &targets[2]]);
         assert_eq!(label(&beach[1]), "Voir sur ROB RUN Wiki (Sunny Beach)", "sans qualificatif : le quartier");
         assert_eq!(label(&wiki_buttons(&[&targets[0]])[0]), WIKI_BUTTON, "une seule cible : le texte simple");
         let mut long = station();
-        long.qualifier = Some("y".repeat(200));
+        long.qualifier = Some(Qualifier::Readable("y".repeat(200)));
         let long = wiki_buttons(&[&long, &targets[2]]);
         assert!(label(&long[0]).chars().count() <= 80, "limite Discord des boutons");
     }
@@ -783,21 +803,6 @@ mod tests {
     }
 
     #[test]
-    fn the_menu_says_when_it_shows_only_25_of_the_targets() {
-        let menu = |targets: &[Target]| {
-            let components = panel_components(targets);
-            let Component::ActionRow(row) = &components[0] else { panic!("une ligne") };
-            let Component::SelectMenu(menu) = &row.components[0] else { panic!("un menu") };
-            (menu.options.as_ref().unwrap().len(), menu.placeholder.clone().unwrap())
-        };
-        let (options, placeholder) = menu(&wiki_like(33, 7));
-        assert_eq!(options, 25);
-        assert_eq!(placeholder, "Détail d'un braquage (25 sur 40, les autres : /encyclopedie wiki)");
-        assert!(placeholder.chars().count() <= 150, "limite Discord");
-        assert_eq!(menu(&wiki_like(18, 7)), (25, "Détail d'un braquage".to_owned()), "tout tient : rien à dire");
-    }
-
-    #[test]
     fn homonyms_are_told_apart_in_the_panel_the_menu_the_sheet_and_the_encyclopedia() {
         let mut targets: Vec<Target> =
             ["city_mini_market_east", "city_mini_market_east_bridge", "city_mini_market_west"]
@@ -832,8 +837,90 @@ mod tests {
         );
     }
 
+    /// Menus du panneau : (custom_id, placeholder, valeurs).
+    fn menus(targets: &[Target]) -> Vec<(String, String, Vec<String>)> {
+        panel_components(targets)
+            .iter()
+            .map(|component| {
+                twilight_validate::component::component_v1(component).unwrap_or_else(|e| panic!("composant : {e}"));
+                let Component::ActionRow(row) = component else { panic!("une ligne") };
+                assert_eq!(row.components.len(), 1, "un menu par ligne");
+                let Component::SelectMenu(menu) = &row.components[0] else { panic!("un menu") };
+                let values = menu.options.as_ref().unwrap().iter().map(|o| o.value.clone()).collect();
+                (menu.custom_id.clone(), menu.placeholder.clone().unwrap(), values)
+            })
+            .collect()
+    }
+
+    // Production : « 25 sur 28 », et les trois absents étaient des braquages
+    // (Police Station, Rusty Burgers Café, Seasons Hotel).
     #[test]
-    fn the_detail_menu_offers_at_most_25_targets_heists_first() {
+    fn buildings_and_heists_each_have_their_own_menu() {
+        let targets = wiki_like(21, 7);
+        let both = menus(&targets);
+        assert_eq!(both.len(), 2);
+        assert_eq!((both[0].0.as_str(), both[0].1.as_str()), ("wiki:detail:buildings", "Détail d'un bâtiment"));
+        assert_eq!(both[0].2.len(), 21, "tous les bâtiments");
+        assert!(both[0].2.iter().all(|v| v.starts_with("buildings/")));
+        assert_eq!(
+            (both[1].0.as_str(), both[1].1.as_str()),
+            ("wiki:detail:heists", "Détail d'un braquage ou événement")
+        );
+        assert_eq!(both[1].2.len(), 7, "tous les braquages et événements");
+        assert!(both[1].2.iter().all(|v| v.starts_with("robberies/")));
+
+        let many = menus(&wiki_like(40, 12));
+        assert_eq!(many[0].2.len(), 25);
+        assert_eq!(many[0].1, "Détail d'un bâtiment (25 sur 40, les autres : /encyclopedie wiki)");
+        assert_eq!((many[1].1.as_str(), many[1].2.len()), ("Détail d'un braquage ou événement", 12));
+        let heists = menus(&wiki_like(0, 30));
+        assert_eq!(heists.len(), 1, "sans bâtiment : un seul menu");
+        assert_eq!(heists[0].1, "Détail d'un braquage ou événement (25 sur 30, les autres : /encyclopedie wiki)");
+        assert!(heists.iter().chain(&many).all(|(_, placeholder, _)| placeholder.chars().count() <= 150));
+    }
+
+    // Production : « city\_mini\_market\_east » affiché avec ses barres obliques.
+    #[test]
+    fn each_text_is_escaped_once_in_the_panel() {
+        let mut targets = vec![station(), station()];
+        for (t, slug) in targets.iter_mut().zip(["city_shop_alpha", "city_shop_beta"]) {
+            t.slug = format!("buildings/{slug}");
+        }
+        let mut odd = station();
+        odd.slug = "buildings/odd".into();
+        odd.name = crate::modules::wiki::parse::neutralize("Joe_s *Bar*");
+        targets.push(odd);
+        crate::modules::wiki::homonyms::qualify(&mut targets);
+        let panel = summary(&targets);
+        let text = panel[0].description.as_deref().unwrap();
+        assert!(text.contains("**[Test Station (n° 1)]("), "le numéro, pas le chemin : {text}");
+        assert!(text.contains("**[Joe s Bar]("), "nom du wiki inerte dans le lien : {text}");
+        assert!(!text.contains('\\'), "aucune barre oblique dans les liens : {text}");
+        // Fiche et encart : le numéro, plus le nom de la page (hors du lien).
+        assert_eq!(detail(&targets[0]).title.as_deref(), Some("🏢 Test Station (n° 1 · `city_shop_alpha`)"));
+        let note = encyclopedia_note(&[&targets[0], &targets[1]]).unwrap();
+        assert!(
+            note.contains("[Test Station (n° 1 · Downtown)](<https://robrunwiki.com/en/buildings/test_station/>) · `city_shop_alpha` : "),
+            "{note}"
+        );
+        let labels: Vec<String> = panel_components(&targets)
+            .iter()
+            .flat_map(|c| match c {
+                Component::ActionRow(row) => row.components.clone(),
+                _ => Vec::new(),
+            })
+            .flat_map(|c| match c {
+                Component::SelectMenu(menu) => menu.options.unwrap_or_default(),
+                _ => Vec::new(),
+            })
+            .map(|o| o.label)
+            .collect();
+        assert!(labels.contains(&"Joe_s *Bar*".to_owned()), "menu : texte brut {labels:?}");
+        assert!(labels.contains(&"Test Station (n° 1)".to_owned()), "menu : un numéro, pas le chemin {labels:?}");
+    }
+
+    #[test]
+    fn the_building_menu_puts_drills_first_and_says_when_it_is_cut() {
         let mut targets = vec![station(), bank()];
         targets
             .extend((0..30).map(|i| target(&format!("buildings/b{i}"), Kind::Building, &format!("B{i}"), Vec::new())));
@@ -843,15 +930,18 @@ mod tests {
         let Component::SelectMenu(menu) = &row.components[0] else { panic!("un menu") };
         let options = menu.options.as_ref().unwrap();
         assert_eq!(options.len(), 25);
-        assert_eq!(options[0].value, "robberies/test-vault");
-        assert_eq!(options[1].value, "buildings/test_bank", "puis la perceuse");
-        assert_eq!(options[1].description.as_deref(), Some("Downtown · 1 perceuse · 3 mini-perceuses"));
-        assert_eq!(menu.custom_id, "wiki:detail:menu");
+        assert_eq!(options[0].value, "buildings/test_bank", "la perceuse d'abord");
+        assert_eq!(options[0].description.as_deref(), Some("Downtown · 1 perceuse · 3 mini-perceuses"));
+        assert_eq!(menu.custom_id, "wiki:detail:buildings");
         assert_eq!(
             menu.placeholder.as_deref(),
-            Some("Détail d'un braquage (25 sur 33, les autres : /encyclopedie wiki)"),
+            Some("Détail d'un bâtiment (25 sur 32, les autres : /encyclopedie wiki)"),
             "coupe dite"
         );
+        let Component::ActionRow(row) = &components[1] else { panic!("une ligne") };
+        let Component::SelectMenu(menu) = &row.components[0] else { panic!("un menu") };
+        assert_eq!(menu.options.as_ref().unwrap()[0].value, "robberies/test-vault");
+        assert_eq!(menu.custom_id, "wiki:detail:heists");
     }
 
     #[test]
